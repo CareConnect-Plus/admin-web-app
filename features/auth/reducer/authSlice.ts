@@ -1,12 +1,10 @@
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 
+import type { AdminUser } from "@/features/auth/types";
+
 interface AuthState {
     isAuthenticated: boolean;
-    user: {
-        id: string;
-        name: string;
-        email: string;
-    } | null;
+    user: AdminUser | null;
     lastActivity: number;
 }
 
@@ -20,12 +18,10 @@ const authSlice = createSlice({
     name: "auth",
     initialState,
     reducers: {
-        login(
-            state,
-            action: PayloadAction<{ id: string; name: string; email: string }>,
-        ) {
+        login(state, action: PayloadAction<AdminUser>) {
             state.isAuthenticated = true;
             state.user = action.payload;
+            state.lastActivity = Date.now();
         },
         logout(state) {
             state.isAuthenticated = false;

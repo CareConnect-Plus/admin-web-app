@@ -1,0 +1,59 @@
+# 0002. Admin sign in with TOTP: rationale
+
+The decision record behind [index.md](index.md). `/develop` builds from
+`index.md`; this file explains why.
+
+## Context
+
+> ⚠️ Premise note: the scope row for feature 5 is a GA feature and the first strand of a Tracer Bullet, which normally means one real thread through every layer. This build stops at the UI: the API client and mock layer (feature 3), the shared domain types (feature 2) and route guarding (feature 4) have no spec yet, and the admin API has no contract. So this spec delivers the full screen behaviour against fixed test values, and three items in the scope's done line (a home suited to your role, the real lockout, and logout ending the server session) can only be fully met once the API and feature 6 land. Treat this spec as the UI half of feature 5; the API half is a follow up, not a reason to wait.
+
+CareConnect admins (seven roles, from Super Admin to Read Only Viewer) reach patient, carer, payroll and audit data, so the FRD (F-AD-01) sets strict rules for getting in: email and password, then a TOTP code from an authenticator app as the only second factor (no SMS anywhere), a lock after 3 failed attempts with the Super Admin notified, and a fixed 4 hour session. Passwords must be at least 12 characters with an uppercase letter, a lowercase letter, a digit and a special character. The FRD gives exact wording for an expired code, but none for a wrong password, a wrong code, or a locked account.
+
+The kit from spec 0001 already provides what the screens are built from: `AuthLayout` (with a `card` variant for the Platform admin console), `BrandLogo`, the Formik form kit (`Form`, `TextField`, `OtpField`, `SubmitButton`), status tokens, and the controller pattern in `docs/design.md`. It does not have an inline alert. The existing `authSlice` holds `isAuthenticated` and a `user` with no role.
+
+The team wants the form logic in controller hooks, like `useSignUpEmailController` from the backbone web project, and wants few abstractions. Without a decision here, the first build would invent its own stub, its own error wording, and its own step routing, and each later auth feature (11 session safeguards, 13 admin accounts) would build on whatever it guessed.
+
+## Options considered
+
+### Option 1: Controllers with inline test triggers, no mutation
+
+Each controller's `onSubmit` compares the submitted values to a few fixed test values (a password, an email, two codes) and either sets an error message or moves on. No React Query hook and no fake API module exist; the controller is the only place with submit logic.
+
+**Pros**:
+- The fewest files and layers: two hooks, three small components, one alert.
+- Every error state the FRD and scope name can be seen and tested today.
+- The stub lines are greppable (`STUB:`) and live in exactly two `onSubmit` blocks.
+
+**Cons**:
+- When the API lands, each controller's `onSubmit` is partly rewritten (add `mutateAsync`, map errors) and `isLoading` switches from `formik.isSubmitting` to the mutation's `isPending`.
+- Loading states are instant, so the spinner and the double submit guard are barely visible during development.
+
+### Option 2: React Query mutations over a stub function
+
+`features/auth/api/` holds `useSignIn` and `useVerifyTotp`, each a `useMutation` whose `mutationFn` waits a moment and returns scripted results. The controllers look exactly like `useSignUpEmailController` (`mutateAsync`, `isPending`).
+
+**Pros**:
+- When the API lands, only the two `mutationFn` bodies change; controllers and screens stay untouched.
+- The loading state is real and visible.
+
+**Cons**:
+- Adds an API module and a fake error shape that feature 3 (API client and mock layer) will probably replace with its own conventions anyway.
+- One more layer to read, against the team's wish for few abstractions.
+
+### Option 3: Wait for feature 3's mock layer
+
+Build the screens on the shared API client and mock layer, so the stub is the real mock that every feature uses.
+
+**Pros**:
+- No throwaway stub code at all; the switch to the real endpoint is a config flag.
+
+**Cons**:
+- Feature 3 has no spec yet, so sign in, the first strand of Slice 1, is blocked behind two undesigned features with about 9 weeks to the deadline.
+
+## Rationale
+
+The force that matters most is time against dependencies: sign in is the first strand of Slice 1 and has to exist before the shell, the KYC queue and every later feature can be reached, yet the API, the contract (feature 2) and the mock layer (feature 3) are all undecided. Waiting (Option 3) stalls the whole slice. Between the two ways to build now, Option 2 was my recommendation because it makes the API switch a two function change. You chose Option 1, and it is a sound call here: you asked for few abstractions, and a fake API module now would set an error shape and folder layout that feature 3 is likely to overrule, so the "easy swap" Option 2 promises is not guaranteed anyway. The cost you are consciously accepting is that each controller's `onSubmit` is partly rewritten when the API lands; the `STUB:` markers keep that change small and easy to find.
+
+One route with two steps (rather than `/sign-in` then `/sign-in/verify`) keeps the email out of the URL (a `docs/design.md` rule), needs no storage to carry the step between pages, and makes a refresh fall back to the credentials step, which is the safe result: a real TOTP challenge would be gone after a refresh anyway. The step and the email live in `useState` in the screen component, the simplest place that both forms can reach.
+
+Server type errors (wrong credentials, locked, expired or wrong code) appear in an inline alert above the form instead of a toast, because they stay next to the fields the admin is fixing and do not pile up across retries; the existing `Form` already handles field errors with focus and a polite announcement, so the alert covers only what no single field owns. The wrong credentials message never says which field was wrong (so it does not reveal which emails exist) but does say how many attempts are left, since the FRD locks the account after 3 and an admin deserves a warning first. The signed in state stays in Redux only, because any storage written now would be replaced by the real httpOnly session cookie, and a refresh that signs you out is honest while there is no real session.

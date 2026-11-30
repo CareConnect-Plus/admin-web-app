@@ -9,7 +9,7 @@ The thinnest real thread: sign in, land in the shell, open the KYC queue, decide
 one submission. It proves auth, permissions, the API layer, and the design
 system connect.
 
-### 5. Admin sign in with TOTP · needs a decision · GA
+### 5. Admin sign in with TOTP · in-progress · GA
 
 Email and password, then a 6 digit authenticator code, then a session. The first
 strand of the tracer. **Done when:** valid credentials prompt for the TOTP code;
@@ -18,7 +18,21 @@ code, and locked account each show the FRD message; password rules (12 chars,
 upper, lower, digit, special) are checked on the form; logout from any screen
 ends the session at once; there is no SMS option anywhere.
 
-- [ ] Design it (spec): `/architect admin sign in with TOTP`
+- [x] Design it (spec): `/architect admin sign in with TOTP`
+- [x] Build it: `/develop admin sign in with TOTP`
+    - [x] Thin thread: types, `Alert`, `/sign-in` with both steps on the happy
+          path, sign out on home (AC-1, AC-4, AC-7, AC-11, AC-13 to AC-15)
+    - [x] Credentials: validation and `STUB:` wrong password, attempts left,
+          lockout (AC-2, AC-3, AC-5, AC-6)
+    - [x] Code step: validation, auto submit, expired and wrong code (AC-7 to
+          AC-10)
+    - [x] Back link, focus, announcements, keyboard pass (AC-12, AC-16)
+- [ ] Verify it: `/check verify admin sign in with TOTP`
+- [ ] Test it: `/test admin sign in with TOTP`
+- [ ] Review it (fresh model): `/check review admin sign in with TOTP`
+- [ ] Document it: `/document admin sign in with TOTP` spec
+      [0002](../specs/0002-admin-sign-in-totp/index.md) · code in
+      `features/auth/`, `app/sign-in/`, `components/ui/alert.tsx`
 
 ### 6. App shell & role aware navigation
 

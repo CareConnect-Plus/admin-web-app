@@ -33,7 +33,7 @@ anything that does not fit: if you already know how to build a feature, use
 | 2   | Domain types & API contracts      | Foundation | planned     |
 | 3   | API client & mock layer           | Foundation | planned     |
 | 4   | Permissions & route guarding      | Foundation | planned     |
-| 5   | Admin sign in with TOTP           | Slice 1    | planned     |
+| 5   | Admin sign in with TOTP           | Slice 1    | in-progress |
 | 6   | App shell & role aware navigation | Slice 1    | planned     |
 | 7   | KYC queue                         | Slice 1    | planned     |
 | 8   | KYC submission review & decision  | Slice 1    | planned     |
@@ -68,7 +68,7 @@ anything that does not fit: if you already know how to build a feature, use
 - [Foundations](foundations.md): A, B, 1 to 4, plus the shared patterns 17
   (realtime and alerts) and 20 (exports). 2 existing, 1 in progress, 5 planned.
 - [Access & people](access.md): 5 to 14, sign in through supervisors (FRD
-  F-AD-01 to 05). 10 planned.
+  F-AD-01 to 05). 1 in progress, 9 planned.
 - [Intake & clinical](care.md): 15, 16, 18, 19, 21 to 24 (FRD F-AD-06 to 12). 8
   planned.
 - [Finance](finance.md): 25 to 28 (FRD F-AD-13 to 16). 4 planned.
