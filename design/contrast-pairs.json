@@ -1,0 +1,283 @@
+{
+    "$comment": "Allowed colour pairs, checked by scripts/check-contrast.mjs on yarn lint. Values are semantic token names from app/globals.css (resolved from the file, so they never drift) or hex literals. A background can be { \"color\", \"alpha\", \"over\" } for a translucent layer. min is 4.5 for normal text, 3 for large text, meaningful borders, icons and the focus ring. Add every new pair a component introduces in the same change.",
+    "pairs": [
+        {
+            "fg": "foreground",
+            "bg": "background",
+            "min": 4.5,
+            "use": "primary text"
+        },
+        {
+            "fg": "foreground",
+            "bg": "muted",
+            "min": 4.5,
+            "use": "text on row hover, button hover"
+        },
+        {
+            "fg": "foreground",
+            "bg": "brand-tint",
+            "min": 4.5,
+            "use": "text on selected row or card"
+        },
+        {
+            "fg": "foreground",
+            "bg": "pressed",
+            "min": 4.5,
+            "use": "secondary and ghost button active"
+        },
+        {
+            "fg": "muted-foreground",
+            "bg": "background",
+            "min": 4.5,
+            "use": "supporting text"
+        },
+        {
+            "fg": "muted-foreground",
+            "bg": "muted",
+            "min": 4.5,
+            "use": "table header, supporting text on grey-50"
+        },
+        {
+            "fg": "subtle-foreground",
+            "bg": "neutral-tint",
+            "min": 4.5,
+            "use": "supporting text on grey-100"
+        },
+        {
+            "fg": "placeholder",
+            "bg": "background",
+            "min": 4.5,
+            "use": "input placeholder"
+        },
+        {
+            "fg": "primary",
+            "bg": "background",
+            "min": 4.5,
+            "use": "link text, link button"
+        },
+        {
+            "fg": "primary-foreground",
+            "bg": "primary",
+            "min": 4.5,
+            "use": "primary button"
+        },
+        {
+            "fg": "primary-foreground",
+            "bg": "primary-hover",
+            "min": 4.5,
+            "use": "primary button hover"
+        },
+        {
+            "fg": "primary-foreground",
+            "bg": "destructive",
+            "min": 4.5,
+            "use": "destructive button"
+        },
+        {
+            "fg": "primary-foreground",
+            "bg": "destructive-hover",
+            "min": 4.5,
+            "use": "destructive button hover"
+        },
+        {
+            "fg": "success",
+            "bg": "success-tint",
+            "min": 4.5,
+            "use": "success badge and toast"
+        },
+        {
+            "fg": "warning",
+            "bg": "warning-tint",
+            "min": 4.5,
+            "use": "warning badge and toast"
+        },
+        {
+            "fg": "danger",
+            "bg": "danger-tint",
+            "min": 4.5,
+            "use": "danger badge and toast, destructive outline hover"
+        },
+        {
+            "fg": "info",
+            "bg": "info-tint",
+            "min": 4.5,
+            "use": "info badge and toast"
+        },
+        {
+            "fg": "neutral",
+            "bg": "neutral-tint",
+            "min": 4.5,
+            "use": "neutral badge and toast"
+        },
+        {
+            "fg": "foreground",
+            "bg": "success-tint",
+            "min": 4.5,
+            "use": "toast title"
+        },
+        {
+            "fg": "foreground",
+            "bg": "warning-tint",
+            "min": 4.5,
+            "use": "toast title"
+        },
+        {
+            "fg": "foreground",
+            "bg": "danger-tint",
+            "min": 4.5,
+            "use": "toast title"
+        },
+        {
+            "fg": "foreground",
+            "bg": "info-tint",
+            "min": 4.5,
+            "use": "toast title"
+        },
+        {
+            "fg": "foreground",
+            "bg": "neutral-tint",
+            "min": 4.5,
+            "use": "toast title"
+        },
+        {
+            "fg": "subtle-foreground",
+            "bg": "success-tint",
+            "min": 4.5,
+            "use": "toast body"
+        },
+        {
+            "fg": "subtle-foreground",
+            "bg": "warning-tint",
+            "min": 4.5,
+            "use": "toast body"
+        },
+        {
+            "fg": "subtle-foreground",
+            "bg": "danger-tint",
+            "min": 4.5,
+            "use": "toast body"
+        },
+        {
+            "fg": "subtle-foreground",
+            "bg": "info-tint",
+            "min": 4.5,
+            "use": "toast body"
+        },
+        {
+            "fg": "danger",
+            "bg": "background",
+            "min": 4.5,
+            "use": "inline error text, destructive outline button"
+        },
+        {
+            "fg": "input",
+            "bg": "background",
+            "min": 3,
+            "use": "input, checkbox and radio border"
+        },
+        {
+            "fg": "input",
+            "bg": "muted",
+            "min": 3,
+            "use": "input border on grey-50"
+        },
+        {
+            "fg": "input-hover",
+            "bg": "background",
+            "min": 3,
+            "use": "input border hover"
+        },
+        {
+            "fg": "primary",
+            "bg": "brand-tint",
+            "min": 3,
+            "use": "selected radio card border, checked control"
+        },
+        {
+            "fg": "ring",
+            "bg": "background",
+            "min": 3,
+            "use": "focus outline"
+        },
+        {
+            "fg": "ring",
+            "bg": "muted",
+            "min": 3,
+            "use": "focus outline on grey-50"
+        },
+        {
+            "fg": "ring",
+            "bg": "brand-tint",
+            "min": 3,
+            "use": "focus outline on brand tint"
+        },
+        {
+            "fg": "ring",
+            "bg": "border",
+            "min": 3,
+            "use": "focus outline next to a grey-200 border"
+        },
+        {
+            "fg": "success",
+            "bg": "background",
+            "min": 3,
+            "use": "tone icon on white"
+        },
+        {
+            "fg": "warning",
+            "bg": "background",
+            "min": 3,
+            "use": "tone icon on white"
+        },
+        {
+            "fg": "danger",
+            "bg": "background",
+            "min": 3,
+            "use": "tone icon on white"
+        },
+        {
+            "fg": "info",
+            "bg": "background",
+            "min": 3,
+            "use": "tone icon on white"
+        },
+        {
+            "fg": "neutral",
+            "bg": "background",
+            "min": 3,
+            "use": "tone icon on white"
+        },
+        {
+            "fg": "primary-foreground",
+            "bg": {
+                "color": "overlay",
+                "alpha": 0.6,
+                "over": "background"
+            },
+            "min": 4.5,
+            "use": "auth hero headline over the photo (worst case: overlay over pure white)"
+        },
+        {
+            "fg": "on-overlay",
+            "bg": {
+                "color": "overlay",
+                "alpha": 0.6,
+                "over": "background"
+            },
+            "min": 4.5,
+            "use": "auth hero headline and supporting line over the photo (worst case: overlay over pure white)"
+        },
+        {
+            "fg": "tooltip-foreground",
+            "bg": "tooltip",
+            "min": 4.5,
+            "use": "tooltip text (DisabledReason)"
+        },
+        {
+            "fg": "muted-foreground",
+            "bg": "brand-tint",
+            "min": 4.5,
+            "use": "second line of a cell in a selected table row"
+        }
+    ]
+}

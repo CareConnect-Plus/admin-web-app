@@ -1,0 +1,74 @@
+import { TZDate } from "@date-fns/tz";
+import { differenceInMinutes, format } from "date-fns";
+import { enGB } from "date-fns/locale";
+
+/*
+ * Display formats for dates, numbers and money (docs/design.md, Format rules).
+ * Feature 2 (domain types) may settle a different locale or currency; if it
+ * does, change it here and in docs/design.md.
+ */
+
+export const TIME_ZONE = "Africa/Lagos";
+export const LOCALE = "en-GB";
+export const CURRENCY = "NGN";
+
+type DateInput = Date | string | number;
+
+function inZone(value: DateInput) {
+    return new TZDate(new Date(value).getTime(), TIME_ZONE);
+}
+
+/** 30 Nov 2026 */
+export function formatDate(value: DateInput) {
+    return format(inZone(value), "d MMM yyyy", { locale: enGB });
+}
+
+/** 14:05 (24 hour) */
+export function formatTime(value: DateInput) {
+    return format(inZone(value), "HH:mm", { locale: enGB });
+}
+
+/** 30 Nov 2026, 14:05 */
+export function formatDateTime(value: DateInput) {
+    return `${formatDate(value)}, ${formatTime(value)}`;
+}
+
+/**
+ * For activity: "Just now", "2 mins ago", "3 hrs ago" under 24 hours, then the
+ * full date and time. Relative times are never used for anything older.
+ */
+export function formatActivityTime(
+    value: DateInput,
+    now: DateInput = new Date(),
+) {
+    const minutes = differenceInMinutes(new Date(now), new Date(value));
+    if (minutes < 0 || minutes >= 24 * 60) return formatDateTime(value);
+    if (minutes < 1) return "Just now";
+    if (minutes < 60) return `${minutes} ${minutes === 1 ? "min" : "mins"} ago`;
+    const hours = Math.floor(minutes / 60);
+    return `${hours} ${hours === 1 ? "hr" : "hrs"} ago`;
+}
+
+/** ISO date for URLs and APIs: 2026-11-30 (the calendar day in Lagos). */
+export function toIsoDate(value: DateInput) {
+    return format(inZone(value), "yyyy-MM-dd");
+}
+
+const numberFormat = new Intl.NumberFormat(LOCALE);
+const moneyFormat = new Intl.NumberFormat(LOCALE, {
+    style: "currency",
+    currency: CURRENCY,
+    currencyDisplay: "narrowSymbol",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+});
+
+/** 12,480. Never abbreviated to K or M. */
+export function formatNumber(value: number) {
+    return numberFormat.format(value);
+}
+
+/** ₦12,480.00 */
+export function formatMoney(value: number) {
+    return moneyFormat.format(value);
+}

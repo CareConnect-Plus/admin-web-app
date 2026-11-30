@@ -1,0 +1,52 @@
+import * as React from "react";
+
+import { cn } from "@/lib/utils";
+
+import { Breadcrumb, type BreadcrumbItem } from "./breadcrumb";
+
+type PageHeaderProps = {
+    /** Renders the page's only h1. */
+    title: string;
+    description?: React.ReactNode;
+    breadcrumb?: readonly BreadcrumbItem[];
+    /** Buttons at the right, such as "Create role". */
+    actions?: React.ReactNode;
+    className?: string;
+};
+
+/** The top of every screen: optional breadcrumb, title, supporting line and actions. */
+function PageHeader({
+    title,
+    description,
+    breadcrumb,
+    actions,
+    className,
+}: PageHeaderProps) {
+    return (
+        <header className={cn("flex flex-col gap-4", className)}>
+            {breadcrumb && breadcrumb.length > 0 && (
+                <Breadcrumb items={breadcrumb} />
+            )}
+            <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="flex min-w-0 flex-col gap-1">
+                    <h1 className="text-foreground text-2xl font-semibold break-words">
+                        {title}
+                    </h1>
+                    {description && (
+                        <p className="text-muted-foreground text-sm">
+                            {description}
+                        </p>
+                    )}
+                </div>
+                {actions && (
+                    <div className="flex shrink-0 flex-wrap items-center gap-3">
+                        {actions}
+                    </div>
+                )}
+            </div>
+        </header>
+    );
+}
+
+export { PageHeader };
+export type { PageHeaderProps };

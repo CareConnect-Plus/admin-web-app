@@ -1,0 +1,65 @@
+# Oversight
+
+Audit, compliance reports, analytics, support, and system configuration (FRD
+F-AD-17 to F-AD-21). Back to [index](index.md).
+
+## Slice 8: Compliance & analytics
+
+### 29. Audit log viewer
+
+Super Admin's read only window into every recorded action. Reuses the table,
+export (20), and change history (16) patterns. **Done when:** only Super Admin
+can open it; a date range is required; action type, user, and entity filters
+combine; entries show newest first and expand to who, role, what, and old and
+new values; no edit or delete control exists; PDF and CSV export work, with
+progress for large ranges; the empty state uses the FRD wording.
+
+- [ ] `/develop audit log viewer`
+
+### 30. Compliance reports
+
+Generate CQC, NITDA, and the other FRD report types for a date range. Builds
+on 20. **Done when:** you pick one of the 7 report types, a date range, an
+optional patient or carer, and a format; generating shows progress, with the 90
+day warning for long ranges; a ready report downloads and notes that the link
+was also emailed; a recent reports list shows each link's 7 day expiry; a
+failure tells you to try again or contact support.
+
+- [ ] `/develop compliance reports`
+
+### 31. Analytics dashboards · needs a decision
+
+Operational, Financial, Carer Performance, Supervisor Performance, and Platform
+Health dashboards, limited by role. The FRD lists no metrics for Carer
+Performance, so confirm those with product. **Done when:** each dashboard shows
+its FRD metrics; tabs are limited by role and a wrong role redirects to an
+allowed one; date range (default last 30 days) and region filters update every
+metric; data refreshes every 5 minutes and shows the last refresh time; charts
+show details on hover and drill down to records on click; an Executive Summary
+PDF exports from any dashboard; the data unavailable state shows the last
+successful refresh.
+
+- [ ] Design it (spec): `/architect analytics dashboards`
+
+## Slice 9: Support & configuration
+
+### 32. Support tickets · needs a decision
+
+The Support Agent's queue and conversation view for user tickets. **Done when:**
+the queue sorts oldest first with status, account type, priority, and agent
+filters; tickets with no response for 48 hours show amber; the detail shows the
+conversation; you can set priority and assignee; sending a reply moves the
+ticket to In Progress; closing needs 10 char resolution notes; reopened tickets
+show a Reopened label.
+
+- [ ] Design it (spec): `/architect support tickets`
+
+### 33. System configuration
+
+Super Admin's single screen for every platform setting. Reuses the change
+history pattern from 16. **Done when:** every FRD setting shows its current
+value, last modified date, and admin; out of range values show a field specific
+error and do not save; each change shows the FRD confirmation wording first;
+each field has its own history; no other role can open it.
+
+- [ ] `/develop system configuration`

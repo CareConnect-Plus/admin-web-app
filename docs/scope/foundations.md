@@ -1,0 +1,112 @@
+# Foundations
+
+The ground every screen stands on, plus two shared patterns (live updates and
+exports) that are placed in the build order right before the first screen that
+needs them. Back to [index](index.md).
+
+## Foundation
+
+### A. Stack & scaffold · existing
+
+Next.js 16 App Router, React 19, TypeScript strict, Tailwind 4, shadcn/ui on
+Base UI, Redux Toolkit, React Query, Formik with Yup, Axios. Providers are wired
+in the root layout. code in `app/`, `providers/`, `redux/`
+
+### B. Coding standards & tooling · existing
+
+Root `AGENTS.md` conventions, ESLint, and Prettier with Tailwind class sorting.
+The `Build approach` line in `AGENTS.md` still reads TBD; `/sync` can record
+Tracer Bullet there. code in `AGENTS.md`, `eslint.config.mjs`,
+`prettier.config.js`
+
+### 1. Design system & UI foundation · in-progress
+
+One visual language and a kit of admin patterns, so about 30 screens look and
+behave the same and meet WCAG 2.2 AA. Ten primitives already exist (button,
+input, dialog, tabs, popover, switch, calendar, toast, spinner, skeleton), but
+the theme is still the neutral default and the admin patterns are missing.
+**Done when:** `design.md` records brand tokens, type, spacing, and status
+colors (red, amber, green used the same way everywhere); the kit covers a data
+table (sort, filter, pagination, row click), form fields with inline errors,
+select, badge, a reason dialog with a character counter and min/max limits,
+confirm and double confirm dialogs, disabled with tooltip, and empty, loading,
+and error states; every component works by keyboard with visible focus and AA
+contrast.
+
+- [x] Design it (spec): `/architect design system & UI foundation`
+- [x] Build it: `/develop design system & UI foundation`
+    - [x] Theme foundation: tokens, DM Sans, light only, contrast script, a11y
+          lint, restyled primitives, toasts, first `docs/design.md` (AC-1 to
+          AC-6, AC-8, AC-9, AC-30 to AC-32)
+    - [x] Forms and auth: Formik fields, OTP, `DisabledReason`, `AuthLayout`,
+          controller pattern (AC-17, AC-18, AC-20 to AC-22, AC-28, AC-29)
+    - [x] List screens: URL state, `DataTable`, pagination, tabs, filters,
+          states, badge, page parts (AC-7, AC-10 to AC-16, AC-19, AC-29)
+    - [x] Decisions and settings: confirm, type to confirm, reason and blocking
+          dialogs, remaining fields, finished `docs/design.md` (AC-5, AC-19,
+          AC-23 to AC-27)
+- [ ] Verify it: `/check verify design system & UI foundation`
+- [ ] Test it: `/test design system & UI foundation` spec
+      [0001](../specs/0001-design-system-ui-foundation/index.md) · code in
+      `components/ui/`, `components/form/`, `components/patterns/`,
+      `app/globals.css`
+
+### 2. Domain types & API contracts · needs a decision
+
+The frontend's data model: typed entities and enums lifted from the FRD (admin
+roles, account, KYC, intake, incident, payroll, and ticket statuses, and so on),
+so every feature and every mock speaks the same shape while the backend is still
+being built. **Done when:** each FRD entity and enum has one shared type; the
+FRD's field limits (reason lengths, numeric ranges, money precision) live in one
+place that every form reuses; the contract is agreed with the backend team, or
+clearly marked as assumed.
+
+- [ ] Design it (spec): `/architect domain types & API contracts`
+
+### 3. API client & mock layer · needs a decision
+
+One way to call the backend, and a mock layer that answers the same calls, so
+each feature can be built and demoed now and switched to the real endpoint the
+day it lands. **Done when:** one HTTP client handles base URL, credentials, and
+error shapes; a 401 sends you to sign in and a 403 shows an access denied state;
+query key and cache conventions are recorded; each feature's endpoints can be
+flipped between mock and real by configuration, with no change to screen code.
+
+- [ ] Design it (spec): `/architect API client & mock layer`
+
+### 4. Permissions & route guarding · needs a decision · GA
+
+Turns the signed in admin's role and permissions into what they can see. The FRD
+says hide, never just disable, and the API is the real gate, so this is one
+clean, consistent UI layer. **Done when:** one helper answers "can this admin do
+X"; nav items, routes, and action buttons outside the role are hidden; visiting
+a forbidden route redirects with an access denied message; Read Only Viewer sees
+no write controls anywhere; a permission change reloads what the admin can see.
+
+- [ ] Design it (spec): `/architect permissions & route guarding`
+
+## Slice 6: Clinical command center (shared patterns)
+
+### 17. Realtime updates & admin alerts · needs a decision
+
+How the portal learns about things as they happen, and where admins see them.
+Red Zone alerts, device offline, gateway down, FX swings, account lockouts, and
+stale queues all land here. The map, device panel, gateway panel, and session
+safeguards reuse it. **Done when:** one mechanism delivers live updates to any
+screen that subscribes; a header alert center shows an unread count and a list
+that links to each source; urgent alerts also show as a toast; when the live
+connection drops, screens fall back to polling at the FRD intervals and say so.
+
+- [ ] Design it (spec): `/architect realtime updates & admin alerts`
+
+### 20. Export & download pattern · needs a decision
+
+Many screens export PDF or CSV (eMAR, incidents, wallets, payroll, audit log,
+reports, dashboards), and some exports take minutes. One pattern for starting an
+export, showing progress, and downloading, set before the first screen needs it.
+**Done when:** one export control offers PDF or CSV for the current filters;
+long jobs show progress and the large range message; failure shows "Export
+failed. Please try again."; an expired link shows "This report has expired.
+Please regenerate."
+
+- [ ] Design it (spec): `/architect export & download pattern`
