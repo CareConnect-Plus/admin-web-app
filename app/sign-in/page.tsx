@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 
 import { AuthLayout } from "@/components/patterns/auth-layout";
@@ -10,7 +11,10 @@ export const metadata: Metadata = {
 export default function SignInPage() {
     return (
         <AuthLayout variant="card">
-            <SignInScreen />
+            {/* SignInScreen reads `next` with useSearchParams. */}
+            <Suspense>
+                <SignInScreen />
+            </Suspense>
         </AuthLayout>
     );
 }

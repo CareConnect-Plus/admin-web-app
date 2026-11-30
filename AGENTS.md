@@ -10,12 +10,22 @@ The app is a Next.js 16.2.12 admin dashboard using React 19.2.4, TypeScript stri
 
 ## Build approach
 
-<TBD, set by /scope>
+Tracer Bullet: prove one real thread through every layer first, then thicken it one strand at a time, each end to end (from the scope header in `docs/scope/index.md`).
 
 ## Commands
 
-Run `yarn install` before opening the bundled Next.js guides under `node_modules/next/dist/docs`. Use `yarn dev` for the dev server, `yarn build` for a production build, `yarn start` to serve that build, `yarn lint` for ESLint, and `yarn format` for Prettier. There is no test script yet.
+Run `yarn install` before opening the bundled Next.js guides under `node_modules/next/dist/docs`. Use `yarn dev` for the dev server, `yarn build` for a production build, `yarn start` to serve that build, `yarn lint` for ESLint, and `yarn format` for Prettier. Use `yarn test` to run the Vitest suite (Testing Library on jsdom); tests sit beside their source as `*.test.ts` or `*.test.tsx`.
 
 ## Rules
 
 Use the `@/` alias for project imports. App Router pages stay server components by default, and interactive files opt in with `"use client"`. Keep Redux slices in `features/<area>/reducer/` and register them in `redux/store.ts`. Use `useAppDispatch` and `useAppSelector` from `redux/hook.ts` in components. Put shared UI primitives in `components/ui`, wire them with `cn` from `lib/utils.ts`, and style them with the Tailwind theme tokens in `app/globals.css`. Prettier uses four spaces, double quotes, and the Tailwind class sorting plugin.
+
+- Design system: build all UI to `docs/design.md`; token values live in `app/globals.css`.
+- Show toasts only through `notify` from `lib/notify.ts`.
+- Build forms with the Formik fields in `components/form/`, driven by a controller hook in `features/<area>/hooks/use<Name>Controller.ts`.
+- Until the API exists, mark every stubbed line with a `// STUB:` comment so it is easy to find and replace.
+- Protected pages go under `app/(admin)/`, need an entry in `ROUTE_PERMISSIONS` (`features/permissions/routes.ts`), and wrap write controls in `<Can>`. Permissions hide controls, they never disable them. See [features/permissions/AGENTS.md](features/permissions/AGENTS.md).
+
+## Context files
+
+- [features/permissions/AGENTS.md](features/permissions/AGENTS.md): permission catalog, `can()`, `<Can>`, the route guard, and how to add a protected page.

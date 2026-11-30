@@ -1,11 +1,15 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import { useFormik } from "formik";
 import * as Yup from "yup";
 
 import { login } from "@/features/auth/reducer/authSlice";
+import type { AdminRole } from "@/features/auth/types";
+import {
+    DEFAULT_ROLE_PERMISSIONS,
+    ROLE_LABELS,
+} from "@/features/permissions/catalog";
 import { useAppDispatch } from "@/redux/hook";
 
 export const CODE_EXPIRED_MESSAGE =
@@ -20,6 +24,16 @@ const schema = Yup.object({
         .matches(/^\d{6}$/, "Enter all 6 digits"),
 });
 
+// STUB: these test emails sign in as their role; any other email is Super Admin.
+const STUB_EMAIL_ROLES: Record<string, AdminRole> = {
+    "clinical@careconnect.test": "CLINICAL_MANAGER", // STUB:
+    "finance@careconnect.test": "FINANCE_MANAGER", // STUB:
+    "kyc@careconnect.test": "KYC_OFFICER", // STUB:
+    "supervisors@careconnect.test": "SUPERVISOR_MANAGER", // STUB:
+    "support@careconnect.test": "SUPPORT_AGENT", // STUB:
+    "readonly@careconnect.test": "READ_ONLY_VIEWER", // STUB:
+};
+
 export type TotpValues = Yup.InferType<typeof schema>;
 
 type UseVerifyTotpControllerOptions = {
@@ -30,13 +44,13 @@ type UseVerifyTotpControllerOptions = {
 /**
  * The code step: a 6 digit code from the admin's authenticator app (TOTP).
  * There is no API yet, so `onSubmit` checks fixed test codes. Every such line
- * is marked `STUB:`; replace them with the real call when it lands.
+ * is marked `STUB:`; replace them with the real call when it lands. It does
+ * not navigate: `SignInScreen` owns the redirect off `/sign-in`.
  */
 export function useVerifyTotpController({
     email,
 }: UseVerifyTotpControllerOptions) {
     const dispatch = useAppDispatch();
-    const router = useRouter();
     const [serverError, setServerError] = React.useState<string | null>(null);
 
     const formik = useFormik<TotpValues>({
@@ -60,16 +74,21 @@ export function useVerifyTotpController({
                 return;
             }
 
-            // STUB: any other code signs in as a fixed Super Admin.
+            // STUB: any other code signs in, with the role picked from the email.
+            const stubKey = email.trim().toLowerCase(); // STUB:
+            const role: AdminRole = Object.hasOwn(STUB_EMAIL_ROLES, stubKey) // STUB:
+                ? STUB_EMAIL_ROLES[stubKey] // STUB:
+                : "SUPER_ADMIN"; // STUB:
             dispatch(
                 login({
-                    id: "stub-admin",
-                    name: "Stub Admin",
-                    email,
-                    role: "SUPER_ADMIN",
+                    id: `stub-${role.toLowerCase()}`, // STUB:
+                    name: `Stub ${ROLE_LABELS[role]}`, // STUB:
+                    email, // STUB:
+                    role, // STUB:
+                    permissions: [...DEFAULT_ROLE_PERMISSIONS[role]], // STUB:
                 }),
             );
-            router.replace("/");
+            // SignInScreen sees the new session and navigates (spec 0003, AC-10).
         },
     });
 

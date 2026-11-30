@@ -46,7 +46,7 @@ contrast.
           dialogs, remaining fields, finished `docs/design.md` (AC-5, AC-19,
           AC-23 to AC-27)
 - [ ] Verify it: `/check verify design system & UI foundation`
-- [ ] Test it: `/test design system & UI foundation` spec
+- [x] Test it: `/test design system & UI foundation` spec
       [0001](../specs/0001-design-system-ui-foundation/index.md) · code in
       `components/ui/`, `components/form/`, `components/patterns/`,
       `app/globals.css`
@@ -74,7 +74,7 @@ flipped between mock and real by configuration, with no change to screen code.
 
 - [ ] Design it (spec): `/architect API client & mock layer`
 
-### 4. Permissions & route guarding · needs a decision · GA
+### 4. Permissions & route guarding · done · GA
 
 Turns the signed in admin's role and permissions into what they can see. The FRD
 says hide, never just disable, and the API is the real gate, so this is one
@@ -83,7 +83,23 @@ X"; nav items, routes, and action buttons outside the role are hidden; visiting
 a forbidden route redirects with an access denied message; Read Only Viewer sees
 no write controls anywhere; a permission change reloads what the admin can see.
 
-- [ ] Design it (spec): `/architect permissions & route guarding`
+- [x] Design it (spec): `/architect permissions & route guarding`
+- [x] Build it: `/develop permissions & route guarding`
+    - [x] Thin thread: permission types, `can()`, session list, `(admin)`
+          guard, `/kyc` placeholder, sign in and return via `next` for one
+          role (AC-1, AC-2, AC-5 to AC-9, AC-17)
+    - [x] Full catalog, every role default, route map, and the stub email to
+          role table (AC-3, AC-4, AC-6, AC-16)
+    - [x] Deny path, `next` hardening, signed in `/sign-in`, sign out rule
+          (AC-6, AC-9 to AC-14)
+    - [x] `useCan`, `<Can>`, `setPermissions` live changes, and the full
+          seven role pass (AC-2, AC-5, AC-15, AC-8 to AC-17)
+- [x] Verify it: `/check verify permissions & route guarding`
+- [x] Test it: `/test permissions & route guarding`
+- [x] Review it (fresh model): `/check review permissions & route guarding`
+- [x] Document it: `/document permissions & route guarding` spec
+      [0003](../specs/0003-permissions-route-guarding/index.md) · code in
+      `features/permissions/`, `app/(admin)/`
 
 ## Slice 6: Clinical command center (shared patterns)
 

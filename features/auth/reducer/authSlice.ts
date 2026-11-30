@@ -1,6 +1,7 @@
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 
 import type { AdminUser } from "@/features/auth/types";
+import type { Permission } from "@/features/permissions/types";
 
 interface AuthState {
     isAuthenticated: boolean;
@@ -23,6 +24,12 @@ const authSlice = createSlice({
             state.user = action.payload;
             state.lastActivity = Date.now();
         },
+        /** Replaces the signed in admin's permissions. Does nothing when signed out. */
+        setPermissions(state, action: PayloadAction<Permission[]>) {
+            if (state.user) {
+                state.user.permissions = action.payload;
+            }
+        },
         logout(state) {
             state.isAuthenticated = false;
             state.user = null;
@@ -31,11 +38,15 @@ const authSlice = createSlice({
     },
 });
 
-export const { login, logout } = authSlice.actions;
+export const { login, logout, setPermissions } = authSlice.actions;
 
 export const selectIsAuthenticated = (state: { auth: AuthState }) =>
     state.auth.isAuthenticated;
 export const selectUser = (state: { auth: AuthState }) => state.auth.user;
+const NO_PERMISSIONS: Permission[] = [];
+/** The signed in admin's permissions; empty when signed out. */
+export const selectPermissions = (state: { auth: AuthState }) =>
+    state.auth.user?.permissions ?? NO_PERMISSIONS;
 export const selectLastActivity = (state: { auth: AuthState }) =>
     state.auth.lastActivity;
 

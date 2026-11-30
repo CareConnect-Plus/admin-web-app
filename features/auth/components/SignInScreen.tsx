@@ -1,11 +1,18 @@
 "use client";
 
 import * as React from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { SmartphoneIcon } from "lucide-react";
 
 import { BrandLogo } from "@/components/patterns/brand-logo";
 import { CredentialsForm } from "@/features/auth/components/CredentialsForm";
 import { TotpForm } from "@/features/auth/components/TotpForm";
+import {
+    selectIsAuthenticated,
+    selectPermissions,
+} from "@/features/auth/reducer/authSlice";
+import { resolvePostSignInPath } from "@/features/permissions/routes";
+import { useAppSelector } from "@/redux/hook";
 
 type Step = "credentials" | "totp";
 
@@ -13,15 +20,31 @@ type Step = "credentials" | "totp";
  * The whole sign in flow on one route. The step and the email live here, not
  * in the URL, so no personal data reaches the address bar and a refresh falls
  * back to the credentials step.
+ *
+ * This is the only place that navigates away from `/sign-in`: once the admin
+ * is signed in (on arrival, or after a correct code) it goes to a safe `next`,
+ * else home. Reads search params, so the page wraps it in `<Suspense>`.
  */
 export function SignInScreen() {
+    const router = useRouter();
+    const next = useSearchParams().get("next");
+    const isAuthenticated = useAppSelector(selectIsAuthenticated);
+    const permissions = useAppSelector(selectPermissions);
     const [step, setStep] = React.useState<Step>("credentials");
     const [email, setEmail] = React.useState("");
+
+    React.useEffect(() => {
+        if (isAuthenticated) {
+            router.replace(resolvePostSignInPath(next, permissions));
+        }
+    }, [isAuthenticated, next, permissions, router]);
 
     const handleCredentials = React.useCallback((acceptedEmail: string) => {
         setEmail(acceptedEmail);
         setStep("totp");
     }, []);
+
+    if (isAuthenticated) return null;
 
     return (
         <div className="flex flex-col items-center gap-8">
