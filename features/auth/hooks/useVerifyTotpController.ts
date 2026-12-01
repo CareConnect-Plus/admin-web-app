@@ -5,7 +5,7 @@ import { useFormik } from "formik";
 import * as Yup from "yup";
 
 import { login } from "@/features/auth/reducer/authSlice";
-import type { AdminRole } from "@/features/auth/types";
+import type { AdminPortal, AdminRole } from "@/features/auth/types";
 import {
     DEFAULT_ROLE_PERMISSIONS,
     ROLE_LABELS,
@@ -24,7 +24,11 @@ const schema = Yup.object({
         .matches(/^\d{6}$/, "Enter all 6 digits"),
 });
 
-// STUB: these test emails sign in as their role; any other email is Super Admin.
+// STUB: this test email signs in as a Platform Super Admin (spec 0004).
+const STUB_PLATFORM_EMAIL = "platform@careconnect.test"; // STUB:
+
+// STUB: these test emails sign in as their role; any other email is a Tenant
+// Super Admin.
 const STUB_EMAIL_ROLES: Record<string, AdminRole> = {
     "clinical@careconnect.test": "CLINICAL_MANAGER", // STUB:
     "finance@careconnect.test": "FINANCE_MANAGER", // STUB:
@@ -74,17 +78,26 @@ export function useVerifyTotpController({
                 return;
             }
 
-            // STUB: any other code signs in, with the role picked from the email.
+            // STUB: any other code signs in, with the role and portal picked
+            // from the email.
             const stubKey = email.trim().toLowerCase(); // STUB:
+            const portal: AdminPortal = // STUB:
+                stubKey === STUB_PLATFORM_EMAIL ? "platform" : "tenant"; // STUB:
             const role: AdminRole = Object.hasOwn(STUB_EMAIL_ROLES, stubKey) // STUB:
                 ? STUB_EMAIL_ROLES[stubKey] // STUB:
                 : "SUPER_ADMIN"; // STUB:
+            const isPlatform = portal === "platform"; // STUB:
             dispatch(
                 login({
-                    id: `stub-${role.toLowerCase()}`, // STUB:
-                    name: `Stub ${ROLE_LABELS[role]}`, // STUB:
+                    id: isPlatform // STUB:
+                        ? `stub-platform-${role.toLowerCase()}` // STUB:
+                        : `stub-${role.toLowerCase()}`, // STUB:
+                    name: isPlatform // STUB:
+                        ? `Stub Platform ${ROLE_LABELS[role]}` // STUB:
+                        : `Stub ${ROLE_LABELS[role]}`, // STUB:
                     email, // STUB:
                     role, // STUB:
+                    portal, // STUB:
                     permissions: [...DEFAULT_ROLE_PERMISSIONS[role]], // STUB:
                 }),
             );

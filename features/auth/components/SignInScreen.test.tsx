@@ -31,6 +31,7 @@ function signedInStore(permissions: Permission[]) {
             name: "Stub",
             email: "a@careconnect.test",
             role: "KYC_OFFICER",
+            portal: "tenant",
             permissions,
         }),
     );
@@ -98,6 +99,7 @@ describe("SignInScreen once signed in", () => {
                     name: "Stub",
                     email: "kyc@careconnect.test",
                     role: "KYC_OFFICER",
+                    portal: "tenant",
                     permissions: KYC,
                 }),
             );

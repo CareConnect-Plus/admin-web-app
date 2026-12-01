@@ -1,8 +1,13 @@
 import { AdminGuard } from "@/features/permissions/components/AdminGuard";
+import { AppShell } from "@/features/shell/components/AppShell";
 
-/** Every protected page lives here. Feature 6 adds the shell around it. */
+/** Every protected page lives here, inside the guard and the app shell (spec 0004). */
 export default function AdminLayout({
     children,
 }: Readonly<{ children: React.ReactNode }>) {
-    return <AdminGuard>{children}</AdminGuard>;
+    return (
+        <AdminGuard>
+            <AppShell>{children}</AppShell>
+        </AdminGuard>
+    );
 }

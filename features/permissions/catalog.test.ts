@@ -5,14 +5,14 @@ import type { AdminRole } from "@/features/auth/types";
 import { DEFAULT_ROLE_PERMISSIONS, ROLE_LABELS } from "./catalog";
 import { PERMISSIONS } from "./types";
 
-// covers: AC-1 (the 38 name catalog), AC-3 (default role permissions), AC-16 (Read Only Viewer holds only view names)
+// covers: AC-1 (the 42 name catalog), AC-3 (default role permissions), AC-16 (Read Only Viewer holds only view names)
 
 const ROLES = Object.keys(DEFAULT_ROLE_PERMISSIONS) as AdminRole[];
 
 describe("PERMISSIONS", () => {
-    it("holds exactly 38 unique names", () => {
-        expect(PERMISSIONS).toHaveLength(38);
-        expect(new Set(PERMISSIONS).size).toBe(38);
+    it("holds exactly 42 unique names", () => {
+        expect(PERMISSIONS).toHaveLength(42);
+        expect(new Set(PERMISSIONS).size).toBe(42);
     });
 
     it("names every permission as <area>.<action>", () => {
@@ -66,11 +66,19 @@ describe("DEFAULT_ROLE_PERMISSIONS", () => {
         }
     });
 
-    it("gives Read Only Viewer every view except roles, admins and config", () => {
+    it("gives Read Only Viewer every view except roles, admins, config and the Platform areas", () => {
+        const excluded = [
+            "roles.view",
+            "admins.view",
+            "config.view",
+            // spec 0004 AC-3: Read Only Viewer never holds Platform views.
+            "tenants.view",
+            "billing.view",
+            "monitoring.view",
+            "escalations.view",
+        ];
         const expected = PERMISSIONS.filter(
-            p =>
-                p.endsWith(".view") &&
-                !["roles.view", "admins.view", "config.view"].includes(p),
+            p => p.endsWith(".view") && !excluded.includes(p),
         );
         expect([...DEFAULT_ROLE_PERMISSIONS.READ_ONLY_VIEWER].sort()).toEqual(
             [...expected].sort(),

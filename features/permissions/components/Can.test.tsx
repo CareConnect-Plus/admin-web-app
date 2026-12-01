@@ -22,6 +22,7 @@ function setup(ui: React.ReactNode, permissions?: Permission[]) {
                 name: "Stub KYC Officer",
                 email: "kyc@careconnect.test",
                 role: "KYC_OFFICER",
+                portal: "tenant",
                 permissions,
             }),
         );

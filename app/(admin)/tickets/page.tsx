@@ -1,0 +1,6 @@
+import { ComingSoonPage } from "@/features/shell/components/ComingSoonPage";
+
+// Placeholder until this section's feature lands (spec 0004 AC-18).
+export default function Page() {
+    return <ComingSoonPage href="/tickets" />;
+}

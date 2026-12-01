@@ -37,6 +37,7 @@ function makeStore(permissions?: Permission[]) {
                 name: "Stub",
                 email: "a@careconnect.test",
                 role: "KYC_OFFICER",
+                portal: "tenant",
                 permissions,
             }),
         );
@@ -238,6 +239,7 @@ describe("AdminGuard on sign out", () => {
                     name: "Stub",
                     email: "a@careconnect.test",
                     role: "SUPPORT_AGENT",
+                    portal: "tenant",
                     permissions: SUPPORT,
                 }),
             );

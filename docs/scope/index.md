@@ -34,7 +34,7 @@ anything that does not fit: if you already know how to build a feature, use
 | 3   | API client & mock layer           | Foundation | planned     |
 | 4   | Permissions & route guarding      | Foundation | done        |
 | 5   | Admin sign in with TOTP           | Slice 1    | in-progress |
-| 6   | App shell & role aware navigation | Slice 1    | planned     |
+| 6   | App shell & role aware navigation | Slice 1    | done        |
 | 7   | KYC queue                         | Slice 1    | planned     |
 | 8   | KYC submission review & decision  | Slice 1    | planned     |
 | 9   | User directory                    | Slice 2    | planned     |

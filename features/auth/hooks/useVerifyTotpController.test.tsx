@@ -59,10 +59,23 @@ describe("useVerifyTotpController stub sign in", () => {
                 name: `Stub ${label}`,
                 email,
                 role,
+                portal: "tenant",
                 permissions: [...DEFAULT_ROLE_PERMISSIONS[role]],
             });
         });
     }
+
+    it("signs platform@careconnect.test in as a Platform Super Admin", async () => {
+        const { store } = await signInWith(" Platform@CareConnect.test ");
+        expect(store.getState().auth.user).toEqual({
+            id: "stub-platform-super_admin",
+            name: "Stub Platform Super Admin",
+            email: " Platform@CareConnect.test ",
+            role: "SUPER_ADMIN",
+            portal: "platform",
+            permissions: [...DEFAULT_ROLE_PERMISSIONS.SUPER_ADMIN],
+        });
+    });
 
     it("ignores case and surrounding spaces when matching the email", async () => {
         const { store } = await signInWith("  KYC@CareConnect.TEST ");

@@ -1,0 +1,271 @@
+import {
+    BarChartVIcon,
+    ChartUpIcon,
+    ChatIcon,
+    GraduatingCapIcon,
+    HeadsetIcon,
+    HeartBeatIcon,
+    PieChartIcon,
+    SettingsIcon,
+    ShieldTickIcon,
+    UserGroupIcon,
+    WalletIcon,
+    type NavIcon,
+} from "@/features/shell/icons";
+
+import type { AdminPortal } from "@/features/auth/types";
+import { resolveRouteAccess } from "@/features/permissions/routes";
+import type { Permission } from "@/features/permissions/types";
+
+/** One page inside a section or group. Every `href` has a route entry (spec 0004 AC-5). */
+export type NavChild = { label: string; href: string };
+
+/**
+ * A top level sidebar entry (spec 0004). A `link` is one page. A `section`
+ * links to its first allowed page and shows its pages as tabs. A `group`
+ * (only Settings) expands in the sidebar to list its pages.
+ */
+export type NavEntry =
+    | { kind: "link"; label: string; icon: NavIcon; href: string }
+    | {
+          kind: "section" | "group";
+          label: string;
+          icon: NavIcon;
+          children: readonly NavChild[];
+      };
+
+/** A `NavEntry` after `buildVisibleNav`: hidden pages removed, every entry has an `href`. */
+export type VisibleNavEntry =
+    | { kind: "link"; label: string; icon: NavIcon; href: string }
+    | {
+          kind: "section" | "group";
+          label: string;
+          icon: NavIcon;
+          /** The first visible child's `href`. */
+          href: string;
+          children: readonly NavChild[];
+      };
+
+/**
+ * Both portals' sidebars, from the Figma frames (Platform `4057:30464`,
+ * Tenant `4057:25970`; icons from the sidebar `4098:22921`). Visits &
+ * Operations and Finance share the wallet icon, as in Figma. Adding a page means a `ROUTE_PERMISSIONS` entry in
+ * the same change; the nav test fails otherwise.
+ */
+export const NAV_CONFIG: Record<AdminPortal, readonly NavEntry[]> = {
+    tenant: [
+        { kind: "link", label: "Dashboard", icon: PieChartIcon, href: "/" },
+        {
+            kind: "section",
+            label: "People & Care",
+            icon: UserGroupIcon,
+            children: [
+                { label: "KYC", href: "/kyc" },
+                { label: "Users", href: "/users" },
+                { label: "Supervisors", href: "/supervisors" },
+            ],
+        },
+        {
+            kind: "section",
+            label: "Visits & Operations",
+            icon: WalletIcon,
+            children: [
+                { label: "Visits", href: "/visits" },
+                { label: "Incidents", href: "/incidents" },
+                { label: "Matching", href: "/matching" },
+                { label: "Devices", href: "/devices" },
+            ],
+        },
+        {
+            kind: "section",
+            label: "Clinical Management",
+            icon: HeartBeatIcon,
+            children: [
+                { label: "Intake", href: "/intake" },
+                { label: "eMAR", href: "/emar" },
+            ],
+        },
+        {
+            kind: "section",
+            label: "Finance",
+            icon: WalletIcon,
+            children: [
+                { label: "Overview", href: "/finance" },
+                { label: "Payroll", href: "/payroll" },
+                { label: "FX rates", href: "/fx" },
+                { label: "Gateways", href: "/gateways" },
+                { label: "Plans", href: "/plans" },
+            ],
+        },
+        {
+            kind: "section",
+            label: "Training & Competency",
+            icon: GraduatingCapIcon,
+            children: [],
+        },
+        {
+            kind: "section",
+            label: "Compliance",
+            icon: ShieldTickIcon,
+            children: [{ label: "Audit log", href: "/audit" }],
+        },
+        {
+            kind: "section",
+            label: "Communication",
+            icon: ChatIcon,
+            children: [{ label: "Support tickets", href: "/tickets" }],
+        },
+        {
+            kind: "section",
+            label: "Reports",
+            icon: BarChartVIcon,
+            children: [
+                { label: "Reports", href: "/reports" },
+                { label: "Analytics", href: "/analytics" },
+            ],
+        },
+        {
+            kind: "group",
+            label: "Settings",
+            icon: SettingsIcon,
+            children: [
+                { label: "Role Management", href: "/roles" },
+                { label: "User Management", href: "/admins" },
+                { label: "Session Management", href: "/settings/sessions" },
+                { label: "Staff Configuration", href: "/settings/staff" },
+                {
+                    label: "Notification Settings",
+                    href: "/settings/notifications",
+                },
+                { label: "Organization Settings", href: "/settings" },
+            ],
+        },
+    ],
+    platform: [
+        { kind: "link", label: "Dashboard", icon: PieChartIcon, href: "/" },
+        {
+            kind: "link",
+            label: "Tenant Management",
+            icon: UserGroupIcon,
+            href: "/tenants",
+        },
+        {
+            kind: "link",
+            label: "Subscriptions & Billing",
+            icon: WalletIcon,
+            href: "/billing",
+        },
+        {
+            kind: "link",
+            label: "Platform Monitoring",
+            icon: ChartUpIcon,
+            href: "/monitoring",
+        },
+        {
+            kind: "link",
+            label: "Support & Escalation",
+            icon: HeadsetIcon,
+            href: "/escalations",
+        },
+        {
+            kind: "group",
+            label: "Settings",
+            icon: SettingsIcon,
+            children: [
+                { label: "Roles", href: "/roles" },
+                { label: "Users", href: "/admins" },
+                { label: "Sessions", href: "/settings/sessions" },
+                { label: "Staff", href: "/settings/staff" },
+                { label: "Notification", href: "/settings/notifications" },
+                { label: "Organization Settings", href: "/settings" },
+            ],
+        },
+    ],
+};
+
+/**
+ * The sidebar this admin sees: entries and pages they may open, through the
+ * same `resolveRouteAccess` the guard uses, so nav and guard always agree.
+ * A section or group with no visible page is dropped.
+ */
+export function buildVisibleNav(
+    portal: AdminPortal,
+    permissions: readonly Permission[],
+): VisibleNavEntry[] {
+    const allowed = (href: string) =>
+        resolveRouteAccess(href, permissions, portal) === "allow";
+
+    const visible: VisibleNavEntry[] = [];
+    for (const entry of NAV_CONFIG[portal]) {
+        if (entry.kind === "link") {
+            if (allowed(entry.href)) visible.push(entry);
+            continue;
+        }
+        const children = entry.children.filter(child => allowed(child.href));
+        if (children.length > 0) {
+            visible.push({ ...entry, href: children[0].href, children });
+        }
+    }
+    return visible;
+}
+
+/** Whole segment prefix match; `/` matches only itself. */
+function matchesHref(pathname: string, href: string): boolean {
+    if (href === "/") return pathname === "/";
+    return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/**
+ * The visible page `href` that best matches `pathname` (longest whole
+ * segment prefix), or null. `/settings/staff` picks Staff Configuration,
+ * never Organization Settings (`/settings`).
+ */
+export function findActiveHref(
+    pathname: string,
+    visibleNav: readonly VisibleNavEntry[],
+): string | null {
+    let best: string | null = null;
+    const consider = (href: string) => {
+        if (
+            matchesHref(pathname, href) &&
+            (best === null || href.length > best.length)
+        ) {
+            best = href;
+        }
+    };
+    for (const entry of visibleNav) {
+        if (entry.kind === "link") consider(entry.href);
+        else entry.children.forEach(child => consider(child.href));
+    }
+    return best;
+}
+
+/** The top level entry holding `activeHref`, or null. */
+export function findActiveEntry(
+    activeHref: string | null,
+    visibleNav: readonly VisibleNavEntry[],
+): VisibleNavEntry | null {
+    if (activeHref === null) return null;
+    return (
+        visibleNav.find(entry =>
+            entry.kind === "link"
+                ? entry.href === activeHref
+                : entry.children.some(child => child.href === activeHref),
+        ) ?? null
+    );
+}
+
+/** The label of a page in this portal's sidebar (labels differ by portal). */
+export function navLabelFor(href: string, portal: AdminPortal): string {
+    for (const entry of NAV_CONFIG[portal]) {
+        if (entry.kind === "link" && entry.href === href) return entry.label;
+        if (entry.kind !== "link") {
+            const child = entry.children.find(c => c.href === href);
+            if (child) return child.label;
+        }
+    }
+    if (process.env.NODE_ENV === "development") {
+        throw new Error(`[shell] ${href} is not in the ${portal} nav.`);
+    }
+    return "";
+}

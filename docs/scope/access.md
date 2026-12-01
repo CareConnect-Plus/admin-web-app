@@ -34,7 +34,7 @@ ends the session at once; there is no SMS option anywhere.
       [0002](../specs/0002-admin-sign-in-totp/index.md) · code in
       `features/auth/`, `app/sign-in/`, `components/ui/alert.tsx`
 
-### 6. App shell & role aware navigation
+### 6. App shell & role aware navigation · done
 
 The frame every screen lives in: a sidebar grouped by the FRD epics, a header
 with the admin's name and role, logout, and a home page. **Done when:** the
@@ -42,7 +42,21 @@ sidebar shows only the sections your role may open; the header shows name, role,
 and logout; unknown routes show not found and forbidden routes show access
 denied; the layout works at laptop widths and fully by keyboard.
 
-- [ ] `/develop app shell & role aware navigation`
+- [x] Design it (spec): `/architect app shell & role aware navigation`
+- [x] Build it: `/develop app shell & role aware navigation`
+    - [x] Portal on the session, Platform permissions, portal scoped route map,
+          and the tests that change (AC-1 to AC-4)
+    - [x] Nav config, visibility and active item helpers (AC-5 to AC-7)
+    - [x] Thin thread: sidebar, header, account menu with Sign out, fade moved
+          into the shell (AC-8 to AC-12, AC-14, AC-14a)
+    - [x] Home welcome, section tabs, coming soon pages, header tool stubs
+          (AC-13, AC-17 to AC-19)
+    - [x] Drawer below 1024px, branded not found, keyboard pass (AC-15, AC-16,
+          AC-20)
+- [x] Verify it: `/check verify app shell & role aware navigation`
+- [x] Test it: `/test app shell & role aware navigation` spec
+      [0004](../specs/0004-app-shell-navigation/index.md) · code in
+      `features/shell/`, `app/(admin)/`, `features/permissions/`
 
 ### 7. KYC queue
 

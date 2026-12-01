@@ -278,6 +278,30 @@
             "bg": "brand-tint",
             "min": 4.5,
             "use": "second line of a cell in a selected table row"
+        },
+        {
+            "fg": "sidebar-item",
+            "bg": "sidebar",
+            "min": 4.5,
+            "use": "sidebar nav labels"
+        },
+        {
+            "fg": "sidebar-item",
+            "bg": "accent",
+            "min": 4.5,
+            "use": "sidebar nav labels on hover"
+        },
+        {
+            "fg": "sidebar-accent-foreground",
+            "bg": "sidebar-accent",
+            "min": 4.5,
+            "use": "active sidebar nav label"
+        },
+        {
+            "fg": "sidebar-icon-strong",
+            "bg": "background",
+            "min": 3,
+            "use": "account card chevrons"
         }
     ]
 }

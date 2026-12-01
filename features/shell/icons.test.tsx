@@ -1,0 +1,71 @@
+import { render } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import * as icons from "./icons";
+
+// covers: spec 0004 AC-8a (the Figma nav icon set: decorative, fixed size,
+// colour from currentColor, props spread)
+
+const TWENTY = [
+    "PieChartIcon",
+    "UserGroupIcon",
+    "WalletIcon",
+    "HeartBeatIcon",
+    "GraduatingCapIcon",
+    "ShieldTickIcon",
+    "ChatIcon",
+    "BarChartVIcon",
+    "SettingsIcon",
+    "ChartUpIcon",
+    "HeadsetIcon",
+    "ChevronUpDownIcon",
+] as const;
+
+const ALL = [...TWENTY, "ChevronUpIcon"] as const;
+
+function svgOf(name: (typeof ALL)[number], props = {}) {
+    const Icon = icons[name];
+    const { container } = render(<Icon {...props} />);
+    const svg = container.querySelector("svg");
+    if (!svg) throw new Error(`${name} rendered no svg`);
+    return svg;
+}
+
+describe("nav icons", () => {
+    it("exports exactly the specced set", () => {
+        const exported = Object.keys(icons).filter(key => key.endsWith("Icon"));
+        expect(exported.sort()).toEqual([...ALL].sort());
+    });
+
+    it.each(ALL)("%s is hidden from assistive tech and not focusable", name => {
+        const svg = svgOf(name);
+        expect(svg).toHaveAttribute("aria-hidden", "true");
+        expect(svg).toHaveAttribute("focusable", "false");
+    });
+
+    it.each(TWENTY)("%s is 20 by 20", name => {
+        const svg = svgOf(name);
+        expect(svg).toHaveAttribute("width", "20");
+        expect(svg).toHaveAttribute("height", "20");
+    });
+
+    it("ChevronUpIcon is 16 by 16", () => {
+        const svg = svgOf("ChevronUpIcon");
+        expect(svg).toHaveAttribute("width", "16");
+        expect(svg).toHaveAttribute("height", "16");
+    });
+
+    it.each(ALL)("%s takes its colour from the text colour", name => {
+        const painted = [...svgOf(name).querySelectorAll("[fill],[stroke]")]
+            .flatMap(el => [el.getAttribute("fill"), el.getAttribute("stroke")])
+            .filter(value => value !== null && value !== "none");
+        expect(painted.length).toBeGreaterThan(0);
+        expect(new Set(painted)).toEqual(new Set(["currentColor"]));
+    });
+
+    it.each(ALL)("%s passes its props through to the svg", name => {
+        const svg = svgOf(name, { className: "size-5", "data-testid": "x" });
+        expect(svg).toHaveClass("size-5");
+        expect(svg).toHaveAttribute("data-testid", "x");
+    });
+});

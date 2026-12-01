@@ -23,6 +23,7 @@ function setup(check: PermissionCheck, permissions?: Permission[]) {
                 name: "Stub Super Admin",
                 email: "a@careconnect.test",
                 role: "SUPER_ADMIN",
+                portal: "tenant",
                 permissions,
             }),
         );

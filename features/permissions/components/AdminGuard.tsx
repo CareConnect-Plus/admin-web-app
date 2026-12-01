@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
     selectIsAuthenticated,
     selectPermissions,
+    selectPortal,
 } from "@/features/auth/reducer/authSlice";
 import { resolveRouteAccess } from "@/features/permissions/routes";
 import { notify } from "@/lib/notify";
@@ -24,13 +25,15 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
     const pathname = usePathname();
     const isAuthenticated = useAppSelector(selectIsAuthenticated);
     const permissions = useAppSelector(selectPermissions);
+    const portal = useAppSelector(selectPortal);
 
     const wasAuthenticated = React.useRef(false);
     const lastDeniedPath = React.useRef<string | null>(null);
 
-    const access = isAuthenticated
-        ? resolveRouteAccess(pathname, permissions)
-        : null;
+    const access =
+        isAuthenticated && portal
+            ? resolveRouteAccess(pathname, permissions, portal)
+            : null;
 
     React.useEffect(() => {
         if (!isAuthenticated) {
@@ -46,7 +49,10 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
         }
 
         wasAuthenticated.current = true;
-        const decision = resolveRouteAccess(pathname, permissions);
+        // A signed in admin always has a portal; "deny" is the safe fallback.
+        const decision = portal
+            ? resolveRouteAccess(pathname, permissions, portal)
+            : "deny";
 
         if (decision === "allow") {
             lastDeniedPath.current = null;
@@ -63,7 +69,7 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
                 `[permissions] No ROUTE_PERMISSIONS entry for ${pathname}. Access denied.`,
             );
         }
-    }, [isAuthenticated, pathname, permissions, router]);
+    }, [isAuthenticated, pathname, permissions, portal, router]);
 
     return access === "allow" ? children : null;
 }

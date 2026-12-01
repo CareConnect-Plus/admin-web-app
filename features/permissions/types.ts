@@ -42,6 +42,11 @@ export const PERMISSIONS = [
     "tickets.manage",
     "config.view",
     "config.manage",
+    // Platform portal areas (spec 0004, assumed until product confirms).
+    "tenants.view",
+    "billing.view",
+    "monitoring.view",
+    "escalations.view",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];

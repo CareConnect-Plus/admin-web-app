@@ -16,6 +16,7 @@ const user: AdminUser = {
     name: "Stub KYC Officer",
     email: "kyc@careconnect.test",
     role: "KYC_OFFICER",
+    portal: "tenant",
     permissions: ["kyc.view", "kyc.decide"],
 };
 

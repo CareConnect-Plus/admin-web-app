@@ -1,0 +1,66 @@
+"use client";
+
+import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
+import { MenuIcon } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { AccountMenu } from "@/features/shell/components/AccountMenu";
+import {
+    HeaderSearch,
+    NotificationsButton,
+    SupportButton,
+} from "@/features/shell/components/HeaderTools";
+import type { VisibleNavEntry } from "@/features/shell/nav";
+
+type AppHeaderProps = {
+    /** The active top level entry; its icon and label show on the left. */
+    activeEntry: VisibleNavEntry | null;
+};
+
+/**
+ * The top bar (spec 0004 AC-12, AC-13): where you are, search, the
+ * notification and support tools, and the account avatar. The hamburger
+ * shows below 1024px and opens the drawer (it is the drawer's trigger, so
+ * focus returns to it on close).
+ */
+export function AppHeader({ activeEntry }: AppHeaderProps) {
+    const LocationIcon = activeEntry?.icon;
+
+    return (
+        <header className="bg-background border-border sticky top-0 z-30 flex items-center justify-between gap-4 border-b py-3 pr-7 pl-6">
+            <div className="flex min-w-0 items-center gap-2">
+                <DialogPrimitive.Trigger
+                    render={
+                        <Button
+                            variant="ghost"
+                            size="icon-md"
+                            aria-label="Open navigation"
+                            className="-ml-2 lg:hidden"
+                        />
+                    }
+                >
+                    <MenuIcon aria-hidden="true" className="size-5" />
+                </DialogPrimitive.Trigger>
+                {activeEntry && LocationIcon && (
+                    <p className="text-subtle-foreground flex min-w-0 items-center gap-2 text-base font-medium">
+                        <LocationIcon
+                            aria-hidden="true"
+                            className="size-5 shrink-0"
+                        />
+                        <span className="truncate">{activeEntry.label}</span>
+                    </p>
+                )}
+            </div>
+            <div className="flex min-w-0 flex-1 items-center justify-end gap-10">
+                <HeaderSearch />
+                <div className="flex shrink-0 items-center gap-3">
+                    <div className="flex items-center gap-0.5">
+                        <NotificationsButton />
+                        <SupportButton />
+                    </div>
+                    <AccountMenu variant="avatar" />
+                </div>
+            </div>
+        </header>
+    );
+}

@@ -1,5 +1,11 @@
-import type { AdminRole } from "@/features/auth/types";
+import type { AdminPortal, AdminRole } from "@/features/auth/types";
 import { PERMISSIONS, type Permission } from "@/features/permissions/types";
+
+/** Display names for each portal (spec 0004). */
+export const PORTAL_LABELS: Record<AdminPortal, string> = {
+    platform: "Platform",
+    tenant: "Tenant",
+};
 
 /** Display names for each role (the stub user names, and feature 6's header). */
 export const ROLE_LABELS: Record<AdminRole, string> = {
@@ -12,11 +18,18 @@ export const ROLE_LABELS: Record<AdminRole, string> = {
     READ_ONLY_VIEWER: "Read Only Viewer",
 };
 
-/** Read Only Viewer sees every area except role, admin and system settings. */
+/**
+ * Read Only Viewer sees every tenant area except role, admin and system
+ * settings, and never the Platform areas (spec 0004).
+ */
 const READ_ONLY_EXCLUDED: readonly Permission[] = [
     "roles.view",
     "admins.view",
     "config.view",
+    "tenants.view",
+    "billing.view",
+    "monitoring.view",
+    "escalations.view",
 ];
 
 /**

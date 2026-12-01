@@ -47,6 +47,9 @@ const NO_PERMISSIONS: Permission[] = [];
 /** The signed in admin's permissions; empty when signed out. */
 export const selectPermissions = (state: { auth: AuthState }) =>
     state.auth.user?.permissions ?? NO_PERMISSIONS;
+/** The signed in admin's portal; null when signed out. */
+export const selectPortal = (state: { auth: AuthState }) =>
+    state.auth.user?.portal ?? null;
 export const selectLastActivity = (state: { auth: AuthState }) =>
     state.auth.lastActivity;
 

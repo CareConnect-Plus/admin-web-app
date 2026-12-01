@@ -20,7 +20,7 @@ This spec turns the CareConnect Figma file into one shared visual language and a
 
 *Tokens, type and theme*
 - **AC-1**: `app/globals.css` defines a raw palette layer and a semantic layer exactly as in the token tables below. Every shadcn variable points at the raw palette, and the status tokens generate the classes `text-<tone>`, `bg-<tone>-tint` and `border-<tone>-border` for the five tones. Tailwind's default colour palette is reset (`--color-*: initial`), so classes like `bg-red-500` do not exist. Features and components use semantic token classes only; raw scale classes (`bg-brand-500`) and colour literals (hex, rgb, oklch, or arbitrary values like `bg-[#fff]`) appear nowhere outside `app/globals.css`.
-- **AC-2**: Every text and background pair in the allowed pairs table meets WCAG 2.2 AA (4.5:1 normal text; 3:1 for text at least 24px, or at least 18.66px bold). Input, checkbox and radio borders, meaningful icons, the selected radio card border and the focus ring meet 3:1 against their background. The 500 steps of brand, teal, warning and danger are decoration only (tints, the active nav bar, illustrations) and never carry meaning alone.
+- **AC-2**: Every text and background pair in the allowed pairs table meets WCAG 2.2 AA (4.5:1 normal text; 3:1 for text at least 24px, or at least 18.66px bold). Input, checkbox and radio borders, meaningful icons, the selected radio card border and the focus ring meet 3:1 against their background. The 500 steps of brand, teal, warning and danger are decoration only (tints, the active nav bar, illustrations) and never carry meaning alone. The one exception is the sidebar nav icon colour `sidebar-icon` (about 2.9:1, spec 0004): those icons are decorative, always beside a label, so they are not meaningful icons under this rule.
 - **AC-3**: DM Sans is loaded through `next/font/google` (weights 400, 500, 600, 700, `display: "swap"`, subset `latin`) under the CSS variable `--font-dm-sans`, and `@theme inline` maps `--font-sans: var(--font-dm-sans)`. It is the only font file the app loads. Geist and Geist Mono are removed, and `font-mono` falls back to the system monospace stack.
 - **AC-4**: The app is light mode only. The `.dark` block and the `@custom-variant dark` line are removed, no `dark:` class remains in `components/`, and `:root` sets `color-scheme: light` so native controls stay light.
 - **AC-5**: `docs/design.md` exists and records the token tables, the allowed pairs, the type scale, spacing, radius, shadow and layering scale, the component state table, the tone meanings, the format rules, and the usage rules in this spec (hidden versus disabled, tooltip versus blocking dialog, the form pattern, the table state rules, no personal data in URLs).
@@ -238,7 +238,7 @@ Every Button and Input default, hover and disabled pair that carries text is in 
 - No colour literal and no raw scale class outside `app/globals.css`. Components and features use semantic token classes only.
 - The 500 steps of brand, teal, warning and danger are decoration only. Text, meaningful icons and meaningful borders use the steps in the allowed pairs table.
 - Every new colour pair a component introduces is added to `design/contrast-pairs.json` in the same change.
-- One font family. One icon library (`lucide-react`).
+- One font family. One icon library (`lucide-react`), with one named exception: the app shell nav uses the Figma sidebar icon set (spec 0004, AC-8a).
 - Permission based controls are hidden (feature 4), never disabled. `DisabledReason` is only for state based blocks ("role in use", "already disbursed", "no changes yet").
 - Tone meanings never change between screens: success = active, approved, paid, healthy; warning = pending, expiring, at risk, needs attention; danger = rejected, failed, locked, suspended, Red Zone; info = in review, scheduled, in progress; neutral = inactive, draft, default, archived. When a status fits two tones, the more severe one wins (danger over warning over info).
 - Badges and toasts always carry text; colour is never the only signal.
@@ -306,7 +306,7 @@ Ordered as Tracer Bullet slices (the scope's approach): each slice delivers just
 - Buttons, links, input borders, error text and success badges are darker than the Figma. The designer should know, or the next Figma round will drift back.
 - The contrast script checks token pairs, not rendered pages. Focus order, screen reader output and contrast over images are still only checked by hand and on the first real screens.
 - Resetting Tailwind's default palette means any copied snippet using `bg-gray-100` style classes breaks until it is changed to tokens.
-- `lucide-react` glyphs differ slightly from the Figma's icon set.
+- `lucide-react` glyphs differ slightly from the Figma's icon set. (The app shell nav is the exception and uses the Figma set; see spec 0004 AC-8a.)
 - Selection is per page only: an admin cannot select 40 rows across four pages for one bulk action.
 - `history: "replace"` means Back leaves the list instead of stepping through page changes.
 - Light only: adding dark mode later means a second semantic layer and a fresh contrast pass.

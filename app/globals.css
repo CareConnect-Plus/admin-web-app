@@ -44,6 +44,10 @@
     --color-grey-800: #2c2c2c;
     --color-grey-900: #101928;
 
+    /* Figma foreground neutrals the grey scale above does not hold (spec 0004). */
+    --color-graphite-400: #969696; /* Figma fg-quaternary (400), decorative only */
+    --color-graphite-600: #565656; /* Figma fg-tertiary (600) */
+
     --color-success-50: #ecfdf3;
     --color-success-200: #abefc6;
     --color-success-500: #079455;
@@ -174,6 +178,9 @@
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-item: var(--sidebar-item);
+    --color-sidebar-icon: var(--sidebar-icon);
+    --color-sidebar-icon-strong: var(--sidebar-icon-strong);
 }
 
 :root {
@@ -257,6 +264,12 @@
     --sidebar-accent-foreground: var(--color-ink-900);
     --sidebar-border: var(--color-grey-200);
     --sidebar-ring: var(--color-brand-600);
+    /* Nav labels (Figma text-secondary 800). */
+    --sidebar-item: var(--color-grey-800);
+    /* Nav icons (Figma fg-quaternary 400), decorative only. */
+    --sidebar-icon: var(--color-graphite-400);
+    /* Account card chevrons (Figma fg-tertiary 600). */
+    --sidebar-icon-strong: var(--color-graphite-600);
 }
 
 /*

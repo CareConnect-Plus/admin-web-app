@@ -10,6 +10,7 @@ import { TotpForm } from "@/features/auth/components/TotpForm";
 import {
     selectIsAuthenticated,
     selectPermissions,
+    selectPortal,
 } from "@/features/auth/reducer/authSlice";
 import { resolvePostSignInPath } from "@/features/permissions/routes";
 import { useAppSelector } from "@/redux/hook";
@@ -30,14 +31,15 @@ export function SignInScreen() {
     const next = useSearchParams().get("next");
     const isAuthenticated = useAppSelector(selectIsAuthenticated);
     const permissions = useAppSelector(selectPermissions);
+    const portal = useAppSelector(selectPortal);
     const [step, setStep] = React.useState<Step>("credentials");
     const [email, setEmail] = React.useState("");
 
     React.useEffect(() => {
-        if (isAuthenticated) {
-            router.replace(resolvePostSignInPath(next, permissions));
+        if (isAuthenticated && portal) {
+            router.replace(resolvePostSignInPath(next, permissions, portal));
         }
-    }, [isAuthenticated, next, permissions, router]);
+    }, [isAuthenticated, next, permissions, portal, router]);
 
     const handleCredentials = React.useCallback((acceptedEmail: string) => {
         setEmail(acceptedEmail);
