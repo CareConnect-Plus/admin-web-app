@@ -1,28 +1,53 @@
 import { configureStore } from "@reduxjs/toolkit";
 import { act, renderHook } from "@testing-library/react";
-import { Provider } from "react-redux";
+import { http, HttpResponse } from "msw/http";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { authApi } from "@/features/auth/api/authApi";
 import authReducer from "@/features/auth/reducer/authSlice";
 import { stubAdminUser } from "@/features/auth/stubMe";
+import { getAccessToken, getRefreshToken } from "@/lib/api/session";
+import { getTrustedDevice } from "@/lib/api/trustedDevices";
+import { apiUrl } from "@/lib/api/url";
+import { TestProviders } from "@/lib/test/TestProviders";
+import { server } from "@/mocks/node";
 
 const { useRouter } = vi.hoisted(() => ({ useRouter: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter }));
 
 import {
+    CODE_EXPIRED_MESSAGE,
     CODE_WRONG_MESSAGE,
     useVerifyTotpController,
 } from "./useVerifyTotpController";
 
-// covers: spec 0005 AC-13 (the stub builds the admin through stubAdminUser); spec 0003 AC-4 (stub email to role table), AC-10 (the controller no longer navigates)
+// covers: spec 0006 AC-19 (mock verify rules and /auth/me from the token), AC-20 (the controller calls authApi.verify, then /auth/me, toAdminUser and login), AC-9 (a trusted device token is saved); spec 0003 AC-10 (the controller never navigates)
 
-async function signInWith(email: string, code = "123456") {
-    const store = configureStore({ reducer: { auth: authReducer } });
-    const { result } = renderHook(() => useVerifyTotpController({ email }), {
-        wrapper: ({ children }) => (
-            <Provider store={store}>{children}</Provider>
-        ),
+async function challengeFor(email: string, rememberDevice = false) {
+    const result = await authApi.login({
+        email,
+        password: "Correct-Pass-123!",
+        rememberDevice,
     });
+    if (!result.challenge) throw new Error("expected a challenge");
+    return result.challenge.challengeId;
+}
+
+async function signInWith(
+    email: string,
+    code = "123456",
+    rememberDevice = false,
+) {
+    const challengeId = await challengeFor(email, rememberDevice);
+    const store = configureStore({ reducer: { auth: authReducer } });
+    const { result } = renderHook(
+        () => useVerifyTotpController({ email, challengeId }),
+        {
+            wrapper: ({ children }) => (
+                <TestProviders store={store}>{children}</TestProviders>
+            ),
+        },
+    );
     await act(async () => {
         await result.current.formik.setFieldValue("code", code);
     });
@@ -34,7 +59,7 @@ async function signInWith(email: string, code = "123456") {
 
 beforeEach(() => useRouter.mockClear());
 
-describe("useVerifyTotpController stub sign in", () => {
+describe("useVerifyTotpController sign in through the mock", () => {
     const emails = [
         "platform@careconnect.test",
         "clinical@careconnect.test",
@@ -68,9 +93,18 @@ describe("useVerifyTotpController stub sign in", () => {
         expect(store.getState().auth.user?.email).toBe("kyc@careconnect.test");
     });
 
-    it("does not match inherited object keys as an email", async () => {
-        const { store } = await signInWith("constructor");
-        expect(store.getState().auth.user?.role.name).toBe("Tenant Admin");
+    it("stores the tokens: access in memory, refresh in sessionStorage", async () => {
+        await signInWith("kyc@careconnect.test");
+        expect(getAccessToken()).toMatch(/^mock\./);
+        expect(getRefreshToken()).toMatch(/^mock\./);
+        expect(window.sessionStorage.getItem("cc.session")).not.toContain(
+            getAccessToken(),
+        );
+    });
+
+    it("saves a trusted device token under the lowercased email", async () => {
+        await signInWith("KYC@careconnect.test", "123456", true);
+        expect(getTrustedDevice("kyc@careconnect.test")).toMatch(/^mock\./);
     });
 
     it("stays signed out on a wrong code", async () => {
@@ -80,6 +114,29 @@ describe("useVerifyTotpController stub sign in", () => {
         );
         expect(store.getState().auth.isAuthenticated).toBe(false);
         expect(result.current.serverError).toBe(CODE_WRONG_MESSAGE);
+        expect(result.current.formik.values.code).toBe("");
+    });
+
+    it("shows the expired message on an expired code", async () => {
+        const { store, result } = await signInWith(
+            "kyc@careconnect.test",
+            "000000",
+        );
+        expect(store.getState().auth.isAuthenticated).toBe(false);
+        expect(result.current.serverError).toBe(CODE_EXPIRED_MESSAGE);
+    });
+
+    it("shows the server's message for any other failure", async () => {
+        server.use(
+            http.post(apiUrl("/api/v1/admin/auth/mfa/verify"), () =>
+                HttpResponse.json(
+                    { error: "TOO_MANY_ATTEMPTS", message: "Slow down." },
+                    { status: 429 },
+                ),
+            ),
+        );
+        const { result } = await signInWith("kyc@careconnect.test");
+        expect(result.current.serverError).toBe("Slow down.");
     });
 
     it("never touches the router (SignInScreen navigates)", async () => {

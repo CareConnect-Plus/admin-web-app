@@ -1,8 +1,8 @@
 import { configureStore } from "@reduxjs/toolkit";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Provider } from "react-redux";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { TestProviders } from "@/lib/test/TestProviders";
 
 import authReducer, { login } from "@/features/auth/reducer/authSlice";
 import type { AdminUser } from "@/features/auth/types";
@@ -35,9 +35,9 @@ function makeStore() {
 function renderShell(children: React.ReactNode = <p>Page body</p>) {
     const store = makeStore();
     const ui = (content: React.ReactNode) => (
-        <Provider store={store}>
+        <TestProviders store={store}>
             <AppShell>{content}</AppShell>
-        </Provider>
+        </TestProviders>
     );
     const result = render(ui(children));
     return {

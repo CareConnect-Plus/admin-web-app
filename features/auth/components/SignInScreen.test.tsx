@@ -1,7 +1,7 @@
 import { configureStore } from "@reduxjs/toolkit";
 import { act, render, screen } from "@testing-library/react";
-import { Provider } from "react-redux";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { TestProviders } from "@/lib/test/TestProviders";
 
 import { stubAdminUser } from "@/features/auth/stubMe";
 
@@ -46,9 +46,9 @@ function setup(
 ) {
     nav.next = next;
     const view = render(
-        <Provider store={store}>
+        <TestProviders store={store}>
             <SignInScreen />
-        </Provider>,
+        </TestProviders>,
     );
     return { ...view, store };
 }

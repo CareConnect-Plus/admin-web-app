@@ -1,8 +1,8 @@
 import { configureStore } from "@reduxjs/toolkit";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Provider } from "react-redux";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { TestProviders } from "@/lib/test/TestProviders";
 
 import authReducer, { login } from "@/features/auth/reducer/authSlice";
 import type { AdminUser } from "@/features/auth/types";
@@ -35,9 +35,9 @@ function renderInLayout(
     const store = configureStore({ reducer: { auth: authReducer } });
     if (user) store.dispatch(login(user));
     const result = render(
-        <Provider store={store}>
+        <TestProviders store={store}>
             <AdminLayout>{children}</AdminLayout>
-        </Provider>,
+        </TestProviders>,
     );
     return { store, ...result };
 }

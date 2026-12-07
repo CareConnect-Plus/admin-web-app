@@ -4,6 +4,11 @@ import * as React from "react";
 import { useFormik } from "formik";
 import * as Yup from "yup";
 
+import { authApi } from "@/features/auth/api/authApi";
+import { useCompleteSignIn } from "@/features/auth/hooks/useCompleteSignIn";
+import type { Challenge } from "@/features/auth/types";
+import { MESSAGES, toApiClientError } from "@/lib/api/errors";
+
 export const PASSWORD_RULE_MESSAGE =
     "Password must be at least 12 characters and include an uppercase letter, a lowercase letter, a number and a special character.";
 
@@ -51,22 +56,23 @@ export type SignInValues = Yup.InferType<typeof schema>;
 type UseSignInControllerOptions = {
     /** Prefills the email, for example on "Use a different account". */
     initialEmail?: string;
-    /** Called with the trimmed email once the credentials are accepted. */
-    onSuccess: (email: string) => void;
+    /** Called with the trimmed email and the code challenge. */
+    onSuccess: (email: string, challenge: Challenge) => void;
 };
 
 /**
- * The credentials step: email and password, then hand over to the code step.
- * There is no API yet, so `onSubmit` checks fixed test values. Every such
- * line is marked `STUB:`; replace them with the real call when it lands.
+ * The credentials step: email and password through `authApi.login`. Usually
+ * the server asks for a code, so it hands the challenge to the code step. A
+ * trusted device can skip the code; then it finishes sign in here.
  */
 export function useSignInController({
     initialEmail = "",
     onSuccess,
 }: UseSignInControllerOptions) {
+    const completeSignIn = useCompleteSignIn();
     const [serverError, setServerError] = React.useState<string | null>(null);
-    // Consecutive wrong credentials on this page. Later the API returns this.
-    const failures = React.useRef(0);
+    // STUB: consecutive wrong credentials on this page, until feature 5 reads the server's count.
+    const failures = React.useRef(0); // STUB:
 
     const formik = useFormik<SignInValues>({
         initialValues: { email: initialEmail, password: "" },
@@ -75,35 +81,48 @@ export function useSignInController({
             setServerError(null);
             const email = values.email.trim();
 
-            // STUB: this test email is always locked; it does not add to the count.
-            if (email.toLowerCase() === "locked@careconnect.test") {
-                setServerError(LOCKED_MESSAGE);
-                return;
-            }
-
             // STUB: once locked, every submit on this page stays locked.
             if (failures.current >= MAX_ATTEMPTS) {
-                setServerError(LOCKED_MESSAGE);
-                return;
+                setServerError(LOCKED_MESSAGE); // STUB:
+                return; // STUB:
             }
 
-            // STUB: this test password is always wrong.
-            if (values.password === "Wrong-Pass-123!") {
-                failures.current += 1;
-                setServerError(
-                    failures.current >= MAX_ATTEMPTS
-                        ? LOCKED_MESSAGE
-                        : wrongCredentialsMessage(
-                              MAX_ATTEMPTS - failures.current,
-                          ),
-                );
-                await helpers.setFieldValue("password", "", false);
-                await helpers.setFieldTouched("password", false, false);
-                return;
+            try {
+                const result = await authApi.login({
+                    email,
+                    password: values.password,
+                });
+                failures.current = 0; // STUB:
+                if (result.status === "AUTHENTICATED" && result.session) {
+                    await completeSignIn(email, result.session);
+                    return;
+                }
+                if (result.status === "MFA_REQUIRED" && result.challenge) {
+                    onSuccess(email, result.challenge);
+                    return;
+                }
+                setServerError(MESSAGES.UNKNOWN);
+            } catch (caught) {
+                const error = toApiClientError(caught);
+                if (error.code === "ACCOUNT_LOCKED") {
+                    setServerError(LOCKED_MESSAGE);
+                    return;
+                }
+                if (error.code === "INVALID_CREDENTIALS") {
+                    failures.current += 1; // STUB:
+                    setServerError(
+                        failures.current >= MAX_ATTEMPTS // STUB:
+                            ? LOCKED_MESSAGE
+                            : wrongCredentialsMessage(
+                                  MAX_ATTEMPTS - failures.current, // STUB:
+                              ),
+                    );
+                    await helpers.setFieldValue("password", "", false);
+                    await helpers.setFieldTouched("password", false, false);
+                    return;
+                }
+                setServerError(error.message);
             }
-
-            failures.current = 0;
-            onSuccess(email);
         },
     });
 

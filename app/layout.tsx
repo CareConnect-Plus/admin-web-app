@@ -3,6 +3,7 @@ import { DM_Sans } from "next/font/google";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { Toaster } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { ApiProvider } from "@/providers/ApiProvider";
 import { QueryProvider } from "@/providers/QueryProvider";
 import ReduxProvider from "@/providers/ReduxProvider";
 
@@ -32,7 +33,9 @@ export default function RootLayout({
                     <Toaster>
                         <TooltipProvider>
                             <QueryProvider>
-                                <ReduxProvider>{children}</ReduxProvider>
+                                <ReduxProvider>
+                                    <ApiProvider>{children}</ApiProvider>
+                                </ReduxProvider>
                             </QueryProvider>
                         </TooltipProvider>
                     </Toaster>

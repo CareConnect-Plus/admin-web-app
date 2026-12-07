@@ -12,13 +12,20 @@ import { useVerifyTotpController } from "@/features/auth/hooks/useVerifyTotpCont
 
 type TotpFormProps = {
     email: string;
+    /** The challenge id the login call returned. */
+    challengeId: string;
     onUseDifferentAccount: () => void;
 };
 
 /** Step 2: the 6 digit code from the admin's authenticator app. */
-export function TotpForm({ email, onUseDifferentAccount }: TotpFormProps) {
+export function TotpForm({
+    email,
+    challengeId,
+    onUseDifferentAccount,
+}: TotpFormProps) {
     const { formik, isLoading, serverError } = useVerifyTotpController({
         email,
+        challengeId,
     });
     const otpRef = React.useRef<HTMLDivElement>(null);
     // The auto submit skips Form's own guard, so it keeps its own.

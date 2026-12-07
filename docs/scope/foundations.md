@@ -79,7 +79,7 @@ clearly marked as assumed.
       `lib/api/`, `lib/limits.ts`, `features/permissions/`, `features/auth/`,
       `features/{roles,admins,sessions,tenants}/types.ts`
 
-### 3. API client & mock layer · needs a decision
+### 3. API client & mock layer · in-progress
 
 One way to call the backend, and a mock layer that answers the same calls, so
 each feature can be built and demoed now and switched to the real endpoint the
@@ -88,7 +88,24 @@ error shapes; a 401 sends you to sign in and a 403 shows an access denied state;
 query key and cache conventions are recorded; each feature's endpoints can be
 flipped between mock and real by configuration, with no change to screen code.
 
-- [ ] Design it (spec): `/architect API client & mock layer`
+- [x] Design it (spec): `/architect API client & mock layer`
+- [ ] Build it: `/develop API client & mock layer`
+    - [x] Thin thread: config, `apiClient`, errors, session, `authApi`,
+          MSW auth handlers, `ApiProvider`, controllers on `authApi`, Vitest
+          server; sign in lands on `/tenants` through the mock (AC-1 to AC-4,
+          AC-13, AC-15, AC-17, AC-19, AC-20, AC-22)
+    - [x] Session lifecycle: shared refresh, session end, reload restore,
+          sign out with logout (AC-5 to AC-8, AC-21)
+    - [x] Errors and conventions: query defaults, mutation toasts,
+          `QueryErrorState`, `adminPath`, `roles` group and mock store
+          (AC-10 to AC-14, AC-18)
+    - [ ] Real switch: trusted devices, config validation, latency, sign in
+          against the dev server (AC-9, AC-16, AC-18, AC-21)
+- [ ] Verify it: `/check verify API client & mock layer`
+- [x] Test it: `/test API client & mock layer` spec
+      [0006](../specs/0006-api-client-mock-layer/index.md) · code in
+      `lib/api/`, `mocks/`, `providers/ApiProvider.tsx`,
+      `features/auth/api/`, `features/roles/api/`
 
 ### 4. Permissions & route guarding · done · GA
 

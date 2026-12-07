@@ -1,8 +1,14 @@
 import { configureStore } from "@reduxjs/toolkit";
-import { act, render, renderHook, screen } from "@testing-library/react";
+import {
+    act,
+    render,
+    renderHook,
+    screen,
+    waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Provider } from "react-redux";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { TestProviders } from "@/lib/test/TestProviders";
 
 import { SignOutButton } from "@/features/auth/components/SignOutButton";
 import authReducer, {
@@ -39,18 +45,20 @@ beforeEach(() => {
 });
 
 describe("useSignOut", () => {
-    it("clears the session, then goes to plain /sign-in", () => {
+    it("clears the session, then goes to plain /sign-in", async () => {
         const store = signedInStore();
         const order: string[] = [];
         store.subscribe(() => order.push("logout"));
         router.replace.mockImplementation(() => order.push("navigate"));
         const { result } = renderHook(() => useSignOut(), {
             wrapper: ({ children }) => (
-                <Provider store={store}>{children}</Provider>
+                <TestProviders store={store}>{children}</TestProviders>
             ),
         });
 
-        act(() => result.current());
+        await act(async () => {
+            await result.current();
+        });
 
         expect(store.getState().auth.isAuthenticated).toBe(false);
         expect(store.getState().auth.user).toBeNull();
@@ -60,15 +68,17 @@ describe("useSignOut", () => {
         expect(order).toEqual(["logout", "navigate"]);
     });
 
-    it("never adds a next parameter on purpose sign out", () => {
+    it("never adds a next parameter on purpose sign out", async () => {
         const store = signedInStore();
         const { result } = renderHook(() => useSignOut(), {
             wrapper: ({ children }) => (
-                <Provider store={store}>{children}</Provider>
+                <TestProviders store={store}>{children}</TestProviders>
             ),
         });
 
-        act(() => result.current());
+        await act(async () => {
+            await result.current();
+        });
 
         expect(router.replace.mock.calls[0][0]).not.toContain("next=");
     });
@@ -79,23 +89,25 @@ describe("SignOutButton", () => {
         const user = userEvent.setup();
         const store = signedInStore();
         render(
-            <Provider store={store}>
+            <TestProviders store={store}>
                 <SignOutButton />
-            </Provider>,
+            </TestProviders>,
         );
 
         await user.click(screen.getByRole("button", { name: "Sign out" }));
 
+        await waitFor(() =>
+            expect(router.replace).toHaveBeenCalledWith("/sign-in"),
+        );
         expect(store.getState().auth.isAuthenticated).toBe(false);
-        expect(router.replace).toHaveBeenCalledWith("/sign-in");
     });
 
     it("renders nothing when signed out", () => {
         const store = configureStore({ reducer: { auth: authReducer } });
         const { container } = render(
-            <Provider store={store}>
+            <TestProviders store={store}>
                 <SignOutButton />
-            </Provider>,
+            </TestProviders>,
         );
         expect(container).toBeEmptyDOMElement();
     });

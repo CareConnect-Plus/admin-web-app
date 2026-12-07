@@ -1,0 +1,22 @@
+/*
+ * The endpoint groups (spec 0006 AC-15). Each group owns the path prefixes
+ * listed here, and `NEXT_PUBLIC_API_REAL` names the groups that go to the real
+ * backend. Every other group is answered by its MSW handlers in
+ * `mocks/handlers/<group>.ts`.
+ *
+ * A new feature adds its group here, with both portal prefixes where the
+ * backend has both.
+ */
+
+export const API_GROUPS = {
+    auth: ["/api/v1/admin/auth"],
+    roles: ["/api/v1/admin/sys/roles", "/api/v1/admin/tenant/roles"],
+} as const satisfies Record<string, readonly string[]>;
+
+export type ApiGroup = keyof typeof API_GROUPS;
+
+export const API_GROUP_NAMES = Object.keys(API_GROUPS) as ApiGroup[];
+
+export function isApiGroup(name: string): name is ApiGroup {
+    return Object.hasOwn(API_GROUPS, name);
+}

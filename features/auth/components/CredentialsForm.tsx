@@ -7,11 +7,13 @@ import { SubmitButton } from "@/components/form/submit-button";
 import { TextField } from "@/components/form/text-field";
 import { Alert } from "@/components/ui/alert";
 import { useSignInController } from "@/features/auth/hooks/useSignInController";
+import type { Challenge } from "@/features/auth/types";
 
 type CredentialsFormProps = {
     /** Set when the admin comes back from the code step. */
     initialEmail?: string;
-    onSuccess: (email: string) => void;
+    /** Called with the email and the code challenge the server sent. */
+    onSuccess: (email: string, challenge: Challenge) => void;
 };
 
 /** Step 1: email and password. */

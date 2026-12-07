@@ -7,6 +7,7 @@ import { SmartphoneIcon } from "lucide-react";
 import { BrandLogo } from "@/components/patterns/brand-logo";
 import { CredentialsForm } from "@/features/auth/components/CredentialsForm";
 import { TotpForm } from "@/features/auth/components/TotpForm";
+import type { Challenge } from "@/features/auth/types";
 import {
     selectIsAuthenticated,
     selectPermissions,
@@ -34,6 +35,7 @@ export function SignInScreen() {
     const portal = useAppSelector(selectPortal);
     const [step, setStep] = React.useState<Step>("credentials");
     const [email, setEmail] = React.useState("");
+    const [challenge, setChallenge] = React.useState<Challenge | null>(null);
 
     React.useEffect(() => {
         if (isAuthenticated && portal) {
@@ -41,16 +43,20 @@ export function SignInScreen() {
         }
     }, [isAuthenticated, next, permissions, portal, router]);
 
-    const handleCredentials = React.useCallback((acceptedEmail: string) => {
-        setEmail(acceptedEmail);
-        setStep("totp");
-    }, []);
+    const handleCredentials = React.useCallback(
+        (acceptedEmail: string, nextChallenge: Challenge) => {
+            setEmail(acceptedEmail);
+            setChallenge(nextChallenge);
+            setStep("totp");
+        },
+        [],
+    );
 
     if (isAuthenticated) return null;
 
     return (
         <div className="flex flex-col items-center gap-8">
-            {step === "credentials" ? (
+            {step === "credentials" || !challenge ? (
                 <>
                     <header className="flex flex-col items-center gap-6 text-center">
                         <BrandLogo size="lg" />
@@ -96,6 +102,7 @@ export function SignInScreen() {
                     </header>
                     <TotpForm
                         email={email}
+                        challengeId={challenge.challengeId}
                         onUseDifferentAccount={() => setStep("credentials")}
                     />
                 </>

@@ -1,8 +1,17 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-     images: {
+    turbopack: {
+        resolveAlias: {
+            // MSW's browser entry has no Node build. Server bundles get a
+            // stub; the worker only ever starts in the browser (spec 0006).
+            "msw/browser": {
+                browser: "./node_modules/msw/lib/browser/index.js",
+                default: "./mocks/browser.server.ts",
+            },
+        },
+    },
+    images: {
         remotePatterns: [
             {
                 protocol: "https",

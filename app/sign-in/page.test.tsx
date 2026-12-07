@@ -1,6 +1,6 @@
 import { configureStore } from "@reduxjs/toolkit";
 import { render, screen } from "@testing-library/react";
-import { Provider } from "react-redux";
+import { TestProviders } from "@/lib/test/TestProviders";
 import { describe, expect, it, vi } from "vitest";
 
 import authReducer from "@/features/auth/reducer/authSlice";
@@ -22,9 +22,9 @@ describe("sign in page", () => {
     it("renders the sign in form for a signed out visitor", async () => {
         const store = configureStore({ reducer: { auth: authReducer } });
         render(
-            <Provider store={store}>
+            <TestProviders store={store}>
                 <SignInPage />
-            </Provider>,
+            </TestProviders>,
         );
         expect(
             await screen.findByRole("heading", {

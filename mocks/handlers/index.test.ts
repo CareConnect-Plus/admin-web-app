@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+
+import type { ApiConfig } from "@/lib/api/config";
+import { API_GROUP_NAMES } from "@/lib/api/groups";
+import { authHandlers } from "@/mocks/handlers/auth";
+import { handlersByGroup, mockedHandlers } from "@/mocks/handlers";
+import { rolesHandlers } from "@/mocks/handlers/roles";
+
+// covers: spec 0006 AC-15 (only the mocked groups get handlers)
+
+const config = (realGroups: ApiConfig["realGroups"]): ApiConfig => ({
+    baseUrl: "http://api.test",
+    realGroups,
+    mockLatencyMs: 0,
+    appEnv: "development",
+});
+
+describe("mockedHandlers", () => {
+    it("has an entry for every API group", () => {
+        expect(Object.keys(handlersByGroup).sort()).toEqual(
+            [...API_GROUP_NAMES].sort(),
+        );
+    });
+
+    it("returns every group's handlers when nothing is real", () => {
+        expect(mockedHandlers(config([]))).toEqual([
+            ...authHandlers,
+            ...rolesHandlers,
+        ]);
+    });
+
+    it("leaves out the handlers of real groups", () => {
+        expect(mockedHandlers(config(["auth"]))).toEqual(rolesHandlers);
+    });
+
+    it("returns no handlers when every group is real", () => {
+        expect(mockedHandlers(config([...API_GROUP_NAMES]))).toEqual([]);
+    });
+});

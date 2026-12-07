@@ -104,6 +104,9 @@ export const KNOWN_ERROR_CODES = [
     "UNAUTHORIZED",
     "PERMISSION_DENIED",
     "INVALID_CODE",
+    "CODE_EXPIRED", // ASSUMED: error code
+    "INVALID_CREDENTIALS", // ASSUMED: error code
+    "ACCOUNT_LOCKED", // ASSUMED: error code
 ] as const;
 
 export type KnownErrorCode = (typeof KNOWN_ERROR_CODES)[number];

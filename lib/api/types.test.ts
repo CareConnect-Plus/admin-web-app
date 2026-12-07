@@ -139,6 +139,9 @@ describe("shared primitives", () => {
             "UNAUTHORIZED",
             "PERMISSION_DENIED",
             "INVALID_CODE",
+            "CODE_EXPIRED",
+            "INVALID_CREDENTIALS",
+            "ACCOUNT_LOCKED",
         ]);
     });
 });
