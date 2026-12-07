@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { stubAdminUser } from "@/features/auth/stubMe";
+import { stubAdminUser } from "@/mocks/fixtures/stubMe";
 import type { Portal } from "@/lib/api/types";
 
 import { can } from "./can";
 import {
     ROUTE_PERMISSIONS,
+    isSignInPath,
     resolvePostSignInPath,
     resolveRouteAccess,
+    signInPathFor,
+    signInPathForRoute,
 } from "./routes";
 
 import { PERMISSIONS } from "./types";
@@ -321,5 +324,44 @@ describe("resolvePostSignInPath", () => {
                 "/tenants",
             );
         });
+    });
+});
+
+// covers: spec 0002 AC-16 (redirects follow the portal)
+describe("sign in routes by portal", () => {
+    it("names each portal's sign in route", () => {
+        expect(signInPathFor("TENANT")).toBe("/sign-in");
+        expect(signInPathFor("PLATFORM")).toBe("/platform/sign-in");
+    });
+
+    it("sends platform only sections, nested paths included, to platform sign in", () => {
+        expect(signInPathForRoute("/tenants")).toBe("/platform/sign-in");
+        expect(signInPathForRoute("/tenants/abc")).toBe("/platform/sign-in");
+        expect(signInPathForRoute("/billing")).toBe("/platform/sign-in");
+        expect(signInPathForRoute("/monitoring?x=1")).toBe("/platform/sign-in");
+    });
+
+    it("sends every other path to organisation sign in", () => {
+        expect(signInPathForRoute("/kyc")).toBe("/sign-in");
+        expect(signInPathForRoute("/")).toBe("/sign-in");
+        expect(signInPathForRoute("/nowhere")).toBe("/sign-in");
+        expect(signInPathForRoute("/%E0%A4%A")).toBe("/sign-in");
+    });
+
+    it("knows both sign in routes and paths under them", () => {
+        expect(isSignInPath("/sign-in")).toBe(true);
+        expect(isSignInPath("/platform/sign-in")).toBe(true);
+        expect(isSignInPath("/platform/sign-in/extra")).toBe(true);
+        expect(isSignInPath("/platform")).toBe(false);
+        expect(isSignInPath("/kyc")).toBe(false);
+    });
+
+    it("never lands on either sign in route as next", () => {
+        expect(resolvePostSignInPath("/platform/sign-in", [], "PLATFORM")).toBe(
+            "/",
+        );
+        expect(
+            resolvePostSignInPath("/platform/sign-in/x?y=1", [], "PLATFORM"),
+        ).toBe("/");
     });
 });

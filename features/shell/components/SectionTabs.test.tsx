@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { stubAdminUser } from "@/features/auth/stubMe";
+import { stubAdminUser } from "@/mocks/fixtures/stubMe";
 import { PERMISSIONS } from "@/features/permissions/types";
 import type { Permission } from "@/features/permissions/types";
 import { buildVisibleNav, type VisibleNavEntry } from "@/features/shell/nav";

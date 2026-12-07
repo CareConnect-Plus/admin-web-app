@@ -61,10 +61,6 @@ describe("auth domain types", () => {
     });
 
     it("lists the auth statuses", () => {
-        expect(AUTH_STATUSES).toEqual([
-            "MFA_REQUIRED",
-            "AUTHENTICATED",
-            "ORGANISATION_REQUIRED",
-        ]);
+        expect(AUTH_STATUSES).toEqual(["MFA_REQUIRED", "AUTHENTICATED"]);
     });
 });

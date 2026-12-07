@@ -3,7 +3,7 @@ import { act, renderHook } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { describe, expect, it } from "vitest";
 
-import { stubAdminUser } from "@/features/auth/stubMe";
+import { stubAdminUser } from "@/mocks/fixtures/stubMe";
 
 import authReducer, {
     login,

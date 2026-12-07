@@ -3,7 +3,7 @@ import { act, render, screen } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { stubAdminUser } from "@/features/auth/stubMe";
+import { stubAdminUser } from "@/mocks/fixtures/stubMe";
 
 import authReducer, {
     login,
@@ -99,6 +99,14 @@ describe("AdminGuard while signed out", () => {
     it("never renders the protected page", () => {
         setup("/kyc");
         expect(screen.queryByText("Protected page")).not.toBeInTheDocument();
+    });
+
+    it("sends a platform only page to platform sign in (spec 0002 AC-16)", () => {
+        window.history.replaceState({}, "", "/tenants/abc");
+        setup("/tenants/abc");
+        expect(nav.replace).toHaveBeenCalledWith(
+            "/platform/sign-in?next=%2Ftenants%2Fabc",
+        );
     });
 
     it("redirects to sign in from home too", () => {

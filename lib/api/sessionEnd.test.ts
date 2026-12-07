@@ -46,6 +46,25 @@ describe("signInHref", () => {
 
         expect(signInHref()).toBe("/sign-in");
     });
+
+    it("uses the portal's sign in route when the portal is known (spec 0002 AC-16)", () => {
+        at("/roles");
+
+        expect(signInHref("PLATFORM")).toBe("/platform/sign-in?next=%2Froles");
+        expect(signInHref("TENANT")).toBe("/sign-in?next=%2Froles");
+    });
+
+    it("routes a platform only page to platform sign in when no portal is known", () => {
+        at("/tenants/abc");
+
+        expect(signInHref()).toBe("/platform/sign-in?next=%2Ftenants%2Fabc");
+    });
+
+    it("is plain when already on platform sign in", () => {
+        at("/platform/sign-in?next=%2Ftenants");
+
+        expect(signInHref("PLATFORM")).toBe("/platform/sign-in");
+    });
 });
 
 describe("endSession", () => {
@@ -73,7 +92,31 @@ describe("endSession", () => {
             expect.objectContaining({ type: "auth/logout" }),
         );
         expect(notify.info).toHaveBeenCalledWith(MESSAGES.SESSION_ENDED);
-        expect(deps.replace).toHaveBeenCalledWith("/sign-in?next=%2Ftenants");
+        expect(deps.replace).toHaveBeenCalledWith(
+            "/platform/sign-in?next=%2Ftenants",
+        );
+        unregister();
+    });
+
+    it("reads the portal before signing out, and routes by it", () => {
+        at("/roles");
+        setSession(tokens);
+        const deps = {
+            replace: vi.fn(),
+            dispatch: vi.fn(),
+            queryClient: new QueryClient(),
+            getPortal: vi.fn(() => "PLATFORM" as const),
+        };
+        const unregister = registerSessionEnd(deps);
+
+        endSession({ reason: "expired" });
+
+        expect(deps.getPortal.mock.invocationCallOrder[0]).toBeLessThan(
+            deps.dispatch.mock.invocationCallOrder[0],
+        );
+        expect(deps.replace).toHaveBeenCalledWith(
+            "/platform/sign-in?next=%2Froles",
+        );
         unregister();
     });
 

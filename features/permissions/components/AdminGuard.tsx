@@ -8,7 +8,10 @@ import {
     selectPermissions,
     selectPortal,
 } from "@/features/auth/reducer/authSlice";
-import { resolveRouteAccess } from "@/features/permissions/routes";
+import {
+    resolveRouteAccess,
+    signInPathForRoute,
+} from "@/features/permissions/routes";
 import { notify } from "@/lib/notify";
 import { useAppSelector } from "@/redux/hook";
 
@@ -44,7 +47,9 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
                 return;
             }
             const next = pathname + window.location.search;
-            router.replace(`/sign-in?next=${encodeURIComponent(next)}`);
+            router.replace(
+                `${signInPathForRoute(pathname)}?next=${encodeURIComponent(next)}`,
+            );
             return;
         }
 

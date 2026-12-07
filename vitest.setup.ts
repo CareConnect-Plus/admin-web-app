@@ -1,7 +1,8 @@
 import "@testing-library/jest-dom/vitest";
 
 import { cleanup } from "@testing-library/react";
-import { afterAll, afterEach, beforeAll } from "vitest";
+import { createElement } from "react";
+import { afterAll, afterEach, beforeAll, vi } from "vitest";
 
 import { clearSession } from "@/lib/api/session";
 import { server } from "@/mocks/node";
@@ -21,6 +22,25 @@ if (typeof window !== "undefined" && !window.matchMedia) {
         dispatchEvent: () => false,
     });
 }
+
+// Vitest imports a static image as a plain path with no blur data, which
+// `next/image` rejects. Render a plain <img> instead, keeping src and alt.
+vi.mock("next/image", () => ({
+    default: ({
+        src,
+        alt,
+        className,
+    }: {
+        src: string | { src: string };
+        alt: string;
+        className?: string;
+    }) =>
+        createElement("img", {
+            src: typeof src === "string" ? src : src.src,
+            alt,
+            className,
+        }),
+}));
 
 // Spec 0006 AC-22: every group's handlers answer the tests. A request with no
 // handler fails the test. Force a failure with `server.use(...)`.

@@ -140,8 +140,15 @@ describe("shared primitives", () => {
             "PERMISSION_DENIED",
             "INVALID_CODE",
             "CODE_EXPIRED",
+            "CHALLENGE_INVALID",
             "INVALID_CREDENTIALS",
-            "ACCOUNT_LOCKED",
+            "TOO_MANY_ATTEMPTS",
+            "ACCOUNT_DISABLED",
+            "ACCOUNT_UNAVAILABLE",
+            "ORGANISATION_SUSPENDED",
+            "ORGANISATION_REQUIRED",
+            "RESEND_TOO_SOON",
+            "RESEND_LIMIT",
         ]);
     });
 });

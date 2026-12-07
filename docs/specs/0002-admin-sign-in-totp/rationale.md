@@ -57,3 +57,27 @@ The force that matters most is time against dependencies: sign in is the first s
 One route with two steps (rather than `/sign-in` then `/sign-in/verify`) keeps the email out of the URL (a `docs/design.md` rule), needs no storage to carry the step between pages, and makes a refresh fall back to the credentials step, which is the safe result: a real TOTP challenge would be gone after a refresh anyway. The step and the email live in `useState` in the screen component, the simplest place that both forms can reach.
 
 Server type errors (wrong credentials, locked, expired or wrong code) appear in an inline alert above the form instead of a toast, because they stay next to the fields the admin is fixing and do not pile up across retries; the existing `Form` already handles field errors with focus and a polite announcement, so the alert covers only what no single field owns. The wrong credentials message never says which field was wrong (so it does not reveal which emails exist) but does say how many attempts are left, since the FRD locks the account after 3 and an admin deserves a warning first. The signed in state stays in Redux only, because any storage written now would be replaced by the real httpOnly session cookie, and a refresh that signs you out is honest while there is no real session.
+
+## Update 2026-12-07: matching the real backend
+
+### Context
+
+The admin backend now exists on the dev server, and its sign in works differently from the FRD and from the first version of this spec. The second factor is a 6 digit code the server emails (the login description calls the step "Check your email"), not an authenticator app. The server locks an account after 5 failed logins for 15 minutes (429 `TOO_MANY_ATTEMPTS`) and does not say how many tries are left on a wrong password; only a wrong code carries `details.attemptsRemaining`. A code lasts 10 minutes, can be resent after 60 seconds, at most 5 times. Login accepts `portal` (`TENANT` or `PLATFORM`), `rememberDevice` (a 30 day trusted device), and `tenantSlug`, which an admin needs only after a 409 `ORGANISATION_REQUIRED`. Until email sending lands, `challenge.devCode` holds the code on dev. A probe of the dev server on 2026-12-07 confirmed 401 `INVALID_CREDENTIALS` ("Invalid email or password.") for an unknown email, 400 `CHALLENGE_INVALID` for a stale challenge, and that a login without `portal` is accepted.
+
+Spec 0006 already moved both controllers onto `authApi`, so the plumbing (tokens, refresh, trusted devices) is real. What is wrong is what the screens say and decide: authenticator app copy, a local 3 try counter that can disagree with the server, `ACCOUNT_LOCKED` (a code that does not exist), no resend, and no portal. The Figma designs have no organisation picker.
+
+### Options considered
+
+**Option A: Ask the backend to match the FRD** (TOTP, 3 tries, Super Admin alert). Keeps the FRD intact, but blocks sign in on backend work nobody has scheduled, and the backend team chose email codes deliberately (the contract documents it). Rejected for now; raised with product in Follow-up.
+
+**Option B: Map the codes only.** Change the copy and error mapping, leave out resend, remember device and the platform route. Smallest change, but an expired code would strand the admin with no way forward except starting over, and Super Admins would have no portal of their own. Rejected.
+
+**Option 4 (chosen): Adapt the flow in place to the contract.** Keep the screen and controllers, follow the server for every rule, and add the three pieces the contract expects (resend, remember device, the platform route). Cost: the FRD and the build disagree until product decides.
+
+### Rationale
+
+The backend is the gate for sign in, so the client must say what the server decides and nothing else; a local counter that says "1 attempt left" when the server allows 3 more is worse than no count. That is why the counter goes and the copy says "Email or password is incorrect." with no number. Resend is part of the contract (a 10 minute code with a 60 second cooldown assumes it), so leaving it out would turn a normal expired code into a dead end.
+
+You chose two routes for the portal (over a single route that sends no portal, which I had recommended). Two routes make the portal explicit, match the FRD's separate Super Admin console, and let each redirect land the admin on their own page. The cost is two entry points and the risk of the wrong one; you chose no link between them, so the guard and session end must route by portal (AC-16) to keep admins on the right page. You chose the console for `devCode` over showing it on screen, which keeps the screens identical to production. You added "Remember this device", which the trusted device storage from spec 0006 already supports. With no picker in Figma, a 409 shows a clear message instead of a screen nobody has designed.
+
+The error copy for codes the FRD never names (disabled, suspended, organisation required, challenge gone, resend limit) is my recommendation, written to say what happened and what to do next, and flagged in Follow-up for a check against Figma.

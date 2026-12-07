@@ -15,11 +15,8 @@ import type {
  * listed ones are nullable.
  */
 
-export const AUTH_STATUSES = [
-    "MFA_REQUIRED",
-    "AUTHENTICATED",
-    "ORGANISATION_REQUIRED", // ASSUMED: may be an error code instead of a status
-] as const;
+/** `ORGANISATION_REQUIRED` is a 409 error code, not a status (spec 0002). */
+export const AUTH_STATUSES = ["MFA_REQUIRED", "AUTHENTICATED"] as const;
 
 export type AuthStatus = (typeof AUTH_STATUSES)[number];
 

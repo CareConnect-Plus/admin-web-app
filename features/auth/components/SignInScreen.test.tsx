@@ -3,10 +3,11 @@ import { act, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TestProviders } from "@/lib/test/TestProviders";
 
-import { stubAdminUser } from "@/features/auth/stubMe";
+import { stubAdminUser } from "@/mocks/fixtures/stubMe";
 
 import authReducer, { login } from "@/features/auth/reducer/authSlice";
 import type { Permission } from "@/features/permissions/types";
+import type { Portal } from "@/lib/api/types";
 
 const nav = vi.hoisted(() => ({
     next: null as string | null,
@@ -43,11 +44,12 @@ function signedInStore(permissions: Permission[]) {
 function setup(
     next: string | null,
     store = configureStore({ reducer: { auth: authReducer } }),
+    portal: Portal = "TENANT",
 ) {
     nav.next = next;
     const view = render(
         <TestProviders store={store}>
-            <SignInScreen />
+            <SignInScreen portal={portal} />
         </TestProviders>,
     );
     return { ...view, store };

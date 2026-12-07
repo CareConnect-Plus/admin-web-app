@@ -5,7 +5,7 @@ import { resetUnknownModuleWarnings } from "@/features/permissions/flatten";
 import type { Schema } from "@/lib/api/types";
 
 import { stubAdminUser, stubMe } from "./stubMe";
-import { toAdminUser } from "./toAdminUser";
+import { toAdminUser } from "@/features/auth/toAdminUser";
 
 // covers: spec 0005 AC-10 (toAdminUser), AC-13 (stub fixture roles)
 

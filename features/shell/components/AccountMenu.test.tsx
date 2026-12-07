@@ -6,7 +6,7 @@ import { TestProviders } from "@/lib/test/TestProviders";
 
 import authReducer, { login } from "@/features/auth/reducer/authSlice";
 import type { AdminUser } from "@/features/auth/types";
-import { stubAdminUser } from "@/features/auth/stubMe";
+import { stubAdminUser } from "@/mocks/fixtures/stubMe";
 
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock("next/navigation", () => ({

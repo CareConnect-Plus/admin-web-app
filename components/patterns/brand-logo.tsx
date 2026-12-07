@@ -20,6 +20,8 @@ function BrandLogo({ size = "md", className }: BrandLogoProps) {
             src="/brand/careconnect-logo.svg"
             alt="CareConnect"
             unoptimized
+            // Often the largest thing above the fold on the auth screens.
+            loading="eager"
             {...SIZES[size]}
             className={cn("shrink-0", className)}
         />

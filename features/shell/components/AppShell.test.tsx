@@ -6,7 +6,7 @@ import { TestProviders } from "@/lib/test/TestProviders";
 
 import authReducer, { login } from "@/features/auth/reducer/authSlice";
 import type { AdminUser } from "@/features/auth/types";
-import { stubAdminUser } from "@/features/auth/stubMe";
+import { stubAdminUser } from "@/mocks/fixtures/stubMe";
 import { PERMISSIONS } from "@/features/permissions/types";
 
 const nav = vi.hoisted(() => ({ pathname: "/", replace: vi.fn() }));

@@ -1,20 +1,18 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
-import { AuthLayout } from "@/components/patterns/auth-layout";
 import { SignInScreen } from "@/features/auth/components/SignInScreen";
 
 export const metadata: Metadata = {
     title: "Sign in",
 };
 
+/** Organisation (Tenant) admin sign in (spec 0002 AC-1). */
 export default function SignInPage() {
     return (
-        <AuthLayout variant="card">
-            {/* SignInScreen reads `next` with useSearchParams. */}
-            <Suspense>
-                <SignInScreen />
-            </Suspense>
-        </AuthLayout>
+        // SignInScreen reads `next` with useSearchParams, and owns the layout.
+        <Suspense>
+            <SignInScreen portal="TENANT" />
+        </Suspense>
     );
 }

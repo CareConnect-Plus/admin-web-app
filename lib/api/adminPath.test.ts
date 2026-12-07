@@ -2,7 +2,7 @@ import { configureStore } from "@reduxjs/toolkit";
 import { describe, expect, it } from "vitest";
 
 import authReducer, { login } from "@/features/auth/reducer/authSlice";
-import { stubAdminUser } from "@/features/auth/stubMe";
+import { stubAdminUser } from "@/mocks/fixtures/stubMe";
 import { adminPath } from "@/lib/api/adminPath";
 import { apiUrl } from "@/lib/api/url";
 

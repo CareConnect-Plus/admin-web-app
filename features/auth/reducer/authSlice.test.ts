@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { stubAdminUser } from "@/features/auth/stubMe";
+import { stubAdminUser } from "@/mocks/fixtures/stubMe";
 
 import type { AdminUser } from "@/features/auth/types";
 

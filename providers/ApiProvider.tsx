@@ -15,6 +15,7 @@ import { authKeys } from "@/features/auth/api/authQueries";
 import {
     login,
     selectIsAuthenticated,
+    selectPortal,
 } from "@/features/auth/reducer/authSlice";
 import { toAdminUser } from "@/features/auth/toAdminUser";
 import { anyGroupMocked, loadConfig, readEnv } from "@/lib/api/config";
@@ -241,11 +242,17 @@ function SessionRestore({ children }: { children: React.ReactNode }) {
     return children;
 }
 
-/** Gives `endSession` the router, the query client and the store. */
+/** Gives `endSession` the router, the query client, dispatch and the portal. */
 function SessionEndBridge() {
     const router = useRouter();
     const queryClient = useQueryClient();
     const dispatch = useAppDispatch();
+    // Read when the session ends, before `logout` clears it (spec 0002 AC-16).
+    const portal = useAppSelector(selectPortal);
+    const portalRef = React.useRef(portal);
+    React.useEffect(() => {
+        portalRef.current = portal;
+    }, [portal]);
 
     React.useEffect(
         () =>
@@ -253,6 +260,7 @@ function SessionEndBridge() {
                 replace: href => router.replace(href),
                 queryClient,
                 dispatch,
+                getPortal: () => portalRef.current,
             }),
         [router, queryClient, dispatch],
     );

@@ -6,17 +6,36 @@ import * as Yup from "yup";
 
 import { authApi } from "@/features/auth/api/authApi";
 import { useCompleteSignIn } from "@/features/auth/hooks/useCompleteSignIn";
+import { logDevCode } from "@/features/auth/challenge";
 import type { Challenge } from "@/features/auth/types";
 import { MESSAGES, toApiClientError } from "@/lib/api/errors";
+import type { Portal } from "@/lib/api/types";
 
 export const PASSWORD_RULE_MESSAGE =
     "Password must be at least 12 characters and include an uppercase letter, a lowercase letter, a number and a special character.";
 
-export const LOCKED_MESSAGE =
-    "Your account is locked after 3 failed sign in attempts. A Super Admin has been notified and can unlock it.";
+export const WRONG_CREDENTIALS_MESSAGE = "Email or password is incorrect.";
 
-/** Consecutive wrong credentials before the FRD locks the account. */
-const MAX_ATTEMPTS = 3;
+export const LOCKED_MESSAGE =
+    "Too many failed sign in attempts. Your account is locked for 15 minutes. Please try again later.";
+
+export const ACCOUNT_DISABLED_MESSAGE =
+    "Your account has been disabled. Contact your administrator.";
+
+export const ORGANISATION_SUSPENDED_MESSAGE =
+    "Your organisation's access has been suspended. Contact CareConnect support.";
+
+export const ORGANISATION_REQUIRED_MESSAGE =
+    "Your email belongs to more than one organisation. Contact your administrator to sign in.";
+
+/** The login error codes and their copy (spec 0002 AC-5 to AC-7). */
+const LOGIN_ERRORS: Record<string, string> = {
+    INVALID_CREDENTIALS: WRONG_CREDENTIALS_MESSAGE,
+    TOO_MANY_ATTEMPTS: LOCKED_MESSAGE,
+    ACCOUNT_DISABLED: ACCOUNT_DISABLED_MESSAGE,
+    ORGANISATION_SUSPENDED: ORGANISATION_SUSPENDED_MESSAGE,
+    ORGANISATION_REQUIRED: ORGANISATION_REQUIRED_MESSAGE,
+};
 
 /** FRD F-AD-01: 12 or more characters, upper, lower, digit and special. */
 function meetsPasswordRules(value: string) {
@@ -27,12 +46,6 @@ function meetsPasswordRules(value: string) {
         /\d/.test(value) &&
         /[^A-Za-z0-9]/.test(value)
     );
-}
-
-function wrongCredentialsMessage(attemptsLeft: number) {
-    const attempts =
-        attemptsLeft === 1 ? "1 attempt" : `${attemptsLeft} attempts`;
-    return `Email or password is incorrect. You have ${attempts} left before your account is locked.`;
 }
 
 const schema = Yup.object({
@@ -49,79 +62,91 @@ const schema = Yup.object({
             PASSWORD_RULE_MESSAGE,
             value => !value || meetsPasswordRules(value),
         ),
+    rememberDevice: Yup.boolean().required(),
 });
 
 export type SignInValues = Yup.InferType<typeof schema>;
 
 type UseSignInControllerOptions = {
-    /** Prefills the email, for example on "Use a different account". */
+    /** Which portal this sign in route belongs to; sent with the login. */
+    portal: Portal;
+    /** Prefills the email, for example on coming back from the code step. */
     initialEmail?: string;
-    /** Called with the trimmed email and the code challenge. */
-    onSuccess: (email: string, challenge: Challenge) => void;
+    /** Keeps "Remember for 30 days" as it was on coming back. */
+    initialRememberDevice?: boolean;
+    /** An alert to show on arrival, set when the code step ended (AC-12). */
+    initialError?: string | null;
+    /** Called with the trimmed email, the remember choice and the challenge. */
+    onChallenge: (
+        email: string,
+        rememberDevice: boolean,
+        challenge: Challenge,
+    ) => void;
 };
 
 /**
- * The credentials step: email and password through `authApi.login`. Usually
- * the server asks for a code, so it hands the challenge to the code step. A
- * trusted device can skip the code; then it finishes sign in here.
+ * The credentials step: email and password through `authApi.login`. The
+ * server alone decides lockout (spec 0002 AC-5, AC-6). Usually it asks for a
+ * code, so the challenge goes to the code step. A trusted device can skip the
+ * code; then sign in finishes here (AC-8).
  */
 export function useSignInController({
+    portal,
     initialEmail = "",
-    onSuccess,
+    initialRememberDevice = false,
+    initialError = null,
+    onChallenge,
 }: UseSignInControllerOptions) {
     const completeSignIn = useCompleteSignIn();
-    const [serverError, setServerError] = React.useState<string | null>(null);
-    // STUB: consecutive wrong credentials on this page, until feature 5 reads the server's count.
-    const failures = React.useRef(0); // STUB:
+    const [serverError, setServerError] = React.useState<string | null>(
+        initialError,
+    );
+    // A login answer that lands after this step has gone is dropped (AC-15a).
+    const mounted = React.useRef(true);
+    React.useEffect(() => {
+        mounted.current = true;
+        return () => {
+            mounted.current = false;
+        };
+    }, []);
 
     const formik = useFormik<SignInValues>({
-        initialValues: { email: initialEmail, password: "" },
+        initialValues: {
+            email: initialEmail,
+            password: "",
+            rememberDevice: initialRememberDevice,
+        },
         validationSchema: schema,
         onSubmit: async (values, helpers) => {
             setServerError(null);
             const email = values.email.trim();
 
-            // STUB: once locked, every submit on this page stays locked.
-            if (failures.current >= MAX_ATTEMPTS) {
-                setServerError(LOCKED_MESSAGE); // STUB:
-                return; // STUB:
-            }
-
             try {
                 const result = await authApi.login({
                     email,
                     password: values.password,
+                    portal,
+                    rememberDevice: values.rememberDevice,
                 });
-                failures.current = 0; // STUB:
+                if (!mounted.current) return;
                 if (result.status === "AUTHENTICATED" && result.session) {
                     await completeSignIn(email, result.session);
                     return;
                 }
                 if (result.status === "MFA_REQUIRED" && result.challenge) {
-                    onSuccess(email, result.challenge);
+                    logDevCode(result.challenge);
+                    onChallenge(email, values.rememberDevice, result.challenge);
                     return;
                 }
                 setServerError(MESSAGES.UNKNOWN);
             } catch (caught) {
+                if (!mounted.current) return;
                 const error = toApiClientError(caught);
-                if (error.code === "ACCOUNT_LOCKED") {
-                    setServerError(LOCKED_MESSAGE);
-                    return;
-                }
+                setServerError(LOGIN_ERRORS[error.code] ?? error.message);
                 if (error.code === "INVALID_CREDENTIALS") {
-                    failures.current += 1; // STUB:
-                    setServerError(
-                        failures.current >= MAX_ATTEMPTS // STUB:
-                            ? LOCKED_MESSAGE
-                            : wrongCredentialsMessage(
-                                  MAX_ATTEMPTS - failures.current, // STUB:
-                              ),
-                    );
                     await helpers.setFieldValue("password", "", false);
                     await helpers.setFieldTouched("password", false, false);
-                    return;
                 }
-                setServerError(error.message);
             }
         },
     });

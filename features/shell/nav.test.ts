@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { stubAdminUser } from "@/features/auth/stubMe";
+import { stubAdminUser } from "@/mocks/fixtures/stubMe";
 import { resolveRouteAccess } from "@/features/permissions/routes";
 import { PERMISSIONS } from "@/features/permissions/types";
 import type { Portal } from "@/lib/api/types";

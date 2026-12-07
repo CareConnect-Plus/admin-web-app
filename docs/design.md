@@ -822,6 +822,10 @@ const deleteRole = useDeleteRole(); // a React Query mutation in features/<area>
   1024px.
 - `card` (Platform portal): the form in a centred 528px card (`rounded-xl`,
   `border`, `shadow-sm`, 32px padding). Use `<BrandLogo size="lg" />` here.
+- `plain` (a follow up step on either portal, such as "Check your email"): the
+  content centred 96px from the top of a white page, 360px wide, with no photo
+  and no card (Figma frames `4052:17044` and `4052:17094`). The step opens with
+  a 56px featured icon tile (`rounded-xl`, `border`, `shadow-xs`) and no logo.
 - The layout owns `<main>`; the screen inside renders the page's only `<h1>`.
   The photo is decorative (`alt=""`).
 - Assets live in `public/brand/`: `careconnect-logo.svg` and `auth-hero.jpg`,

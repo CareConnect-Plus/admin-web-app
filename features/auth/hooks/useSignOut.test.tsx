@@ -16,7 +16,7 @@ import authReducer, {
     selectPermissions,
     selectPortal,
 } from "@/features/auth/reducer/authSlice";
-import { stubAdminUser } from "@/features/auth/stubMe";
+import { stubAdminUser } from "@/mocks/fixtures/stubMe";
 
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -66,6 +66,22 @@ describe("useSignOut", () => {
         expect(selectPortal(store.getState())).toBeNull();
         expect(router.replace).toHaveBeenCalledWith("/sign-in");
         expect(order).toEqual(["logout", "navigate"]);
+    });
+
+    it("sends a platform admin to platform sign in (spec 0002 AC-16)", async () => {
+        const store = configureStore({ reducer: { auth: authReducer } });
+        store.dispatch(login(stubAdminUser("platform@careconnect.test")));
+        const { result } = renderHook(() => useSignOut(), {
+            wrapper: ({ children }) => (
+                <TestProviders store={store}>{children}</TestProviders>
+            ),
+        });
+
+        await act(async () => {
+            await result.current();
+        });
+
+        expect(router.replace).toHaveBeenCalledWith("/platform/sign-in");
     });
 
     it("never adds a next parameter on purpose sign out", async () => {

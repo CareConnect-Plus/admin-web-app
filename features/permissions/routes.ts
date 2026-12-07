@@ -110,12 +110,56 @@ export function resolveRouteAccess(
     return can(permissions, best.access) ? "allow" : "deny";
 }
 
+/** The two public sign in routes, one per portal (spec 0002 AC-1). */
+export const SIGN_IN_PATHS = {
+    TENANT: "/sign-in",
+    PLATFORM: "/platform/sign-in",
+} as const satisfies Record<Portal, string>;
+
+/** The sign in route for an admin of `portal`. */
+export function signInPathFor(portal: Portal): string {
+    return SIGN_IN_PATHS[portal];
+}
+
+/** True for either sign in route, or any path under one. */
+export function isSignInPath(pathname: string): boolean {
+    const path = normalisePath(pathname);
+    if (path === null) return false;
+    return Object.values(SIGN_IN_PATHS).some(route => matches(path, route));
+}
+
+/**
+ * The sign in route for a signed out visit to `pathname`: platform sign in
+ * when the section it falls under belongs only to the Platform portal, else
+ * the organisation sign in (spec 0002 AC-16).
+ */
+export function signInPathForRoute(pathname: string): string {
+    const path = normalisePath(pathname);
+    if (path === null) return SIGN_IN_PATHS.TENANT;
+
+    let best: RoutePermission | null = null;
+    for (const route of ROUTE_PERMISSIONS) {
+        if (
+            matches(path, route.path) &&
+            (best === null || route.path.length > best.path.length)
+        ) {
+            best = route;
+        }
+    }
+
+    const platformOnly =
+        best !== null &&
+        best.portals.length > 0 &&
+        best.portals.every(portal => portal === "PLATFORM");
+    return platformOnly ? SIGN_IN_PATHS.PLATFORM : SIGN_IN_PATHS.TENANT;
+}
+
 // Control characters: code below 32, or 127.
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 
 /**
  * Where to land after sign in. `next` is used only when it is an internal
- * path, not the sign in page itself, and one this admin may open. Otherwise
+ * path, not either sign in route, and one this admin may open. Otherwise
  * home. This closes the open redirect risk on `next`.
  */
 export function resolvePostSignInPath(
@@ -141,9 +185,7 @@ export function resolvePostSignInPath(
     }
 
     if (url.origin !== "http://x") return "/";
-    if (url.pathname === "/sign-in" || url.pathname.startsWith("/sign-in/")) {
-        return "/";
-    }
+    if (isSignInPath(url.pathname)) return "/";
     if (resolveRouteAccess(url.pathname, permissions, portal) !== "allow")
         return "/";
 

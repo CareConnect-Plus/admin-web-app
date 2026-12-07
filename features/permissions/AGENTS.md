@@ -19,7 +19,9 @@ module permission model comes from
   `{ anyOf: [...] }`; an empty `anyOf` is false.
 - `routes.ts`: `ROUTE_PERMISSIONS`,
   `resolveRouteAccess(pathname, permissions, portal)`,
-  `resolvePostSignInPath(next, permissions, portal)`.
+  `resolvePostSignInPath(next, permissions, portal)`, and the sign in route
+  helpers `signInPathFor(portal)` (`/platform/sign-in` or `/sign-in`) and
+  `signInPathForRoute(pathname)` (picked from the entry's `portals`).
 - `hooks/useCan.ts` and `components/Can.tsx`: check the signed in admin (false
   when signed out).
 - `components/AdminGuard.tsx`: the client guard that `app/(admin)/layout.tsx`
@@ -40,17 +42,22 @@ module permission model comes from
 - Renaming a section means updating `ROUTE_PERMISSIONS` in the same change.
 - The guard is a convenience, not a security boundary; the API checks every
   call.
-- Any sign out path other than the "Sign out" button must dispatch `logout` and
-  then call `router.replace("/sign-in")` itself, because the guard does not
-  navigate on sign out.
-- `SignInScreen` is the only place that navigates away from `/sign-in`; always
-  send `next` through `resolvePostSignInPath`.
+- Any sign out path other than the "Sign out" button must read the portal
+  first, dispatch `logout`, and then call
+  `router.replace(signInPathFor(portal))` itself, because the guard does not
+  navigate on sign out (spec 0002 AC-16).
+- There are two sign in routes, `/sign-in` (TENANT) and `/platform/sign-in`
+  (PLATFORM). Neither is a `ROUTE_PERMISSIONS` section, and both are refused as
+  a `next`.
+- `SignInScreen` is the only place that navigates away from either sign in
+  route; always send `next` through `resolvePostSignInPath`.
 - Live changes come through the `setPermissions` reducer in
   `features/auth/reducer/authSlice.ts`.
 
 ## Trying roles locally
 
-The `STUB:` sign in (`features/auth/stubMe.ts`) picks the role from the email:
+In mock mode the `/auth/me` fixture (`mocks/fixtures/stubMe.ts`, every line
+`STUB:`) picks the role from the email:
 `platform@`, `clinical@`, `finance@`, `kyc@`, `supervisors@`, `support@`,
 `readonly@` (all `@careconnect.test`); any other email is Tenant Admin.
 

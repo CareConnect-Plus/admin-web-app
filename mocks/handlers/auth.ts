@@ -1,6 +1,6 @@
 import { http, HttpResponse } from "msw/http";
 
-import { stubMe } from "@/features/auth/stubMe";
+import { stubMe } from "@/mocks/fixtures/stubMe";
 import type {
     AuthResult,
     Challenge,
@@ -17,8 +17,15 @@ import {
     MOCK_IDLE_TIMEOUT_MINUTES,
 } from "@/mocks/config";
 import {
+    DISABLED_EMAIL,
     EXPIRED_CODE,
     LOCKED_EMAIL,
+    LOCKOUT_CODE,
+    MOCK_DEV_CODE,
+    MULTI_ORG_EMAIL,
+    MULTI_ORG_ORGANISATIONS,
+    STALE_CODE,
+    SUSPENDED_EMAIL,
     WRONG_CODE,
     WRONG_PASSWORD,
 } from "@/mocks/fixtures/auth";
@@ -33,26 +40,33 @@ import {
 } from "@/mocks/tokens";
 
 /*
- * The mock `auth` group (spec 0006 AC-19). These handlers hold the sign in
- * STUB rules, and nothing else does. Every line that fakes a backend rule is
- * marked `STUB:`; every error code the backend has not confirmed is marked
- * `ASSUMED:`.
+ * The mock `auth` group (spec 0002 AC-19, spec 0006 AC-19). These handlers
+ * hold the sign in STUB rules, and nothing else does. Every line that fakes a
+ * backend rule is marked `STUB:`. The codes and shapes match the dev server.
  */
 
 const AUTH = "/api/v1/admin/auth";
 
-type ChallengePayload = { email: string; rememberDevice: boolean };
+type ChallengePayload = {
+    email: string;
+    rememberDevice: boolean;
+    resendsRemaining: number;
+};
 
-// STUB: the challenge id carries the email, so verify knows who is signing in.
+/** The resends a new challenge allows, as the backend does. */
+const MAX_RESENDS = 5; // STUB:
+
+// STUB: the challenge id carries the email, the remember choice and the
+// resends left, so verify and resend need no store.
 function createChallenge(payload: ChallengePayload): Challenge {
     const [name, domain] = payload.email.split("@"); // STUB:
     return {
         challengeId: `mock-challenge.${encodeBase64Url(JSON.stringify(payload))}`, // STUB:
         maskedEmail: `${name.slice(0, 1)}***@${domain ?? ""}`, // STUB:
-        codeExpiresInSeconds: 300, // STUB:
-        resendAvailableInSeconds: 30, // STUB:
-        resendsRemaining: 3, // STUB:
-        devCode: null, // STUB:
+        codeExpiresInSeconds: 600, // STUB:
+        resendAvailableInSeconds: 60, // STUB:
+        resendsRemaining: payload.resendsRemaining, // STUB:
+        devCode: MOCK_DEV_CODE, // STUB:
     };
 }
 
@@ -65,12 +79,26 @@ function readChallenge(
     try {
         const payload = JSON.parse(json) as Partial<ChallengePayload>;
         return typeof payload.email === "string"
-            ? { email: payload.email, rememberDevice: !!payload.rememberDevice }
+            ? {
+                  email: payload.email,
+                  rememberDevice: !!payload.rememberDevice,
+                  resendsRemaining:
+                      typeof payload.resendsRemaining === "number"
+                          ? payload.resendsRemaining
+                          : MAX_RESENDS,
+              }
             : null;
     } catch {
         return null;
     }
 }
+
+const challengeInvalid = () =>
+    apiError(
+        400,
+        "CHALLENGE_INVALID",
+        "This sign-in attempt is no longer valid. Please sign in again.",
+    );
 
 // STUB: a fresh mock token pair for this email.
 function issueTokens(email: string, rememberDevice = false): Tokens {
@@ -115,17 +143,43 @@ export const authHandlers = [
         const body = await readJson<LoginInput>(request);
         const email = (body.email ?? "").trim().toLowerCase();
 
-        // STUB: this test email is always locked.
+        // STUB: these test emails always fail the same way.
         if (email === LOCKED_EMAIL) {
-            return apiError(403, "ACCOUNT_LOCKED", "This account is locked."); // ASSUMED: error code
+            return apiError(
+                429,
+                "TOO_MANY_ATTEMPTS",
+                "Too many failed attempts. Try again in 15 minutes.",
+            );
+        }
+        if (email === DISABLED_EMAIL) {
+            return apiError(
+                403,
+                "ACCOUNT_DISABLED",
+                "This account is disabled.",
+            );
+        }
+        if (email === SUSPENDED_EMAIL) {
+            return apiError(
+                403,
+                "ORGANISATION_SUSPENDED",
+                "This organisation is suspended.",
+            );
+        }
+        if (email === MULTI_ORG_EMAIL && !body.tenantSlug) {
+            return apiError(
+                409,
+                "ORGANISATION_REQUIRED",
+                "Choose an organisation.",
+                { organisations: MULTI_ORG_ORGANISATIONS },
+            );
         }
         // STUB: this test password is always wrong.
         if (body.password === WRONG_PASSWORD) {
             return apiError(
                 401,
                 "INVALID_CREDENTIALS",
-                "Email or password is incorrect.",
-            ); // ASSUMED: error code
+                "Invalid email or password.",
+            );
         }
         // STUB: a live trusted device token for this email skips the code.
         const device = verifyMockToken(body.trustedDeviceToken, "device");
@@ -143,6 +197,7 @@ export const authHandlers = [
             challenge: createChallenge({
                 email,
                 rememberDevice: !!body.rememberDevice,
+                resendsRemaining: MAX_RESENDS,
             }),
             session: null,
         };
@@ -153,19 +208,27 @@ export const authHandlers = [
         await mockLatency();
         const body = await readJson<VerifyInput>(request);
         const challenge = readChallenge(body.challengeId);
-        if (!challenge) {
+        // STUB: an unknown challenge, or the stale test code, is no longer valid.
+        if (!challenge || body.code === STALE_CODE) return challengeInvalid();
+        // STUB: the test codes for an expired code, a wrong one, and the 5th wrong one.
+        if (body.code === EXPIRED_CODE) {
             return apiError(
                 400,
                 "CODE_EXPIRED",
-                "This sign in attempt has expired. Please start again.",
-            ); // ASSUMED: error code
-        }
-        // STUB: 000000 is an expired code, 111111 a wrong one.
-        if (body.code === EXPIRED_CODE) {
-            return apiError(400, "CODE_EXPIRED", "This code has expired."); // ASSUMED: error code
+                "This code has expired. Request a new one.",
+            );
         }
         if (body.code === WRONG_CODE) {
-            return apiError(400, "INVALID_CODE", "The code is incorrect.");
+            return apiError(400, "INVALID_CODE", "The code is incorrect.", {
+                attemptsRemaining: 4,
+            });
+        }
+        if (body.code === LOCKOUT_CODE) {
+            return apiError(
+                429,
+                "TOO_MANY_ATTEMPTS",
+                "Too many incorrect codes. Please sign in again.",
+            );
         }
         // STUB: any other code signs in.
         const result: AuthResult = {
@@ -180,14 +243,21 @@ export const authHandlers = [
         await mockLatency();
         const body = await readJson<ResendInput>(request);
         const challenge = readChallenge(body.challengeId);
-        if (!challenge) {
+        if (!challenge) return challengeInvalid();
+        // STUB: each resend uses one of the five; past that, back to login.
+        if (challenge.resendsRemaining <= 0) {
             return apiError(
-                400,
-                "CODE_EXPIRED",
-                "This sign in attempt has expired. Please start again.",
-            ); // ASSUMED: error code
+                429,
+                "RESEND_LIMIT",
+                "Too many codes requested. Please sign in again.",
+            );
         }
-        return HttpResponse.json(createChallenge(challenge));
+        return HttpResponse.json(
+            createChallenge({
+                ...challenge,
+                resendsRemaining: challenge.resendsRemaining - 1,
+            }),
+        );
     }),
 
     http.post(apiUrl(`${AUTH}/refresh`), async ({ request }) => {

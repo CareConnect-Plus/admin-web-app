@@ -1,62 +1,66 @@
-# Verify: admin sign in with TOTP · spec 0002 · updated 2026-11-30
+# Verify: admin sign in with an emailed code · spec 0002 · updated 2026-12-07
 
-_Steps derived from spec 0002 acceptance criteria. `/check verify` runs these; `/test` locks the durable ones._
+_Steps derived from spec 0002 acceptance criteria (the 2026-12-07 update).
+`/check verify` runs these; `/test` locks the durable ones._
 
-Test values (all `STUB:` lines in the two controllers): password `Wrong-Pass-123!` is always wrong, email `locked@careconnect.test` is always locked, code `000000` is expired, code `111111` is wrong, any other valid input succeeds.
+The screens follow the Figma frames (`4052:16994` tenant sign in, `4052:17044`
+and `4052:17094` the code step, `4052:17393` platform sign in), so the copy on
+screen is Figma's. Where it differs from the spec's wording, Figma wins (see
+"Copy" at the end).
+
+Before you start: in mock mode leave `NEXT_PUBLIC_API_REAL` empty (restart the
+dev server after a change). Mock test values (`mocks/fixtures/auth.ts`):
+password `Wrong-Pass-123!` is wrong; `locked@`, `disabled@`, `suspended@`,
+`multi@careconnect.test` each fail their own way; the code is always `123456`
+(printed in the console); `000000` expired, `111111` wrong (4 attempts left),
+`222222` no longer valid, `333333` too many codes.
 
 ## UI / manual
 
 ### Credentials step
-- [ ] Visit `/sign-in` → centred card with the CareConnect logo, one `h1` "Welcome back", the line "Sign in with your admin email and password.", Email address, Password (with show and hide), a full width "Continue". No "Remember for 30 days", no "Forgot password", no SMS or phone wording → AC-1
-- [ ] Submit empty → "Enter your email address" and "Enter your password"; focus moves to Email → AC-2, AC-3
-- [ ] Email `not-an-email`, tab away → "Enter a valid email address" → AC-2
-- [ ] Email of 255 characters → "Email address must be 254 characters or fewer" → AC-2
-- [ ] Password `Short1!` (11 characters), then `NoSpecial12345` → each shows only the single password rule message → AC-3
-- [ ] Password `Pass word 1234A` (a space as the special character) → accepted, no rule message → AC-3
-- [ ] Email with leading and trailing spaces plus `Good-Pass-123!` → moves to the code step, and the step shows the trimmed email → AC-2, AC-4
-- [ ] Valid credentials → card swaps to the code step in place, URL stays `/sign-in` with no email in it, still one `h1`, focus on the first code slot → AC-4
-- [ ] `Wrong-Pass-123!` once → danger alert "Email or password is incorrect. You have 2 attempts left before your account is locked."; email kept, password empty with no error under it, focus in Password → AC-5
-- [ ] `Wrong-Pass-123!` a second time → "…You have 1 attempt left…" (singular) → AC-5
-- [ ] `Wrong-Pass-123!` a third time → the locked message; then `Good-Pass-123!` → still the locked message → AC-5, AC-6
-- [ ] Two wrong passwords, then `Good-Pass-123!` → code step; "Use a different account", then `Wrong-Pass-123!` → "2 attempts left" again (the count was reset) → AC-5
-- [ ] `LOCKED@careconnect.test` with `Good-Pass-123!` → "Your account is locked after 3 failed sign in attempts. A Super Admin has been notified and can unlock it."; both values kept; focus does not move → AC-6
-- [ ] Locked email, then a wrong password on a normal email → "2 attempts left" (the locked email did not add to the count) → AC-6
+- [ ] Visit `/sign-in` → split layout (photo left, form right), logo, one `h1` "Welcome back", "Welcome back! Please enter your details.", Email address, Password (show and hide), an unchecked "Remember for 30 days", a full width "Sign in". No "Forgot password", no SMS or authenticator wording → AC-1
+- [ ] Visit `/platform/sign-in` → the same form in a centred card with the large logo; tab title "Platform sign in" → AC-1
+- [ ] Submit empty → "Enter your email address" and "Enter your password", focus on Email → AC-2, AC-3
+- [ ] Password `Short1!`, then `NoSpecial12345` → only the single password rule message → AC-3
+- [ ] Valid credentials on `/sign-in` → Network shows `POST /auth/login` with `portal: "TENANT"` and `rememberDevice: false`; on `/platform/sign-in` with "Remember" ticked → `portal: "PLATFORM"`, `rememberDevice: true` → AC-4 (Value sourcing: portal sent)
+- [ ] `Wrong-Pass-123!` → danger alert "Email or password is incorrect." (no count), email kept, password empty with no error under it, focus in Password → AC-5
+- [ ] `locked@careconnect.test` → "Too many failed sign in attempts. Your account is locked for 15 minutes. Please try again later.", values kept → AC-6
+- [ ] `disabled@`, `suspended@`, `multi@careconnect.test` → the disabled, suspended, and "more than one organisation" messages, values kept → AC-7
 
 ### Code step
-- [ ] On the code step → mobile icon tile, `h1` "Enter your authentication code", "Open your authenticator app and enter the 6 digit code for <email>.", 6 slots, "Verify and sign in", "Use a different account" → AC-7
-- [ ] Press "Verify and sign in" with no code → "Enter the 6 digit code"; tab out of the empty slots → same message → AC-7
-- [ ] Type 3 digits and press Enter → "Enter all 6 digits" → AC-7
-- [ ] Type letters into a slot → nothing is entered → AC-7
-- [ ] Type `000000` one digit at a time → submits by itself on the 6th digit; alert "Code expired. Please enter the current code from your authenticator app."; slots empty with no error under them; focus on slot 1 → AC-8, AC-9
-- [ ] Type `111111` → alert "That code is not correct. Check your authenticator app and try again."; slots cleared, focus on slot 1 → AC-8, AC-10
-- [ ] Type `111111` twice in a row with a screen reader on → the message is announced both times → AC-14
-- [ ] Paste `123456` into slot 1 → every slot fills, it submits once (not twice), lands on `/` → AC-8, AC-11
-- [ ] After landing on `/`, press browser Back → does not return to the code step → AC-11
-- [ ] "Use a different account" → credentials step, email kept, password empty, no alert, focus in Password → AC-12
+- [ ] Valid credentials → a plain white page (no photo, no card), mail tile, one `h1` "Check your email", "Code sent to k***@careconnect.test", "OTP code" with 6 slots, "Verify email", "Didn't receive the email? Resend in 1:00" counting down, "Back to log in"; focus in the first slot; URL unchanged → AC-4, AC-9, AC-13
+- [ ] Console shows `[dev] Sign in code for k***@careconnect.test: 123456` exactly once; the code is nowhere on screen → AC-14 (Value sourcing: dev console code)
+- [ ] Paste `123456` → submits at once and lands home (or on a safe `next`); Back does not return to the code step → AC-10, AC-15
+- [ ] `111111` → "That code is not correct. You have 4 attempts left.", slots cleared, focus in the first slot → AC-11 (Value sourcing: attemptsRemaining)
+- [ ] `000000` → "This code has expired. Request a new code below.", slots cleared → AC-11
+- [ ] `222222` → back on "Welcome back" with "This sign in attempt is no longer valid. Please sign in again.", email and "Remember" kept, password empty, focus in Password → AC-12
+- [ ] `333333` → back on "Welcome back" with "Too many incorrect codes. Please sign in again." → AC-12
+- [ ] "Back to log in" → credentials step, email kept, no alert → AC-12
+- [ ] On a fresh code step (focus in the empty first slot), one mouse click on "Back to log in" returns to the credentials step, and once the countdown ends one mouse click on "Click to resend" sends a new code; no "Enter the 6 digit code" appears while the mouse is pressed → AC-12, AC-13
+- [ ] Wait for the countdown to reach 0 → "Click to resend"; press it → info alert "We sent a new code to k***@careconnect.test.", countdown back at 1:00, new code in the console, focus in the first slot → AC-13, AC-14
+- [ ] Switch to another tab for 30 seconds and come back → the countdown shows the right time, not a paused one → AC-13 (Value sourcing: resend countdown start)
+- [ ] Resend five times (shorten the wait with the devtools override, or a `server.use` in a test) → the resend line disappears; a sixth try is not offered → AC-13 (Value sourcing: whether resend shows)
 
-### Session and logout
-- [ ] Visit `/` without signing in → no "Sign out" button → AC-13
-- [ ] Sign in, then press "Sign out" on `/` → back on `/sign-in`; visit `/` → no "Sign out" → AC-13
-- [ ] Sign in, then refresh `/` → "Sign out" is gone (state lives in Redux only) → AC-13
+### Redirects follow the portal
+- [ ] Signed out, visit `/tenants/abc` → `/platform/sign-in?next=%2Ftenants%2Fabc`; visit `/kyc` → `/sign-in?next=%2Fkyc` → AC-16 (Value sourcing: signed out visit)
+- [ ] Sign in as `platform@careconnect.test` on `/platform/sign-in`, then Sign out → plain `/platform/sign-in`; as `kyc@` on `/sign-in` → plain `/sign-in` → AC-16 (Value sourcing: sign out)
+- [ ] Signed in as `kyc@`, visit `/platform/sign-in` → sent to your own home, still signed in → AC-16
+- [ ] Keyboard only through both routes and both steps: every control reachable, visible focus, one `h1` per page → AC-18
 
-### Accessibility
-- [ ] Whole flow by keyboard only (Tab, Enter, typing), with a visible focus ring on every stop → AC-16
-- [ ] Each page and step has exactly one `h1` → AC-16
-- [ ] With a screen reader: field errors focus and announce "N fields need attention"; danger alerts announce immediately → AC-14, AC-16
-- [ ] The alert shows an icon plus text, never colour alone → AC-14
-
-## Value sourcing
-- [ ] Attempts left reads 2, then 1, from the controller's count; never 0 or negative (the 3rd shows the locked message) → Value sourcing: attempts left
-- [ ] The email in the code step line is the trimmed email typed on step 1, including mixed case as typed → Value sourcing: email shown
-- [ ] Signed in user in Redux DevTools: `{ id: "stub-admin", name: "Stub Admin", email: <the entered email>, role: "SUPER_ADMIN" }` and `lastActivity` set to the sign in time → Value sourcing: AdminUser
-- [ ] After a successful code, the landing route is `/` → Value sourcing: landing route
-- [ ] "Sign out" visibility follows `selectIsAuthenticated` → Value sourcing: Sign out
+### Real backend
+- [ ] Set `NEXT_PUBLIC_API_REAL=auth`, restart, sign in on the right route with a real admin account, take the code from the console (`devCode`) → you land in the app → AC-4, AC-14, AC-15
 
 ## Commands
-- [ ] `yarn lint` → ESLint passes, then "Contrast check: all 45 pairs pass WCAG 2.2 AA." → AC-14
-- [ ] `npx tsc --noEmit -p .` → no errors → AC-15
-- [ ] Search for `STUB:` → every hit is inside `useSignInController` or `useVerifyTotpController` (`onSubmit` or the doc comment); none in components → AC-15
-- [ ] Search `features/auth` for `useMutation`, `fetch(`, `axios` → no hits → AC-15
+- [ ] `yarn test` → all pass, including `features/auth/components/SignInFlow.test.tsx` → AC-1, AC-4 to AC-7, AC-9, AC-12 to AC-15
+- [ ] `npx vitest run features/auth/hooks/useVerifyTotpController.test.tsx` → stale answers dropped, no verify while a resend runs → AC-10, AC-15a
+- [ ] `npx vitest run features/auth/challenge.test.ts` → no console line in production → AC-14
+- [ ] `npx vitest run features/permissions/routes.test.ts lib/api/sessionEnd.test.ts` → portal routing, nested paths, `getPortal` read before `logout` → AC-16
+- [ ] `npx vitest run features/auth/api/authApi.test.ts` → the mock answers with the real codes and shapes → AC-19
+- [ ] `npx tsc --noEmit` and `yarn lint` (contrast check included) → clean → AC-18
+- [ ] `grep -rn "STUB:" features/auth --include=*.ts --include=*.tsx | grep -v test` → only the `devCode` console line in `features/auth/challenge.ts` → AC-17
 
 ## Acceptance-criteria coverage
-- AC-1 credentials layout · AC-2 email checks · AC-3 password rule · AC-4 step swap · AC-5 attempts and lockout · AC-6 locked email · AC-7 code step layout and checks · AC-8 auto submit and double submit · AC-9 expired code · AC-10 wrong code · AC-11 sign in and replace · AC-12 use a different account · AC-13 sign out · AC-14 alert · AC-15 code shape (Commands) · AC-16 keyboard and headings
+- AC-1 credentials steps 1 and 2, flow test · AC-2, AC-3 validation steps · AC-4 portal step, code step · AC-5 to AC-7 error steps · AC-8 trusted device (flow: tick "Remember", sign in, sign out, sign in again with no code) · AC-9 code step · AC-10 paste step, controller test · AC-11 wrong and expired steps · AC-12 back to log in steps · AC-13 resend steps · AC-14 console steps, `challenge.test.ts` · AC-15 correct code step · AC-15a controller test · AC-16 redirect steps · AC-17 STUB grep · AC-18 keyboard step, lint · AC-19 `authApi.test.ts`
+
+## Copy (Figma over spec, chosen during /develop on 2026-12-07)
+"Welcome back! Please enter your details." on both routes · "Remember for 30 days" · "Sign in" · "Code sent to …" (no expiry line) · "OTP code" · "Verify email" · "Didn't receive the email? Click to resend" (or "Resend in m:ss") · "Back to log in". The alert messages are the spec's.

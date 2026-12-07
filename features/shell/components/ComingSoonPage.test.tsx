@@ -4,7 +4,7 @@ import { Provider } from "react-redux";
 import { describe, expect, it } from "vitest";
 
 import authReducer, { login } from "@/features/auth/reducer/authSlice";
-import { stubAdminUser } from "@/features/auth/stubMe";
+import { stubAdminUser } from "@/mocks/fixtures/stubMe";
 import type { Portal } from "@/lib/api/types";
 import { PERMISSIONS } from "@/features/permissions/types";
 

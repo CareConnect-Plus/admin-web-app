@@ -20,19 +20,24 @@ ends the session at once; there is no SMS option anywhere.
 
 - [x] Design it (spec): `/architect admin sign in with TOTP`
 - [x] Build it: `/develop admin sign in with TOTP`
-    - [x] Thin thread: types, `Alert`, `/sign-in` with both steps on the happy
-          path, sign out on home (AC-1, AC-4, AC-7, AC-11, AC-13 to AC-15)
-    - [x] Credentials: validation and `STUB:` wrong password, attempts left,
-          lockout (AC-2, AC-3, AC-5, AC-6)
-    - [x] Code step: validation, auto submit, expired and wrong code (AC-7 to
-          AC-10)
-    - [x] Back link, focus, announcements, keyboard pass (AC-12, AC-16)
+    - [x] First build (stubbed UI, then moved onto `authApi` by spec 0006):
+          both steps, validation, focus, keyboard pass
+    - [x] Real contract: mock handlers on the real codes, platform route
+          `/platform/sign-in`, portal and remember device, redirects by portal
+          (AC-1, AC-4, AC-8, AC-16, AC-19)
+    - [x] Errors: credentials codes, "Check your email" step, code errors, back
+          to login (AC-5 to AC-7, AC-9 to AC-12, AC-15)
+    - [x] Resend and dev code: countdown, resend, stale and concurrent calls,
+          `devCode` in the console (AC-13 to AC-15a)
+    - [x] Keyboard pass on both routes, then sign in on the dev server
+          (AC-17, AC-18)
 - [ ] Verify it: `/check verify admin sign in with TOTP`
-- [ ] Test it: `/test admin sign in with TOTP`
-- [ ] Review it (fresh model): `/check review admin sign in with TOTP`
-- [ ] Document it: `/document admin sign in with TOTP` spec
+- [x] Test it: `/test admin sign in with TOTP`
+- [x] Review it (fresh model): `/check review admin sign in with TOTP`
+- [x] Document it: `/document admin sign in with TOTP` spec
       [0002](../specs/0002-admin-sign-in-totp/index.md) · code in
-      `features/auth/`, `app/sign-in/`, `components/ui/alert.tsx`
+      `features/auth/`, `app/sign-in/`, `app/platform/sign-in/`,
+      `components/ui/alert.tsx`
 
 ### 6. App shell & role aware navigation · done
 

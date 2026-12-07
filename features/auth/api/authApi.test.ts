@@ -6,8 +6,14 @@ import { setSession } from "@/lib/api/session";
 import { getTrustedDevice, saveTrustedDevice } from "@/lib/api/trustedDevices";
 import { apiUrl } from "@/lib/api/url";
 import {
+    DISABLED_EMAIL,
     EXPIRED_CODE,
     LOCKED_EMAIL,
+    LOCKOUT_CODE,
+    MOCK_DEV_CODE,
+    MULTI_ORG_EMAIL,
+    STALE_CODE,
+    SUSPENDED_EMAIL,
     WRONG_CODE,
     WRONG_PASSWORD,
 } from "@/mocks/fixtures/auth";
@@ -15,7 +21,8 @@ import { server } from "@/mocks/node";
 import { createMockToken, readMockToken } from "@/mocks/tokens";
 
 // covers: spec 0006 AC-9 (trusted device sent on login, dropped on 401),
-// AC-19 (mock sign in rules), AC-8 (logout is a 204)
+// AC-19 (mock sign in rules), AC-8 (logout is a 204); spec 0002 AC-19
+// (the mock answers with the real codes and shapes)
 
 const EMAIL = "platform@careconnect.test";
 const PASSWORD = "Valid-Pass-123!";
@@ -53,13 +60,46 @@ describe("authApi.login (mock rules)", () => {
 
         expect(result.status).toBe("MFA_REQUIRED");
         expect(result.session).toBeNull();
-        expect(result.challenge?.maskedEmail).toBe("p***@careconnect.test");
+        expect(result.challenge).toMatchObject({
+            maskedEmail: "p***@careconnect.test",
+            codeExpiresInSeconds: 600,
+            resendAvailableInSeconds: 60,
+            resendsRemaining: 5,
+            devCode: MOCK_DEV_CODE,
+        });
     });
 
-    it("refuses the locked email with ACCOUNT_LOCKED", async () => {
+    it("refuses the locked email with TOO_MANY_ATTEMPTS", async () => {
         await expect(
             authApi.login({ email: LOCKED_EMAIL, password: PASSWORD }),
-        ).rejects.toMatchObject({ status: 403, code: "ACCOUNT_LOCKED" });
+        ).rejects.toMatchObject({ status: 429, code: "TOO_MANY_ATTEMPTS" });
+    });
+
+    it("refuses the disabled and suspended emails with 403", async () => {
+        await expect(
+            authApi.login({ email: DISABLED_EMAIL, password: PASSWORD }),
+        ).rejects.toMatchObject({ status: 403, code: "ACCOUNT_DISABLED" });
+        await expect(
+            authApi.login({ email: SUSPENDED_EMAIL, password: PASSWORD }),
+        ).rejects.toMatchObject({
+            status: 403,
+            code: "ORGANISATION_SUSPENDED",
+        });
+    });
+
+    it("asks a multi organisation email to choose, with the list", async () => {
+        const error = await authApi
+            .login({ email: MULTI_ORG_EMAIL, password: PASSWORD })
+            .catch((caught: unknown) => caught);
+
+        expect(error).toMatchObject({
+            status: 409,
+            code: "ORGANISATION_REQUIRED",
+        });
+        expect(
+            (error as { details?: { organisations?: unknown[] } }).details
+                ?.organisations,
+        ).toHaveLength(2);
     });
 
     it("refuses the wrong password with INVALID_CREDENTIALS", async () => {
@@ -68,7 +108,7 @@ describe("authApi.login (mock rules)", () => {
         ).rejects.toMatchObject({
             status: 401,
             code: "INVALID_CREDENTIALS",
-            message: "Email or password is incorrect.",
+            message: "Invalid email or password.",
         });
     });
 });
@@ -107,13 +147,36 @@ describe("authApi.verify (mock rules)", () => {
                 challengeId: challenge.challengeId,
                 code: WRONG_CODE,
             }),
-        ).rejects.toMatchObject({ status: 400, code: "INVALID_CODE" });
+        ).rejects.toMatchObject({
+            status: 400,
+            code: "INVALID_CODE",
+            details: { attemptsRemaining: 4 },
+        });
     });
 
-    it("refuses a challenge id it did not issue", async () => {
+    it("refuses the stale code and a forged challenge with CHALLENGE_INVALID", async () => {
+        const challenge = await challengeFor();
+
+        await expect(
+            authApi.verify({
+                challengeId: challenge.challengeId,
+                code: STALE_CODE,
+            }),
+        ).rejects.toMatchObject({ status: 400, code: "CHALLENGE_INVALID" });
         await expect(
             authApi.verify({ challengeId: "forged", code: "123456" }),
-        ).rejects.toMatchObject({ status: 400, code: "CODE_EXPIRED" });
+        ).rejects.toMatchObject({ status: 400, code: "CHALLENGE_INVALID" });
+    });
+
+    it("locks the challenge on the lockout code", async () => {
+        const challenge = await challengeFor();
+
+        await expect(
+            authApi.verify({
+                challengeId: challenge.challengeId,
+                code: LOCKOUT_CODE,
+            }),
+        ).rejects.toMatchObject({ status: 429, code: "TOO_MANY_ATTEMPTS" });
     });
 
     it("issues a trusted device token when the admin asked to remember the device", async () => {
@@ -187,7 +250,7 @@ describe("authApi.login with a trusted device", () => {
 
         await expect(
             authApi.login({ email: LOCKED_EMAIL, password: PASSWORD }),
-        ).rejects.toMatchObject({ status: 403 });
+        ).rejects.toMatchObject({ status: 429 });
 
         expect(getTrustedDevice(LOCKED_EMAIL)).toBe("tok");
     });
@@ -202,6 +265,28 @@ describe("authApi.resend, refresh, logout", () => {
         });
 
         expect(next.maskedEmail).toBe(challenge.maskedEmail);
+        expect(next.resendsRemaining).toBe(4);
+        expect(next.challengeId).not.toBe(challenge.challengeId);
+    });
+
+    it("refuses a sixth resend with RESEND_LIMIT", async () => {
+        let challenge = await challengeFor();
+        for (let i = 0; i < 5; i += 1) {
+            challenge = await authApi.resend({
+                challengeId: challenge.challengeId,
+            });
+        }
+
+        expect(challenge.resendsRemaining).toBe(0);
+        await expect(
+            authApi.resend({ challengeId: challenge.challengeId }),
+        ).rejects.toMatchObject({ status: 429, code: "RESEND_LIMIT" });
+    });
+
+    it("refuses to resend for a challenge it did not issue", async () => {
+        await expect(
+            authApi.resend({ challengeId: "forged" }),
+        ).rejects.toMatchObject({ status: 400, code: "CHALLENGE_INVALID" });
     });
 
     it("refuses a refresh token that is not one", async () => {

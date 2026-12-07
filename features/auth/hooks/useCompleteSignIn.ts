@@ -7,7 +7,7 @@ import { authQueries } from "@/features/auth/api/authQueries";
 import { login } from "@/features/auth/reducer/authSlice";
 import { toAdminUser } from "@/features/auth/toAdminUser";
 import type { Tokens } from "@/features/auth/types";
-import { setSession } from "@/lib/api/session";
+import { clearSession, setSession } from "@/lib/api/session";
 import { saveTrustedDevice } from "@/lib/api/trustedDevices";
 import { useAppDispatch } from "@/redux/hook";
 
@@ -31,7 +31,15 @@ export function useCompleteSignIn() {
                     tokens.trustedDeviceExpiresAt,
                 );
             }
-            const me = await queryClient.fetchQuery(authQueries.me());
+            let me;
+            try {
+                me = await queryClient.fetchQuery(authQueries.me());
+            } catch (error) {
+                // Not signed in after all: drop the tokens so a reload does
+                // not quietly sign in behind the error the admin is shown.
+                clearSession();
+                throw error;
+            }
             dispatch(login(toAdminUser(me)));
         },
         [queryClient, dispatch],

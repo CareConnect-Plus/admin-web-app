@@ -10,8 +10,15 @@ export async function mockLatency(): Promise<void> {
 }
 
 /** An `ApiError` body with its status, the shape every endpoint fails with. */
-export function apiError(status: number, error: string, message: string) {
-    const body: ApiError = { error, message };
+export function apiError(
+    status: number,
+    error: string,
+    message: string,
+    details?: Record<string, unknown>,
+) {
+    const body: ApiError = details
+        ? { error, message, details }
+        : { error, message };
     return HttpResponse.json(body, { status });
 }
 

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { authApi } from "@/features/auth/api/authApi";
 import { login, logout } from "@/features/auth/reducer/authSlice";
-import { stubAdminUser } from "@/features/auth/stubMe";
+import { stubAdminUser } from "@/mocks/fixtures/stubMe";
 import {
     rolesKeys,
     rolesMutations,

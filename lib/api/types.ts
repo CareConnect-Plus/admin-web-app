@@ -99,14 +99,24 @@ export type ApiError = Domain<
     { details?: Record<string, unknown> }
 >;
 
-/** Error codes seen so far. Feature 3 adds the rest as it meets them. */
+/**
+ * Error codes seen so far, all confirmed by the contract or the dev server
+ * (spec 0002). Later features add theirs as they meet them.
+ */
 export const KNOWN_ERROR_CODES = [
     "UNAUTHORIZED",
     "PERMISSION_DENIED",
     "INVALID_CODE",
-    "CODE_EXPIRED", // ASSUMED: error code
-    "INVALID_CREDENTIALS", // ASSUMED: error code
-    "ACCOUNT_LOCKED", // ASSUMED: error code
+    "CODE_EXPIRED",
+    "CHALLENGE_INVALID",
+    "INVALID_CREDENTIALS",
+    "TOO_MANY_ATTEMPTS",
+    "ACCOUNT_DISABLED",
+    "ACCOUNT_UNAVAILABLE",
+    "ORGANISATION_SUSPENDED",
+    "ORGANISATION_REQUIRED",
+    "RESEND_TOO_SOON",
+    "RESEND_LIMIT",
 ] as const;
 
 export type KnownErrorCode = (typeof KNOWN_ERROR_CODES)[number];

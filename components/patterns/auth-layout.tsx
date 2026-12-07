@@ -9,8 +9,10 @@ type AuthLayoutProps = {
      * `split`: Tenant portal. Photo with headline on the left, form on the
      * right; the photo hides below 1024px.
      * `card`: Platform portal. The form in a centred card.
+     * `plain`: a follow up step (such as the emailed code), centred near the
+     * top of a white page, 360px wide, with no photo and no card.
      */
-    variant: "split" | "card";
+    variant: "split" | "card" | "plain";
     children: React.ReactNode;
     className?: string;
 };
@@ -20,6 +22,21 @@ type AuthLayoutProps = {
  * <main> landmark; the screen inside renders the page's only <h1>.
  */
 function AuthLayout({ variant, children, className }: AuthLayoutProps) {
+    if (variant === "plain") {
+        return (
+            <main
+                data-slot="auth-layout"
+                data-variant="plain"
+                className={cn(
+                    "bg-background flex min-h-dvh w-full justify-center px-8 pt-24 pb-12",
+                    className,
+                )}
+            >
+                <div className="w-full max-w-[360px]">{children}</div>
+            </main>
+        );
+    }
+
     if (variant === "card") {
         return (
             <main

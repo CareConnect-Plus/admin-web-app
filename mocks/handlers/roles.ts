@@ -1,6 +1,6 @@
 import { http, HttpResponse } from "msw/http";
 
-import { stubMe } from "@/features/auth/stubMe";
+import { stubMe } from "@/mocks/fixtures/stubMe";
 import { MODULE_LABELS, isModuleKey } from "@/features/permissions/modules";
 import type { RoleCard, RoleDetail, RoleInput } from "@/features/roles/types";
 import type { Page, Portal } from "@/lib/api/types";
