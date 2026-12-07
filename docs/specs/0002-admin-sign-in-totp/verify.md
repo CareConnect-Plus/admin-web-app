@@ -64,3 +64,23 @@ password `Wrong-Pass-123!` is wrong; `locked@`, `disabled@`, `suspended@`,
 
 ## Copy (Figma over spec, chosen during /develop on 2026-12-07)
 "Welcome back! Please enter your details." on both routes · "Remember for 30 days" · "Sign in" · "Code sent to …" (no expiry line) · "OTP code" · "Verify email" · "Didn't receive the email? Click to resend" (or "Resend in m:ss") · "Back to log in". The alert messages are the spec's.
+
+## Portal switch · updated 2026-12-07
+_Steps derived from spec 0002 AC-1a (and AC-1, AC-18). One step per new Value sourcing row is included (switch target and copy, and `next`)._
+
+### UI / manual
+- [ ] Open `/sign-in?next=%2Fsettings` → under "Sign in" the line reads "Platform admin? Sign in to the platform console"; the link is underlined → AC-1a
+- [ ] Click it → URL is `/platform/sign-in?next=%2Fsettings`, card layout, empty form, no alert → AC-1a (switch target, `next` source)
+- [ ] Sign in there as `platform@careconnect.test` (mock code `123456`) → lands on `/settings` → AC-1a, AC-16
+- [ ] Open `/sign-in?next=%2Fkyc`, switch, sign in as `platform@careconnect.test` → lands on `/` (`/kyc` is organisation only) → AC-1a, AC-15
+- [ ] Open `/platform/sign-in` with no query → line reads "Organisation admin? Sign in to your organisation"; clicking goes to plain `/sign-in` → AC-1a (copy per portal, no query)
+- [ ] On `/sign-in`, type an email and tick "Remember for 30 days", then switch → the platform form is empty and unticked → AC-1a (nothing but `next` carries)
+- [ ] Reach the code step on either route → no switch line shows; "Back to log in" is there → AC-1a
+- [ ] Keyboard only: Tab from "Sign in" reaches the switch link, Enter follows it; cmd click opens it in a new tab; browser Back returns to the first page → AC-1a, AC-18
+
+### Commands
+- [ ] `yarn test features/auth` → passes, including `PortalSwitch.test.tsx` → AC-1a
+- [ ] `yarn lint` and `npx tsc --noEmit` → clean → AC-18
+
+### Acceptance criteria coverage
+- AC-1a: all UI steps above, and `PortalSwitch.test.tsx`, `SignInScreen.test.tsx`, `SignInFlow.test.tsx` (code step) · AC-1: steps 1, 5 · AC-18: keyboard step and commands

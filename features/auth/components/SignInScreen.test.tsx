@@ -68,6 +68,23 @@ describe("SignInScreen while signed out", () => {
         ).toBeInTheDocument();
         expect(nav.replace).not.toHaveBeenCalled();
     });
+
+    // covers: spec 0002 AC-1a (the portal switch keeps next, per route)
+    it("links to the platform sign in, keeping next", () => {
+        setup("/settings");
+        expect(
+            screen.getByRole("link", {
+                name: "Sign in to the platform console",
+            }),
+        ).toHaveAttribute("href", "/platform/sign-in?next=%2Fsettings");
+    });
+
+    it("links to the organisation sign in from the platform, with no next", () => {
+        setup(null, undefined, "PLATFORM");
+        expect(
+            screen.getByRole("link", { name: "Sign in to your organisation" }),
+        ).toHaveAttribute("href", "/sign-in");
+    });
 });
 
 describe("SignInScreen once signed in", () => {

@@ -8,6 +8,7 @@ import { AuthLayout } from "@/components/patterns/auth-layout";
 import { BrandLogo } from "@/components/patterns/brand-logo";
 import { sentTo } from "@/features/auth/challenge";
 import { CredentialsForm } from "@/features/auth/components/CredentialsForm";
+import { PortalSwitch } from "@/features/auth/components/PortalSwitch";
 import { TotpForm } from "@/features/auth/components/TotpForm";
 import type { Challenge } from "@/features/auth/types";
 import {
@@ -150,6 +151,7 @@ export function SignInScreen({ portal }: SignInScreenProps) {
                     initialError={returnAlert}
                     onChallenge={handleChallenge}
                 />
+                <PortalSwitch portal={portal} next={next} />
             </div>
         </AuthLayout>
     );

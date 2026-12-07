@@ -1,17 +1,18 @@
 # 0002. Admin sign in with an emailed code, on the real API
 
-**Date**: 2026-11-30 (updated 2026-12-07 to the real backend)
+**Date**: 2026-11-30 (updated 2026-12-07 to the real backend; updated 2026-12-07 again to link the two sign in pages)
 **Status**: In Progress
 
 ## Summary
 
-Admins sign in with email and password, then type a 6 digit code the server emails to them, then land in the portal. The first version of this spec assumed an authenticator app (TOTP) and fixed test values; the real backend works differently, so this update matches it: an emailed code that can be resent, a server lockout of 5 failed tries for 15 minutes, an optional "Remember for 30 days", and separate sign in pages for organisation admins (`/sign-in`) and platform admins (`/platform/sign-in`). Until the backend sends email, the code arrives in the response as `devCode`, which the app prints to the browser console in development only. The screens and controllers stay; their copy, error mapping, and a resend control change.
+Admins sign in with email and password, then type a 6 digit code the server emails to them, then land in the portal. The first version of this spec assumed an authenticator app (TOTP) and fixed test values; the real backend works differently, so this update matches it: an emailed code that can be resent, a server lockout of 5 failed tries for 15 minutes, an optional "Remember for 30 days", and separate sign in pages for organisation admins (`/sign-in`) and platform admins (`/platform/sign-in`). Until the backend sends email, the code arrives in the response as `devCode`, which the app prints to the browser console in development only. The screens and controllers stay; their copy, error mapping, and a resend control change. Each sign in page now links to the other with a short question under the button ("Platform admin?", "Organisation admin?"), so an admin on the wrong page can switch. The link keeps where you were heading (`next`), but never your email.
 
 ## Requirements
 
 **User stories**:
 - As an organisation admin, I want to sign in at `/sign-in` with my email, password and the code sent to my email so that only I can reach my organisation's portal.
 - As a platform admin (Super Admin), I want my own sign in page at `/platform/sign-in` so that I reach the platform console, not an organisation's.
+- As an admin who opened the wrong sign in page, I want a link to the other one so that I can switch without knowing its address, and still land where I was heading.
 - As an admin who mistypes, I want a clear message that says what went wrong, and when I am locked out, for how long, so that I know what to do next.
 - As an admin whose code did not arrive or has expired, I want to ask for a new one without starting over so that I can finish signing in.
 - As an admin on my own computer, I want to be remembered for 30 days so that I am not asked for a code every time.
@@ -20,7 +21,8 @@ Admins sign in with email and password, then type a 6 digit code the server emai
 **Acceptance criteria** (the contract):
 
 *Routes and the credentials step*
-- **AC-1**: Two public routes render the same `SignInScreen`, following the Figma frames (updated 2026-12-07; Figma copy wins over the earlier wording): `/sign-in` with `portal="TENANT"` in the split auth layout (photo left, form right, Figma `4052:16994`), and `/platform/sign-in` with `portal="PLATFORM"` in the centred `card` layout with the large logo (Figma `4052:17393`, tab title "Platform sign in"). Each shows `BrandLogo`, the `h1` "Welcome back", the intro line "Welcome back! Please enter your details." on both routes, an Email address field, a Password field (with the show and hide toggle), an unchecked "Remember for 30 days" checkbox, and a full width "Sign in" button. There is no "Forgot password" link, no organisation picker, and no SMS, phone, or authenticator app wording anywhere in the flow. Neither route links to the other.
+- **AC-1**: Two public routes render the same `SignInScreen`, following the Figma frames (updated 2026-12-07; Figma copy wins over the earlier wording): `/sign-in` with `portal="TENANT"` in the split auth layout (photo left, form right, Figma `4052:16994`), and `/platform/sign-in` with `portal="PLATFORM"` in the centred `card` layout with the large logo (Figma `4052:17393`, tab title "Platform sign in"). Each shows `BrandLogo`, the `h1` "Welcome back", the intro line "Welcome back! Please enter your details." on both routes, an Email address field, a Password field (with the show and hide toggle), an unchecked "Remember for 30 days" checkbox, and a full width "Sign in" button. There is no "Forgot password" link, no organisation picker, and no SMS, phone, or authenticator app wording anywhere in the flow. Each route links to the other through the portal switch (AC-1a).
+- **AC-1a** (portal switch): On the credentials step only (not the code step, which keeps "Back to log in"), below the "Sign in" button, a centred line shows a muted lead in followed by a link. Markup: one `<p className="text-muted-foreground text-center text-sm">` rendered by `SignInScreen` as the next sibling of `CredentialsForm` in its existing `gap-8` column (not inside `<Form>`), holding the lead in text and a Next `<Link className={cn(buttonVariants({ variant: "link" }), "underline")}>` (a real `<a>`, so Tab, Enter, cmd click and middle click work; `Button` itself cannot render as a link; the underline follows the `docs/design.md` rule for links inside running text). The link's text is its whole accessible name. On `/sign-in` it reads "Platform admin?" then the link "Sign in to the platform console", pointing at `signInPathFor("PLATFORM")`. On `/platform/sign-in` it reads "Organisation admin?" then the link "Sign in to your organisation", pointing at `signInPathFor("TENANT")`. The link reads `useSearchParams().get("next")` as is (the first value if repeated). When that value is a non empty string, the link adds it as `?next=` encoded exactly once with `URLSearchParams` (never encoded again); otherwise the link has no query. The client does not check `next` when building the link; after sign in, `resolvePostSignInPath` sends a `next` the admin's portal or permissions do not allow to home (AC-15, AC-16). Nothing else carries across: no email, password, "Remember for 30 days" choice, or alert. The other route opens on a fresh, empty credentials step. Following the link is a normal navigation (a push, so Back returns) with Next's default prefetch. The app moves no focus on arrival; the other page mounts fresh. The link is never disabled and carries no busy state while a login is running; that login's answer then changes nothing on screen (AC-15a). The switch never shows while signed in (`SignInScreen` renders nothing then).
 - **AC-2**: Email is trimmed and checked on submit and on blur: empty shows "Enter your email address"; an invalid address (Yup `.email()`) shows "Enter a valid email address"; more than 254 characters shows "Email address must be 254 characters or fewer". (Unchanged.)
 - **AC-3**: Password is checked on submit and on blur (not trimmed). `required` first, then one `.test`, so one message at a time: empty shows "Enter your password"; a password that misses any FRD rule shows "Password must be at least 12 characters and include an uppercase letter, a lowercase letter, a number and a special character." A special character is any character that is not a letter or a digit (`/[^A-Za-z0-9]/`). (Unchanged.)
 - **AC-4**: A valid submit calls `authApi.login` with `{ email (trimmed), password, portal, rememberDevice }` (plus the stored trusted device token, which `authApi.login` already adds). On `MFA_REQUIRED` the card swaps to the code step in place: the URL stays as it was (no email or other personal data in it), the `h1` and intro swap (one `h1` at a time), and focus moves to the first code slot.
@@ -117,6 +119,8 @@ any --page refresh----------------------------> credentials (spec 0006 restore m
 | Return to credentials | the AC-12 alert | the error code that ended the challenge, held as `returnAlert` in `SignInScreen` |
 | Code submit | signed in `AdminUser` | `GET /auth/me` through `toAdminUser` (spec 0006 AC-20) |
 | Code submit | landing route | `resolvePostSignInPath(next, permissions, portal)` (spec 0004) |
+| Credentials step | portal switch target and copy | the route's `portal` prop: the other portal through `signInPathFor`, copy fixed per portal (AC-1a) |
+| Credentials step | `next` on the portal switch link | the current URL's `next` search param (the same `useSearchParams` read `SignInScreen` already does), passed through unchanged |
 | Signed out visit | which sign in route | `signInPathForRoute(pathname)` from `ROUTE_PERMISSIONS[].portals` |
 | Sign out | which sign in route | `selectPortal` read before `logout` is dispatched, through `signInPathFor` |
 | Session end | which sign in route | `getPortal()` (registered by `ApiProvider`, reads `selectPortal`) before `logout`; else `signInPathForRoute(window.location.pathname)` |
@@ -130,12 +134,15 @@ any --page refresh----------------------------> credentials (spec 0006 restore m
 - Every sign in call goes through `authApi`; screens never import from `mocks/`.
 - A controller never shows a toast; field problems go to the field, everything else to the `Alert`.
 - Both sign in routes are public and never protected by `AdminGuard`; both, and any path under them, are excluded as a `next` target. `/platform` is not a `ROUTE_PERMISSIONS` section.
+- The portal switch carries only `next`. The email and every other typed value stay on the page they were typed on.
+- The reset on switching depends on `/sign-in` and `/platform/sign-in` staying two separate `page.tsx` files, so navigating between them mounts a new `SignInScreen`. Merging them into one dynamic route would carry typed values and the current challenge across.
 - A response for a step or challenge that is no longer current never changes the screen.
 - At most one of verify and resend runs at a time.
 - Each controller maps error codes for its own endpoint only; the same code can carry different copy on login and verify.
 
 **Security model**:
 - Both routes are public. The backend is the gate: it checks the password, the emailed code, the 5 try lockout, the 10 minute code life, the resend limits, and the portal. A TENANT admin who signs in on `/platform/sign-in` gets the server's answer (expected `INVALID_CREDENTIALS`); the client adds no check of its own.
+- The portal switch tells every organisation admin that `/platform/sign-in` exists. That address was never a secret: the server checks the portal on every login, so the link adds no access. Passing `next` through adds no open redirect (a redirect to an outside site), because `resolvePostSignInPath` already accepts only internal paths the admin may open.
 - `devCode` is a dev server aid. The client gate (`appEnv !== "production"`) is a second line; the first is that the production backend must never send it (Follow-up).
 - The trusted device token only skips the emailed code for one email until it expires (spec 0006). "Remember for 30 days" is off by default; admins on shared computers should leave it off.
 - Compliance: admins reach health data. Login audit logging, the Super Admin alert on lockout, and session rules are the backend's job (FRD F-AD-01, FRD section 2.2); this feature adds none and logs no request or response bodies.
@@ -149,6 +156,7 @@ any --page refresh----------------------------> credentials (spec 0006 restore m
 - Failure case: `111111` shows "4 attempts left"; `222222` returns to the credentials step with the "no longer valid" alert, email kept, verifies **AC-11**, **AC-12**
 - Resend: countdown shows, "Click to resend" appears at 0, a resend swaps the challenge and shows the info alert; `RESEND_TOO_SOON` restarts the countdown; `RESEND_LIMIT` returns to credentials, verifies **AC-13**, **AC-12**
 - Remember device: check it, sign in, sign out, sign in again with the same email: no code step, verifies **AC-8**
+- Portal switch: on `/sign-in?next=%2Fsettings`, "Sign in to the platform console" goes to `/platform/sign-in?next=%2Fsettings` with an empty form, and a platform sign in lands on `/settings`; from `/sign-in?next=%2Fkyc` a platform sign in lands home (`/kyc` is organisation only); on `/platform/sign-in` with no `next`, "Sign in to your organisation" goes to plain `/sign-in`; the code step shows no switch, verifies **AC-1a**
 - Auth/permission: a signed out visit to `/tenants` goes to `/platform/sign-in?next=%2Ftenants`; to `/kyc` goes to `/sign-in?next=%2Fkyc`, verifies **AC-16**
 - Production gate: with `appEnv` `production` a challenge with `devCode` logs nothing, verifies **AC-14**
 
@@ -159,7 +167,7 @@ The build approach is Tracer Bullet. The thin thread through every layer already
 **Files this update changes** (and no others):
 - `lib/api/types.ts` (`KNOWN_ERROR_CODES`), `features/auth/types.ts` (`AUTH_STATUSES`)
 - `mocks/handlers/auth.ts`, `mocks/fixtures/auth.ts`
-- `features/auth/components/SignInScreen.tsx`, `CredentialsForm.tsx`, `TotpForm.tsx`
+- `features/auth/components/SignInScreen.tsx`, `CredentialsForm.tsx`, `TotpForm.tsx`, new `PortalSwitch.tsx` (AC-1a)
 - `features/auth/hooks/useSignInController.ts`, `useVerifyTotpController.ts`, `useSignOut.ts`, new `useResendCode.ts`
 - `features/permissions/routes.ts` (`signInPathFor`, `signInPathForRoute`, `resolvePostSignInPath`), `features/permissions/components/AdminGuard.tsx`, `lib/api/sessionEnd.ts` (adds `getPortal` to its deps), `providers/ApiProvider.tsx` (registers `getPortal`)
 - `app/sign-in/page.tsx` (passes `portal="TENANT"`), new `app/platform/sign-in/page.tsx` (`metadata` title "Platform sign in", passes `portal="PLATFORM"`)
@@ -173,6 +181,7 @@ The build approach is Tracer Bullet. The thin thread through every layer already
 5. [x] Stale and concurrent calls: the shared in flight guard (verify and resend never overlap) and dropping any answer whose step or `challengeId` is no longer current, with a test for each, satisfies **AC-10**, **AC-13**, **AC-15a**
 6. [x] Resend and dev code: `useResendCode` with the deadline based countdown (cleared on unmount), loading guard, challenge swap, info alert, `RESEND_TOO_SOON`, and `RESEND_LIMIT`; the `devCode` console line on login and resend, satisfies **AC-12**, **AC-13**, **AC-14**
 7. [x] Keyboard and announcement pass on both routes (one `h1`, alert keys, focus after resend and after returning to credentials), no SMS or authenticator wording, `yarn lint`, `yarn test`, `npx tsc --noEmit`; then sign in against the dev server with `NEXT_PUBLIC_API_REAL=auth` using the console code, satisfies **AC-17**, **AC-18**, **AC-14**
+8. [x] Portal switch: add `PortalSwitch` (takes the route's `portal` and the current `next`) and render it under the credentials form in `SignInScreen`, never on the code step; build the href from `signInPathFor` of the other portal plus the encoded `next`; test both routes, with and without `next`, that no email carries across, and that the code step shows no switch; keyboard check, satisfies **AC-1**, **AC-1a**, **AC-18**
 
 ## Consequences
 
@@ -180,12 +189,17 @@ The build approach is Tracer Bullet. The thin thread through every layer already
 - Sign in runs on the real backend with every state the server can produce, and mock mode mirrors it, so tests and demos match the dev server.
 - The server owns lockout and code rules, so the client cannot drift from them; about 15 `STUB:` lines go away.
 - Platform and organisation admins each have a clear entry point, and every redirect lands them on their own.
+- An admin on the wrong sign in page can switch with one click and still land where they were heading, because `next` comes along.
 
 **Negative / tradeoffs**:
 - The flow no longer matches the FRD as written (TOTP, lockout after 3, Super Admin notified on lock). Product must accept the backend's behaviour or ask the backend to change (Follow-up).
 - Wrong passwords no longer say how many tries are left, because the login error does not carry it. Admins get less warning before the 15 minute lock.
 - A tenant admin who belongs to several organisations cannot sign in at all until a picker is designed.
-- A Super Admin who opens `/sign-in` by mistake gets "Email or password is incorrect." with no hint that `/platform/sign-in` exists, since neither route links to the other.
+- Every organisation admin can see that a platform console exists. Accepted (2026-12-07): the server is the gate, and a stuck Super Admin costs more than the address being visible.
+- A Super Admin who signs in on `/sign-in` anyway still gets "Email or password is incorrect."; the switch line is the only hint, and the error itself does not point to it.
+- `next` survives a switch only when the other portal may open it: sections both portals share (`/roles`, `/admins`, `/settings`), or platform sections when switching to platform. An organisation only `next` such as `/kyc` lands a platform admin on home.
+- Switching while a login is running drops its answer on screen, but the server has already acted: the try counts toward the lockout, a code may be emailed, and any trusted device session it returned is lost.
+- The email does not carry across a switch, so an admin who typed it on the wrong page types it again (browser autofill usually fills it).
 - "Remember for 30 days" on a shared computer lets anyone with the password skip the code for 30 days on that browser.
 - `devCode` in the console is convenient but easy to forget; it must go when email lands.
 - "Back to log in" stays active while a verify is running, so the admin can always leave a stuck code step. If that verify then succeeds, its answer is dropped (AC-15a): the code is used up and any trusted device token from it is lost, so the admin signs in again. Accepted on review (2026-12-07) over blocking Back.
@@ -201,7 +215,8 @@ The build approach is Tracer Bullet. The thin thread through every layer already
 - [ ] Product: accept or change the backend's lockout (5 tries, 15 minutes, no attempts left on login) against the FRD's 3 tries with a Super Admin alert; and confirm whether the Super Admin is still notified.
 - [ ] Product and design: the copy this spec chose for every alert, the platform intro line, and the "Check your email" step should be checked against the Figma designs.
 - [ ] Design: an organisation picker for 409 `ORGANISATION_REQUIRED` (the backend returns `details.organisations` as `{ tenantSlug, name }`, and login accepts `tenantSlug`). Until then AC-7's message stands.
-- [ ] Design: whether `/sign-in` and `/platform/sign-in` should link to each other.
+- [x] Design: whether `/sign-in` and `/platform/sign-in` should link to each other. Decided 2026-12-07: yes, both ways (AC-1a).
+- [ ] Product and design: check the portal switch copy ("Platform admin? Sign in to the platform console", "Organisation admin? Sign in to your organisation") against Figma, which has no switch yet.
 - [ ] Backend: confirm the production server never sends `devCode`, and tell the frontend when email sending lands so the AC-14 `STUB:` line can go.
 - [ ] Backend: confirm a TENANT admin on `/platform/sign-in` (and the reverse) gets `INVALID_CREDENTIALS`, not `INVALID_PORTAL`.
 - [ ] Forgot password (`/auth/password/forgot`, `reset`) has endpoints but no scope feature yet; enroll it with `/scope` if it is wanted.

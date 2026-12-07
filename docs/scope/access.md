@@ -31,6 +31,8 @@ ends the session at once; there is no SMS option anywhere.
           `devCode` in the console (AC-13 to AC-15a)
     - [x] Keyboard pass on both routes, then sign in on the dev server
           (AC-17, AC-18)
+    - [x] Portal switch: each sign in page links to the other under the
+          button, carrying `next` but not the email (AC-1, AC-1a, AC-18)
 - [ ] Verify it: `/check verify admin sign in with TOTP`
 - [x] Test it: `/test admin sign in with TOTP`
 - [x] Review it (fresh model): `/check review admin sign in with TOTP`

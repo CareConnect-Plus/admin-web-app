@@ -189,6 +189,9 @@ describe("code step", () => {
         );
         expect(screen.queryByText("123456")).toBeNull();
         expect(screen.getByText(/Resend in 1:00/)).toBeInTheDocument();
+        // AC-1a: the portal switch is on the credentials step only.
+        expect(screen.queryByText(/Platform admin\?/)).toBeNull();
+        expect(screen.queryByRole("link", { name: /Sign in to/ })).toBeNull();
     });
 
     it("signs in with a correct code", async () => {
@@ -361,5 +364,59 @@ describe("resend", () => {
         expect(
             screen.getByRole("heading", { name: "Welcome back" }),
         ).toBeInTheDocument();
+    });
+});
+
+// covers: spec 0002 AC-1a (the portal switch on the credentials step), AC-18
+// (keyboard reach)
+describe("portal switch", () => {
+    const toPlatform = { name: "Sign in to the platform console" };
+
+    it("sits outside the sign in form, so submitting never follows it", () => {
+        setup("TENANT");
+
+        const form = screen.getByRole("form", { name: "Sign in" });
+        const link = screen.getByRole("link", toPlatform);
+
+        expect(form).not.toContainElement(link);
+    });
+
+    it("is the next Tab stop after the Sign in button", async () => {
+        const { user } = setup("TENANT");
+        screen.getByRole("button", { name: "Sign in" }).focus();
+
+        await user.tab();
+
+        expect(screen.getByRole("link", toPlatform)).toHaveFocus();
+    });
+
+    it("never puts the typed email or password in its link", async () => {
+        const { user } = setup("TENANT");
+
+        await user.type(
+            screen.getByLabelText(/Email address/),
+            "kyc@careconnect.test",
+        );
+        await user.type(screen.getByLabelText(/^Password/), PASSWORD);
+
+        const href = screen.getByRole("link", toPlatform).getAttribute("href");
+        expect(href).toBe("/platform/sign-in");
+        expect(href).not.toContain("careconnect");
+    });
+
+    it("comes back when the admin returns from the code step", async () => {
+        const { user } = setup("PLATFORM");
+        await toCodeStep(user);
+        expect(screen.queryByRole("link", { name: /Sign in to/ })).toBeNull();
+
+        await user.click(
+            screen.getByRole("button", { name: "Back to log in" }),
+        );
+
+        expect(
+            await screen.findByRole("link", {
+                name: "Sign in to your organisation",
+            }),
+        ).toHaveAttribute("href", "/sign-in");
     });
 });

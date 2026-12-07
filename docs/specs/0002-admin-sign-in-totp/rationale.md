@@ -81,3 +81,25 @@ The backend is the gate for sign in, so the client must say what the server deci
 You chose two routes for the portal (over a single route that sends no portal, which I had recommended). Two routes make the portal explicit, match the FRD's separate Super Admin console, and let each redirect land the admin on their own page. The cost is two entry points and the risk of the wrong one; you chose no link between them, so the guard and session end must route by portal (AC-16) to keep admins on the right page. You chose the console for `devCode` over showing it on screen, which keeps the screens identical to production. You added "Remember this device", which the trusted device storage from spec 0006 already supports. With no picker in Figma, a 409 shows a clear message instead of a screen nobody has designed.
 
 The error copy for codes the FRD never names (disabled, suspended, organisation required, challenge gone, resend limit) is my recommendation, written to say what happened and what to do next, and flagged in Follow-up for a check against Figma.
+
+## Update 2026-12-07: linking the two sign in pages
+
+### Context
+
+The first update made two sign in routes and chose no link between them. In use, that leaves an admin on the wrong page with no way across: a Super Admin who opens `/sign-in` sees only "Email or password is incorrect." and has to know the other address by heart. The same happens the other way round, more rarely. The guard and session end already route by portal (AC-16), so this only bites when someone types or bookmarks the wrong address, or when a section both portals share (such as `/settings`) sends a Super Admin to the organisation page.
+
+### Options considered
+
+**Direction.** Both ways (chosen), platform to organisation only, or organisation to platform only. A one way link from the platform page keeps the platform address out of view of organisation admins but leaves the stuck Super Admin stuck, which is the main case this fixes.
+
+**Copy.** A role question ("Platform admin? Sign in to the platform console") (chosen) or a plain switch ("Sign in as a platform admin"). People recognise their role faster than a portal name, and the question form reads as a hint rather than a second call to action next to "Sign in".
+
+**What carries across.** `next` only (chosen), nothing, or `next` plus the email held in `sessionStorage` (browser storage that lasts for the tab). Carrying the email in the URL was ruled out by the existing rule that no personal data goes in the address bar.
+
+### Rationale
+
+The server checks the portal on every login, so the platform address being visible gives nobody access. Hiding it only protects against curiosity, and it costs real admins a dead end. That is why the link goes both ways.
+
+`next` comes along because of one real case: a signed out visit to a section both portals share (`/roles`, `/admins`, `/settings`) goes to `/sign-in`, so a Super Admin bounced from `/settings` who switches still lands on `/settings`. Most `next` values are organisation only (such as `/kyc`), and a platform admin who switches with one of those lands on home. That is a smaller win than it first looked (the cross check caught it), but it costs only a query string. The link passes it through unchanged, and `resolvePostSignInPath` already turns any path the admin's portal or permissions do not allow into home, so there is nothing new to validate and no outside redirect is possible. The email stays behind: putting it in `sessionStorage` would add client state for a field the browser usually autofills, and the email the admin typed is the one most likely to be wrong for the other portal anyway.
+
+The switch sits under the button on the credentials step only. The code step already has "Back to log in", and switching portals in the middle of a challenge would leave that challenge orphaned.
