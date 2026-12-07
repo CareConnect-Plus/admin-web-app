@@ -1,18 +1,25 @@
 # features/permissions
 
 Turns the signed in admin's permission list into what they can see. Governed by
-[spec 0003](../../docs/specs/0003-permissions-route-guarding/index.md).
+[spec 0003](../../docs/specs/0003-permissions-route-guarding/index.md); the
+module permission model comes from
+[spec 0005](../../docs/specs/0005-domain-types-api-contracts/index.md).
 
 ## Files
 
-- `types.ts`: `PERMISSIONS` (38 `area.action` names), `Permission`,
-  `PermissionCheck`. Any action other than `view` is a write action.
-- `catalog.ts`: `DEFAULT_ROLE_PERMISSIONS` for the 7 roles, and `ROLE_LABELS`.
-  Both are assumed until product confirms them.
+- `types.ts`: `PERMISSIONS` (42 `<MODULE>.<level>` names, every module crossed
+  with every level, derived), `Permission`, `PermissionCheck`. `read` is view
+  access; `write` and `configure` are write actions.
+- `modules.ts`: `PLATFORM_MODULES`, `TENANT_MODULES`, `MODULE_LABELS`,
+  `ACCESS_LEVELS`. Tenant keys and the level meanings are `ASSUMED:`.
+- `flatten.ts`: `flattenModuleAccess`, the `/auth/me` module matrix to
+  `Permission[]`. An unknown module grants nothing (fail closed).
+- `portals.ts`: `PORTAL_LABELS`, keyed by the wire `Portal` values.
 - `can.ts`: `can(permissions, check)`, pure. `check` is one permission or
   `{ anyOf: [...] }`; an empty `anyOf` is false.
-- `routes.ts`: `ROUTE_PERMISSIONS`, `resolveRouteAccess(pathname, permissions)`,
-  `resolvePostSignInPath(next, permissions)`.
+- `routes.ts`: `ROUTE_PERMISSIONS`,
+  `resolveRouteAccess(pathname, permissions, portal)`,
+  `resolvePostSignInPath(next, permissions, portal)`.
 - `hooks/useCan.ts` and `components/Can.tsx`: check the signed in admin (false
   when signed out).
 - `components/AdminGuard.tsx`: the client guard that `app/(admin)/layout.tsx`
@@ -20,9 +27,9 @@ Turns the signed in admin's permission list into what they can see. Governed by
 
 ## Conventions
 
-- Hide, never disable: wrap write controls in `<Can permission="area.action">`.
+- Hide, never disable: wrap write controls in `<Can permission="MODULE.level">`.
   `DisabledReason` is only for record state.
-- Never gate a write control on a `.view` permission.
+- Never gate a write control on a `.read` permission.
 - A new protected page goes under `app/(admin)/` and needs a `ROUTE_PERMISSIONS`
   entry in the same change. The map fails closed: a page with no entry is
   denied, and `yarn dev` logs a `[permissions]` warning for it.
@@ -43,8 +50,8 @@ Turns the signed in admin's permission list into what they can see. Governed by
 
 ## Trying roles locally
 
-The `STUB:` sign in picks the role from the email: `clinical@`, `finance@`,
-`kyc@`, `supervisors@`, `support@`, `readonly@` (all `@careconnect.test`); any
-other email is Super Admin.
+The `STUB:` sign in (`features/auth/stubMe.ts`) picks the role from the email:
+`platform@`, `clinical@`, `finance@`, `kyc@`, `supervisors@`, `support@`,
+`readonly@` (all `@careconnect.test`); any other email is Tenant Admin.
 
 _Drafted by /sync from the introducing change, worth a quick human pass._

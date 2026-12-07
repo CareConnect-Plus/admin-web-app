@@ -35,6 +35,8 @@ const eslintConfig = defineConfig([
         "out/**",
         "build/**",
         "next-env.d.ts",
+        // Generated from lib/api/openapi.json by `yarn api:types` (spec 0005).
+        "lib/api/openapi.d.ts",
     ]),
 ]);
 

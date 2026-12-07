@@ -1,0 +1,72 @@
+// STUB: this whole file stands in for `GET /auth/me` until sign in calls the
+// STUB: real API (spec 0005, Stub fixture roles). Delete it when feature 5
+// STUB: wires the real call. Each statement sits on one line (prettier-ignore
+// STUB: where needed) so every stubbed line keeps its own marker.
+import { toAdminUser } from "@/features/auth/toAdminUser"; // STUB:
+import type { AdminUser, Me, ModuleAccess } from "@/features/auth/types"; // STUB:
+// prettier-ignore
+import { MODULE_LABELS, PLATFORM_MODULES, TENANT_MODULES, type ModuleKey } from "@/features/permissions/modules"; // STUB:
+import type { Portal } from "@/lib/api/types"; // STUB:
+
+type Levels = "r" | "rw" | "rwc"; // STUB:
+type Grant = readonly [ModuleKey, Levels]; // STUB:
+// prettier-ignore
+type Fixture = [email: string | null, portal: Portal, roleName: string, isSystem: boolean, modules: readonly Grant[]]; // STUB:
+
+// prettier-ignore
+const all = (modules: readonly ModuleKey[], levels: Levels): Grant[] => modules.map(module => [module, levels]); // STUB:
+// prettier-ignore
+const READ_ONLY_MODULES = TENANT_MODULES.filter(m => m !== "ACCESS_MANAGEMENT" && m !== "SYSTEM_CONFIGURATION"); // STUB:
+
+// STUB: the rows of the spec's table, in order; the row number is N in the ids.
+// STUB: a null email is the "any other email" row, so it must stay last.
+// prettier-ignore
+const FIXTURES: readonly Fixture[] = [ // STUB:
+    ["platform@careconnect.test", "PLATFORM", "Platform Owner", true, all(PLATFORM_MODULES, "rwc")], // STUB:
+    ["clinical@careconnect.test", "TENANT", "Clinical Manager", false, [["CLINICAL_MANAGEMENT", "rw"], ["VISIT_OPERATIONS", "rw"], ["CARE_STAFF", "r"], ["REPORTS_ANALYTICS", "r"]]], // STUB:
+    ["finance@careconnect.test", "TENANT", "Finance Manager", false, [["FINANCE", "rwc"], ["REPORTS_ANALYTICS", "r"], ["CARE_STAFF", "r"]]], // STUB:
+    ["kyc@careconnect.test", "TENANT", "KYC Officer", false, [["CARE_STAFF", "rw"]]], // STUB:
+    ["supervisors@careconnect.test", "TENANT", "Supervisor Manager", false, [["CARE_STAFF", "rw"], ["VISIT_OPERATIONS", "r"]]], // STUB:
+    ["support@careconnect.test", "TENANT", "Support Agent", false, [["COMMUNICATION", "rw"], ["CARE_STAFF", "r"]]], // STUB:
+    ["readonly@careconnect.test", "TENANT", "Read Only Viewer", false, all(READ_ONLY_MODULES, "r")], // STUB:
+    [null, "TENANT", "Tenant Admin", true, all(TENANT_MODULES, "rwc")], // STUB:
+]; // STUB:
+
+// prettier-ignore
+const idFor = (prefix: string, n: number) => `${prefix}-0000-4000-8000-${String(n).padStart(12, "0")}`; // STUB:
+
+// STUB: every listed level string starts with r, so read is always true.
+// prettier-ignore
+const moduleAccess = ([module, levels]: Grant): ModuleAccess => ({ module, label: MODULE_LABELS[module], read: true, write: levels.includes("w"), configure: levels.includes("c") }); // STUB:
+
+/** STUB: the `Me` the API would return for this email. */
+export function stubMe(email: string): Me {
+    const key = email.trim().toLowerCase(); // STUB:
+    const found = FIXTURES.findIndex(([fixtureEmail]) => fixtureEmail === key); // STUB:
+    const row = found === -1 ? FIXTURES.length - 1 : found; // STUB:
+    const [, portal, roleName, isSystem, modules] = FIXTURES[row]; // STUB:
+    const n = row + 1; // STUB:
+    const isPlatform = portal === "PLATFORM"; // STUB:
+    // prettier-ignore
+    const canManageAccess = modules.some(([m, l]) => m === "ACCESS_MANAGEMENT" && l.includes("c")); // STUB:
+
+    // prettier-ignore
+    return { // STUB:
+        id: idFor("00000000", n), // STUB:
+        email: key, // STUB:
+        fullName: `Stub ${roleName}`, // STUB:
+        role: isPlatform ? "ROLE_SUPER_ADMIN" : "ROLE_TENANT_ADMIN", // STUB:
+        portal, // STUB:
+        tenantSlug: isPlatform ? null : "brightcare", // STUB:
+        organisationName: isPlatform ? "CareConnect" : "Bright Care", // STUB:
+        sessionId: "SES-STUB0001", // STUB:
+        assignedRole: { id: idFor("10000000", n), name: roleName, status: "ACTIVE", isSystem }, // STUB:
+        canManageAccess, // STUB:
+        permissions: modules.map(moduleAccess), // STUB:
+    }; // STUB:
+}
+
+/** STUB: the signed in admin for this email, through the real `toAdminUser`. */
+export function stubAdminUser(email: string): AdminUser {
+    return toAdminUser(stubMe(email)); // STUB:
+}

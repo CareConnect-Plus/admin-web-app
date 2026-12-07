@@ -10,7 +10,7 @@ import authReducer, {
     selectPermissions,
     selectPortal,
 } from "@/features/auth/reducer/authSlice";
-import { DEFAULT_ROLE_PERMISSIONS } from "@/features/permissions/catalog";
+import { stubAdminUser } from "@/features/auth/stubMe";
 
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -26,12 +26,9 @@ function signedInStore() {
     const store = configureStore({ reducer: { auth: authReducer } });
     store.dispatch(
         login({
-            id: "stub-kyc_officer",
-            name: "Stub KYC Officer",
+            ...stubAdminUser("kyc@careconnect.test"),
             email: "kyc@careconnect.test",
-            role: "KYC_OFFICER",
-            portal: "tenant",
-            permissions: [...DEFAULT_ROLE_PERMISSIONS.KYC_OFFICER],
+            permissions: stubAdminUser("kyc@careconnect.test").permissions,
         }),
     );
     return store;

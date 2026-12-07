@@ -14,7 +14,7 @@ Tracer Bullet: prove one real thread through every layer first, then thicken it 
 
 ## Commands
 
-Run `yarn install` before opening the bundled Next.js guides under `node_modules/next/dist/docs`. Use `yarn dev` for the dev server, `yarn build` for a production build, `yarn start` to serve that build, `yarn lint` for ESLint, and `yarn format` for Prettier. Use `yarn test` to run the Vitest suite (Testing Library on jsdom); tests sit beside their source as `*.test.ts` or `*.test.tsx`.
+Run `yarn install` before opening the bundled Next.js guides under `node_modules/next/dist/docs`. Use `yarn dev` for the dev server, `yarn build` for a production build, `yarn start` to serve that build, `yarn lint` for ESLint, and `yarn format` for Prettier. Use `yarn test` to run the Vitest suite (Testing Library on jsdom); tests sit beside their source as `*.test.ts` or `*.test.tsx`. Use `yarn api:pull` to refresh the backend contract snapshot and `yarn api:types` to regenerate its types (see [lib/api/AGENTS.md](lib/api/AGENTS.md)).
 
 ## Rules
 
@@ -29,3 +29,4 @@ Use the `@/` alias for project imports. App Router pages stay server components 
 ## Context files
 
 - [features/permissions/AGENTS.md](features/permissions/AGENTS.md): permission catalog, `can()`, `<Can>`, the route guard, and how to add a protected page.
+- [lib/api/AGENTS.md](lib/api/AGENTS.md): the OpenAPI snapshot, generated types, `Domain` and `Input`, and where domain types and field limits live.

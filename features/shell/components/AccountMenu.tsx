@@ -11,7 +11,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useSignOut } from "@/features/auth/hooks/useSignOut";
 import { selectUser } from "@/features/auth/reducer/authSlice";
-import { ROLE_LABELS } from "@/features/permissions/catalog";
 import { UserAvatar } from "@/features/shell/components/UserAvatar";
 import { ChevronUpDownIcon } from "@/features/shell/icons";
 import { useAppSelector } from "@/redux/hook";
@@ -30,16 +29,16 @@ export function AccountMenu({ variant }: AccountMenuProps) {
     const signOut = useSignOut();
 
     if (!user) return null;
-    const roleLabel = ROLE_LABELS[user.role];
+    const roleLabel = user.role.name;
 
     return (
         <DropdownMenu>
             {variant === "card" ? (
                 <DropdownMenuTrigger className="border-sidebar-border bg-background hover:bg-accent aria-expanded:bg-accent focus-ring flex w-full items-center gap-2 rounded-xl border p-3 text-left transition-colors">
-                    <UserAvatar name={user.name} />
+                    <UserAvatar name={user.fullName} />
                     <span className="flex min-w-0 flex-1 flex-col">
                         <span className="text-foreground truncate text-sm font-semibold">
-                            {user.name}
+                            {user.fullName}
                         </span>
                         <span className="text-muted-foreground truncate text-sm">
                             {roleLabel}
@@ -49,10 +48,10 @@ export function AccountMenu({ variant }: AccountMenuProps) {
                 </DropdownMenuTrigger>
             ) : (
                 <DropdownMenuTrigger
-                    aria-label={`Account menu for ${user.name}`}
+                    aria-label={`Account menu for ${user.fullName}`}
                     className="focus-ring rounded-full"
                 >
-                    <UserAvatar name={user.name} dot="lg" />
+                    <UserAvatar name={user.fullName} dot="lg" />
                 </DropdownMenuTrigger>
             )}
             <DropdownMenuContent
@@ -61,10 +60,10 @@ export function AccountMenu({ variant }: AccountMenuProps) {
                 sideOffset={8}
             >
                 <div className="flex items-center gap-3 px-2.5 py-2">
-                    <UserAvatar name={user.name} />
+                    <UserAvatar name={user.fullName} />
                     <div className="flex min-w-0 flex-col">
                         <span className="text-foreground truncate font-semibold">
-                            {user.name}
+                            {user.fullName}
                         </span>
                         <span className="text-muted-foreground truncate">
                             {roleLabel}

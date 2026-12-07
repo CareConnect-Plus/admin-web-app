@@ -3,6 +3,8 @@ import { act, render, screen } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { stubAdminUser } from "@/features/auth/stubMe";
+
 import authReducer, {
     login,
     logout,
@@ -25,19 +27,23 @@ import { ACCESS_DENIED_MESSAGE, AdminGuard } from "./AdminGuard";
 // AC-12 (unmapped is denied, dev warning), AC-13 (home always open), AC-14 (sign out does not redirect),
 // AC-15 (permission change re-runs the guard), AC-17 (/kyc for KYC Officer vs Support Agent)
 
-const KYC: Permission[] = ["kyc.view", "kyc.decide", "users.view"];
-const SUPPORT: Permission[] = ["tickets.view", "tickets.manage", "users.view"];
+const KYC: Permission[] = [
+    "CARE_STAFF.read",
+    "CARE_STAFF.write",
+    "VISIT_OPERATIONS.read",
+];
+const SUPPORT: Permission[] = [
+    "COMMUNICATION.read",
+    "COMMUNICATION.write",
+    "VISIT_OPERATIONS.read",
+];
 
 function makeStore(permissions?: Permission[]) {
     const store = configureStore({ reducer: { auth: authReducer } });
     if (permissions) {
         store.dispatch(
             login({
-                id: "stub",
-                name: "Stub",
-                email: "a@careconnect.test",
-                role: "KYC_OFFICER",
-                portal: "tenant",
+                ...stubAdminUser("a@careconnect.test"),
                 permissions,
             }),
         );
@@ -173,7 +179,7 @@ describe("AdminGuard while signed in", () => {
     it("does not toast again while still on the same denied page", () => {
         const { store } = setup("/kyc", SUPPORT);
         act(() => {
-            store.dispatch(setPermissions(["tickets.view"]));
+            store.dispatch(setPermissions(["COMMUNICATION.read"]));
         });
         expect(info).toHaveBeenCalledTimes(1);
     });
@@ -196,7 +202,7 @@ describe("AdminGuard on a permission change", () => {
     it("shows the page as soon as they gain access", () => {
         const { store } = setup("/kyc", []);
         act(() => {
-            store.dispatch(setPermissions(["kyc.view"]));
+            store.dispatch(setPermissions(["CARE_STAFF.read"]));
         });
         expect(screen.getByText("Protected page")).toBeInTheDocument();
     });
@@ -235,11 +241,7 @@ describe("AdminGuard on sign out", () => {
         act(() => {
             store.dispatch(
                 login({
-                    id: "stub",
-                    name: "Stub",
-                    email: "a@careconnect.test",
-                    role: "SUPPORT_AGENT",
-                    portal: "tenant",
+                    ...stubAdminUser("a@careconnect.test"),
                     permissions: SUPPORT,
                 }),
             );

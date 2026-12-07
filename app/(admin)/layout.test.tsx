@@ -6,7 +6,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import authReducer, { login } from "@/features/auth/reducer/authSlice";
 import type { AdminUser } from "@/features/auth/types";
-import { DEFAULT_ROLE_PERMISSIONS } from "@/features/permissions/catalog";
+import { stubAdminUser } from "@/features/auth/stubMe";
+import { PERMISSIONS } from "@/features/permissions/types";
 
 const nav = vi.hoisted(() => ({ pathname: "/", replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -21,12 +22,10 @@ import Home from "./page";
 // spec 0004 AC-6, AC-7, AC-9, AC-11, AC-12, AC-13, AC-14, AC-17, AC-19
 
 const KYC_OFFICER: AdminUser = {
-    id: "stub-kyc_officer",
-    name: "Ada Obi",
+    ...stubAdminUser("kyc@careconnect.test"),
+    fullName: "Ada Obi",
     email: "kyc@careconnect.test",
-    role: "KYC_OFFICER",
-    portal: "tenant",
-    permissions: [...DEFAULT_ROLE_PERMISSIONS.KYC_OFFICER],
+    permissions: stubAdminUser("kyc@careconnect.test").permissions,
 };
 
 function renderInLayout(
@@ -107,8 +106,8 @@ describe("(admin) layout", () => {
         renderInLayout(
             {
                 ...KYC_OFFICER,
-                role: "SUPER_ADMIN",
-                permissions: [...DEFAULT_ROLE_PERMISSIONS.SUPER_ADMIN],
+                role: stubAdminUser("admin@careconnect.test").role,
+                permissions: [...PERMISSIONS],
             },
             <p>Staff page</p>,
         );
@@ -132,8 +131,8 @@ describe("(admin) layout", () => {
         const user = userEvent.setup();
         renderInLayout({
             ...KYC_OFFICER,
-            role: "SUPER_ADMIN",
-            permissions: [...DEFAULT_ROLE_PERMISSIONS.SUPER_ADMIN],
+            role: stubAdminUser("admin@careconnect.test").role,
+            permissions: [...PERMISSIONS],
         });
         const settings = within(mainNav()).getByRole("button", {
             name: "Settings",
@@ -149,9 +148,9 @@ describe("(admin) layout", () => {
     it("shows the Platform sidebar to a Platform Super Admin", () => {
         renderInLayout({
             ...KYC_OFFICER,
-            role: "SUPER_ADMIN",
-            portal: "platform",
-            permissions: [...DEFAULT_ROLE_PERMISSIONS.SUPER_ADMIN],
+            role: stubAdminUser("platform@careconnect.test").role,
+            portal: "PLATFORM",
+            permissions: [...PERMISSIONS],
         });
         const links = within(mainNav())
             .getAllByRole("link")

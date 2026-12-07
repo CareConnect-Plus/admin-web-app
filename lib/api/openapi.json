@@ -1,0 +1,5358 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "CareConnect Admin Service API",
+    "description": "CareConnect Admin (Back Office) API for the Super Admin and Tenant Admin interfaces.\n\n**Try it:** POST /api/v1/admin/auth/login, then POST /auth/mfa/verify with `challenge.devCode` (dev only),                                 then click **Authorize** and paste `session.accessToken`.\n\nSuper Admin routes are under `/api/v1/admin/sys`, Tenant Admin routes under `/api/v1/admin/tenant`.                                 Errors are always `{ \"error\": CODE, \"message\": text, \"details\"?: {...} }`; a 403 `PERMISSION_DENIED` means                                 the admin's role does not allow the call.",
+    "version": "v1"
+  },
+  "servers": [
+    {
+      "url": "https://srv592791.hstgr.cloud/careconnect/dev/connect-admin-service",
+      "description": "Generated server url"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "1. Invitations",
+      "description": "Invite admins. The invitee gets an account-setup link valid for 72 hours (on dev the response has `devInviteLink`). /sys/... = Super Admin inviting platform admins; /tenant/... = Tenant Admin inviting admins of their organisation."
+    },
+    {
+      "name": "2. Roles & Permissions",
+      "description": "Role Management. Every path exists twice: `/api/v1/admin/sys/...` for the Super Admin interface (needs Access Management) and `/api/v1/admin/tenant/...` for the Tenant Admin interface (needs the built-in Tenant Admin role). The scope comes from the token. Modules: GET .../roles/modules. Levels: read, write, configure (write and configure include read)."
+    },
+    {
+      "name": "1. Authentication",
+      "description": "Sign-in with email code (MFA), tokens, account setup from an invite and password reset. Same endpoints for both portals: send `portal` = `PLATFORM` (Super Admin) or `TENANT` (Tenant Admin). Everything is public except /logout and /me."
+    },
+    {
+      "name": "3. Session Management",
+      "description": "Active admin sessions: stat cards, table, details, per-session timeout and terminate. Every path exists twice: `/api/v1/admin/sys/...` (Super Admin; needs Access Management, Configure to change) and `/api/v1/admin/tenant/...` (Tenant Admin; needs the built-in Tenant Admin role). Tenant admins see their organisation's admin sessions. Super Admins see platform admin sessions, or every organisation's with `scope=ALL`. `{sessionId}` is the session code, e.g. SES-4DCD3ACF."
+    }
+  ],
+  "paths": {
+    "/api/v1/admin/tenant/roles/{roleId}": {
+      "get": {
+        "tags": [
+          "2. Roles & Permissions"
+        ],
+        "summary": "Role details",
+        "description": "The role with every module of the portal and its levels. `editable` / `deletable` are false for the built-in role.",
+        "operationId": "detail_2",
+        "parameters": [
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "- `UNAUTHORIZED`: no token, bad token or expired access token\n- `SESSION_EXPIRED / SESSION_ENDED`: the session timed out or was ended; sign in again",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "- `FORBIDDEN`: wrong portal for this route\n- `PERMISSION_DENIED`: the admin's role does not allow this",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`ROLE_NOT_FOUND`: not a role of this organisation / platform",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "2. Roles & Permissions"
+        ],
+        "summary": "Edit a role",
+        "description": "Replaces name, description and the whole matrix (modules left out lose access); `status` optional. Applies to holders on their next call.",
+        "operationId": "update",
+        "parameters": [
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- `INVALID_NAME`: 2-60 characters\n- `INVALID_DESCRIPTION`: max 500 characters\n- `INVALID_MODULE`: `details.validModules`\n- `INVALID_STATUS`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "- `UNAUTHORIZED`: no token, bad token or expired access token\n- `SESSION_EXPIRED / SESSION_ENDED`: the session timed out or was ended; sign in again",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "- `FORBIDDEN`: wrong portal for this route\n- `PERMISSION_DENIED`: the admin's role does not allow this",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`ROLE_NOT_FOUND`: not a role of this organisation / platform",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "- `ROLE_NAME_TAKEN`\n- `SYSTEM_ROLE_LOCKED`: the built-in role cannot be changed or deleted",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "2. Roles & Permissions"
+        ],
+        "summary": "Delete a role",
+        "description": "Only when nobody holds it.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Role deleted"
+          },
+          "401": {
+            "description": "- `UNAUTHORIZED`: no token, bad token or expired access token\n- `SESSION_EXPIRED / SESSION_ENDED`: the session timed out or was ended; sign in again",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "- `FORBIDDEN`: wrong portal for this route\n- `PERMISSION_DENIED`: the admin's role does not allow this",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`ROLE_NOT_FOUND`: not a role of this organisation / platform",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "- `ROLE_IN_USE`: `details.assignedUsers`; reassign them first (GET .../roles/{roleId}/users)\n- `SYSTEM_ROLE_LOCKED`: the built-in role cannot be changed or deleted",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/sys/roles/{roleId}": {
+      "get": {
+        "tags": [
+          "2. Roles & Permissions"
+        ],
+        "summary": "Role details",
+        "description": "The role with every module of the portal and its levels. `editable` / `deletable` are false for the built-in role.",
+        "operationId": "detail_3",
+        "parameters": [
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "- `UNAUTHORIZED`: no token, bad token or expired access token\n- `SESSION_EXPIRED / SESSION_ENDED`: the session timed out or was ended; sign in again",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "- `FORBIDDEN`: wrong portal for this route\n- `PERMISSION_DENIED`: the admin's role does not allow this",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`ROLE_NOT_FOUND`: not a role of this organisation / platform",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "2. Roles & Permissions"
+        ],
+        "summary": "Edit a role",
+        "description": "Replaces name, description and the whole matrix (modules left out lose access); `status` optional. Applies to holders on their next call.",
+        "operationId": "update_1",
+        "parameters": [
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- `INVALID_NAME`: 2-60 characters\n- `INVALID_DESCRIPTION`: max 500 characters\n- `INVALID_MODULE`: `details.validModules`\n- `INVALID_STATUS`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "- `UNAUTHORIZED`: no token, bad token or expired access token\n- `SESSION_EXPIRED / SESSION_ENDED`: the session timed out or was ended; sign in again",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "- `FORBIDDEN`: wrong portal for this route\n- `PERMISSION_DENIED`: the admin's role does not allow this",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`ROLE_NOT_FOUND`: not a role of this organisation / platform",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "- `ROLE_NAME_TAKEN`\n- `SYSTEM_ROLE_LOCKED`: the built-in role cannot be changed or deleted",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "2. Roles & Permissions"
+        ],
+        "summary": "Delete a role",
+        "description": "Only when nobody holds it.",
+        "operationId": "delete_1",
+        "parameters": [
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Role deleted"
+          },
+          "401": {
+            "description": "- `UNAUTHORIZED`: no token, bad token or expired access token\n- `SESSION_EXPIRED / SESSION_ENDED`: the session timed out or was ended; sign in again",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "- `FORBIDDEN`: wrong portal for this route\n- `PERMISSION_DENIED`: the admin's role does not allow this",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`ROLE_NOT_FOUND`: not a role of this organisation / platform",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "- `ROLE_IN_USE`: `details.assignedUsers`; reassign them first (GET .../roles/{roleId}/users)\n- `SYSTEM_ROLE_LOCKED`: the built-in role cannot be changed or deleted",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tenant/carers/{carerId}/competencies": {
+      "put": {
+        "tags": [
+          "tenant-carer-kyc-controller"
+        ],
+        "operationId": "setCompetency",
+        "parameters": [
+          {
+            "name": "carerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompetencyBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/sys/admins/{userId}/role": {
+      "put": {
+        "tags": [
+          "2. Roles & Permissions"
+        ],
+        "summary": "Change an admin's role",
+        "description": "Body: `{\"roleId\": \"...\"}`. Takes effect on the admin's next call.",
+        "operationId": "assign",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignedUser"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`BAD_REQUEST`: roleId missing",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "- `UNAUTHORIZED`: no token, bad token or expired access token\n- `SESSION_EXPIRED / SESSION_ENDED`: the session timed out or was ended; sign in again",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "- `FORBIDDEN`: wrong portal for this route\n- `PERMISSION_DENIED`: the admin's role does not allow this",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`ADMIN_NOT_FOUND / ROLE_NOT_FOUND`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "- `ROLE_INACTIVE`\n- `LAST_SYSTEM_ROLE_HOLDER`: at least one admin must keep the built-in role",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tenant/admins/{userId}/role": {
+      "put": {
+        "tags": [
+          "2. Roles & Permissions"
+        ],
+        "summary": "Change an admin's role",
+        "description": "Body: `{\"roleId\": \"...\"}`. Takes effect on the admin's next call.",
+        "operationId": "assign_1",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignedUser"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`BAD_REQUEST`: roleId missing",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "- `UNAUTHORIZED`: no token, bad token or expired access token\n- `SESSION_EXPIRED / SESSION_ENDED`: the session timed out or was ended; sign in again",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "- `FORBIDDEN`: wrong portal for this route\n- `PERMISSION_DENIED`: the admin's role does not allow this",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`ADMIN_NOT_FOUND / ROLE_NOT_FOUND`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "- `ROLE_INACTIVE`\n- `LAST_SYSTEM_ROLE_HOLDER`: at least one admin must keep the built-in role",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tenant/shifts": {
+      "get": {
+        "tags": [
+          "tenant-carer-kyc-controller"
+        ],
+        "operationId": "shifts",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "carerId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "timeZone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "tenant-carer-kyc-controller"
+        ],
+        "operationId": "offer",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShiftOffer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tenant/shifts/{id}/reassign": {
+      "post": {
+        "tags": [
+          "tenant-carer-kyc-controller"
+        ],
+        "operationId": "reassign",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reassign"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tenant/shifts/{id}/cancel": {
+      "post": {
+        "tags": [
+          "tenant-carer-kyc-controller"
+        ],
+        "operationId": "cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Cancel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/sys/sessions/{sessionId}/terminate": {
+      "post": {
+        "tags": [
+          "3. Session Management"
+        ],
+        "summary": "Terminate a session",
+        "description": "Signs the user out of that session at once: their next call gets 401 `SESSION_ENDED`. Their other sessions are not affected.",
+        "operationId": "terminate",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Terminated; show `message`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Terminated"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`UNAUTHORIZED` / `SESSION_EXPIRED` / `SESSION_ENDED`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`FORBIDDEN` / `PERMISSION_DENIED`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`SESSION_NOT_FOUND`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "- `SESSION_NOT_ACTIVE`: already ended\n- `CANNOT_TERMINATE_OWN_SESSION`: use Sign out",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tenant/sessions/{sessionId}/terminate": {
+      "post": {
+        "tags": [
+          "3. Session Management"
+        ],
+        "summary": "Terminate a session",
+        "description": "Signs the user out of that session at once: their next call gets 401 `SESSION_ENDED`. Their other sessions are not affected.",
+        "operationId": "terminate_1",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Terminated; show `message`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Terminated"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`UNAUTHORIZED` / `SESSION_EXPIRED` / `SESSION_ENDED`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`FORBIDDEN` / `PERMISSION_DENIED`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`SESSION_NOT_FOUND`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "- `SESSION_NOT_ACTIVE`: already ended\n- `CANNOT_TERMINATE_OWN_SESSION`: use Sign out",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tenant/roles": {
+      "get": {
+        "tags": [
+          "2. Roles & Permissions"
+        ],
+        "summary": "Role cards (Role Management)",
+        "description": "One page of roles, built-in role first. `status` = ALL | ACTIVE | INACTIVE (the tabs), `search` matches name or description, `page` is 0-based, `size` defaults to 9. Each card has `adminsAssigned` (count + up to 3 people) and last modified info.",
+        "operationId": "list_2",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "ALL"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 9
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageRoleCard"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`INVALID_STATUS`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "- `UNAUTHORIZED`: no token, bad token or expired access token\n- `SESSION_EXPIRED / SESSION_ENDED`: the session timed out or was ended; sign in again",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "- `FORBIDDEN`: wrong portal for this route\n- `PERMISSION_DENIED`: the admin's role does not allow this",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "2. Roles & Permissions"
+        ],
+        "summary": "Create a role",
+        "description": "Body: `name`, `description`, `status` (default ACTIVE), `permissions`: [{module, read, write, configure}]. Modules left out get no access.",
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Role created",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- `INVALID_NAME`: 2-60 characters\n- `INVALID_DESCRIPTION`: max 500 characters\n- `INVALID_MODULE`: `details.validModules`\n- `INVALID_STATUS`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "- `UNAUTHORIZED`: no token, bad token or expired access token\n- `SESSION_EXPIRED / SESSION_ENDED`: the session timed out or was ended; sign in again",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "- `FORBIDDEN`: wrong portal for this route\n- `PERMISSION_DENIED`: the admin's role does not allow this",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`ROLE_NAME_TAKEN`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/sys/roles": {
+      "get": {
+        "tags": [
+          "2. Roles & Permissions"
+        ],
+        "summary": "Role cards (Role Management)",
+        "description": "One page of roles, built-in role first. `status` = ALL | ACTIVE | INACTIVE (the tabs), `search` matches name or description, `page` is 0-based, `size` defaults to 9. Each card has `adminsAssigned` (count + up to 3 people) and last modified info.",
+        "operationId": "list_3",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "ALL"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 9
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageRoleCard"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`INVALID_STATUS`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "- `UNAUTHORIZED`: no token, bad token or expired access token\n- `SESSION_EXPIRED / SESSION_ENDED`: the session timed out or was ended; sign in again",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "- `FORBIDDEN`: wrong portal for this route\n- `PERMISSION_DENIED`: the admin's role does not allow this",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "2. Roles & Permissions"
+        ],
+        "summary": "Create a role",
+        "description": "Body: `name`, `description`, `status` (default ACTIVE), `permissions`: [{module, read, write, configure}]. Modules left out get no access.",
+        "operationId": "create_1",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Role created",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- `INVALID_NAME`: 2-60 characters\n- `INVALID_DESCRIPTION`: max 500 characters\n- `INVALID_MODULE`: `details.validModules`\n- `INVALID_STATUS`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "- `UNAUTHORIZED`: no token, bad token or expired access token\n- `SESSION_EXPIRED / SESSION_ENDED`: the session timed out or was ended; sign in again",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "- `FORBIDDEN`: wrong portal for this route\n- `PERMISSION_DENIED`: the admin's role does not allow this",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`ROLE_NAME_TAKEN`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tenant/kyc/{carerId}/adjudicate": {
+      "post": {
+        "tags": [
+          "tenant-carer-kyc-controller"
+        ],
+        "operationId": "adjudicate",
+        "parameters": [
+          {
+            "name": "carerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Decision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tenant/certificates/{certificateId}/review": {
+      "post": {
+        "tags": [
+          "tenant-carer-kyc-controller"
+        ],
+        "operationId": "review",
+        "parameters": [
+          {
+            "name": "certificateId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CertificateReview"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tenant/care-plans/{planId}/approve": {
+      "post": {
+        "tags": [
+          "tenant-carer-kyc-controller"
+        ],
+        "operationId": "approvePlan",
+        "parameters": [
+          {
+            "name": "planId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanApproval"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tenant/admins/invites": {
+      "get": {
+        "tags": [
+          "1. Invitations"
+        ],
+        "summary": "Pending organisation invites",
+        "description": "Invites not yet accepted, newest first; `status` is PENDING or EXPIRED.",
+        "operationId": "tenantInvites",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PendingInvite"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "- `UNAUTHORIZED`: no token, bad token or expired access token\n- `SESSION_EXPIRED / SESSION_ENDED`: the session timed out or was ended; sign in again",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "- `FORBIDDEN`: wrong portal for this route\n- `PERMISSION_DENIED`: the admin's role does not allow this",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "1. Invitations"
+        ],
+        "summary": "Invite an admin to the organisation",
+        "description": "Body: `email`, `fullName`, optional `roleId` (from GET /tenant/roles). Without it the admin gets the built-in Tenant Admin role. The organisation comes from the token.",
+        "operationId": "inviteTenant",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantInviteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Invite sent",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteCreated"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`INVALID_EMAIL`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "- `UNAUTHORIZED`: no token, bad token or expired access token\n- `SESSION_EXPIRED / SESSION_ENDED`: the session timed out or was ended; sign in again",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "- `FORBIDDEN`: wrong portal for this route\n- `PERMISSION_DENIED`: the admin's role does not allow this",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`ROLE_NOT_FOUND`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "- `EMAIL_IN_USE`\n- `ROLE_INACTIVE`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tenant/admins/invites/{inviteId}/resend": {
+      "post": {
+        "tags": [
+          "1. Invitations"
+        ],
+        "summary": "Resend an organisation invite",
+        "description": "New link and 72-hour window; the previous link stops working.",
+        "operationId": "resendTenant",
+        "parameters": [
+          {
+            "name": "inviteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteCreated"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "- `UNAUTHORIZED`: no token, bad token or expired access token\n- `SESSION_EXPIRED / SESSION_ENDED`: the session timed out or was ended; sign in again",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "- `FORBIDDEN`: wrong portal for this route\n- `PERMISSION_DENIED`: the admin's role does not allow this",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`INVITE_NOT_FOUND`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`INVITE_ALREADY_USED`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/sys/tenants/{tenantId}/suspend": {
+      "post": {
+        "tags": [
+          "system-tenant-management-controller"
+        ],
+        "operationId": "suspendTenant",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/sys/tenants/{tenantId}/admin-password": {
+      "post": {
+        "tags": [
+          "system-tenant-management-controller"
+        ],
+        "operationId": "resetAdminPassword",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/sys/tenants/{tenantId}/activate": {
+      "post": {
+        "tags": [
+          "system-tenant-management-controller"
+        ],
+        "operationId": "activateTenant",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/sys/tenants/provision": {
+      "post": {
+        "tags": [
+          "system-tenant-management-controller"
+        ],
+        "operationId": "provisionTenant",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SystemTenantProvisioningRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/sys/admins/invites": {
+      "get": {
+        "tags": [
+          "1. Invitations"
+        ],
+        "summary": "Pending platform invites",
+        "description": "Invites not yet accepted, newest first; `status` is PENDING or EXPIRED.",
+        "operationId": "platformInvites",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PendingInvite"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "- `UNAUTHORIZED`: no token, bad token or expired access token\n- `SESSION_EXPIRED / SESSION_ENDED`: the session timed out or was ended; sign in again",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "- `FORBIDDEN`: wrong portal for this route\n- `PERMISSION_DENIED`: the admin's role does not allow this",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "1. Invitations"
+        ],
+        "summary": "Invite a platform admin",
+        "description": "Body: `email`, `fullName`, `roleId` (a platform role from GET /sys/roles). The older `role` field (SUPER_ADMIN, SYSTEM_AUDITOR, SYSTEM_FINANCE_DIRECTOR) still works but is deprecated.",
+        "operationId": "invitePlatform",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatformInviteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Invite sent",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteCreated"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`INVALID_EMAIL / INVALID_ROLE`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "- `UNAUTHORIZED`: no token, bad token or expired access token\n- `SESSION_EXPIRED / SESSION_ENDED`: the session timed out or was ended; sign in again",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "- `FORBIDDEN`: wrong portal for this route\n- `PERMISSION_DENIED`: the admin's role does not allow this",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`ROLE_NOT_FOUND`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "- `EMAIL_IN_USE`\n- `ROLE_INACTIVE`: activate the role first",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/sys/admins/invites/{inviteId}/resend": {
+      "post": {
+        "tags": [
+          "1. Invitations"
+        ],
+        "summary": "Resend a platform invite",
+        "description": "New link and 72-hour window; the previous link stops working.",
+        "operationId": "resendPlatform",
+        "parameters": [
+          {
+            "name": "inviteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteCreated"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "- `UNAUTHORIZED`: no token, bad token or expired access token\n- `SESSION_EXPIRED / SESSION_ENDED`: the session timed out or was ended; sign in again",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "- `FORBIDDEN`: wrong portal for this route\n- `PERMISSION_DENIED`: the admin's role does not allow this",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`INVITE_NOT_FOUND`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`INVITE_ALREADY_USED`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/auth/refresh": {
+      "post": {
+        "tags": [
+          "1. Authentication"
+        ],
+        "summary": "Renew the access token",
+        "description": "Swaps a refresh token for a new access token and a new refresh token. The old refresh token stops working at once; run one refresh at a time.",
+        "operationId": "refresh",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tokens"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "- `INVALID_REFRESH_TOKEN`: unknown or already used\n- `SESSION_EXPIRED / SESSION_ENDED`: the session timed out or was ended; sign in again",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/admin/auth/password/reset": {
+      "post": {
+        "tags": [
+          "1. Authentication"
+        ],
+        "summary": "Set a new password",
+        "description": "Sets the new password. Signs the admin out everywhere and forgets remembered devices.",
+        "operationId": "reset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- `PASSWORDS_DO_NOT_MATCH`\n- `WEAK_PASSWORD`\n- `PASSWORD_REUSED`: same as the current password",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`RESET_LINK_INVALID`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`RESET_LINK_EXPIRED`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/admin/auth/password/reset/validate": {
+      "post": {
+        "tags": [
+          "1. Authentication"
+        ],
+        "summary": "Check a reset link",
+        "description": "Call when the reset page opens with `?token=`. Returns the masked email.",
+        "operationId": "validateReset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResetView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`RESET_LINK_INVALID`: unknown or already used",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`RESET_LINK_EXPIRED`: older than 30 minutes",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/admin/auth/password/forgot": {
+      "post": {
+        "tags": [
+          "1. Authentication"
+        ],
+        "summary": "Forgot password",
+        "description": "Emails a reset link (valid 30 minutes) if the email belongs to an active admin of the portal. Always 202 with the same message. On dev, `devResetLinks` holds the link.",
+        "operationId": "forgot",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgotPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted (same answer whether or not the email exists)",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`BAD_REQUEST`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/admin/auth/mfa/verify": {
+      "post": {
+        "tags": [
+          "1. Authentication"
+        ],
+        "summary": "Verify the emailed code (Check your email)",
+        "description": "Checks the 6-digit code and opens the session: 15-minute access token, rotating refresh token, `sessionId`, and `trustedDeviceToken` when the login asked to remember the device.",
+        "operationId": "verify",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- `INVALID_CODE`: `details.attemptsRemaining`\n- `CODE_EXPIRED`: older than 10 minutes; resend\n- `CHALLENGE_INVALID`: unknown or already used; back to login",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`ACCOUNT_UNAVAILABLE`: account disabled meanwhile",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`TOO_MANY_ATTEMPTS`: 5 wrong codes; back to login",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/admin/auth/mfa/resend": {
+      "post": {
+        "tags": [
+          "1. Authentication"
+        ],
+        "summary": "Resend the code",
+        "description": "Emails a new code; the old code stops working. Wait `resendAvailableInSeconds` (60) between sends; at most 5 resends.",
+        "operationId": "resend",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChallengeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Challenge"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`CHALLENGE_INVALID`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "- `RESEND_TOO_SOON`: `details.retryAfterSeconds`\n- `RESEND_LIMIT`: back to login",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/admin/auth/logout": {
+      "post": {
+        "tags": [
+          "1. Authentication"
+        ],
+        "summary": "Sign out",
+        "description": "Ends the current session only. Keep the stored `trustedDeviceToken`.",
+        "operationId": "logout",
+        "responses": {
+          "204": {
+            "description": "Signed out"
+          },
+          "401": {
+            "description": "- `UNAUTHORIZED`: no token, bad token or expired access token\n- `SESSION_EXPIRED / SESSION_ENDED`: the session timed out or was ended; sign in again",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/auth/login": {
+      "post": {
+        "tags": [
+          "1. Authentication"
+        ],
+        "summary": "Sign in (Welcome back)",
+        "description": "Checks email and password. Returns `MFA_REQUIRED` with a `challenge` (a 6-digit code is emailed), or `AUTHENTICATED` with a `session` when a valid `trustedDeviceToken` is sent. `rememberDevice` is the \"Remember for 30 days\" checkbox. On dev, `challenge.devCode` holds the code.",
+        "operationId": "login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`BAD_REQUEST / INVALID_PORTAL`: missing field or bad portal",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`INVALID_CREDENTIALS`: wrong email or password (same for unknown emails)",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`ORGANISATION_SUSPENDED / ACCOUNT_DISABLED`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`ORGANISATION_REQUIRED`: tenant email belongs to several organisations; `details.organisations` = [{tenantSlug, name}], log in again with `tenantSlug`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`TOO_MANY_ATTEMPTS`: 5 failed logins; locked for 15 minutes",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/admin/auth/invites/validate": {
+      "post": {
+        "tags": [
+          "1. Authentication"
+        ],
+        "summary": "Check an invite link (Complete your account setup)",
+        "description": "Call when the account-setup page opens with `?token=`. Returns the read-only full name and email to prefill.",
+        "operationId": "validateInvite",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`INVITE_INVALID`: show \"Invitation link expired\"",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`INVITE_ALREADY_USED`: go to login",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`INVITE_EXPIRED`: expired (72 h) or replaced by a newer invite",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/admin/auth/invites/accept": {
+      "post": {
+        "tags": [
+          "1. Authentication"
+        ],
+        "summary": "Set password from an invite",
+        "description": "Sets the password, activates the account and emails the first sign-in code. Response is the same as a login needing MFA.",
+        "operationId": "acceptInvite",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptInviteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "- `PASSWORDS_DO_NOT_MATCH`\n- `WEAK_PASSWORD`: 8-72 chars, upper, lower, digit, special",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`ORGANISATION_SUSPENDED`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`INVITE_INVALID`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`INVITE_ALREADY_USED`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`INVITE_EXPIRED`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/admin/tenant/sessions/{sessionId}/timeout": {
+      "patch": {
+        "tags": [
+          "3. Session Management"
+        ],
+        "summary": "Set this session's timeout",
+        "description": "Overrides the idle timeout for one active session (5-720 minutes). Send null to go back to the platform default. The 12-hour limit still applies.",
+        "operationId": "timeout",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimeoutRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`INVALID_TIMEOUT`: `details.min`, `details.max`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`UNAUTHORIZED` / `SESSION_EXPIRED` / `SESSION_ENDED`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`FORBIDDEN` / `PERMISSION_DENIED`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`SESSION_NOT_FOUND`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`SESSION_NOT_ACTIVE`: the session already ended",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/sys/sessions/{sessionId}/timeout": {
+      "patch": {
+        "tags": [
+          "3. Session Management"
+        ],
+        "summary": "Set this session's timeout",
+        "description": "Overrides the idle timeout for one active session (5-720 minutes). Send null to go back to the platform default. The 12-hour limit still applies.",
+        "operationId": "timeout_1",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimeoutRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`INVALID_TIMEOUT`: `details.min`, `details.max`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`UNAUTHORIZED` / `SESSION_EXPIRED` / `SESSION_ENDED`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`FORBIDDEN` / `PERMISSION_DENIED`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`SESSION_NOT_FOUND`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`SESSION_NOT_ACTIVE`: the session already ended",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/sys/roles/{roleId}/status": {
+      "patch": {
+        "tags": [
+          "2. Roles & Permissions"
+        ],
+        "summary": "Activate or deactivate a role",
+        "description": "Body: `{\"status\": \"ACTIVE\" | \"INACTIVE\"}`. An inactive role cannot be assigned, and admins holding it lose its permissions until it is reactivated.",
+        "operationId": "status",
+        "parameters": [
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatusRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`INVALID_STATUS`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "- `UNAUTHORIZED`: no token, bad token or expired access token\n- `SESSION_EXPIRED / SESSION_ENDED`: the session timed out or was ended; sign in again",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "- `FORBIDDEN`: wrong portal for this route\n- `PERMISSION_DENIED`: the admin's role does not allow this",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`ROLE_NOT_FOUND`: not a role of this organisation / platform",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`SYSTEM_ROLE_LOCKED`: the built-in role cannot be changed or deleted",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tenant/roles/{roleId}/status": {
+      "patch": {
+        "tags": [
+          "2. Roles & Permissions"
+        ],
+        "summary": "Activate or deactivate a role",
+        "description": "Body: `{\"status\": \"ACTIVE\" | \"INACTIVE\"}`. An inactive role cannot be assigned, and admins holding it lose its permissions until it is reactivated.",
+        "operationId": "status_1",
+        "parameters": [
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatusRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`INVALID_STATUS`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "- `UNAUTHORIZED`: no token, bad token or expired access token\n- `SESSION_EXPIRED / SESSION_ENDED`: the session timed out or was ended; sign in again",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "- `FORBIDDEN`: wrong portal for this route\n- `PERMISSION_DENIED`: the admin's role does not allow this",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`ROLE_NOT_FOUND`: not a role of this organisation / platform",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`SYSTEM_ROLE_LOCKED`: the built-in role cannot be changed or deleted",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tenant/sessions/{sessionId}": {
+      "get": {
+        "tags": [
+          "3. Session Management"
+        ],
+        "summary": "Session details",
+        "description": "Everything on the Session Details screen, including the timeout in force, whether it overrides the platform default, and when the session will expire.",
+        "operationId": "detail",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`UNAUTHORIZED` / `SESSION_EXPIRED` / `SESSION_ENDED`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`FORBIDDEN` / `PERMISSION_DENIED`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`SESSION_NOT_FOUND`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/sys/sessions/{sessionId}": {
+      "get": {
+        "tags": [
+          "3. Session Management"
+        ],
+        "summary": "Session details",
+        "description": "Everything on the Session Details screen, including the timeout in force, whether it overrides the platform default, and when the session will expire.",
+        "operationId": "detail_1",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`UNAUTHORIZED` / `SESSION_EXPIRED` / `SESSION_ENDED`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`FORBIDDEN` / `PERMISSION_DENIED`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`SESSION_NOT_FOUND`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/sys/sessions/summary": {
+      "get": {
+        "tags": [
+          "3. Session Management"
+        ],
+        "summary": "Stat cards",
+        "description": "Active sessions, unique users with an active session, and sessions terminated by an admin today (UTC). Also the platform default idle timeout.",
+        "operationId": "summary",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "description": "Super Admin only: PLATFORM (default) or ALL",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Summary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`INVALID_SCOPE`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`UNAUTHORIZED` / `SESSION_EXPIRED` / `SESSION_ENDED`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`FORBIDDEN` / `PERMISSION_DENIED`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tenant/sessions/summary": {
+      "get": {
+        "tags": [
+          "3. Session Management"
+        ],
+        "summary": "Stat cards",
+        "description": "Active sessions, unique users with an active session, and sessions terminated by an admin today (UTC). Also the platform default idle timeout.",
+        "operationId": "summary_1",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "description": "Super Admin only: PLATFORM (default) or ALL",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Summary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`INVALID_SCOPE`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`UNAUTHORIZED` / `SESSION_EXPIRED` / `SESSION_ENDED`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`FORBIDDEN` / `PERMISSION_DENIED`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tenant/sessions": {
+      "get": {
+        "tags": [
+          "3. Session Management"
+        ],
+        "summary": "Sessions table",
+        "description": "One page of sessions, active first, then by last activity. `status`: ACTIVE (default), ENDED (anything not active), ALL, or one of LOGGED_OUT, EXPIRED, TERMINATED, REVOKED. `search` matches email, session id, IP or device. `page` is 0-based, `size` defaults to 10.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "ACTIVE"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "description": "Super Admin only: PLATFORM (default) or ALL",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageSessionRow"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`INVALID_STATUS` / `INVALID_SCOPE`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`UNAUTHORIZED` / `SESSION_EXPIRED` / `SESSION_ENDED`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`FORBIDDEN` / `PERMISSION_DENIED`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/sys/sessions": {
+      "get": {
+        "tags": [
+          "3. Session Management"
+        ],
+        "summary": "Sessions table",
+        "description": "One page of sessions, active first, then by last activity. `status`: ACTIVE (default), ENDED (anything not active), ALL, or one of LOGGED_OUT, EXPIRED, TERMINATED, REVOKED. `search` matches email, session id, IP or device. `page` is 0-based, `size` defaults to 10.",
+        "operationId": "list_1",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "ACTIVE"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "description": "Super Admin only: PLATFORM (default) or ALL",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageSessionRow"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`INVALID_STATUS` / `INVALID_SCOPE`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`UNAUTHORIZED` / `SESSION_EXPIRED` / `SESSION_ENDED`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`FORBIDDEN` / `PERMISSION_DENIED`",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tenant/roles/{roleId}/users": {
+      "get": {
+        "tags": [
+          "2. Roles & Permissions"
+        ],
+        "summary": "Admins holding a role",
+        "description": "For Role Details \"Admins assigned\" and the Delete dialog \"View Assigned Users\".",
+        "operationId": "users",
+        "parameters": [
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssignedUser"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "- `UNAUTHORIZED`: no token, bad token or expired access token\n- `SESSION_EXPIRED / SESSION_ENDED`: the session timed out or was ended; sign in again",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "- `FORBIDDEN`: wrong portal for this route\n- `PERMISSION_DENIED`: the admin's role does not allow this",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`ROLE_NOT_FOUND`: not a role of this organisation / platform",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/sys/roles/{roleId}/users": {
+      "get": {
+        "tags": [
+          "2. Roles & Permissions"
+        ],
+        "summary": "Admins holding a role",
+        "description": "For Role Details \"Admins assigned\" and the Delete dialog \"View Assigned Users\".",
+        "operationId": "users_1",
+        "parameters": [
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssignedUser"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "- `UNAUTHORIZED`: no token, bad token or expired access token\n- `SESSION_EXPIRED / SESSION_ENDED`: the session timed out or was ended; sign in again",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "- `FORBIDDEN`: wrong portal for this route\n- `PERMISSION_DENIED`: the admin's role does not allow this",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`ROLE_NOT_FOUND`: not a role of this organisation / platform",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/sys/roles/summary": {
+      "get": {
+        "tags": [
+          "2. Roles & Permissions"
+        ],
+        "summary": "Stat cards",
+        "description": "Total roles, admins holding a role, active roles.",
+        "operationId": "summary_2",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Summary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "- `UNAUTHORIZED`: no token, bad token or expired access token\n- `SESSION_EXPIRED / SESSION_ENDED`: the session timed out or was ended; sign in again",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "- `FORBIDDEN`: wrong portal for this route\n- `PERMISSION_DENIED`: the admin's role does not allow this",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tenant/roles/summary": {
+      "get": {
+        "tags": [
+          "2. Roles & Permissions"
+        ],
+        "summary": "Stat cards",
+        "description": "Total roles, admins holding a role, active roles.",
+        "operationId": "summary_3",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Summary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "- `UNAUTHORIZED`: no token, bad token or expired access token\n- `SESSION_EXPIRED / SESSION_ENDED`: the session timed out or was ended; sign in again",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "- `FORBIDDEN`: wrong portal for this route\n- `PERMISSION_DENIED`: the admin's role does not allow this",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tenant/roles/modules": {
+      "get": {
+        "tags": [
+          "2. Roles & Permissions"
+        ],
+        "summary": "Permission matrix rows",
+        "description": "The modules of this portal in display order: 11 for Tenant Admin, 6 for Super Admin. Send `key`, show `label`.",
+        "operationId": "modules",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Module"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "- `UNAUTHORIZED`: no token, bad token or expired access token\n- `SESSION_EXPIRED / SESSION_ENDED`: the session timed out or was ended; sign in again",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "- `FORBIDDEN`: wrong portal for this route\n- `PERMISSION_DENIED`: the admin's role does not allow this",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/sys/roles/modules": {
+      "get": {
+        "tags": [
+          "2. Roles & Permissions"
+        ],
+        "summary": "Permission matrix rows",
+        "description": "The modules of this portal in display order: 11 for Tenant Admin, 6 for Super Admin. Send `key`, show `label`.",
+        "operationId": "modules_1",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Module"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "- `UNAUTHORIZED`: no token, bad token or expired access token\n- `SESSION_EXPIRED / SESSION_ENDED`: the session timed out or was ended; sign in again",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "- `FORBIDDEN`: wrong portal for this route\n- `PERMISSION_DENIED`: the admin's role does not allow this",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tenant/kyc/{carerId}": {
+      "get": {
+        "tags": [
+          "tenant-carer-kyc-controller"
+        ],
+        "operationId": "carer",
+        "parameters": [
+          {
+            "name": "carerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tenant/kyc/pending": {
+      "get": {
+        "tags": [
+          "tenant-carer-kyc-controller"
+        ],
+        "operationId": "pending",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tenant/command/incident-map": {
+      "get": {
+        "tags": [
+          "tenant-command-center-controller"
+        ],
+        "operationId": "getTenantLiveIncidentMap",
+        "parameters": [
+          {
+            "name": "X-Tenant-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tenant/command/clinical-kpis": {
+      "get": {
+        "tags": [
+          "tenant-command-center-controller"
+        ],
+        "operationId": "getTenantClinicalKPIs",
+        "parameters": [
+          {
+            "name": "X-Tenant-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tenant/carers/{carerId}/certificates": {
+      "get": {
+        "tags": [
+          "tenant-carer-kyc-controller"
+        ],
+        "operationId": "certificates",
+        "parameters": [
+          {
+            "name": "carerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tenant/admins": {
+      "get": {
+        "tags": [
+          "2. Roles & Permissions"
+        ],
+        "summary": "All admins with their role",
+        "description": "Every admin account of the organisation / platform (invited ones too), newest first.",
+        "operationId": "admins",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminRow"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "- `UNAUTHORIZED`: no token, bad token or expired access token\n- `SESSION_EXPIRED / SESSION_ENDED`: the session timed out or was ended; sign in again",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "- `FORBIDDEN`: wrong portal for this route\n- `PERMISSION_DENIED`: the admin's role does not allow this",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/sys/admins": {
+      "get": {
+        "tags": [
+          "2. Roles & Permissions"
+        ],
+        "summary": "All admins with their role",
+        "description": "Every admin account of the organisation / platform (invited ones too), newest first.",
+        "operationId": "admins_1",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminRow"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "- `UNAUTHORIZED`: no token, bad token or expired access token\n- `SESSION_EXPIRED / SESSION_ENDED`: the session timed out or was ended; sign in again",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "- `FORBIDDEN`: wrong portal for this route\n- `PERMISSION_DENIED`: the admin's role does not allow this",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/sys/tenants": {
+      "get": {
+        "tags": [
+          "system-tenant-management-controller"
+        ],
+        "operationId": "listAllTenants",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TenantSummary"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/auth/me": {
+      "get": {
+        "tags": [
+          "1. Authentication"
+        ],
+        "summary": "Signed-in admin",
+        "description": "Name, email, portal, organisation and session id, plus the admin's `assignedRole`, the full `permissions` matrix (one entry per module with read / write / configure) and `canManageAccess` (show Role Management).",
+        "operationId": "me",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "- `UNAUTHORIZED`: no token, bad token or expired access token\n- `SESSION_EXPIRED / SESSION_ENDED`: the session timed out or was ended; sign in again",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tenant/carers/{carerId}/competencies/{code}": {
+      "delete": {
+        "tags": [
+          "tenant-carer-kyc-controller"
+        ],
+        "operationId": "removeCompetency",
+        "parameters": [
+          {
+            "name": "carerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "PermissionInput": {
+        "type": "object",
+        "properties": {
+          "module": {
+            "type": "string",
+            "example": "CARE_STAFF"
+          },
+          "read": {
+            "type": "boolean",
+            "example": true
+          },
+          "write": {
+            "type": "boolean",
+            "example": true
+          },
+          "configure": {
+            "type": "boolean",
+            "example": false
+          }
+        }
+      },
+      "RoleInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Care Coordinator"
+          },
+          "description": {
+            "type": "string",
+            "example": "Assign carers to patients, manage care plans and monitor visits."
+          },
+          "status": {
+            "type": "string",
+            "example": "ACTIVE",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ]
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PermissionInput"
+            }
+          }
+        }
+      },
+      "ApiError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Stable error code",
+            "example": "INVALID_CODE"
+          },
+          "message": {
+            "type": "string",
+            "description": "Human-readable message",
+            "example": "The code is incorrect."
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "description": "Extra data for some errors",
+              "nullable": true,
+              "example": {
+                "attemptsRemaining": 4
+              }
+            },
+            "description": "Extra data for some errors",
+            "nullable": true,
+            "example": {
+              "attemptsRemaining": 4
+            }
+          }
+        },
+        "description": "Every error has this shape. Branch on `error`; `message` is safe to show to users."
+      },
+      "AdminsAssigned": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "preview": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Person"
+            }
+          }
+        }
+      },
+      "ModifiedBy": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          }
+        }
+      },
+      "ModulePermission": {
+        "type": "object",
+        "properties": {
+          "module": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "read": {
+            "type": "boolean"
+          },
+          "write": {
+            "type": "boolean"
+          },
+          "configure": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Person": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "avatarUrl": {
+            "type": "string"
+          }
+        }
+      },
+      "RoleDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "isSystem": {
+            "type": "boolean"
+          },
+          "editable": {
+            "type": "boolean"
+          },
+          "deletable": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastModifiedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastModifiedBy": {
+            "$ref": "#/components/schemas/ModifiedBy"
+          },
+          "adminsAssigned": {
+            "$ref": "#/components/schemas/AdminsAssigned"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModulePermission"
+            }
+          }
+        }
+      },
+      "CompetencyBody": {
+        "required": [
+          "code",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 1000,
+            "minLength": 0,
+            "type": "string"
+          },
+          "achievedAt": {
+            "type": "string",
+            "format": "date"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date"
+          },
+          "details": {
+            "maxLength": 2000,
+            "minLength": 0,
+            "type": "string"
+          }
+        }
+      },
+      "AssignRequest": {
+        "type": "object",
+        "properties": {
+          "roleId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "AssignedUser": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "accountStatus": {
+            "type": "string"
+          },
+          "avatarUrl": {
+            "type": "string"
+          },
+          "assignedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ShiftOffer": {
+        "type": "object",
+        "properties": {
+          "patientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "carerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "carePlanId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "serviceType": {
+            "maxLength": 100,
+            "minLength": 0,
+            "type": "string"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Reassign": {
+        "type": "object",
+        "properties": {
+          "carerId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "Cancel": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 0,
+            "type": "string"
+          }
+        }
+      },
+      "SessionDetail": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/SessionUser"
+          },
+          "roleName": {
+            "type": "string"
+          },
+          "device": {
+            "type": "string"
+          },
+          "userAgent": {
+            "type": "string"
+          },
+          "ipAddress": {
+            "type": "string"
+          },
+          "portal": {
+            "type": "string"
+          },
+          "tenantSlug": {
+            "type": "string"
+          },
+          "organisationName": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastActivityAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "When the session ends if nothing else happens: idle timeout or the 12-hour limit, whichever is first; null once ended",
+            "format": "date-time"
+          },
+          "idleTimeoutMinutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "idleTimeoutOverridden": {
+            "type": "boolean"
+          },
+          "defaultIdleTimeoutMinutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endedReason": {
+            "type": "string",
+            "example": "TERMINATED_BY_ADMIN",
+            "enum": [
+              "LOGOUT",
+              "IDLE_OR_MAX_LIFETIME",
+              "TERMINATED_BY_ADMIN",
+              "PASSWORD_RESET",
+              "ACCOUNT_DISABLED"
+            ]
+          },
+          "endedBy": {
+            "type": "string"
+          },
+          "current": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SessionUser": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "avatarUrl": {
+            "type": "string"
+          }
+        }
+      },
+      "Terminated": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "session": {
+            "$ref": "#/components/schemas/SessionDetail"
+          }
+        }
+      },
+      "Decision": {
+        "required": [
+          "decision"
+        ],
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 1000,
+            "minLength": 0,
+            "type": "string"
+          }
+        }
+      },
+      "CertificateReview": {
+        "required": [
+          "decision"
+        ],
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 1000,
+            "minLength": 0,
+            "type": "string"
+          },
+          "issuedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "expiresOn": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "PlanApproval": {
+        "required": [
+          "approvedBy",
+          "versionLabel"
+        ],
+        "type": "object",
+        "properties": {
+          "approvedBy": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": "string"
+          },
+          "versionLabel": {
+            "type": "string"
+          }
+        }
+      },
+      "TenantInviteRequest": {
+        "required": [
+          "email",
+          "fullName"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "roleId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "InviteCreated": {
+        "type": "object",
+        "properties": {
+          "inviteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "portal": {
+            "type": "string"
+          },
+          "tenantSlug": {
+            "type": "string"
+          },
+          "roleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "roleName": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "emailSent": {
+            "type": "boolean"
+          },
+          "devInviteLink": {
+            "type": "string"
+          }
+        }
+      },
+      "TenantSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "schemaName": {
+            "type": "string"
+          },
+          "subscriptionTier": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "adminEmail": {
+            "type": "string"
+          },
+          "payoutBankCode": {
+            "type": "string"
+          },
+          "payoutAccountMasked": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ResetPasswordRequest": {
+        "required": [
+          "newPassword"
+        ],
+        "type": "object",
+        "properties": {
+          "newPassword": {
+            "type": "string"
+          }
+        }
+      },
+      "SystemTenantProvisioningRequest": {
+        "required": [
+          "adminEmail",
+          "adminFullName",
+          "organizationName",
+          "organizationSlug",
+          "subscriptionTier"
+        ],
+        "type": "object",
+        "properties": {
+          "organizationName": {
+            "type": "string"
+          },
+          "organizationSlug": {
+            "type": "string"
+          },
+          "subscriptionTier": {
+            "type": "string"
+          },
+          "adminFullName": {
+            "type": "string"
+          },
+          "adminEmail": {
+            "type": "string"
+          },
+          "adminPassword": {
+            "type": "string"
+          },
+          "payoutBankCode": {
+            "type": "string"
+          },
+          "payoutAccountNumber": {
+            "type": "string"
+          }
+        }
+      },
+      "PlatformInviteRequest": {
+        "required": [
+          "email",
+          "fullName"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "roleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role": {
+            "type": "string"
+          }
+        }
+      },
+      "RefreshRequest": {
+        "required": [
+          "refreshToken"
+        ],
+        "type": "object",
+        "properties": {
+          "refreshToken": {
+            "type": "string"
+          }
+        }
+      },
+      "Tokens": {
+        "type": "object",
+        "properties": {
+          "accessToken": {
+            "type": "string"
+          },
+          "tokenType": {
+            "type": "string"
+          },
+          "expiresInSeconds": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "refreshToken": {
+            "type": "string"
+          },
+          "refreshExpiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "idleTimeoutMinutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "trustedDeviceToken": {
+            "type": "string"
+          },
+          "trustedDeviceExpiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserView"
+          }
+        }
+      },
+      "UserView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "portal": {
+            "type": "string"
+          },
+          "tenantSlug": {
+            "type": "string"
+          },
+          "organisationName": {
+            "type": "string"
+          }
+        }
+      },
+      "MessageResponse": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "devResetLinks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "TokenRequest": {
+        "required": [
+          "token"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        }
+      },
+      "ResetView": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ForgotPasswordRequest": {
+        "required": [
+          "email"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "admin@organisation.com"
+          },
+          "portal": {
+            "type": "string",
+            "example": "TENANT",
+            "enum": [
+              "PLATFORM",
+              "TENANT"
+            ]
+          },
+          "tenantSlug": {
+            "type": "string"
+          }
+        }
+      },
+      "VerifyRequest": {
+        "required": [
+          "challengeId",
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "example": "fd50297a-b922-47af-9094-5c4318c9b63d"
+          },
+          "code": {
+            "type": "string",
+            "example": "123456"
+          }
+        }
+      },
+      "AuthResult": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "challenge": {
+            "$ref": "#/components/schemas/Challenge"
+          },
+          "session": {
+            "$ref": "#/components/schemas/Tokens"
+          }
+        }
+      },
+      "Challenge": {
+        "type": "object",
+        "properties": {
+          "challengeId": {
+            "type": "string"
+          },
+          "maskedEmail": {
+            "type": "string"
+          },
+          "codeExpiresInSeconds": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "resendAvailableInSeconds": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "resendsRemaining": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "devCode": {
+            "type": "string"
+          }
+        }
+      },
+      "ChallengeRequest": {
+        "required": [
+          "challengeId"
+        ],
+        "type": "object",
+        "properties": {
+          "challengeId": {
+            "type": "string"
+          }
+        }
+      },
+      "LoginRequest": {
+        "required": [
+          "email",
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "admin@organisation.com"
+          },
+          "password": {
+            "type": "string",
+            "example": "SecurePass123!"
+          },
+          "portal": {
+            "type": "string",
+            "description": "PLATFORM (Super Admin) or TENANT (Tenant Admin)",
+            "example": "TENANT",
+            "enum": [
+              "PLATFORM",
+              "TENANT"
+            ]
+          },
+          "tenantSlug": {
+            "type": "string",
+            "description": "Tenant only, after ORGANISATION_REQUIRED",
+            "nullable": true
+          },
+          "rememberDevice": {
+            "type": "boolean",
+            "description": "The \"Remember for 30 days\" checkbox",
+            "example": true
+          },
+          "trustedDeviceToken": {
+            "type": "string",
+            "description": "From an earlier sign-in on this device; skips the email code",
+            "nullable": true
+          }
+        }
+      },
+      "InviteView": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "organisationName": {
+            "type": "string"
+          },
+          "portal": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AcceptInviteRequest": {
+        "required": [
+          "confirmPassword",
+          "password",
+          "token"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "confirmPassword": {
+            "type": "string"
+          }
+        }
+      },
+      "TimeoutRequest": {
+        "type": "object",
+        "properties": {
+          "idleTimeoutMinutes": {
+            "type": "integer",
+            "description": "Minutes without activity before the session ends, 5-720; null = back to the platform default",
+            "format": "int32",
+            "nullable": true,
+            "example": 60
+          }
+        }
+      },
+      "StatusRequest": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "Summary": {
+        "type": "object",
+        "properties": {
+          "activeSessions": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "uniqueUsers": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "terminatedToday": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "defaultIdleTimeoutMinutes": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PageSessionRow": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionRow"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalItems": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SessionRow": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "example": "SES-4DCD3ACF"
+          },
+          "user": {
+            "$ref": "#/components/schemas/SessionUser"
+          },
+          "roleName": {
+            "type": "string",
+            "example": "Tenant Admin"
+          },
+          "device": {
+            "type": "string",
+            "example": "Chrome · Windows"
+          },
+          "ipAddress": {
+            "type": "string",
+            "example": "102.89.34.12"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastActivityAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "example": "ACTIVE",
+            "enum": [
+              "ACTIVE",
+              "LOGGED_OUT",
+              "EXPIRED",
+              "TERMINATED",
+              "REVOKED"
+            ]
+          },
+          "portal": {
+            "type": "string",
+            "description": "PLATFORM or TENANT"
+          },
+          "tenantSlug": {
+            "type": "string"
+          },
+          "organisationName": {
+            "type": "string"
+          },
+          "current": {
+            "type": "boolean",
+            "description": "True for the caller's own session"
+          }
+        }
+      },
+      "Module": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "PageRoleCard": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoleCard"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalItems": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "RoleCard": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "isSystem": {
+            "type": "boolean"
+          },
+          "adminsAssigned": {
+            "$ref": "#/components/schemas/AdminsAssigned"
+          },
+          "lastModifiedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastModifiedBy": {
+            "$ref": "#/components/schemas/ModifiedBy"
+          }
+        }
+      },
+      "PendingInvite": {
+        "type": "object",
+        "properties": {
+          "inviteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "roleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "roleName": {
+            "type": "string"
+          },
+          "invitedBy": {
+            "type": "string"
+          },
+          "sentAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "AdminRow": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "accountStatus": {
+            "type": "string"
+          },
+          "avatarUrl": {
+            "type": "string"
+          },
+          "roleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "roleName": {
+            "type": "string"
+          },
+          "lastLoginAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AssignedRole": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "example": "ACTIVE"
+          },
+          "isSystem": {
+            "type": "boolean"
+          }
+        }
+      },
+      "MeResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "description": "Account type, kept for compatibility; use assignedRole",
+            "example": "ROLE_TENANT_ADMIN"
+          },
+          "portal": {
+            "type": "string",
+            "example": "TENANT",
+            "enum": [
+              "PLATFORM",
+              "TENANT"
+            ]
+          },
+          "tenantSlug": {
+            "type": "string",
+            "nullable": true,
+            "example": "brightcare"
+          },
+          "organisationName": {
+            "type": "string",
+            "example": "Bright Care"
+          },
+          "sessionId": {
+            "type": "string",
+            "example": "SES-4DCD3ACF"
+          },
+          "assignedRole": {
+            "$ref": "#/components/schemas/AssignedRole"
+          },
+          "permissions": {
+            "type": "array",
+            "description": "What the admin can do, one entry per module of the portal",
+            "items": {
+              "$ref": "#/components/schemas/ModuleAccess"
+            }
+          },
+          "canManageAccess": {
+            "type": "boolean",
+            "description": "Show Role Management"
+          }
+        }
+      },
+      "ModuleAccess": {
+        "type": "object",
+        "properties": {
+          "module": {
+            "type": "string",
+            "example": "CARE_STAFF"
+          },
+          "label": {
+            "type": "string",
+            "example": "Care & Staff"
+          },
+          "read": {
+            "type": "boolean"
+          },
+          "write": {
+            "type": "boolean"
+          },
+          "configure": {
+            "type": "boolean"
+          }
+        },
+        "description": "What the admin can do, one entry per module of the portal"
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  }
+}

@@ -1,7 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_ROLE_PERMISSIONS } from "@/features/permissions/catalog";
+import { stubAdminUser } from "@/features/auth/stubMe";
+import { PERMISSIONS } from "@/features/permissions/types";
 import type { Permission } from "@/features/permissions/types";
 import { buildVisibleNav, type VisibleNavEntry } from "@/features/shell/nav";
 
@@ -14,14 +15,14 @@ function entry(
     label: string,
     permissions: readonly Permission[],
 ): VisibleNavEntry {
-    const found = buildVisibleNav("tenant", permissions).find(
+    const found = buildVisibleNav("TENANT", permissions).find(
         e => e.label === label,
     );
     if (!found) throw new Error(`${label} is not visible`);
     return found;
 }
 
-const SUPER = DEFAULT_ROLE_PERMISSIONS.SUPER_ADMIN;
+const SUPER = PERMISSIONS;
 
 describe("SectionTabs", () => {
     it("lists each visible page of the active section as a link", () => {
@@ -29,7 +30,7 @@ describe("SectionTabs", () => {
             <SectionTabs
                 activeEntry={entry(
                     "People & Care",
-                    DEFAULT_ROLE_PERMISSIONS.KYC_OFFICER,
+                    stubAdminUser("kyc@careconnect.test").permissions,
                 )}
                 activeHref="/kyc"
             />,
@@ -38,10 +39,15 @@ describe("SectionTabs", () => {
             name: "People & Care pages",
         });
         const links = within(tabs).getAllByRole("link");
-        expect(links.map(link => link.textContent)).toEqual(["KYC", "Users"]);
+        expect(links.map(link => link.textContent)).toEqual([
+            "KYC",
+            "Users",
+            "Supervisors",
+        ]);
         expect(links.map(link => link.getAttribute("href"))).toEqual([
             "/kyc",
             "/users",
+            "/supervisors",
         ]);
     });
 
@@ -96,14 +102,11 @@ describe("SectionTabs", () => {
     });
 
     it("renders nothing for a section with only one visible page", () => {
-        // A Finance Manager sees People & Care with Users only.
+        // Compliance has one page, the audit log.
         const { container } = render(
             <SectionTabs
-                activeEntry={entry(
-                    "People & Care",
-                    DEFAULT_ROLE_PERMISSIONS.FINANCE_MANAGER,
-                )}
-                activeHref="/users"
+                activeEntry={entry("Compliance", ["COMPLIANCE.read"])}
+                activeHref="/audit"
             />,
         );
         expect(container).toBeEmptyDOMElement();

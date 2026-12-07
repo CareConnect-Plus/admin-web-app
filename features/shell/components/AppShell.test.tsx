@@ -6,7 +6,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import authReducer, { login } from "@/features/auth/reducer/authSlice";
 import type { AdminUser } from "@/features/auth/types";
-import { DEFAULT_ROLE_PERMISSIONS } from "@/features/permissions/catalog";
+import { stubAdminUser } from "@/features/auth/stubMe";
+import { PERMISSIONS } from "@/features/permissions/types";
 
 const nav = vi.hoisted(() => ({ pathname: "/", replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -20,12 +21,9 @@ import { AppShell } from "./AppShell";
 // page content remounts on navigation), AC-15 (tab order), AC-16 (drawer)
 
 const SUPER_ADMIN: AdminUser = {
-    id: "stub-super_admin",
-    name: "Stub Super Admin",
+    ...stubAdminUser("admin@careconnect.test"),
     email: "someone@careconnect.test",
-    role: "SUPER_ADMIN",
-    portal: "tenant",
-    permissions: [...DEFAULT_ROLE_PERMISSIONS.SUPER_ADMIN],
+    permissions: [...PERMISSIONS],
 };
 
 function makeStore() {

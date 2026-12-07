@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import type { AdminPortal } from "@/features/auth/types";
-import { DEFAULT_ROLE_PERMISSIONS } from "@/features/permissions/catalog";
+import { stubAdminUser } from "@/features/auth/stubMe";
 import { resolveRouteAccess } from "@/features/permissions/routes";
+import { PERMISSIONS } from "@/features/permissions/types";
+import type { Portal } from "@/lib/api/types";
 
 import {
     NAV_CONFIG,
@@ -13,10 +14,10 @@ import {
     type NavEntry,
 } from "./nav";
 
-// covers: spec 0004 AC-5 (nav maps), AC-6 (visibility), AC-7 (active item), AC-18 (labels by portal)
+// covers: spec 0005 AC-12, AC-13; spec 0004 AC-5 (nav maps), AC-6 (visibility), AC-7 (active item), AC-18 (labels by portal)
 
-const ALL = DEFAULT_ROLE_PERMISSIONS.SUPER_ADMIN;
-const PORTALS: readonly AdminPortal[] = ["tenant", "platform"];
+const ALL = PERMISSIONS;
+const PORTALS: readonly Portal[] = ["TENANT", "PLATFORM"];
 
 function hrefsOf(entries: readonly NavEntry[]): string[] {
     return entries.flatMap(entry =>
@@ -28,7 +29,7 @@ function hrefsOf(entries: readonly NavEntry[]): string[] {
 
 describe("NAV_CONFIG", () => {
     it("lists the Figma entries in order for each portal", () => {
-        expect(NAV_CONFIG.tenant.map(e => e.label)).toEqual([
+        expect(NAV_CONFIG.TENANT.map(e => e.label)).toEqual([
             "Dashboard",
             "People & Care",
             "Visits & Operations",
@@ -40,7 +41,7 @@ describe("NAV_CONFIG", () => {
             "Reports",
             "Settings",
         ]);
-        expect(NAV_CONFIG.platform.map(e => e.label)).toEqual([
+        expect(NAV_CONFIG.PLATFORM.map(e => e.label)).toEqual([
             "Dashboard",
             "Tenant Management",
             "Subscriptions & Billing",
@@ -62,36 +63,40 @@ describe("NAV_CONFIG", () => {
 });
 
 describe("buildVisibleNav", () => {
-    it("shows a KYC Officer Dashboard and People & Care (KYC, Users)", () => {
+    it("shows a KYC Officer Dashboard and People & Care", () => {
         const nav = buildVisibleNav(
-            "tenant",
-            DEFAULT_ROLE_PERMISSIONS.KYC_OFFICER,
+            "TENANT",
+            stubAdminUser("kyc@careconnect.test").permissions,
         );
         expect(nav.map(e => e.label)).toEqual(["Dashboard", "People & Care"]);
         const people = nav[1];
         expect(people.kind).toBe("section");
         expect(people.href).toBe("/kyc");
         if (people.kind !== "link") {
-            expect(people.children.map(c => c.label)).toEqual(["KYC", "Users"]);
+            expect(people.children.map(c => c.label)).toEqual([
+                "KYC",
+                "Users",
+                "Supervisors",
+            ]);
         }
     });
 
     it("hides the Settings group from a Read Only Viewer", () => {
         const nav = buildVisibleNav(
-            "tenant",
-            DEFAULT_ROLE_PERMISSIONS.READ_ONLY_VIEWER,
+            "TENANT",
+            stubAdminUser("readonly@careconnect.test").permissions,
         );
         expect(nav.map(e => e.label)).not.toContain("Settings");
     });
 
     it("never shows Training & Competency, which has no pages yet", () => {
-        expect(buildVisibleNav("tenant", ALL).map(e => e.label)).not.toContain(
+        expect(buildVisibleNav("TENANT", ALL).map(e => e.label)).not.toContain(
             "Training & Competency",
         );
     });
 
     it("never shows a Platform item to a Tenant Super Admin", () => {
-        const hrefs = hrefsOf(buildVisibleNav("tenant", ALL));
+        const hrefs = hrefsOf(buildVisibleNav("TENANT", ALL));
         for (const href of [
             "/tenants",
             "/billing",
@@ -103,8 +108,8 @@ describe("buildVisibleNav", () => {
     });
 
     it("shows a Platform Super Admin the whole Platform map", () => {
-        expect(buildVisibleNav("platform", ALL).map(e => e.label)).toEqual(
-            NAV_CONFIG.platform.map(e => e.label),
+        expect(buildVisibleNav("PLATFORM", ALL).map(e => e.label)).toEqual(
+            NAV_CONFIG.PLATFORM.map(e => e.label),
         );
     });
 
@@ -116,15 +121,43 @@ describe("buildVisibleNav", () => {
         }
     });
 
-    it("points a section at its first visible page", () => {
-        const nav = buildVisibleNav("tenant", ["payroll.view", "fx.view"]);
-        const finance = nav.find(e => e.label === "Finance");
-        expect(finance?.href).toBe("/payroll");
+    it("points a group at its first visible page", () => {
+        const nav = buildVisibleNav("TENANT", ["SYSTEM_CONFIGURATION.read"]);
+        const settings = nav.find(e => e.label === "Settings");
+        expect(settings?.href).toBe("/settings/staff");
+        if (settings && settings.kind !== "link") {
+            expect(settings.children.map(c => c.href)).toEqual([
+                "/settings/staff",
+                "/settings/notifications",
+                "/settings",
+            ]);
+        }
+    });
+
+    it("shows Session Management with Access Management, not System Configuration", () => {
+        const nav = buildVisibleNav("TENANT", ["ACCESS_MANAGEMENT.read"]);
+        const settings = nav.find(e => e.label === "Settings");
+        expect(settings?.href).toBe("/roles");
+        if (settings && settings.kind !== "link") {
+            expect(settings.children.map(c => c.href)).toEqual([
+                "/roles",
+                "/admins",
+                "/settings/sessions",
+            ]);
+        }
+    });
+
+    it("shows the Platform Owner Tenant Management", () => {
+        const admin = stubAdminUser("platform@careconnect.test");
+        const labels = buildVisibleNav(admin.portal, admin.permissions).map(
+            e => e.label,
+        );
+        expect(labels).toContain("Tenant Management");
     });
 });
 
 describe("findActiveHref", () => {
-    const nav = buildVisibleNav("tenant", ALL);
+    const nav = buildVisibleNav("TENANT", ALL);
 
     it("picks the longest match, so Staff beats Organization Settings", () => {
         expect(findActiveHref("/settings/staff", nav)).toBe("/settings/staff");
@@ -154,8 +187,8 @@ describe("findActiveHref", () => {
 
 describe("navLabelFor", () => {
     it("uses each portal's own label", () => {
-        expect(navLabelFor("/roles", "tenant")).toBe("Role Management");
-        expect(navLabelFor("/roles", "platform")).toBe("Roles");
-        expect(navLabelFor("/tenants", "platform")).toBe("Tenant Management");
+        expect(navLabelFor("/roles", "TENANT")).toBe("Role Management");
+        expect(navLabelFor("/roles", "PLATFORM")).toBe("Roles");
+        expect(navLabelFor("/tenants", "PLATFORM")).toBe("Tenant Management");
     });
 });

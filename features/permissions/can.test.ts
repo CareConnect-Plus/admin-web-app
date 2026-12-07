@@ -6,41 +6,51 @@ import { can } from "./can";
 
 describe("can", () => {
     it("allows a single permission the admin holds", () => {
-        expect(can(["kyc.view", "kyc.decide"], "kyc.decide")).toBe(true);
+        expect(
+            can(["CARE_STAFF.read", "CARE_STAFF.write"], "CARE_STAFF.write"),
+        ).toBe(true);
     });
 
     it("refuses a single permission the admin does not hold", () => {
-        expect(can(["kyc.view"], "kyc.decide")).toBe(false);
+        expect(can(["CARE_STAFF.read"], "CARE_STAFF.write")).toBe(false);
     });
 
     it("refuses everything for an empty permission list", () => {
-        expect(can([], "kyc.view")).toBe(false);
-        expect(can([], { anyOf: ["kyc.view", "users.view"] })).toBe(false);
+        expect(can([], "CARE_STAFF.read")).toBe(false);
+        expect(
+            can([], { anyOf: ["CARE_STAFF.read", "VISIT_OPERATIONS.read"] }),
+        ).toBe(false);
     });
 
     it("allows anyOf when at least one permission is held", () => {
-        expect(can(["users.view"], { anyOf: ["kyc.view", "users.view"] })).toBe(
-            true,
-        );
+        expect(
+            can(["VISIT_OPERATIONS.read"], {
+                anyOf: ["CARE_STAFF.read", "VISIT_OPERATIONS.read"],
+            }),
+        ).toBe(true);
     });
 
     it("refuses anyOf when none of the permissions are held", () => {
         expect(
-            can(["tickets.view"], { anyOf: ["kyc.view", "users.view"] }),
+            can(["COMMUNICATION.read"], {
+                anyOf: ["CARE_STAFF.read", "VISIT_OPERATIONS.read"],
+            }),
         ).toBe(false);
     });
 
     it("refuses an empty anyOf, even for an admin holding everything", () => {
-        expect(can(["kyc.view", "users.view"], { anyOf: [] })).toBe(false);
+        expect(
+            can(["CARE_STAFF.read", "VISIT_OPERATIONS.read"], { anyOf: [] }),
+        ).toBe(false);
     });
 
     it("does not treat a view permission as its write action", () => {
-        expect(can(["payroll.view"], "payroll.disburse")).toBe(false);
+        expect(can(["FINANCE.read"], "FINANCE.write")).toBe(false);
     });
 
     it("does not change the list it is given", () => {
-        const permissions = Object.freeze(["kyc.view"] as const);
-        expect(() => can(permissions, "kyc.view")).not.toThrow();
-        expect(permissions).toEqual(["kyc.view"]);
+        const permissions = Object.freeze(["CARE_STAFF.read"] as const);
+        expect(() => can(permissions, "CARE_STAFF.read")).not.toThrow();
+        expect(permissions).toEqual(["CARE_STAFF.read"]);
     });
 });

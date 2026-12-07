@@ -1,6 +1,6 @@
-import type { AdminPortal } from "@/features/auth/types";
 import { can } from "@/features/permissions/can";
 import type { Permission } from "@/features/permissions/types";
+import type { Portal } from "@/lib/api/types";
 
 export type RouteAccess = "allow" | "deny" | "unmapped";
 
@@ -8,82 +8,58 @@ type RoutePermission = {
     path: string;
     access: "signed-in" | { anyOf: readonly Permission[] };
     /** The portals this section belongs to (spec 0004). Checked before `access`. */
-    portals: readonly AdminPortal[];
+    portals: readonly Portal[];
 };
 
-const BOTH: readonly AdminPortal[] = ["tenant", "platform"];
-const TENANT: readonly AdminPortal[] = ["tenant"];
-const PLATFORM: readonly AdminPortal[] = ["platform"];
+const BOTH: readonly Portal[] = ["TENANT", "PLATFORM"];
+const TENANT: readonly Portal[] = ["TENANT"];
+const PLATFORM: readonly Portal[] = ["PLATFORM"];
+
+/** One route entry that needs `<module>.read` (spec 0005, Route permission map). */
+function needs(
+    path: string,
+    permission: Permission,
+    portals: readonly Portal[],
+): RoutePermission {
+    return { path, access: { anyOf: [permission] }, portals };
+}
 
 /**
- * What each protected section needs, and which portals it belongs to. The
- * longest matching path wins, and a page with no entry is denied (fail
- * closed). The sidebar is built from this map too (spec 0004), so renaming a
- * section means updating this map and `features/shell/nav.ts` together.
+ * What each protected section needs, and which portals it belongs to. Each
+ * section needs its module's `read`. The longest matching path wins, and a
+ * page with no entry is denied (fail closed). The sidebar is built from this
+ * map too (spec 0004), so renaming a section means updating this map and
+ * `features/shell/nav.ts` together.
  */
 export const ROUTE_PERMISSIONS: readonly RoutePermission[] = [
     { path: "/", access: "signed-in", portals: BOTH },
-    { path: "/kyc", access: { anyOf: ["kyc.view"] }, portals: TENANT },
-    { path: "/users", access: { anyOf: ["users.view"] }, portals: TENANT },
-    { path: "/roles", access: { anyOf: ["roles.view"] }, portals: BOTH },
-    { path: "/admins", access: { anyOf: ["admins.view"] }, portals: BOTH },
-    {
-        path: "/supervisors",
-        access: { anyOf: ["supervisors.view"] },
-        portals: TENANT,
-    },
-    { path: "/intake", access: { anyOf: ["intake.view"] }, portals: TENANT },
-    { path: "/plans", access: { anyOf: ["plans.view"] }, portals: TENANT },
-    { path: "/visits", access: { anyOf: ["visits.view"] }, portals: TENANT },
-    {
-        path: "/incidents",
-        access: { anyOf: ["incidents.view"] },
-        portals: TENANT,
-    },
-    { path: "/emar", access: { anyOf: ["emar.view"] }, portals: TENANT },
-    {
-        path: "/matching",
-        access: { anyOf: ["matching.view"] },
-        portals: TENANT,
-    },
-    { path: "/devices", access: { anyOf: ["devices.view"] }, portals: TENANT },
-    { path: "/finance", access: { anyOf: ["finance.view"] }, portals: TENANT },
-    { path: "/payroll", access: { anyOf: ["payroll.view"] }, portals: TENANT },
-    { path: "/fx", access: { anyOf: ["fx.view"] }, portals: TENANT },
-    {
-        path: "/gateways",
-        access: { anyOf: ["gateways.view"] },
-        portals: TENANT,
-    },
-    { path: "/audit", access: { anyOf: ["audit.view"] }, portals: TENANT },
-    { path: "/reports", access: { anyOf: ["reports.view"] }, portals: TENANT },
-    {
-        path: "/analytics",
-        access: { anyOf: ["analytics.view"] },
-        portals: TENANT,
-    },
-    { path: "/tickets", access: { anyOf: ["tickets.view"] }, portals: TENANT },
-    { path: "/settings", access: { anyOf: ["config.view"] }, portals: BOTH },
-    {
-        path: "/tenants",
-        access: { anyOf: ["tenants.view"] },
-        portals: PLATFORM,
-    },
-    {
-        path: "/billing",
-        access: { anyOf: ["billing.view"] },
-        portals: PLATFORM,
-    },
-    {
-        path: "/monitoring",
-        access: { anyOf: ["monitoring.view"] },
-        portals: PLATFORM,
-    },
-    {
-        path: "/escalations",
-        access: { anyOf: ["escalations.view"] },
-        portals: PLATFORM,
-    },
+    needs("/kyc", "CARE_STAFF.read", TENANT),
+    needs("/users", "CARE_STAFF.read", TENANT),
+    needs("/supervisors", "CARE_STAFF.read", TENANT),
+    needs("/visits", "VISIT_OPERATIONS.read", TENANT),
+    needs("/incidents", "VISIT_OPERATIONS.read", TENANT),
+    needs("/matching", "VISIT_OPERATIONS.read", TENANT),
+    needs("/devices", "VISIT_OPERATIONS.read", TENANT),
+    needs("/intake", "CLINICAL_MANAGEMENT.read", TENANT),
+    needs("/emar", "CLINICAL_MANAGEMENT.read", TENANT),
+    needs("/finance", "FINANCE.read", TENANT),
+    needs("/payroll", "FINANCE.read", TENANT),
+    needs("/fx", "FINANCE.read", TENANT),
+    needs("/gateways", "FINANCE.read", TENANT),
+    needs("/plans", "FINANCE.read", TENANT),
+    needs("/audit", "COMPLIANCE.read", TENANT),
+    needs("/tickets", "COMMUNICATION.read", TENANT),
+    needs("/reports", "REPORTS_ANALYTICS.read", TENANT),
+    needs("/analytics", "REPORTS_ANALYTICS.read", TENANT),
+    needs("/roles", "ACCESS_MANAGEMENT.read", BOTH),
+    needs("/admins", "ACCESS_MANAGEMENT.read", BOTH),
+    needs("/settings/sessions", "ACCESS_MANAGEMENT.read", BOTH),
+    // Also covers /settings/staff and /settings/notifications.
+    needs("/settings", "SYSTEM_CONFIGURATION.read", BOTH),
+    needs("/tenants", "TENANT_MANAGEMENT.read", PLATFORM),
+    needs("/billing", "SUBSCRIPTION_BILLING.read", PLATFORM),
+    needs("/monitoring", "PLATFORM_MONITORING.read", PLATFORM),
+    needs("/escalations", "SUPPORT_ESCALATION.read", PLATFORM),
 ];
 
 /** Drops `?` and `#` onwards, a trailing `/`, and decodes. Null on a bad escape. */
@@ -113,7 +89,7 @@ function matches(path: string, routePath: string): boolean {
 export function resolveRouteAccess(
     pathname: string,
     permissions: readonly Permission[],
-    portal: AdminPortal,
+    portal: Portal,
 ): RouteAccess {
     const path = normalisePath(pathname);
     if (path === null) return "deny";
@@ -145,7 +121,7 @@ const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 export function resolvePostSignInPath(
     next: string | null,
     permissions: readonly Permission[],
-    portal: AdminPortal,
+    portal: Portal,
 ): string {
     if (
         !next ||

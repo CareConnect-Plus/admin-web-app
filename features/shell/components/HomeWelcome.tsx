@@ -6,7 +6,7 @@ import { ArrowRightIcon, LayoutGridIcon } from "lucide-react";
 import { PageHeader } from "@/components/patterns/page";
 import { EmptyState } from "@/components/patterns/states";
 import { selectUser } from "@/features/auth/reducer/authSlice";
-import { PORTAL_LABELS, ROLE_LABELS } from "@/features/permissions/catalog";
+import { PORTAL_LABELS } from "@/features/permissions/portals";
 import { useShellNav } from "@/features/shell/hooks/useShellNav";
 import { useAppSelector } from "@/redux/hook";
 
@@ -24,8 +24,8 @@ export function HomeWelcome() {
     return (
         <div className="flex flex-col gap-8">
             <PageHeader
-                title={`Welcome, ${user.name}`}
-                description={`${ROLE_LABELS[user.role]}, ${PORTAL_LABELS[user.portal]} portal`}
+                title={`Welcome, ${user.fullName}`}
+                description={`${user.role.name}, ${PORTAL_LABELS[user.portal]} portal`}
             />
             {sections.length === 0 ? (
                 <div className="bg-card border-border rounded-xl border">

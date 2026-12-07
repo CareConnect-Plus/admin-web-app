@@ -4,8 +4,7 @@ import { Provider } from "react-redux";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import authReducer from "@/features/auth/reducer/authSlice";
-import type { AdminRole } from "@/features/auth/types";
-import { DEFAULT_ROLE_PERMISSIONS } from "@/features/permissions/catalog";
+import { stubAdminUser } from "@/features/auth/stubMe";
 
 const { useRouter } = vi.hoisted(() => ({ useRouter: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter }));
@@ -15,7 +14,7 @@ import {
     useVerifyTotpController,
 } from "./useVerifyTotpController";
 
-// covers: AC-4 (stub email to role table and the dispatched user), AC-10 (the controller no longer navigates)
+// covers: spec 0005 AC-13 (the stub builds the admin through stubAdminUser); spec 0003 AC-4 (stub email to role table), AC-10 (the controller no longer navigates)
 
 async function signInWith(email: string, code = "123456") {
     const store = configureStore({ reducer: { auth: authReducer } });
@@ -36,69 +35,42 @@ async function signInWith(email: string, code = "123456") {
 beforeEach(() => useRouter.mockClear());
 
 describe("useVerifyTotpController stub sign in", () => {
-    const table: [string, AdminRole, string][] = [
-        ["clinical@careconnect.test", "CLINICAL_MANAGER", "Clinical Manager"],
-        ["finance@careconnect.test", "FINANCE_MANAGER", "Finance Manager"],
-        ["kyc@careconnect.test", "KYC_OFFICER", "KYC Officer"],
-        [
-            "supervisors@careconnect.test",
-            "SUPERVISOR_MANAGER",
-            "Supervisor Manager",
-        ],
-        ["support@careconnect.test", "SUPPORT_AGENT", "Support Agent"],
-        ["readonly@careconnect.test", "READ_ONLY_VIEWER", "Read Only Viewer"],
-        ["someone@careconnect.test", "SUPER_ADMIN", "Super Admin"],
+    const emails = [
+        "platform@careconnect.test",
+        "clinical@careconnect.test",
+        "finance@careconnect.test",
+        "kyc@careconnect.test",
+        "supervisors@careconnect.test",
+        "support@careconnect.test",
+        "readonly@careconnect.test",
+        "someone@careconnect.test",
     ];
 
-    for (const [email, role, label] of table) {
-        it(`signs ${email} in as ${label}`, async () => {
+    for (const email of emails) {
+        it(`signs ${email} in as the stub admin for that email`, async () => {
             const { store } = await signInWith(email);
             expect(store.getState().auth.isAuthenticated).toBe(true);
-            expect(store.getState().auth.user).toEqual({
-                id: `stub-${role.toLowerCase()}`,
-                name: `Stub ${label}`,
-                email,
-                role,
-                portal: "tenant",
-                permissions: [...DEFAULT_ROLE_PERMISSIONS[role]],
-            });
+            expect(store.getState().auth.user).toEqual(stubAdminUser(email));
         });
     }
 
-    it("signs platform@careconnect.test in as a Platform Super Admin", async () => {
+    it("signs platform@careconnect.test in as the Platform Owner", async () => {
         const { store } = await signInWith(" Platform@CareConnect.test ");
-        expect(store.getState().auth.user).toEqual({
-            id: "stub-platform-super_admin",
-            name: "Stub Platform Super Admin",
-            email: " Platform@CareConnect.test ",
-            role: "SUPER_ADMIN",
-            portal: "platform",
-            permissions: [...DEFAULT_ROLE_PERMISSIONS.SUPER_ADMIN],
-        });
+        const user = store.getState().auth.user;
+        expect(user?.portal).toBe("PLATFORM");
+        expect(user?.role.name).toBe("Platform Owner");
+        expect(user?.permissions).toContain("TENANT_MANAGEMENT.read");
     });
 
     it("ignores case and surrounding spaces when matching the email", async () => {
         const { store } = await signInWith("  KYC@CareConnect.TEST ");
-        expect(store.getState().auth.user?.role).toBe("KYC_OFFICER");
-    });
-
-    it("keeps the email as typed on the user", async () => {
-        const { store } = await signInWith("  KYC@CareConnect.TEST ");
-        expect(store.getState().auth.user?.email).toBe(
-            "  KYC@CareConnect.TEST ",
-        );
+        expect(store.getState().auth.user?.role.name).toBe("KYC Officer");
+        expect(store.getState().auth.user?.email).toBe("kyc@careconnect.test");
     });
 
     it("does not match inherited object keys as an email", async () => {
         const { store } = await signInWith("constructor");
-        expect(store.getState().auth.user?.role).toBe("SUPER_ADMIN");
-    });
-
-    it("gives the user a copy of the defaults, not the shared list", async () => {
-        const { store } = await signInWith("kyc@careconnect.test");
-        expect(store.getState().auth.user?.permissions).not.toBe(
-            DEFAULT_ROLE_PERMISSIONS.KYC_OFFICER,
-        );
+        expect(store.getState().auth.user?.role.name).toBe("Tenant Admin");
     });
 
     it("stays signed out on a wrong code", async () => {

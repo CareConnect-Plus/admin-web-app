@@ -3,6 +3,8 @@ import { act, render, screen } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { describe, expect, it } from "vitest";
 
+import { stubAdminUser } from "@/features/auth/stubMe";
+
 import authReducer, {
     login,
     setPermissions,
@@ -18,11 +20,7 @@ function setup(ui: React.ReactNode, permissions?: Permission[]) {
     if (permissions) {
         store.dispatch(
             login({
-                id: "stub-kyc_officer",
-                name: "Stub KYC Officer",
-                email: "kyc@careconnect.test",
-                role: "KYC_OFFICER",
-                portal: "tenant",
+                ...stubAdminUser("kyc@careconnect.test"),
                 permissions,
             }),
         );
@@ -34,20 +32,20 @@ function setup(ui: React.ReactNode, permissions?: Permission[]) {
 describe("Can", () => {
     it("shows its children when the admin passes the check", () => {
         setup(
-            <Can permission="kyc.decide">
+            <Can permission="CARE_STAFF.write">
                 <button type="button">Approve</button>
             </Can>,
-            ["kyc.decide"],
+            ["CARE_STAFF.write"],
         );
         expect(screen.getByRole("button", { name: "Approve" })).toBeEnabled();
     });
 
     it("hides its children when the admin fails the check, rather than disabling them", () => {
         const { container } = setup(
-            <Can permission="kyc.decide">
+            <Can permission="CARE_STAFF.write">
                 <button type="button">Approve</button>
             </Can>,
-            ["kyc.view"],
+            ["CARE_STAFF.read"],
         );
         expect(screen.queryByRole("button")).not.toBeInTheDocument();
         expect(container).toBeEmptyDOMElement();
@@ -55,10 +53,10 @@ describe("Can", () => {
 
     it("shows the fallback instead when given one", () => {
         setup(
-            <Can permission="kyc.decide" fallback={<p>View only</p>}>
+            <Can permission="CARE_STAFF.write" fallback={<p>View only</p>}>
                 <button type="button">Approve</button>
             </Can>,
-            ["kyc.view"],
+            ["CARE_STAFF.read"],
         );
         expect(screen.getByText("View only")).toBeInTheDocument();
         expect(screen.queryByRole("button")).not.toBeInTheDocument();
@@ -66,7 +64,7 @@ describe("Can", () => {
 
     it("hides everything while signed out", () => {
         const { container } = setup(
-            <Can permission="kyc.view">
+            <Can permission="CARE_STAFF.read">
                 <p>Queue</p>
             </Can>,
         );
@@ -78,17 +76,17 @@ describe("Can", () => {
             <Can permission={{ anyOf: [] }}>
                 <p>Secret</p>
             </Can>,
-            ["kyc.view"],
+            ["CARE_STAFF.read"],
         );
         expect(container).toBeEmptyDOMElement();
     });
 
     it("updates on screen at once when permissions change", () => {
         const { store } = setup(
-            <Can permission="kyc.decide" fallback={<p>View only</p>}>
+            <Can permission="CARE_STAFF.write" fallback={<p>View only</p>}>
                 <button type="button">Approve</button>
             </Can>,
-            ["kyc.decide"],
+            ["CARE_STAFF.write"],
         );
 
         act(() => {
@@ -98,7 +96,7 @@ describe("Can", () => {
         expect(screen.getByText("View only")).toBeInTheDocument();
 
         act(() => {
-            store.dispatch(setPermissions(["kyc.decide"]));
+            store.dispatch(setPermissions(["CARE_STAFF.write"]));
         });
         expect(
             screen.getByRole("button", { name: "Approve" }),

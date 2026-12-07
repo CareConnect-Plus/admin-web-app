@@ -5,11 +5,7 @@ import { useFormik } from "formik";
 import * as Yup from "yup";
 
 import { login } from "@/features/auth/reducer/authSlice";
-import type { AdminPortal, AdminRole } from "@/features/auth/types";
-import {
-    DEFAULT_ROLE_PERMISSIONS,
-    ROLE_LABELS,
-} from "@/features/permissions/catalog";
+import { stubAdminUser } from "@/features/auth/stubMe";
 import { useAppDispatch } from "@/redux/hook";
 
 export const CODE_EXPIRED_MESSAGE =
@@ -23,20 +19,6 @@ const schema = Yup.object({
         .required("Enter the 6 digit code")
         .matches(/^\d{6}$/, "Enter all 6 digits"),
 });
-
-// STUB: this test email signs in as a Platform Super Admin (spec 0004).
-const STUB_PLATFORM_EMAIL = "platform@careconnect.test"; // STUB:
-
-// STUB: these test emails sign in as their role; any other email is a Tenant
-// Super Admin.
-const STUB_EMAIL_ROLES: Record<string, AdminRole> = {
-    "clinical@careconnect.test": "CLINICAL_MANAGER", // STUB:
-    "finance@careconnect.test": "FINANCE_MANAGER", // STUB:
-    "kyc@careconnect.test": "KYC_OFFICER", // STUB:
-    "supervisors@careconnect.test": "SUPERVISOR_MANAGER", // STUB:
-    "support@careconnect.test": "SUPPORT_AGENT", // STUB:
-    "readonly@careconnect.test": "READ_ONLY_VIEWER", // STUB:
-};
 
 export type TotpValues = Yup.InferType<typeof schema>;
 
@@ -78,29 +60,9 @@ export function useVerifyTotpController({
                 return;
             }
 
-            // STUB: any other code signs in, with the role and portal picked
-            // from the email.
-            const stubKey = email.trim().toLowerCase(); // STUB:
-            const portal: AdminPortal = // STUB:
-                stubKey === STUB_PLATFORM_EMAIL ? "platform" : "tenant"; // STUB:
-            const role: AdminRole = Object.hasOwn(STUB_EMAIL_ROLES, stubKey) // STUB:
-                ? STUB_EMAIL_ROLES[stubKey] // STUB:
-                : "SUPER_ADMIN"; // STUB:
-            const isPlatform = portal === "platform"; // STUB:
-            dispatch(
-                login({
-                    id: isPlatform // STUB:
-                        ? `stub-platform-${role.toLowerCase()}` // STUB:
-                        : `stub-${role.toLowerCase()}`, // STUB:
-                    name: isPlatform // STUB:
-                        ? `Stub Platform ${ROLE_LABELS[role]}` // STUB:
-                        : `Stub ${ROLE_LABELS[role]}`, // STUB:
-                    email, // STUB:
-                    role, // STUB:
-                    portal, // STUB:
-                    permissions: [...DEFAULT_ROLE_PERMISSIONS[role]], // STUB:
-                }),
-            );
+            // STUB: any other code signs in, as the fixture `Me` for this
+            // email (features/auth/stubMe.ts), through the real toAdminUser.
+            dispatch(login(stubAdminUser(email))); // STUB:
             // SignInScreen sees the new session and navigates (spec 0003, AC-10).
         },
     });

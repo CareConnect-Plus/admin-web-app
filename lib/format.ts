@@ -72,3 +72,13 @@ export function formatNumber(value: number) {
 export function formatMoney(value: number) {
     return moneyFormat.format(value);
 }
+
+/**
+ * A sentence case label for an enum value: "LOGGED_OUT" gives "Logged out".
+ * Never throws, so a status the backend adds later still renders as a
+ * readable neutral label (spec 0005, AC-5).
+ */
+export function humanizeEnum(value: string) {
+    const words = value.toLowerCase().replace(/[_ ]+/g, " ").trim();
+    return words.charAt(0).toUpperCase() + words.slice(1);
+}

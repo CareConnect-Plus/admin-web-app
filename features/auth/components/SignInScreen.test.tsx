@@ -3,6 +3,8 @@ import { act, render, screen } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { stubAdminUser } from "@/features/auth/stubMe";
+
 import authReducer, { login } from "@/features/auth/reducer/authSlice";
 import type { Permission } from "@/features/permissions/types";
 
@@ -20,18 +22,18 @@ import { SignInScreen } from "./SignInScreen";
 
 // covers: AC-9 (lands on a safe, allowed next, else home), AC-10 (SignInScreen owns the only redirect off /sign-in)
 
-const KYC: Permission[] = ["kyc.view", "kyc.decide", "users.view"];
-const SUPPORT: Permission[] = ["tickets.view", "users.view"];
+const KYC: Permission[] = [
+    "CARE_STAFF.read",
+    "CARE_STAFF.write",
+    "VISIT_OPERATIONS.read",
+];
+const SUPPORT: Permission[] = ["COMMUNICATION.read", "VISIT_OPERATIONS.read"];
 
 function signedInStore(permissions: Permission[]) {
     const store = configureStore({ reducer: { auth: authReducer } });
     store.dispatch(
         login({
-            id: "stub",
-            name: "Stub",
-            email: "a@careconnect.test",
-            role: "KYC_OFFICER",
-            portal: "tenant",
+            ...stubAdminUser("a@careconnect.test"),
             permissions,
         }),
     );
@@ -95,11 +97,7 @@ describe("SignInScreen once signed in", () => {
         act(() => {
             store.dispatch(
                 login({
-                    id: "stub",
-                    name: "Stub",
-                    email: "kyc@careconnect.test",
-                    role: "KYC_OFFICER",
-                    portal: "tenant",
+                    ...stubAdminUser("kyc@careconnect.test"),
                     permissions: KYC,
                 }),
             );

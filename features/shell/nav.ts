@@ -13,9 +13,9 @@ import {
     type NavIcon,
 } from "@/features/shell/icons";
 
-import type { AdminPortal } from "@/features/auth/types";
 import { resolveRouteAccess } from "@/features/permissions/routes";
 import type { Permission } from "@/features/permissions/types";
+import type { Portal } from "@/lib/api/types";
 
 /** One page inside a section or group. Every `href` has a route entry (spec 0004 AC-5). */
 export type NavChild = { label: string; href: string };
@@ -52,8 +52,8 @@ export type VisibleNavEntry =
  * Operations and Finance share the wallet icon, as in Figma. Adding a page means a `ROUTE_PERMISSIONS` entry in
  * the same change; the nav test fails otherwise.
  */
-export const NAV_CONFIG: Record<AdminPortal, readonly NavEntry[]> = {
-    tenant: [
+export const NAV_CONFIG: Record<Portal, readonly NavEntry[]> = {
+    TENANT: [
         { kind: "link", label: "Dashboard", icon: PieChartIcon, href: "/" },
         {
             kind: "section",
@@ -141,7 +141,7 @@ export const NAV_CONFIG: Record<AdminPortal, readonly NavEntry[]> = {
             ],
         },
     ],
-    platform: [
+    PLATFORM: [
         { kind: "link", label: "Dashboard", icon: PieChartIcon, href: "/" },
         {
             kind: "link",
@@ -189,7 +189,7 @@ export const NAV_CONFIG: Record<AdminPortal, readonly NavEntry[]> = {
  * A section or group with no visible page is dropped.
  */
 export function buildVisibleNav(
-    portal: AdminPortal,
+    portal: Portal,
     permissions: readonly Permission[],
 ): VisibleNavEntry[] {
     const allowed = (href: string) =>
@@ -256,7 +256,7 @@ export function findActiveEntry(
 }
 
 /** The label of a page in this portal's sidebar (labels differ by portal). */
-export function navLabelFor(href: string, portal: AdminPortal): string {
+export function navLabelFor(href: string, portal: Portal): string {
     for (const entry of NAV_CONFIG[portal]) {
         if (entry.kind === "link" && entry.href === href) return entry.label;
         if (entry.kind !== "link") {

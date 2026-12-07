@@ -51,7 +51,7 @@ contrast.
       `components/ui/`, `components/form/`, `components/patterns/`,
       `app/globals.css`
 
-### 2. Domain types & API contracts · needs a decision
+### 2. Domain types & API contracts · done
 
 The frontend's data model: typed entities and enums lifted from the FRD (admin
 roles, account, KYC, intake, incident, payroll, and ticket statuses, and so on),
@@ -61,7 +61,23 @@ FRD's field limits (reason lengths, numeric ranges, money precision) live in one
 place that every form reuses; the contract is agreed with the backend team, or
 clearly marked as assumed.
 
-- [ ] Design it (spec): `/architect domain types & API contracts`
+- [x] Design it (spec): `/architect domain types & API contracts`
+- [x] Build it: `/develop domain types & API contracts`
+    - [x] Thin thread: snapshot and generator, `Domain` and `Input`, `Me` to
+          `AdminUser`, platform modules, a Platform Owner reaching `/tenants`
+          (AC-1 to AC-3, AC-9 to AC-11)
+    - [x] Permission model: tenant modules, full route map, stub fixtures,
+          old catalog removed, tests moved to `stubAdminUser` (AC-8, AC-10,
+          AC-12, AC-13, AC-15)
+    - [x] Domain types by area: status unions, `humanizeEnum`, auth, roles,
+          admins, sessions, tenants (AC-4 to AC-7)
+    - [x] Field limits checked against the snapshot, full green run (AC-14,
+          AC-15)
+- [x] Verify it: `/check verify domain types & API contracts`
+- [x] Test it: `/test domain types & API contracts` spec
+      [0005](../specs/0005-domain-types-api-contracts/index.md) · code in
+      `lib/api/`, `lib/limits.ts`, `features/permissions/`, `features/auth/`,
+      `features/{roles,admins,sessions,tenants}/types.ts`
 
 ### 3. API client & mock layer · needs a decision
 

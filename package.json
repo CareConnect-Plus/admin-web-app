@@ -8,7 +8,9 @@
         "start": "next start",
         "lint": "eslint && node scripts/check-contrast.mjs",
         "format": "prettier --write .",
-        "test": "vitest run"
+        "test": "vitest run",
+        "api:pull": "node scripts/pull-openapi.mjs",
+        "api:types": "openapi-typescript lib/api/openapi.json -o lib/api/openapi.d.ts"
     },
     "dependencies": {
         "@base-ui/react": "^1.6.0",
@@ -47,6 +49,7 @@
         "eslint": "^9",
         "eslint-config-next": "16.2.12",
         "jsdom": "^31.0.1",
+        "openapi-typescript": "^7",
         "prettier": "^3.9.6",
         "prettier-plugin-tailwindcss": "^0.8.1",
         "shadcn": "^4.16.1",

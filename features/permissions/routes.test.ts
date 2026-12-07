@@ -1,27 +1,41 @@
 import { describe, expect, it } from "vitest";
 
-import type { AdminPortal, AdminRole } from "@/features/auth/types";
+import { stubAdminUser } from "@/features/auth/stubMe";
+import type { Portal } from "@/lib/api/types";
 
 import { can } from "./can";
-import { DEFAULT_ROLE_PERMISSIONS } from "./catalog";
 import {
     ROUTE_PERMISSIONS,
     resolvePostSignInPath,
     resolveRouteAccess,
 } from "./routes";
 
-// covers: AC-6 (route map and path normalising), AC-9 (safe next), AC-13 (home always open), AC-16 (every role by every route); spec 0004 AC-4 (portal scoping)
+import { PERMISSIONS } from "./types";
 
-const ALL = DEFAULT_ROLE_PERMISSIONS.SUPER_ADMIN;
-const KYC = DEFAULT_ROLE_PERMISSIONS.KYC_OFFICER;
-const SUPPORT = DEFAULT_ROLE_PERMISSIONS.SUPPORT_AGENT;
-const PORTALS: readonly AdminPortal[] = ["tenant", "platform"];
+// covers: spec 0003 AC-6 (route map and path normalising), AC-9 (safe next), AC-13 (home always open), AC-16 (every role by every route); spec 0004 AC-4 (portal scoping); spec 0005 AC-12, AC-13 (module route map, stub fixtures)
+
+const ALL = PERMISSIONS;
+const KYC = stubAdminUser("kyc@careconnect.test").permissions;
+// Every tenant stub role can read Care & Staff, so the "no access to /kyc"
+// cases use a hand built list.
+const TICKETS_ONLY: typeof ALL = ["COMMUNICATION.read", "COMMUNICATION.write"];
+const PORTALS: readonly Portal[] = ["TENANT", "PLATFORM"];
+const FIXTURE_EMAILS = [
+    "platform@careconnect.test",
+    "clinical@careconnect.test",
+    "finance@careconnect.test",
+    "kyc@careconnect.test",
+    "supervisors@careconnect.test",
+    "support@careconnect.test",
+    "readonly@careconnect.test",
+    "anyone@careconnect.test",
+];
 
 describe("ROUTE_PERMISSIONS", () => {
-    it("lists the 26 planned section roots once each", () => {
+    it("lists the 27 planned section roots once each", () => {
         const paths = ROUTE_PERMISSIONS.map(r => r.path);
-        expect(paths).toHaveLength(26);
-        expect(new Set(paths).size).toBe(26);
+        expect(paths).toHaveLength(27);
+        expect(new Set(paths).size).toBe(27);
     });
 
     it("leaves only home open to any signed in admin", () => {
@@ -29,95 +43,112 @@ describe("ROUTE_PERMISSIONS", () => {
         expect(open.map(r => r.path)).toEqual(["/"]);
     });
 
-    it("gates every section on a view permission, never a write one", () => {
+    it("gates every section on a read permission, never write or configure", () => {
         for (const route of ROUTE_PERMISSIONS) {
             if (route.access === "signed-in") continue;
             for (const permission of route.access.anyOf) {
-                expect(permission.endsWith(".view"), route.path).toBe(true);
+                expect(permission.endsWith(".read"), route.path).toBe(true);
             }
         }
     });
 
-    it("maps /settings to config.view and /kyc to kyc.view", () => {
+    it("maps each section to its module's read", () => {
         const find = (path: string) =>
             ROUTE_PERMISSIONS.find(r => r.path === path)?.access;
-        expect(find("/settings")).toEqual({ anyOf: ["config.view"] });
-        expect(find("/kyc")).toEqual({ anyOf: ["kyc.view"] });
+        expect(find("/settings")).toEqual({
+            anyOf: ["SYSTEM_CONFIGURATION.read"],
+        });
+        expect(find("/settings/sessions")).toEqual({
+            anyOf: ["ACCESS_MANAGEMENT.read"],
+        });
+        expect(find("/kyc")).toEqual({ anyOf: ["CARE_STAFF.read"] });
+        expect(find("/tenants")).toEqual({
+            anyOf: ["TENANT_MANAGEMENT.read"],
+        });
+    });
+
+    it("gives /settings/sessions its own entry, not the /settings one", () => {
+        const perms: typeof ALL = ["ACCESS_MANAGEMENT.read"];
+        expect(resolveRouteAccess("/settings/sessions", perms, "TENANT")).toBe(
+            "allow",
+        );
+        expect(resolveRouteAccess("/settings/staff", perms, "TENANT")).toBe(
+            "deny",
+        );
     });
 });
 
 describe("resolveRouteAccess", () => {
     it("allows a section the admin may view", () => {
-        expect(resolveRouteAccess("/kyc", KYC, "tenant")).toBe("allow");
+        expect(resolveRouteAccess("/kyc", KYC, "TENANT")).toBe("allow");
     });
 
     it("denies a section the admin may not view", () => {
-        expect(resolveRouteAccess("/kyc", SUPPORT, "tenant")).toBe("deny");
+        expect(resolveRouteAccess("/kyc", TICKETS_ONLY, "TENANT")).toBe("deny");
     });
 
     it("allows home for any signed in admin, even with no permissions", () => {
-        expect(resolveRouteAccess("/", [], "tenant")).toBe("allow");
+        expect(resolveRouteAccess("/", [], "TENANT")).toBe("allow");
     });
 
     it("returns unmapped for a path with no entry, so the guard fails closed", () => {
-        expect(resolveRouteAccess("/scratch", ALL, "tenant")).toBe("unmapped");
+        expect(resolveRouteAccess("/scratch", ALL, "TENANT")).toBe("unmapped");
     });
 
     it("matches deeper pages to their section", () => {
-        expect(resolveRouteAccess("/kyc/123", KYC, "tenant")).toBe("allow");
+        expect(resolveRouteAccess("/kyc/123", KYC, "TENANT")).toBe("allow");
         expect(
-            resolveRouteAccess("/kyc/123/documents", SUPPORT, "tenant"),
+            resolveRouteAccess("/kyc/123/documents", TICKETS_ONLY, "TENANT"),
         ).toBe("deny");
     });
 
     it("matches only whole segments", () => {
-        expect(resolveRouteAccess("/kycx", ALL, "tenant")).toBe("unmapped");
-        expect(resolveRouteAccess("/kyc-archive", ALL, "tenant")).toBe(
+        expect(resolveRouteAccess("/kycx", ALL, "TENANT")).toBe("unmapped");
+        expect(resolveRouteAccess("/kyc-archive", ALL, "TENANT")).toBe(
             "unmapped",
         );
     });
 
     it("never lets / act as a prefix for other paths", () => {
-        expect(resolveRouteAccess("/anything", [], "tenant")).toBe("unmapped");
+        expect(resolveRouteAccess("/anything", [], "TENANT")).toBe("unmapped");
     });
 
     it("is case sensitive", () => {
-        expect(resolveRouteAccess("/KYC", ALL, "tenant")).toBe("unmapped");
+        expect(resolveRouteAccess("/KYC", ALL, "TENANT")).toBe("unmapped");
     });
 
     it("ignores a trailing slash, but keeps / as home", () => {
-        expect(resolveRouteAccess("/kyc/", KYC, "tenant")).toBe("allow");
-        expect(resolveRouteAccess("/", [], "tenant")).toBe("allow");
+        expect(resolveRouteAccess("/kyc/", KYC, "TENANT")).toBe("allow");
+        expect(resolveRouteAccess("/", [], "TENANT")).toBe("allow");
     });
 
     it("drops the query and hash before matching", () => {
-        expect(resolveRouteAccess("/kyc?tab=pending", KYC, "tenant")).toBe(
+        expect(resolveRouteAccess("/kyc?tab=pending", KYC, "TENANT")).toBe(
             "allow",
         );
-        expect(resolveRouteAccess("/kyc#top", KYC, "tenant")).toBe("allow");
-        expect(resolveRouteAccess("/kyc?x=/roles", SUPPORT, "tenant")).toBe(
-            "deny",
-        );
+        expect(resolveRouteAccess("/kyc#top", KYC, "TENANT")).toBe("allow");
+        expect(
+            resolveRouteAccess("/kyc?x=/roles", TICKETS_ONLY, "TENANT"),
+        ).toBe("deny");
     });
 
     it("decodes the path before matching", () => {
-        expect(resolveRouteAccess("/%6Byc", KYC, "tenant")).toBe("allow");
+        expect(resolveRouteAccess("/%6Byc", KYC, "TENANT")).toBe("allow");
     });
 
     it("denies a path that fails to decode", () => {
-        expect(resolveRouteAccess("/kyc/%E0%A4%A", ALL, "tenant")).toBe("deny");
+        expect(resolveRouteAccess("/kyc/%E0%A4%A", ALL, "TENANT")).toBe("deny");
     });
 
     it("lets a longer entry win over a shorter one", () => {
         // Only one level exists today, so prove it through home: "/kyc" beats "/".
-        expect(resolveRouteAccess("/kyc", [], "tenant")).toBe("deny");
+        expect(resolveRouteAccess("/kyc", [], "TENANT")).toBe("deny");
     });
 
-    describe("every role against every route row", () => {
-        const roles = Object.keys(DEFAULT_ROLE_PERMISSIONS) as AdminRole[];
-        for (const role of roles) {
-            it(`${role} is allowed exactly where its defaults satisfy the row`, () => {
-                const perms = DEFAULT_ROLE_PERMISSIONS[role];
+    describe("every stub fixture against every route row", () => {
+        for (const email of FIXTURE_EMAILS) {
+            it(`${email} is allowed exactly where its permissions satisfy the row`, () => {
+                const perms = stubAdminUser(email).permissions;
                 for (const portal of PORTALS) {
                     for (const route of ROUTE_PERMISSIONS) {
                         const expected =
@@ -135,13 +166,29 @@ describe("resolveRouteAccess", () => {
             });
         }
 
+        it("lets the Platform Owner open /tenants", () => {
+            const admin = stubAdminUser("platform@careconnect.test");
+            expect(
+                resolveRouteAccess("/tenants", admin.permissions, admin.portal),
+            ).toBe("allow");
+        });
+
+        it("denies the KYC Officer /finance", () => {
+            const admin = stubAdminUser("kyc@careconnect.test");
+            expect(
+                resolveRouteAccess("/finance", admin.permissions, admin.portal),
+            ).toBe("deny");
+        });
+
         it("lets Read Only Viewer open / and /kyc but not /roles, /admins or /settings", () => {
-            const perms = DEFAULT_ROLE_PERMISSIONS.READ_ONLY_VIEWER;
-            expect(resolveRouteAccess("/", perms, "tenant")).toBe("allow");
-            expect(resolveRouteAccess("/kyc", perms, "tenant")).toBe("allow");
-            expect(resolveRouteAccess("/roles", perms, "tenant")).toBe("deny");
-            expect(resolveRouteAccess("/admins", perms, "tenant")).toBe("deny");
-            expect(resolveRouteAccess("/settings", perms, "tenant")).toBe(
+            const perms = stubAdminUser(
+                "readonly@careconnect.test",
+            ).permissions;
+            expect(resolveRouteAccess("/", perms, "TENANT")).toBe("allow");
+            expect(resolveRouteAccess("/kyc", perms, "TENANT")).toBe("allow");
+            expect(resolveRouteAccess("/roles", perms, "TENANT")).toBe("deny");
+            expect(resolveRouteAccess("/admins", perms, "TENANT")).toBe("deny");
+            expect(resolveRouteAccess("/settings", perms, "TENANT")).toBe(
                 "deny",
             );
         });
@@ -151,79 +198,79 @@ describe("resolveRouteAccess", () => {
 describe("resolvePostSignInPath", () => {
     it("returns next with its query and hash when it is safe and allowed", () => {
         expect(
-            resolvePostSignInPath("/kyc?tab=pending#top", KYC, "tenant"),
+            resolvePostSignInPath("/kyc?tab=pending#top", KYC, "TENANT"),
         ).toBe("/kyc?tab=pending#top");
     });
 
     it("sends the admin home when they may not open next", () => {
-        expect(resolvePostSignInPath("/kyc", SUPPORT, "tenant")).toBe("/");
+        expect(resolvePostSignInPath("/kyc", TICKETS_ONLY, "TENANT")).toBe("/");
     });
 
     it("sends the admin home when next is missing or empty", () => {
-        expect(resolvePostSignInPath(null, ALL, "tenant")).toBe("/");
-        expect(resolvePostSignInPath("", ALL, "tenant")).toBe("/");
+        expect(resolvePostSignInPath(null, ALL, "TENANT")).toBe("/");
+        expect(resolvePostSignInPath("", ALL, "TENANT")).toBe("/");
     });
 
     it("rejects a next that does not start with /", () => {
-        expect(resolvePostSignInPath("kyc", ALL, "tenant")).toBe("/");
+        expect(resolvePostSignInPath("kyc", ALL, "TENANT")).toBe("/");
         expect(
-            resolvePostSignInPath("https://evil.example", ALL, "tenant"),
+            resolvePostSignInPath("https://evil.example", ALL, "TENANT"),
         ).toBe("/");
         expect(
-            resolvePostSignInPath("javascript:alert(1)", ALL, "tenant"),
+            resolvePostSignInPath("javascript:alert(1)", ALL, "TENANT"),
         ).toBe("/");
     });
 
     it("rejects a protocol relative next", () => {
-        expect(resolvePostSignInPath("//evil.example", ALL, "tenant")).toBe(
+        expect(resolvePostSignInPath("//evil.example", ALL, "TENANT")).toBe(
             "/",
         );
-        expect(resolvePostSignInPath("//evil.example/kyc", ALL, "tenant")).toBe(
+        expect(resolvePostSignInPath("//evil.example/kyc", ALL, "TENANT")).toBe(
             "/",
         );
     });
 
     it("rejects a next containing a backslash", () => {
-        expect(resolvePostSignInPath("/\\evil.example", ALL, "tenant")).toBe(
+        expect(resolvePostSignInPath("/\\evil.example", ALL, "TENANT")).toBe(
             "/",
         );
-        expect(resolvePostSignInPath("/kyc\\x", ALL, "tenant")).toBe("/");
+        expect(resolvePostSignInPath("/kyc\\x", ALL, "TENANT")).toBe("/");
     });
 
     it("rejects a next with a control character", () => {
-        expect(resolvePostSignInPath("/kyc\n", ALL, "tenant")).toBe("/");
-        expect(resolvePostSignInPath("/\t/evil.example", ALL, "tenant")).toBe(
+        expect(resolvePostSignInPath("/kyc\n", ALL, "TENANT")).toBe("/");
+        expect(resolvePostSignInPath("/\t/evil.example", ALL, "TENANT")).toBe(
             "/",
         );
-        expect(resolvePostSignInPath("/kyc\u0000", ALL, "tenant")).toBe("/");
-        expect(resolvePostSignInPath("/kyc\u007f", ALL, "tenant")).toBe("/");
+        expect(resolvePostSignInPath("/kyc\u0000", ALL, "TENANT")).toBe("/");
+        expect(resolvePostSignInPath("/kyc\u007f", ALL, "TENANT")).toBe("/");
     });
 
     it("never loops back to the sign in page", () => {
-        expect(resolvePostSignInPath("/sign-in", ALL, "tenant")).toBe("/");
-        expect(resolvePostSignInPath("/sign-in?next=/kyc", ALL, "tenant")).toBe(
+        expect(resolvePostSignInPath("/sign-in", ALL, "TENANT")).toBe("/");
+        expect(resolvePostSignInPath("/sign-in?next=/kyc", ALL, "TENANT")).toBe(
             "/",
         );
-        expect(resolvePostSignInPath("/sign-in/extra", ALL, "tenant")).toBe(
+        expect(resolvePostSignInPath("/sign-in/extra", ALL, "TENANT")).toBe(
             "/",
         );
     });
 
     it("still checks access after the path is resolved", () => {
-        expect(resolvePostSignInPath("/kyc/../roles", KYC, "tenant")).toBe("/");
+        expect(resolvePostSignInPath("/kyc/../roles", KYC, "TENANT")).toBe("/");
     });
 
     it("rejects a next whose path fails to decode", () => {
-        expect(resolvePostSignInPath("/kyc/%E0%A4%A", ALL, "tenant")).toBe("/");
+        expect(resolvePostSignInPath("/kyc/%E0%A4%A", ALL, "TENANT")).toBe("/");
     });
 
     it("rejects an unmapped next", () => {
-        expect(resolvePostSignInPath("/scratch", ALL, "tenant")).toBe("/");
+        expect(resolvePostSignInPath("/scratch", ALL, "TENANT")).toBe("/");
     });
 
     it("accepts home itself", () => {
-        expect(resolvePostSignInPath("/", [], "tenant")).toBe("/");
-        expect(resolvePostSignInPath("/?welcome=1", [], "tenant")).toBe(
+        expect(resolvePostSignInPath("/", [], "TENANT")).toBe("/");
+        expect(resolvePostSignInPath("/?welcome=1", [], "TENANT")).toBe(
             "/?welcome=1",
         );
     });
@@ -236,18 +283,18 @@ describe("resolvePostSignInPath", () => {
                 "/monitoring",
                 "/escalations",
             ]) {
-                expect(resolveRouteAccess(path, ALL, "tenant"), path).toBe(
+                expect(resolveRouteAccess(path, ALL, "TENANT"), path).toBe(
                     "deny",
                 );
-                expect(resolveRouteAccess(path, ALL, "platform"), path).toBe(
+                expect(resolveRouteAccess(path, ALL, "PLATFORM"), path).toBe(
                     "allow",
                 );
             }
         });
 
         it("keeps a Platform Super Admin out of tenant only sections", () => {
-            expect(resolveRouteAccess("/kyc", ALL, "platform")).toBe("deny");
-            expect(resolveRouteAccess("/finance/123", ALL, "platform")).toBe(
+            expect(resolveRouteAccess("/kyc", ALL, "PLATFORM")).toBe("deny");
+            expect(resolveRouteAccess("/finance/123", ALL, "PLATFORM")).toBe(
                 "deny",
             );
         });
@@ -269,8 +316,8 @@ describe("resolvePostSignInPath", () => {
         });
 
         it("sends a safe next from the other portal home", () => {
-            expect(resolvePostSignInPath("/tenants", ALL, "tenant")).toBe("/");
-            expect(resolvePostSignInPath("/tenants", ALL, "platform")).toBe(
+            expect(resolvePostSignInPath("/tenants", ALL, "TENANT")).toBe("/");
+            expect(resolvePostSignInPath("/tenants", ALL, "PLATFORM")).toBe(
                 "/tenants",
             );
         });

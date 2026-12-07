@@ -30,7 +30,7 @@ anything that does not fit: if you already know how to build a feature, use
 | A   | Stack & scaffold                  | Foundation | existing    |
 | B   | Coding standards & tooling        | Foundation | existing    |
 | 1   | Design system & UI foundation     | Foundation | in-progress |
-| 2   | Domain types & API contracts      | Foundation | planned     |
+| 2   | Domain types & API contracts      | Foundation | done        |
 | 3   | API client & mock layer           | Foundation | planned     |
 | 4   | Permissions & route guarding      | Foundation | done        |
 | 5   | Admin sign in with TOTP           | Slice 1    | in-progress |
@@ -66,7 +66,7 @@ anything that does not fit: if you already know how to build a feature, use
 ## Epics
 
 - [Foundations](foundations.md): A, B, 1 to 4, plus the shared patterns 17
-  (realtime and alerts) and 20 (exports). 2 existing, 2 in progress, 4 planned.
+  (realtime and alerts) and 20 (exports). 2 existing, 3 in progress, 3 planned.
 - [Access & people](access.md): 5 to 14, sign in through supervisors (FRD
   F-AD-01 to 05). 1 in progress, 9 planned.
 - [Intake & clinical](care.md): 15, 16, 18, 19, 21 to 24 (FRD F-AD-06 to 12). 8

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+    humanizeEnum,
     formatActivityTime,
     formatDate,
     formatDateTime,
@@ -101,5 +102,31 @@ describe("formatNumber / formatMoney", () => {
         expect(formatMoney(12480)).toBe("₦12,480.00");
         expect(formatMoney(1234.5)).toBe("₦1,234.50");
         expect(formatMoney(0)).toBe("₦0.00");
+    });
+});
+
+// covers: spec 0005 AC-5 (humanizeEnum)
+describe("humanizeEnum", () => {
+    it("turns an enum value into a sentence case label", () => {
+        expect(humanizeEnum("LOGGED_OUT")).toBe("Logged out");
+        expect(humanizeEnum("MFA_REQUIRED")).toBe("Mfa required");
+        expect(humanizeEnum("ACTIVE")).toBe("Active");
+    });
+
+    it("collapses runs of underscores and spaces, and trims", () => {
+        expect(humanizeEnum("logged_out")).toBe("Logged out");
+        expect(humanizeEnum("LOGGED__OUT")).toBe("Logged out");
+        expect(humanizeEnum("_ IDLE_ OR__MAX _")).toBe("Idle or max");
+    });
+
+    it("returns an empty string for an empty or blank value", () => {
+        expect(humanizeEnum("")).toBe("");
+        expect(humanizeEnum("___")).toBe("");
+    });
+
+    it("never throws on a value it has not seen", () => {
+        expect(humanizeEnum("SOME_NEW_STATUS_2027")).toBe(
+            "Some new status 2027",
+        );
     });
 });

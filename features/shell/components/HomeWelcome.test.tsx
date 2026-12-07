@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import authReducer, { login } from "@/features/auth/reducer/authSlice";
 import type { AdminUser } from "@/features/auth/types";
-import { DEFAULT_ROLE_PERMISSIONS } from "@/features/permissions/catalog";
+import { stubAdminUser } from "@/features/auth/stubMe";
+import { PERMISSIONS } from "@/features/permissions/types";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
 
@@ -15,12 +16,10 @@ import { HomeWelcome } from "./HomeWelcome";
 // empty state), AC-6 (cards follow the same visibility as the sidebar)
 
 const KYC_OFFICER: AdminUser = {
-    id: "stub-kyc_officer",
-    name: "Ada Obi",
+    ...stubAdminUser("kyc@careconnect.test"),
+    fullName: "Ada Obi",
     email: "kyc@careconnect.test",
-    role: "KYC_OFFICER",
-    portal: "tenant",
-    permissions: [...DEFAULT_ROLE_PERMISSIONS.KYC_OFFICER],
+    permissions: stubAdminUser("kyc@careconnect.test").permissions,
 };
 
 function renderHome(user: AdminUser | null) {
@@ -52,12 +51,12 @@ describe("HomeWelcome", () => {
     it("names the Platform portal for a Platform admin", () => {
         renderHome({
             ...KYC_OFFICER,
-            role: "SUPER_ADMIN",
-            portal: "platform",
-            permissions: [...DEFAULT_ROLE_PERMISSIONS.SUPER_ADMIN],
+            role: stubAdminUser("platform@careconnect.test").role,
+            portal: "PLATFORM",
+            permissions: [...PERMISSIONS],
         });
         expect(
-            screen.getByText("Super Admin, Platform portal"),
+            screen.getByText("Platform Owner, Platform portal"),
         ).toBeInTheDocument();
     });
 
@@ -66,31 +65,30 @@ describe("HomeWelcome", () => {
         const links = cards();
         expect(links).toHaveLength(1);
         expect(links[0]).toHaveTextContent("People & Care");
-        expect(links[0]).toHaveTextContent("KYC, Users");
+        expect(links[0]).toHaveTextContent("KYC, Users, Supervisors");
         expect(
             screen.queryByRole("link", { name: /Dashboard/ }),
         ).not.toBeInTheDocument();
     });
 
-    it("sends a section card to its first visible page", () => {
+    it("sends a card to its first visible page", () => {
         renderHome({
             ...KYC_OFFICER,
-            role: "FINANCE_MANAGER",
-            permissions: [...DEFAULT_ROLE_PERMISSIONS.FINANCE_MANAGER],
+            permissions: ["SYSTEM_CONFIGURATION.read"],
         });
-        const peopleAndCare = cards().find(link =>
-            link.textContent?.startsWith("People & Care"),
+        const settings = cards().find(link =>
+            link.textContent?.startsWith("Settings"),
         );
-        // A Finance Manager cannot open KYC, so the card skips to Users.
-        expect(peopleAndCare).toHaveAttribute("href", "/users");
-        expect(peopleAndCare).not.toHaveTextContent("KYC");
+        // Without Access Management the card skips Roles, Users and Sessions.
+        expect(settings).toHaveAttribute("href", "/settings/staff");
+        expect(settings).not.toHaveTextContent("Role Management");
     });
 
     it("sends the Settings card to its first visible page", () => {
         renderHome({
             ...KYC_OFFICER,
-            role: "SUPER_ADMIN",
-            permissions: [...DEFAULT_ROLE_PERMISSIONS.SUPER_ADMIN],
+            role: stubAdminUser("admin@careconnect.test").role,
+            permissions: [...PERMISSIONS],
         });
         const settings = cards().find(link =>
             link.textContent?.startsWith("Settings"),

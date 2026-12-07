@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import authReducer, { login } from "@/features/auth/reducer/authSlice";
 import type { AdminUser } from "@/features/auth/types";
-import { DEFAULT_ROLE_PERMISSIONS } from "@/features/permissions/catalog";
+import { stubAdminUser } from "@/features/auth/stubMe";
 
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -19,12 +19,9 @@ import { AccountMenu } from "./AccountMenu";
 // AC-13 (header avatar opens the same menu), AC-15 (Esc returns focus)
 
 const KYC_OFFICER: AdminUser = {
-    id: "stub-kyc_officer",
-    name: "Stub KYC Officer",
+    ...stubAdminUser("kyc@careconnect.test"),
     email: "kyc@careconnect.test",
-    role: "KYC_OFFICER",
-    portal: "tenant",
-    permissions: [...DEFAULT_ROLE_PERMISSIONS.KYC_OFFICER],
+    permissions: stubAdminUser("kyc@careconnect.test").permissions,
 };
 
 function renderMenu(

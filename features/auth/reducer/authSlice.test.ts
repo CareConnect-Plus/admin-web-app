@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { stubAdminUser } from "@/features/auth/stubMe";
+
 import type { AdminUser } from "@/features/auth/types";
 
 import reducer, {
@@ -12,12 +14,8 @@ import reducer, {
 // covers: AC-2 (permissions on the session, setPermissions, selectPermissions)
 
 const user: AdminUser = {
-    id: "stub-kyc_officer",
-    name: "Stub KYC Officer",
-    email: "kyc@careconnect.test",
-    role: "KYC_OFFICER",
-    portal: "tenant",
-    permissions: ["kyc.view", "kyc.decide"],
+    ...stubAdminUser("kyc@careconnect.test"),
+    permissions: ["CARE_STAFF.read", "CARE_STAFF.write"],
 };
 
 const signedOut = () => reducer(undefined, { type: "init" });
@@ -27,15 +25,20 @@ describe("authSlice permissions", () => {
     it("stores the permissions that come with login", () => {
         const state = signedIn();
         expect(selectPermissions({ auth: state })).toEqual([
-            "kyc.view",
-            "kyc.decide",
+            "CARE_STAFF.read",
+            "CARE_STAFF.write",
         ]);
     });
 
     it("replaces the permission list with setPermissions", () => {
-        const state = reducer(signedIn(), setPermissions(["users.view"]));
-        expect(selectPermissions({ auth: state })).toEqual(["users.view"]);
-        expect(state.user?.role).toBe("KYC_OFFICER");
+        const state = reducer(
+            signedIn(),
+            setPermissions(["VISIT_OPERATIONS.read"]),
+        );
+        expect(selectPermissions({ auth: state })).toEqual([
+            "VISIT_OPERATIONS.read",
+        ]);
+        expect(state.user?.role.name).toBe("KYC Officer");
     });
 
     it("accepts an empty list from setPermissions", () => {
@@ -46,7 +49,7 @@ describe("authSlice permissions", () => {
 
     it("does nothing with setPermissions while signed out", () => {
         const before = signedOut();
-        const after = reducer(before, setPermissions(["kyc.view"]));
+        const after = reducer(before, setPermissions(["CARE_STAFF.read"]));
         expect(after).toEqual(before);
         expect(after.user).toBeNull();
     });

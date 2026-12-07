@@ -3,6 +3,8 @@ import { act, renderHook } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { describe, expect, it } from "vitest";
 
+import { stubAdminUser } from "@/features/auth/stubMe";
+
 import authReducer, {
     login,
     logout,
@@ -19,11 +21,7 @@ function setup(check: PermissionCheck, permissions?: Permission[]) {
     if (permissions) {
         store.dispatch(
             login({
-                id: "stub-super_admin",
-                name: "Stub Super Admin",
-                email: "a@careconnect.test",
-                role: "SUPER_ADMIN",
-                portal: "tenant",
+                ...stubAdminUser("a@careconnect.test"),
                 permissions,
             }),
         );
@@ -38,29 +36,32 @@ function setup(check: PermissionCheck, permissions?: Permission[]) {
 
 describe("useCan", () => {
     it("is true when the signed in admin holds the permission", () => {
-        const { result } = setup("kyc.decide", ["kyc.decide"]);
+        const { result } = setup("CARE_STAFF.write", ["CARE_STAFF.write"]);
         expect(result.current).toBe(true);
     });
 
     it("is false when the signed in admin lacks the permission", () => {
-        const { result } = setup("kyc.decide", ["kyc.view"]);
+        const { result } = setup("CARE_STAFF.write", ["CARE_STAFF.read"]);
         expect(result.current).toBe(false);
     });
 
     it("supports anyOf checks", () => {
-        const { result } = setup({ anyOf: ["kyc.view", "users.view"] }, [
-            "users.view",
-        ]);
+        const { result } = setup(
+            { anyOf: ["CARE_STAFF.read", "VISIT_OPERATIONS.read"] },
+            ["VISIT_OPERATIONS.read"],
+        );
         expect(result.current).toBe(true);
     });
 
     it("is false when signed out", () => {
-        const { result } = setup("kyc.view");
+        const { result } = setup("CARE_STAFF.read");
         expect(result.current).toBe(false);
     });
 
     it("updates at once when setPermissions changes the list", () => {
-        const { result, store } = setup("kyc.decide", ["kyc.decide"]);
+        const { result, store } = setup("CARE_STAFF.write", [
+            "CARE_STAFF.write",
+        ]);
 
         act(() => {
             store.dispatch(setPermissions([]));
@@ -68,13 +69,15 @@ describe("useCan", () => {
         expect(result.current).toBe(false);
 
         act(() => {
-            store.dispatch(setPermissions(["kyc.decide"]));
+            store.dispatch(setPermissions(["CARE_STAFF.write"]));
         });
         expect(result.current).toBe(true);
     });
 
     it("turns false on logout", () => {
-        const { result, store } = setup("kyc.decide", ["kyc.decide"]);
+        const { result, store } = setup("CARE_STAFF.write", [
+            "CARE_STAFF.write",
+        ]);
         act(() => {
             store.dispatch(logout());
         });
