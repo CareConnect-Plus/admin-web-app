@@ -25,6 +25,11 @@ Use the `@/` alias for project imports. App Router pages stay server components 
 - Build forms with the Formik fields in `components/form/`, driven by a controller hook in `features/<area>/hooks/use<Name>Controller.ts`.
 - Until the API exists, mark every stubbed line with a `// STUB:` comment so it is easy to find and replace.
 - Protected pages go under `app/(admin)/`, need an entry in `ROUTE_PERMISSIONS` (`features/permissions/routes.ts`), and wrap write controls in `<Can>`. Permissions hide controls, they never disable them. See [features/permissions/AGENTS.md](features/permissions/AGENTS.md).
+- The React Compiler is on (`reactCompiler` in `next.config.ts`), so write plain code without `useMemo`, `useCallback` or `memo`. Keep them only in a file the compiler skips (today: `try/finally`, TanStack Table, a `react-hooks` eslint suppression); remove a suppression rather than add one. Vitest does not run the compiler.
+
+## Agent skills
+
+- Declined: React Compiler (`babel-plugin-react-compiler`) skills
 
 ## Context files
 
