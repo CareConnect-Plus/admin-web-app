@@ -76,6 +76,33 @@ describe("ApiProvider", () => {
         );
     });
 
+    // covers: spec 0006 AC-24
+    it("logs which groups the mocks answer, once the worker is ready", async () => {
+        const info = vi.spyOn(console, "info").mockImplementation(() => {});
+
+        renderApp();
+
+        expect(await screen.findByText("The app")).toBeInTheDocument();
+        expect(info).toHaveBeenCalledTimes(1);
+        expect(info).toHaveBeenCalledWith(
+            "MSW is answering: auth, roles. Real: none.",
+        );
+        info.mockRestore();
+    });
+
+    it("logs nothing when the worker cannot start", async () => {
+        const info = vi.spyOn(console, "info").mockImplementation(() => {});
+        worker.start.mockRejectedValue(new Error("needs https"));
+
+        renderApp();
+
+        expect(
+            await screen.findByText("Mock mode could not start"),
+        ).toBeInTheDocument();
+        expect(info).not.toHaveBeenCalled();
+        info.mockRestore();
+    });
+
     it("shows the loader while it checks", () => {
         renderApp();
 

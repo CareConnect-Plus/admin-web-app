@@ -18,7 +18,12 @@ import {
     selectPortal,
 } from "@/features/auth/reducer/authSlice";
 import { toAdminUser } from "@/features/auth/toAdminUser";
-import { anyGroupMocked, loadConfig, readEnv } from "@/lib/api/config";
+import {
+    anyGroupMocked,
+    loadConfig,
+    mockGroupsMessage,
+    readEnv,
+} from "@/lib/api/config";
 import {
     isRetryable,
     toApiClientError,
@@ -60,6 +65,7 @@ export function startMockWorker(): Promise<void> {
             const { worker } = await import("@/mocks/browser");
             // Quiet: MSW's request log would print tokens to the console.
             await worker.start({ onUnhandledFrame: "bypass", quiet: true });
+            console.info(mockGroupsMessage());
         })();
         workerStart.catch(() => {
             workerStart = null;

@@ -31,7 +31,7 @@ anything that does not fit: if you already know how to build a feature, use
 | B   | Coding standards & tooling        | Foundation | existing    |
 | 1   | Design system & UI foundation     | Foundation | in-progress |
 | 2   | Domain types & API contracts      | Foundation | done        |
-| 3   | API client & mock layer           | Foundation | in-progress |
+| 3   | API client & mock layer           | Foundation | done        |
 | 4   | Permissions & route guarding      | Foundation | done        |
 | 5   | Admin sign in with TOTP           | Slice 1    | in-progress |
 | 6   | App shell & role aware navigation | Slice 1    | done        |

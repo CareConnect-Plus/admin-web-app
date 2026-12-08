@@ -137,3 +137,17 @@ export function isGroupMocked(
 export function anyGroupMocked(config: ApiConfig = apiConfig): boolean {
     return API_GROUP_NAMES.some(group => isGroupMocked(group, config));
 }
+
+/**
+ * The line the browser logs once the mock worker is ready (spec 0006 AC-24),
+ * e.g. `MSW is answering: roles. Real: auth.` Names groups only, never a token.
+ */
+export function mockGroupsMessage(config: ApiConfig = apiConfig): string {
+    const mocked = API_GROUP_NAMES.filter(group =>
+        isGroupMocked(group, config),
+    );
+    const real = API_GROUP_NAMES.filter(group => !isGroupMocked(group, config));
+    const list = (groups: ApiGroup[]) =>
+        groups.length > 0 ? groups.join(", ") : "none";
+    return `MSW is answering: ${list(mocked)}. Real: ${list(real)}.`;
+}

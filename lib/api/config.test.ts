@@ -5,6 +5,7 @@ import {
     DEFAULT_MOCK_LATENCY_MS,
     isGroupMocked,
     loadConfig,
+    mockGroupsMessage,
     type ApiConfig,
     type ApiEnv,
 } from "@/lib/api/config";
@@ -174,5 +175,27 @@ describe("isGroupMocked and anyGroupMocked", () => {
     it("runs the test suite with every group mocked", () => {
         expect(anyGroupMocked()).toBe(true);
         expect(API_GROUP_NAMES.every(group => isGroupMocked(group))).toBe(true);
+    });
+});
+
+// covers: spec 0006 AC-24 (the mocked groups line)
+describe("mockGroupsMessage", () => {
+    const base: ApiConfig = {
+        baseUrl: BASE,
+        realGroups: [],
+        mockLatencyMs: 0,
+        appEnv: "development",
+    };
+
+    it("names every group as mocked and none as real", () => {
+        expect(mockGroupsMessage(base)).toBe(
+            "MSW is answering: auth, roles. Real: none.",
+        );
+    });
+
+    it("splits the mocked and the real groups", () => {
+        expect(mockGroupsMessage({ ...base, realGroups: ["auth"] })).toBe(
+            "MSW is answering: roles. Real: auth.",
+        );
     });
 });

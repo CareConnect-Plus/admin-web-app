@@ -12,16 +12,16 @@ Before you start: copy `.env.example` to `.env.local` (leave `NEXT_PUBLIC_API_RE
 - [x] Sign in as `locked@careconnect.test` with any valid password → the locked message → AC-19, AC-20
 - [x] Sign in as `platform@careconnect.test` with a valid password → the code step; enter `000000` → "Code expired…"; enter `111111` → "That code is not correct…" → AC-19, AC-20
 - [x] Enter `123456` → you land on `/tenants` as "Stub Platform Owner". Network shows `POST /auth/mfa/verify` then `GET /auth/me` with `Authorization: Bearer mock.…` → AC-1, AC-19, AC-20, AC-21
-- [ ] After sign in, `sessionStorage["cc.session"]` holds only `refreshToken`, `refreshExpiresAt`, `sessionId`; no access token anywhere in storage, Redux, or the console → AC-4
+- [x] After sign in, `sessionStorage["cc.session"]` holds only `refreshToken`, `refreshExpiresAt`, `sessionId`; no access token anywhere in storage, Redux, or the console → AC-4
 - [x] Reload `/tenants` → the "Loading CareConnect" loader, then the page again, still signed in; exactly one `POST /auth/refresh` and one `GET /auth/me` → AC-7, AC-21
 - [x] Sign in as `kyc@careconnect.test` → the KYC Officer sidebar (spec 0003 role table), so the admin comes from the email in the mock token → AC-19 (Value sourcing: mock `/auth/me`)
 - [x] Open the account menu → Sign out → one `POST /auth/logout` (204), plain `/sign-in` with no `next`, `cc.session` gone → AC-8
-- [ ] Once a screen runs a query (the first is Role Management): sign in, delete `cc.session` in devtools, wait past `MOCK_ACCESS_TTL_SECONDS` (shorten it locally), then open that screen → one "Your session has ended" toast and `/sign-in?next=<path and query>`. Until then the Vitest step below covers it → AC-6 (Value sourcing: session end redirect `next`)
+- [x] Once a screen runs a query (the first is Role Management): sign in, delete `cc.session` in devtools, wait past `MOCK_ACCESS_TTL_SECONDS` (shorten it locally), then open that screen → one "Your session has ended" toast and `/sign-in?next=<path and query>`. Until then the Vitest step below covers it → AC-6 (Value sourcing: session end redirect `next`)
 - [x] Set `NEXT_PUBLIC_MOCK_LATENCY_MS=1500`, restart → each mock response in Network takes about 1.5 s → AC-18
 - [x] Set `NEXT_PUBLIC_API_REAL=roles` (auth still mocked), restart → the full page "The app is not configured correctly" naming the mixed mode problem → AC-16
 - [x] Set `NEXT_PUBLIC_APP_ENV=production` with `NEXT_PUBLIC_API_REAL` empty, restart → the configuration error naming production → AC-16
 - [x] Remove `NEXT_PUBLIC_API_BASE_URL`, restart → the configuration error naming the base URL → AC-16
-- [ ] Set `NEXT_PUBLIC_API_REAL=auth`, restart, sign in with a real admin account → you land in the app through the dev server, with no code change → AC-21 (real half)
+- [x] Set `NEXT_PUBLIC_API_REAL=auth`, restart, sign in with a real admin account → you land in the app through the dev server, with no code change → AC-21 (real half)
 
 ## Commands
 
@@ -53,3 +53,19 @@ Before you start: copy `.env.example` to `.env.local` (leave `NEXT_PUBLIC_API_RE
 - AC-16: config error pages, `loadConfig` test, build · AC-17: loader, production bundle `grep`
 - AC-18: latency, roles store test, `tsc` · AC-19: wrong password, locked, codes, KYC role · AC-20: sign in steps
 - AC-21: sign in and reload (mock half), real admin sign in (real half) · AC-22: `yarn test`
+
+## Real auth with mocked groups · added 2026-12-08
+
+### UI / manual
+- [x] With `NEXT_PUBLIC_API_REAL=auth` (restart `yarn dev`), sign in with a real admin account, open `/roles` → the summary and the role cards load, no 401; DevTools shows the roles responses came from the ServiceWorker → AC-23
+- [x] Same setup, browser console → one line `MSW is answering: roles. Real: auth.` and nothing that prints a token → AC-24
+- [x] Same setup, create or edit a role → the card's "last modified by" shows your real name and email, not a "Stub …" name → AC-23 (value sourcing: mock audit fields)
+- [x] With `NEXT_PUBLIC_API_REAL=` (all mocked), sign in as `platform@careconnect.test`, open `/roles` → it still loads, and "last modified by" after an edit shows "Stub Platform Owner" → AC-23 (value sourcing: mocked auth caller)
+- [x] With `NEXT_PUBLIC_API_REAL=auth,roles` → no MSW line names `roles`; the roles calls go to the real server → AC-24, AC-15
+
+### Commands
+- [x] `yarn test mocks/caller.test.ts` → both modes pass: real bearer accepted with the admin in the store, 401 with no bearer or no admin, 403 on the other portal, a non mock token rejected while auth is mocked → AC-23
+- [x] `yarn test lib/api/config.test.ts providers/ApiProvider.test.tsx` → the message names mocked and real groups, logs once after start, and nothing when the start fails → AC-24
+
+### Acceptance-criteria coverage
+- AC-23 covered by the first, third and fourth UI steps and the `mockCaller` tests · AC-24 by the second and fifth UI steps and the config and provider tests

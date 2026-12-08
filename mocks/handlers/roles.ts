@@ -1,13 +1,12 @@
 import { http, HttpResponse } from "msw/http";
 
-import { stubMe } from "@/mocks/fixtures/stubMe";
 import { MODULE_LABELS, isModuleKey } from "@/features/permissions/modules";
 import type { RoleCard, RoleDetail, RoleInput } from "@/features/roles/types";
 import type { Page, Portal } from "@/lib/api/types";
 import { apiUrl } from "@/lib/api/url";
-import { apiError, bearerToken, mockLatency, readJson } from "@/mocks/respond";
+import { mockCaller } from "@/mocks/caller";
+import { apiError, mockLatency, readJson } from "@/mocks/respond";
 import { getMockStore } from "@/mocks/store";
-import { verifyMockToken } from "@/mocks/tokens";
 
 /*
  * The mock `roles` group (spec 0006 AC-15, AC-18): the list and create calls
@@ -35,37 +34,12 @@ function toCard(role: RoleDetail): RoleCard {
     };
 }
 
-/** The caller's email, when the bearer token is valid and fits the portal. */
-function authorize(request: Request, portal: Portal) {
-    const access = verifyMockToken(bearerToken(request), "access");
-    if (!access) {
-        return {
-            error: apiError(
-                401,
-                "UNAUTHORIZED",
-                "Your session is not valid. Please sign in again.",
-            ),
-        };
-    }
-    // STUB: the stub admin's portal decides which prefix it may call.
-    if (stubMe(access.email).portal !== portal) {
-        return {
-            error: apiError(
-                403,
-                "PERMISSION_DENIED",
-                "You don't have access to this.",
-            ),
-        };
-    }
-    return { email: access.email };
-}
-
 function handlersFor(portal: Portal) {
     const url = apiUrl(PREFIXES[portal]);
     return [
         http.get(url, async ({ request }) => {
             await mockLatency();
-            const auth = authorize(request, portal);
+            const auth = mockCaller(request, portal);
             if (auth.error) return auth.error;
 
             const params = new URL(request.url).searchParams;
@@ -97,7 +71,7 @@ function handlersFor(portal: Portal) {
 
         http.post(url, async ({ request }) => {
             await mockLatency();
-            const auth = authorize(request, portal);
+            const auth = mockCaller(request, portal);
             if (auth.error) return auth.error;
 
             const input = await readJson<RoleInput>(request);
@@ -120,7 +94,6 @@ function handlersFor(portal: Portal) {
             }
 
             const now = new Date().toISOString();
-            const me = stubMe(auth.email);
             const role: RoleDetail = {
                 id: crypto.randomUUID(),
                 name,
@@ -131,7 +104,10 @@ function handlersFor(portal: Portal) {
                 deletable: true,
                 createdAt: now,
                 lastModifiedAt: now,
-                lastModifiedBy: { name: me.fullName, email: me.email },
+                lastModifiedBy: {
+                    name: auth.caller.fullName,
+                    email: auth.caller.email,
+                },
                 adminsAssigned: { count: 0, preview: [] },
                 permissions: (input.permissions ?? []).map(grant => {
                     const moduleKey = grant.module ?? "";

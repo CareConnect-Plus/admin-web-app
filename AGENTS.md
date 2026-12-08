@@ -24,6 +24,8 @@ Use the `@/` alias for project imports. App Router pages stay server components 
 - Show toasts only through `notify` from `lib/notify.ts`.
 - Build forms with the Formik fields in `components/form/`, driven by a controller hook in `features/<area>/hooks/use<Name>Controller.ts`.
 - Until the API exists, mark every stubbed line with a `// STUB:` comment so it is easy to find and replace.
+- Call the backend only through `apiClient` (`lib/api/client.ts`), from the browser; server components never call the API. Each feature keeps typed calls in `features/<area>/api/<area>Api.ts` and its key factory and query options in `<area>Queries.ts` (spec 0006).
+- Each endpoint group has MSW handlers in `mocks/handlers/<group>.ts`, switched to real by `NEXT_PUBLIC_API_REAL`. A handler gets its caller from `mockCaller` (`mocks/caller.ts`), never by checking the token itself, so it works with mocked and real `auth`. Mark error codes the backend has not confirmed with `// ASSUMED:`.
 - Protected pages go under `app/(admin)/`, need an entry in `ROUTE_PERMISSIONS` (`features/permissions/routes.ts`), and wrap write controls in `<Can>`. Permissions hide controls, they never disable them. See [features/permissions/AGENTS.md](features/permissions/AGENTS.md).
 - The React Compiler is on (`reactCompiler` in `next.config.ts`), so write plain code without `useMemo`, `useCallback` or `memo`. Keep them only in a file the compiler skips (today: `try/finally`, TanStack Table, a `react-hooks` eslint suppression); remove a suppression rather than add one. Vitest does not run the compiler.
 

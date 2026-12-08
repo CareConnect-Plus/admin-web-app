@@ -1,7 +1,7 @@
 # 0006. One axios client with React Query, mocked by MSW per endpoint group
 
-**Date**: 2026-12-07
-**Status**: In Progress
+**Date**: 2026-12-07 (updated 2026-12-08: real auth with mocked groups, AC-23 and AC-24)
+**Status**: Accepted
 
 ## Summary
 
@@ -40,13 +40,15 @@ This spec sets the one way the portal talks to the backend. A single axios clien
 
 *Mock layer*
 - **AC-15**: `lib/api/groups.ts` lists each endpoint group with the path prefixes it owns. Build step 1 adds `auth` (`/api/v1/admin/auth`), and build step 3 adds `roles` (`/api/v1/admin/sys/roles` and `/api/v1/admin/tenant/roles`). Every later feature adds its own group, with both portal prefixes where the backend has both. Each group has its MSW handlers in `mocks/handlers/<group>.ts`, with URLs built by `apiUrl`. `NEXT_PUBLIC_API_REAL` is a comma list of real groups, or `all`. Unset or empty means nothing is real. `mocks/browser.ts` and `mocks/node.ts` register only the handlers of groups that are not real. The browser worker starts with `onUnhandledRequest: "bypass"`, so every other request goes to the network.
-- **AC-16**: The configuration is checked by a pure function, `loadConfig(env)`, which `ApiProvider` calls once on mount. When the result is invalid, `ApiProvider` renders a full page configuration error naming the problem in place of the app. It never throws during `next build`. Invalid means: the base URL is missing; a group name is unknown; a group other than `auth` is real while `auth` is mocked; `NEXT_PUBLIC_APP_ENV` is not `development`, `staging`, or `production`; or `NEXT_PUBLIC_APP_ENV` is `production` and `NEXT_PUBLIC_API_REAL` is not `all`. Unset `NEXT_PUBLIC_APP_ENV` means `development`.
+- **AC-16**: The configuration is checked by a pure function, `loadConfig(env)`, which `ApiProvider` calls once on mount. When the result is invalid, `ApiProvider` renders a full page configuration error naming the problem in place of the app. It never throws during `next build`. Invalid means: the base URL is missing; a group name is unknown; a group other than `auth` is real while `auth` is mocked; `NEXT_PUBLIC_APP_ENV` is not `development`, `staging`, or `production`; or `NEXT_PUBLIC_APP_ENV` is `production` and `NEXT_PUBLIC_API_REAL` is not `all`. Unset `NEXT_PUBLIC_APP_ENV` means `development`. Real `auth` with any other group mocked is valid, and works through AC-23.
 - **AC-17**: When any group is mocked, the browser loads MSW with a dynamic import and starts the worker before any query runs (a `MockGate` shows the same full page loader until it is ready). When every group is real, MSW is never loaded.
 - **AC-18**: Mock handlers read and write an in memory store seeded from typed fixtures, so a change made in mock mode shows on screen until the page reloads. Fixtures are typed against the wire `Schema<...>` types, so `tsc` catches drift from the snapshot. `NEXT_PUBLIC_MOCK_LATENCY_MS` (default 300) delays every mock response.
 - **AC-19**: The mock auth handlers hold the sign in STUB rules and nothing else does. Their triggers and codes are defined by spec 0002 AC-19 (updated 2026-12-07 to the real backend codes). A mock token is `mock.<base64url of JSON { kind: "access" | "refresh", email, iat }>`, not a real JWT. Access tokens last `MOCK_ACCESS_TTL_SECONDS` (900), refresh tokens last 1 day, and mock `Tokens` carry `idleTimeoutMinutes: 30`. `/auth/me` returns `stubMe(email)` (any email; spec 0005 maps unknown ones to a Tenant Admin) for a valid access token, and 401 `UNAUTHORIZED` for an expired or bad one. Refresh issues a new token pair for a valid refresh token, or returns 401. Logout returns 204.
 - **AC-20**: The sign in controllers call `authApi.login` and `authApi.verify`. Their STUB rules are gone (the local attempt counter stays, marked `// STUB:` until feature 5 reads the server's count). The existing locked, wrong credentials, expired code, and wrong code messages still show, chosen by `error.code`. After verify, the controller stores the tokens, fetches `authQueries.me()`, runs `toAdminUser`, and dispatches `login`.
 - **AC-21**: With `auth` mocked, signing in as `platform@careconnect.test` with any code other than `000000` or `111111` lands on `/tenants` through the MSW `/auth/me`, and a reload keeps you signed in. With `NEXT_PUBLIC_API_REAL=auth`, the same screens call the dev server and a real admin account signs in, with no code change.
 - **AC-22**: Vitest sets a test base URL, leaves `NEXT_PUBLIC_API_REAL` unset, and uses 0 ms mock latency. It starts an `msw/node` server with every group's handlers (`onUnhandledRequest: "error"`). After each test it resets the handlers, calls `resetMockStore()`, clears the session, and clears `sessionStorage` and `localStorage`. It closes the server after all tests. A test forces a failure with `server.use(...)`, and config tests call `loadConfig` with a plain object, not the real environment.
+- **AC-23**: A mocked group answers a signed in admin whether `auth` is mocked or real. `mocks/caller.ts` exports `mockCaller(request, portal, config = apiConfig, getState = store.getState)`, the one place a mock handler learns who is calling (the `getState` default mirrors `adminPath`, so unit tests pass their own state). It returns a `Caller` (exported type: `email`, `fullName`, `portal`; `fullName` falls back to `email` when empty) or an error response. Each handler keeps its own prefix to portal mapping and passes only `portal`. When `auth` is mocked, it needs a valid mock access token (AC-19), and the caller is `stubMe(email)`. When `auth` is real, any bearer token that is not empty passes, a leftover `mock.` token included (accepted): it is not decoded, and expiry stays the real server's job. The caller is then the signed in admin from `selectUser(store.getState())`. No bearer, a bad mock token while `auth` is mocked, or no admin in the store gives 401 (a normal error here: with real `auth` the client's refresh runs and the retry gets the same 401, which is accepted, since only guarded pages call mocked groups) `UNAUTHORIZED` ("Your session is not valid. Please sign in again."). A caller whose portal does not match the prefix (`sys` for `PLATFORM`, `tenant` for `TENANT`) gives 403 `PERMISSION_DENIED`, in both modes. Every group handler calls `mockCaller` instead of its own token check, and audit fields such as `lastModifiedBy` use the caller's name and email.
+- **AC-24**: After `worker.start` resolves, `startMockWorker` logs one `console.info` line naming the mocked groups (`API_GROUP_NAMES` minus `realGroups`) and the real ones as comma lists, for example `MSW is answering: roles. Real: auth.` or `MSW is answering: auth, roles. Real: none.` When every group is real the worker never starts, so nothing is logged. A retry after a failed start may log again; that is accepted. It never logs a token, a header, or a body. The Vitest server logs nothing. Its test spies on `console.info` with `mocks/browser` stubbed.
 
 ## Decision
 
@@ -107,6 +109,7 @@ Client modules (the surface features use):
 | `features/auth/api/authQueries.ts` | `authKeys`, `authQueries.me()` |
 | `providers/ApiProvider.tsx` | `MockGate` then session restore then children, behind `FullPageLoader` |
 | `components/patterns/states` | adds `AccessDeniedState`, `QueryErrorState` |
+| `mocks/caller.ts` | `mockCaller(request, portal, config?)`: the caller or a 401/403 response, for mock and real `auth` alike (AC-23) |
 | `mocks/browser.ts`, `mocks/node.ts`, `mocks/handlers/*`, `mocks/fixtures/*`, `mocks/store.ts` | the MSW worker, server, handlers by group, fixtures, store |
 
 **Messages** (the fallback copy, kept in `lib/api/errors.ts`):
@@ -129,6 +132,8 @@ Client modules (the surface features use):
 | Mock `/auth/me` | which admin | email encoded in the mock access token by the mock verify handler, then `stubMe(email)` (spec 0005 AC-13) |
 | Mock token expiry | 401 after expiry | issue time encoded in the mock token, compared with `MOCK_ACCESS_TTL_SECONDS` (900) in `mocks/config.ts` |
 | Mock challenge | `challengeId` | the mock login handler, encoding the email |
+| Any mocked group call | caller identity and portal | `auth` mocked: the email in the mock access token, then `stubMe(email)`. `auth` real: `selectUser(store.getState())`, the admin the real `/auth/me` put in Redux (AC-23) |
+| Mock audit fields | `lastModifiedBy` name and email | the caller from `mockCaller` |
 | Real or mock per call | group | `API_GROUPS` path prefixes, with `NEXT_PUBLIC_API_REAL` |
 | Mock delay | latency | `NEXT_PUBLIC_MOCK_LATENCY_MS`, default 300 |
 | Login | `trustedDeviceToken` | `getTrustedDevice(LoginInput.email)` |
@@ -147,6 +152,8 @@ Client modules (the surface features use):
 - Tokens live only in `lib/api/session.ts` and `sessionStorage`. The trusted device token lives only in `localStorage`. Neither is logged, put in Redux, or put in an error.
 - MSW never loads when `NEXT_PUBLIC_APP_ENV` is `production`.
 - A non `auth` group is never real while `auth` is mocked.
+- A mocked group works with real `auth`. Its handlers never check a token or a portal themselves; `mockCaller` does, and it is the only `mocks/` code that imports `@/redux/store`.
+- Only guarded pages under `app/(admin)/` call a mocked group, so the admin is already in Redux: sign in dispatches `login` before it navigates, and reload restore dispatches it before rendering children.
 - Every API call happens in the browser. Server components never call the backend, because tokens exist only in the browser.
 - Screens never import from `mocks/`, and never check whether a group is mocked.
 - Every mock handler line that fakes backend rules carries `// STUB:`. Every error code the backend has not confirmed carries `// ASSUMED:`.
@@ -157,6 +164,7 @@ Client modules (the surface features use):
 - The trusted device token only skips the emailed code for one email until it expires. It never grants a session by itself.
 - This portal handles health data (CareConnect patients and carers). Audit logging of API mutations is the backend's job (the audit log store, FRD section 2.2). This layer adds none and must not log request or response bodies.
 - Mocks hold only fixture data, never real personal data.
+- With real `auth`, a mock handler receives a real access token. `mockCaller` only checks that one is present; it never decodes, stores, or logs it. Mocks never load in production (AC-16 requires `all` there, and `startMockWorker` returns early), so this trust never reaches a deployed build.
 
 **Configuration required**:
 - `NEXT_PUBLIC_API_BASE_URL`: the backend origin and context path, for example the dev server `https://srv592791.hstgr.cloud/careconnect/dev/connect-admin-service`. Required. Not a secret.
@@ -172,6 +180,7 @@ Client modules (the surface features use):
 - Failure case: a network error on a query retries once, then shows `ErrorState`. A 400 never retries. A failed mutation toasts, and one with `meta: { toast: false }` does not. Verifies **AC-2**, **AC-11**, **AC-12**.
 - Auth/permission: a query answered 403 `PERMISSION_DENIED` shows `AccessDeniedState` and the page stays. A mutation answered 403 shows "You don't have permission to do that." Verifies **AC-10**, **AC-11**.
 - Config: `loadConfig` with `NEXT_PUBLIC_API_REAL=roles` while `auth` is mocked, and with `NEXT_PUBLIC_APP_ENV=production` without `all`, each returns its problem, and `ApiProvider` shows the configuration error page. Verifies **AC-16**.
+- Mixed mode: `mockCaller` with a config where `auth` is real accepts a non mock bearer and returns the admin in the store, returns 401 with no bearer or no admin, and 403 on the other portal's prefix. With `auth` mocked, a non mock bearer gets 401. In the browser with `NEXT_PUBLIC_API_REAL=auth`, a real admin opens `/roles`, the list and summary load from the mocks with no 401, and the console names `roles` as mocked. Verifies **AC-23**, **AC-24**.
 - Restore: a network failure during reload restore shows a retry and keeps the refresh token. A 401 clears it and goes to sign in. Under Strict Mode only one refresh call is made. Verifies **AC-7**.
 
 ## Build plan
@@ -182,6 +191,7 @@ Tracer Bullet: the first slice runs one real thread (sign in, then `/auth/me`) t
 2. **Session lifecycle.** Add `refreshClient`, the shared single refresh with one retry, `endSession` (registered by `ApiProvider` with the router, query client, and store), reload restore behind the loader, and sign out with `authApi.logout` folded into `useSignOut`. Add mock handlers for refresh and logout, and mock token expiry. Proves: reload keeps you signed in, an expired mock token refreshes silently, and a failed refresh ends the session once. Satisfies **AC-5**, **AC-6**, **AC-7**, **AC-8**, **AC-21** (the mock half).
 3. **Errors on screen and query conventions.** Set the `QueryProvider` defaults and the `MutationCache` toast with the `meta` opt out. Add `AccessDeniedState`, `QueryErrorState`, `adminPath`, and the `MESSAGES` copy. Add the `roles` group to `API_GROUPS` with a fixture backed list handler (both portal prefixes), plus a test only `rolesQueries.list()` and one mutation, to prove the store, invalidation, and `adminPath` on a portal scoped list. `admins`, `sessions`, and `tenants` get their groups with their own features. Satisfies **AC-10**, **AC-11**, **AC-12**, **AC-13**, **AC-14**, **AC-18**.
 4. **Real switch and hardening.** Add the trusted device store and wire it into `authApi.login`, plus `authApi.resend`. Finish the startup validation (unknown group, mixed mode, production), the latency setting, and its tests. Flip `NEXT_PUBLIC_API_REAL=auth` and sign in against the dev server with a real admin account. Satisfies **AC-9**, **AC-16**, **AC-18**, **AC-21** (the real half).
+5. **Real auth with mocked groups.** Add `mocks/caller.ts` with `mockCaller` and its unit tests (plain config objects, a store with and without an admin, both portals). Move the `roles` handlers onto it: drop their `authorize`, and take `lastModifiedBy` from the caller instead of `stubMe`. Add the start log line in `startMockWorker`. Proves: with `NEXT_PUBLIC_API_REAL=auth`, a real admin opens `/roles` and sees the mock list, with no 401. Satisfies **AC-23**, **AC-24**.
 
 ## Consequences
 
@@ -197,6 +207,8 @@ Tracer Bullet: the first slice runs one real thread (sign in, then `/auth/me`) t
 - A duplicated tab (the browser's "Duplicate" command) copies `sessionStorage`, so two tabs share one refresh token. If the backend rotates refresh tokens, the second tab to refresh gets a 401 and signs in again. That is accepted, not prevented.
 - Service workers run only on `https` origins and on `localhost`, so mock mode on a plain `http` staging host will not start. A hard reload (Shift) skips the worker for that one load.
 - Mock fixtures and handlers are hand written and must be kept in step with the backend. `tsc` catches shape drift, not behavior drift.
+- With real `auth`, a mocked group trusts any bearer and the admin in the store. It never checks expiry or permissions the way the real server will, so mistakes there show only once the group goes real.
+- Spec 0007 AC-17 (editing your own role changes your own access) shows only in all mock mode. With real `auth`, your permissions come from the real `/auth/me`, and the mock roles store cannot change them.
 - `NEXT_PUBLIC_` variables are fixed at build time. A deployed build cannot be flipped without a rebuild.
 - One more dev dependency (`msw`) and a committed worker file to refresh when `msw` is upgraded.
 
@@ -216,4 +228,6 @@ Tracer Bullet: the first slice runs one real thread (sign in, then `/auth/me`) t
 - [ ] Feature 20 (exports) will need a longer timeout than 30 seconds for its download calls. Set it per request, not globally.
 - [ ] `Page.page` starting at 0 or 1 (spec 0005 follow-up) must be settled before the first paginated mock in build step 3.
 - [ ] `/sync`: add the installed `tanstack-query` and `msw` skills to root `AGENTS.md` `## Agent skills`. Both are project wide (every feature uses the client and mocks). Record the declined MCP servers (TanStack MCP, msw-mcp) on its `Declined:` line.
+- [ ] `/sync`: add to root `AGENTS.md` `## Rules` that every mock handler gets its caller from `mockCaller` (AC-23), never its own token check.
+- [ ] Spec 0007 verify: check AC-17 (self lockout) in all mock mode (`NEXT_PUBLIC_API_REAL` empty), not with real `auth`.
 - [ ] `/sync`: add the api file layout (AC-13), the `// ASSUMED:` rule for mock error codes, and the "no API calls from server components" rule to root `AGENTS.md` `## Rules`.
