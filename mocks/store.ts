@@ -1,6 +1,6 @@
-import type { RoleDetail } from "@/features/roles/types";
+import type { AssignedUser, RoleDetail } from "@/features/roles/types";
 import type { Portal } from "@/lib/api/types";
-import { seedRoles } from "@/mocks/fixtures/roles";
+import { seedRolesAndUsers } from "@/mocks/fixtures/roles";
 
 /*
  * The in memory store the mock handlers read and write (spec 0006 AC-18). A
@@ -10,10 +10,12 @@ import { seedRoles } from "@/mocks/fixtures/roles";
 
 export type MockStore = {
     roles: Record<Portal, RoleDetail[]>;
+    /** Who holds each role, keyed by role id (spec 0007 AC-12). */
+    roleUsers: Record<string, AssignedUser[]>;
 };
 
 function seed(): MockStore {
-    return { roles: seedRoles() };
+    return seedRolesAndUsers();
 }
 
 let store: MockStore = seed();

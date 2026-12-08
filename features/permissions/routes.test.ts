@@ -34,11 +34,49 @@ const FIXTURE_EMAILS = [
     "anyone@careconnect.test",
 ];
 
+/** Page level entries deeper than a section root that need more than view access. */
+const PAGE_ENTRIES = ["/roles/new", "/roles/edit"];
+const SECTIONS = ROUTE_PERMISSIONS.filter(r => !PAGE_ENTRIES.includes(r.path));
+
 describe("ROUTE_PERMISSIONS", () => {
     it("lists the 27 planned section roots once each", () => {
-        const paths = ROUTE_PERMISSIONS.map(r => r.path);
+        const paths = SECTIONS.map(r => r.path);
         expect(paths).toHaveLength(27);
         expect(new Set(paths).size).toBe(27);
+    });
+
+    // covers: spec 0007 AC-16
+    it("gives role create and edit their own configure entries", () => {
+        const find = (path: string) =>
+            ROUTE_PERMISSIONS.find(r => r.path === path)?.access;
+        for (const path of PAGE_ENTRIES) {
+            expect(find(path)).toEqual({
+                anyOf: ["ACCESS_MANAGEMENT.configure"],
+            });
+        }
+        const reader: typeof ALL = ["ACCESS_MANAGEMENT.read"];
+        const editor: typeof ALL = [
+            "ACCESS_MANAGEMENT.read",
+            "ACCESS_MANAGEMENT.configure",
+        ];
+        for (const portal of PORTALS) {
+            expect(resolveRouteAccess("/roles", reader, portal)).toBe("allow");
+            expect(resolveRouteAccess("/roles/x", reader, portal)).toBe(
+                "allow",
+            );
+            expect(resolveRouteAccess("/roles/new", reader, portal)).toBe(
+                "deny",
+            );
+            expect(resolveRouteAccess("/roles/edit/x", reader, portal)).toBe(
+                "deny",
+            );
+            expect(resolveRouteAccess("/roles/new", editor, portal)).toBe(
+                "allow",
+            );
+            expect(resolveRouteAccess("/roles/edit/x", editor, portal)).toBe(
+                "allow",
+            );
+        }
     });
 
     it("leaves only home open to any signed in admin", () => {
@@ -47,7 +85,7 @@ describe("ROUTE_PERMISSIONS", () => {
     });
 
     it("gates every section on a read permission, never write or configure", () => {
-        for (const route of ROUTE_PERMISSIONS) {
+        for (const route of SECTIONS) {
             if (route.access === "signed-in") continue;
             for (const permission of route.access.anyOf) {
                 expect(permission.endsWith(".read"), route.path).toBe(true);

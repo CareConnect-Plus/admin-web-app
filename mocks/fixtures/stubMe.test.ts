@@ -4,6 +4,8 @@ import type { Me } from "@/features/auth/types";
 import { resetUnknownModuleWarnings } from "@/features/permissions/flatten";
 import type { Schema } from "@/lib/api/types";
 
+import { getMockStore } from "@/mocks/store";
+
 import { stubAdminUser, stubMe } from "./stubMe";
 import { toAdminUser } from "@/features/auth/toAdminUser";
 
@@ -92,25 +94,88 @@ describe("toAdminUser", () => {
 });
 
 describe("stubMe", () => {
-    const rows: [string, string, string, number][] = [
-        ["platform@careconnect.test", "PLATFORM", "Platform Owner", 1],
-        ["clinical@careconnect.test", "TENANT", "Clinical Manager", 2],
-        ["finance@careconnect.test", "TENANT", "Finance Manager", 3],
-        ["kyc@careconnect.test", "TENANT", "KYC Officer", 4],
-        ["supervisors@careconnect.test", "TENANT", "Supervisor Manager", 5],
-        ["support@careconnect.test", "TENANT", "Support Agent", 6],
-        ["readonly@careconnect.test", "TENANT", "Read Only Viewer", 7],
-        ["someone@careconnect.test", "TENANT", "Tenant Admin", 8],
+    /** The fixture id, or the mock store's role id when an editable role matches. */
+    const fixtureRole = (n: number) =>
+        `10000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+    const storeRole = (n: number) =>
+        `20000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+    const rows: [string, string, string, number, string][] = [
+        [
+            "platform@careconnect.test",
+            "PLATFORM",
+            "Platform Owner",
+            1,
+            fixtureRole(1),
+        ],
+        [
+            "clinical@careconnect.test",
+            "TENANT",
+            "Clinical Manager",
+            2,
+            storeRole(12),
+        ],
+        [
+            "finance@careconnect.test",
+            "TENANT",
+            "Finance Manager",
+            3,
+            fixtureRole(3),
+        ],
+        ["kyc@careconnect.test", "TENANT", "KYC Officer", 4, storeRole(13)],
+        [
+            "supervisors@careconnect.test",
+            "TENANT",
+            "Supervisor Manager",
+            5,
+            fixtureRole(5),
+        ],
+        [
+            "support@careconnect.test",
+            "TENANT",
+            "Support Agent",
+            6,
+            fixtureRole(6),
+        ],
+        [
+            "readonly@careconnect.test",
+            "TENANT",
+            "Read Only Viewer",
+            7,
+            fixtureRole(7),
+        ],
+        [
+            "access@careconnect.test",
+            "PLATFORM",
+            "Access Admin",
+            8,
+            storeRole(6),
+        ],
+        [
+            "viewer@careconnect.test",
+            "PLATFORM",
+            "Access Viewer",
+            9,
+            fixtureRole(9),
+        ],
+        [
+            "someone@careconnect.test",
+            "TENANT",
+            "Tenant Admin",
+            10,
+            fixtureRole(10),
+        ],
     ];
 
-    for (const [email, portal, roleName, n] of rows) {
+    for (const [email, portal, roleName, n, roleId] of rows) {
         it(`gives ${email} the ${roleName} fixture`, () => {
             const me = stubMe(email);
             expect(me.portal).toBe(portal);
             expect(me.fullName).toBe(`Stub ${roleName}`);
-            expect(me.id).toBe(`00000000-0000-4000-8000-00000000000${n}`);
+            expect(me.id).toBe(
+                `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
+            );
             expect(me.assignedRole).toEqual({
-                id: `10000000-0000-4000-8000-00000000000${n}`,
+                id: roleId,
                 name: roleName,
                 status: "ACTIVE",
                 isSystem:
@@ -150,15 +215,43 @@ describe("stubMe", () => {
         expect(me.organisationName).toBe("Bright Care");
     });
 
-    it("gives the Clinical Manager its listed modules and levels", () => {
+    it("gives the Clinical Manager its store matrix, in the module order", () => {
         expect(stubAdminUser("clinical@careconnect.test").permissions).toEqual([
-            "CLINICAL_MANAGEMENT.read",
-            "CLINICAL_MANAGEMENT.write",
+            "CARE_STAFF.read",
             "VISIT_OPERATIONS.read",
             "VISIT_OPERATIONS.write",
-            "CARE_STAFF.read",
+            "CLINICAL_MANAGEMENT.read",
+            "CLINICAL_MANAGEMENT.write",
             "REPORTS_ANALYTICS.read",
         ]);
+    });
+
+    it("follows a change to the stub's own role in the mock store", () => {
+        const role = getMockStore().roles.PLATFORM.find(
+            r => r.name === "Access Admin",
+        )!;
+        role.permissions = role.permissions.map(p =>
+            p.module === "ACCESS_MANAGEMENT" ? { ...p, configure: false } : p,
+        );
+
+        const admin = stubAdminUser("access@careconnect.test");
+
+        expect(admin.permissions).toContain("ACCESS_MANAGEMENT.read");
+        expect(admin.permissions).not.toContain("ACCESS_MANAGEMENT.configure");
+        expect(admin.canManageAccess).toBe(false);
+    });
+
+    it("grants nothing while the stub's own role is inactive", () => {
+        const role = getMockStore().roles.PLATFORM.find(
+            r => r.name === "Access Admin",
+        )!;
+        role.status = "INACTIVE";
+
+        const me = stubMe("access@careconnect.test");
+
+        expect(me.assignedRole.status).toBe("INACTIVE");
+        expect(me.permissions).toEqual([]);
+        expect(me.canManageAccess).toBe(false);
     });
 
     it("gives the Finance Manager configure on Finance", () => {
@@ -179,6 +272,12 @@ describe("stubMe", () => {
         expect(permissions.every(p => p.endsWith(".read"))).toBe(true);
         expect(permissions).not.toContain("ACCESS_MANAGEMENT.read");
         expect(permissions).not.toContain("SYSTEM_CONFIGURATION.read");
+    });
+
+    it("gives the Access Viewer read on Access Management only", () => {
+        const admin = stubAdminUser("viewer@careconnect.test");
+        expect(admin.permissions).toEqual(["ACCESS_MANAGEMENT.read"]);
+        expect(admin.canManageAccess).toBe(false);
     });
 
     it("gives the Tenant Admin every tenant module at every level", () => {

@@ -7,6 +7,8 @@ import { Breadcrumb, type BreadcrumbItem } from "./breadcrumb";
 type PageHeaderProps = {
     /** Renders the page's only h1. */
     title: string;
+    /** Sits beside the title, such as a status badge. */
+    titleAddon?: React.ReactNode;
     description?: React.ReactNode;
     breadcrumb?: readonly BreadcrumbItem[];
     /** Buttons at the right, such as "Create role". */
@@ -17,6 +19,7 @@ type PageHeaderProps = {
 /** The top of every screen: optional breadcrumb, title, supporting line and actions. */
 function PageHeader({
     title,
+    titleAddon,
     description,
     breadcrumb,
     actions,
@@ -29,9 +32,18 @@ function PageHeader({
             )}
             <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="flex min-w-0 flex-col gap-1">
-                    <h1 className="text-foreground text-2xl font-semibold break-words">
-                        {title}
-                    </h1>
+                    {titleAddon ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                            <h1 className="text-foreground text-2xl font-semibold break-words">
+                                {title}
+                            </h1>
+                            {titleAddon}
+                        </div>
+                    ) : (
+                        <h1 className="text-foreground text-2xl font-semibold break-words">
+                            {title}
+                        </h1>
+                    )}
                     {description && (
                         <p className="text-muted-foreground text-sm">
                             {description}

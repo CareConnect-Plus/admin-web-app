@@ -1,16 +1,24 @@
 import { http, HttpResponse } from "msw/http";
 
-import { MODULE_LABELS, isModuleKey } from "@/features/permissions/modules";
-import type { RoleCard, RoleDetail, RoleInput } from "@/features/roles/types";
+import type {
+    RoleCard,
+    RoleDetail,
+    RoleInput,
+    RoleStatus,
+    RoleSummary,
+} from "@/features/roles/types";
 import type { Page, Portal } from "@/lib/api/types";
 import { apiUrl } from "@/lib/api/url";
 import { mockCaller } from "@/mocks/caller";
+import { MOCK_MODULES, mockModuleLabel } from "@/mocks/fixtures/roles";
 import { apiError, mockLatency, readJson } from "@/mocks/respond";
 import { getMockStore } from "@/mocks/store";
 
 /*
- * The mock `roles` group (spec 0006 AC-15, AC-18): the list and create calls
- * on both portal prefixes, backed by the mock store. Lines that fake backend
+ * The mock `roles` group (spec 0006 AC-15, AC-18; spec 0007 AC-20): the
+ * summary, modules, list, detail, users, create, update, status and delete
+ * calls on both portal
+ * prefixes, backed by the mock store. Lines that fake backend
  * rules are marked `STUB:`, unconfirmed error codes `ASSUMED:`.
  */
 
@@ -34,9 +42,125 @@ function toCard(role: RoleDetail): RoleCard {
     };
 }
 
+function roleNotFound() {
+    return apiError(404, "ROLE_NOT_FOUND", "This role no longer exists.");
+}
+
+/**
+ * The API's field rules for a create or update body (spec 0007 AC-8), or
+ * null when the body passes.
+ */
+function validateRoleInput(portal: Portal, input: RoleInput) {
+    const name = (input.name ?? "").trim();
+    const description = (input.description ?? "").trim();
+    // STUB: the backend's name rule, 2 to 60 characters after trimming.
+    if (name.length < 2 || name.length > 60) {
+        return apiError(
+            400,
+            "INVALID_NAME",
+            "Role name must be 2 to 60 characters.",
+        ); // ASSUMED: message text
+    }
+    // STUB: the backend's description rule, required and at most 500.
+    if (!description || description.length > 500) {
+        return apiError(
+            400,
+            "INVALID_DESCRIPTION",
+            "Description is required and must be 500 characters or fewer.",
+        ); // ASSUMED: message text
+    }
+    const known = new Set(MOCK_MODULES[portal].map(module => module.key));
+    // STUB: every permission must name a module this portal lists.
+    const unknown = (input.permissions ?? []).find(
+        grant => !known.has(grant.module ?? ""),
+    );
+    if (unknown) {
+        return apiError(
+            400,
+            "INVALID_MODULE",
+            `Unknown module: ${unknown.module ?? ""}.`,
+        ); // ASSUMED: message text
+    }
+    return null;
+}
+
+/** The stored matrix for a create or update body. */
+function toPermissions(portal: Portal, input: RoleInput) {
+    return (input.permissions ?? []).map(grant => {
+        const moduleKey = grant.module ?? "";
+        return {
+            module: moduleKey,
+            label: mockModuleLabel(portal, moduleKey),
+            read: !!grant.read,
+            write: !!grant.write,
+            configure: !!grant.configure,
+        };
+    });
+}
+
+function systemRoleLocked() {
+    return apiError(
+        409,
+        "SYSTEM_ROLE_LOCKED",
+        "Built in roles cannot be changed.",
+    ); // ASSUMED: message text
+}
+
 function handlersFor(portal: Portal) {
     const url = apiUrl(PREFIXES[portal]);
     return [
+        // Before the list, so `/roles/summary` never reads as a role id.
+        http.get(`${url}/summary`, async ({ request }) => {
+            await mockLatency();
+            const auth = mockCaller(request, portal);
+            if (auth.error) return auth.error;
+
+            const roles = getMockStore().roles[portal];
+            // ASSUMED: field names (the snapshot points at the sessions Summary).
+            const body: RoleSummary = {
+                totalRoles: roles.length,
+                // STUB: counts holders per role; the backend counts distinct admins.
+                assignedUsers: roles.reduce(
+                    (sum, role) => sum + role.adminsAssigned.count,
+                    0,
+                ),
+                activeRoles: roles.filter(role => role.status === "ACTIVE")
+                    .length,
+            };
+            return HttpResponse.json(body);
+        }),
+
+        // Before `/:roleId`, for the same reason.
+        http.get(`${url}/modules`, async ({ request }) => {
+            await mockLatency();
+            const auth = mockCaller(request, portal);
+            if (auth.error) return auth.error;
+            return HttpResponse.json(MOCK_MODULES[portal]);
+        }),
+
+        http.get(`${url}/:roleId`, async ({ request, params }) => {
+            await mockLatency();
+            const auth = mockCaller(request, portal);
+            if (auth.error) return auth.error;
+
+            const role = getMockStore().roles[portal].find(
+                r => r.id === params.roleId,
+            );
+            if (!role) return roleNotFound();
+            return HttpResponse.json(role);
+        }),
+
+        http.get(`${url}/:roleId/users`, async ({ request, params }) => {
+            await mockLatency();
+            const auth = mockCaller(request, portal);
+            if (auth.error) return auth.error;
+
+            const store = getMockStore();
+            const role = store.roles[portal].find(r => r.id === params.roleId);
+            if (!role) return roleNotFound();
+            return HttpResponse.json(store.roleUsers[role.id] ?? []);
+        }),
+
         http.get(url, async ({ request }) => {
             await mockLatency();
             const auth = mockCaller(request, portal);
@@ -55,7 +179,10 @@ function handlersFor(portal: Portal) {
             const matching = getMockStore().roles[portal].filter(
                 role =>
                     (status === "ALL" || role.status === status) &&
-                    (!search || role.name.toLowerCase().includes(search)),
+                    // STUB: search matches the name or the description.
+                    (!search ||
+                        role.name.toLowerCase().includes(search) ||
+                        role.description.toLowerCase().includes(search)),
             );
             const body: Page<RoleCard> = {
                 items: matching
@@ -75,10 +202,9 @@ function handlersFor(portal: Portal) {
             if (auth.error) return auth.error;
 
             const input = await readJson<RoleInput>(request);
+            const invalid = validateRoleInput(portal, input);
+            if (invalid) return invalid;
             const name = (input.name ?? "").trim();
-            if (!name) {
-                return apiError(400, "VALIDATION_ERROR", "Enter a role name."); // ASSUMED: error code
-            }
             const roles = getMockStore().roles[portal];
             // STUB: role names are unique per portal.
             if (
@@ -97,7 +223,7 @@ function handlersFor(portal: Portal) {
             const role: RoleDetail = {
                 id: crypto.randomUUID(),
                 name,
-                description: input.description ?? "",
+                description: (input.description ?? "").trim(),
                 status: input.status ?? "ACTIVE",
                 isSystem: false,
                 editable: true,
@@ -109,21 +235,121 @@ function handlersFor(portal: Portal) {
                     email: auth.caller.email,
                 },
                 adminsAssigned: { count: 0, preview: [] },
-                permissions: (input.permissions ?? []).map(grant => {
-                    const moduleKey = grant.module ?? "";
-                    return {
-                        module: moduleKey,
-                        label: isModuleKey(moduleKey)
-                            ? MODULE_LABELS[moduleKey]
-                            : moduleKey,
-                        read: !!grant.read,
-                        write: !!grant.write,
-                        configure: !!grant.configure,
-                    };
-                }),
+                permissions: toPermissions(portal, input),
             };
             roles.push(role);
+            getMockStore().roleUsers[role.id] = [];
             return HttpResponse.json(role, { status: 201 });
+        }),
+
+        http.put(`${url}/:roleId`, async ({ request, params }) => {
+            await mockLatency();
+            const auth = mockCaller(request, portal);
+            if (auth.error) return auth.error;
+
+            const roles = getMockStore().roles[portal];
+            const index = roles.findIndex(r => r.id === params.roleId);
+            if (index === -1) return roleNotFound();
+            const current = roles[index];
+            // STUB: built in roles refuse every change.
+            if (!current.editable) return systemRoleLocked();
+
+            const input = await readJson<RoleInput>(request);
+            const invalid = validateRoleInput(portal, input);
+            if (invalid) return invalid;
+            const name = (input.name ?? "").trim();
+            // STUB: role names are unique per portal; the role keeps its own.
+            if (
+                roles.some(
+                    role =>
+                        role.id !== current.id &&
+                        role.name.toLowerCase() === name.toLowerCase(),
+                )
+            ) {
+                return apiError(
+                    409,
+                    "ROLE_NAME_TAKEN",
+                    "A role with this name already exists.",
+                );
+            }
+
+            const updated: RoleDetail = {
+                ...current,
+                name,
+                description: (input.description ?? "").trim(),
+                status: input.status ?? current.status,
+                lastModifiedAt: new Date().toISOString(),
+                lastModifiedBy: {
+                    name: auth.caller.fullName,
+                    email: auth.caller.email,
+                },
+                // STUB: the PUT replaces the whole matrix.
+                permissions: toPermissions(portal, input),
+            };
+            roles[index] = updated;
+            return HttpResponse.json(updated);
+        }),
+
+        http.patch(`${url}/:roleId/status`, async ({ request, params }) => {
+            await mockLatency();
+            const auth = mockCaller(request, portal);
+            if (auth.error) return auth.error;
+
+            const roles = getMockStore().roles[portal];
+            const index = roles.findIndex(r => r.id === params.roleId);
+            if (index === -1) return roleNotFound();
+            const current = roles[index];
+            // STUB: built in roles refuse every change.
+            if (!current.editable) return systemRoleLocked();
+
+            const { status } = await readJson<{ status?: RoleStatus }>(request);
+            // STUB: the backend's status rule.
+            if (status !== "ACTIVE" && status !== "INACTIVE") {
+                return apiError(
+                    400,
+                    "INVALID_STATUS",
+                    "Status must be ACTIVE or INACTIVE.",
+                ); // ASSUMED: message text
+            }
+
+            const updated: RoleDetail = {
+                ...current,
+                status,
+                lastModifiedAt: new Date().toISOString(),
+                lastModifiedBy: {
+                    name: auth.caller.fullName,
+                    email: auth.caller.email,
+                },
+            };
+            roles[index] = updated;
+            return HttpResponse.json(updated);
+        }),
+
+        http.delete(`${url}/:roleId`, async ({ request, params }) => {
+            await mockLatency();
+            const auth = mockCaller(request, portal);
+            if (auth.error) return auth.error;
+
+            const store = getMockStore();
+            const roles = store.roles[portal];
+            const index = roles.findIndex(r => r.id === params.roleId);
+            if (index === -1) return roleNotFound();
+            const current = roles[index];
+            // STUB: built in roles can never be deleted.
+            if (!current.deletable) return systemRoleLocked();
+            // STUB: a role anyone holds cannot be deleted.
+            if (current.adminsAssigned.count > 0) {
+                return apiError(
+                    409,
+                    "ROLE_IN_USE",
+                    "This role is assigned to users.",
+                    { assignedUsers: current.adminsAssigned.count },
+                ); // ASSUMED: message text
+            }
+
+            roles.splice(index, 1);
+            delete store.roleUsers[current.id];
+            return new HttpResponse(null, { status: 204 });
         }),
     ];
 }

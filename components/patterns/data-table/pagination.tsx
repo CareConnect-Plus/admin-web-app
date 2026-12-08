@@ -11,22 +11,27 @@ type PaginationProps = {
     onPageChange: (page: number) => void;
     /** Names the navigation, such as "Sessions pages". */
     label?: string;
+    /** Keep the row on one page or none, both ends blocked ("Page 1 of 1"). */
+    alwaysShow?: boolean;
     className?: string;
 };
 
 /**
  * Previous and Next plus "Page X of Y", as in the Figma. Hidden when there is
- * one page or none. The ends use `ariaDisabled`, so focus stays on the button
- * that was just pressed even when it becomes disabled.
+ * one page or none, unless `alwaysShow` is set. The ends use `ariaDisabled`,
+ * so focus stays on the button that was just pressed even when it becomes
+ * disabled.
  */
 function Pagination({
     page,
-    totalPages,
+    totalPages: pages,
     onPageChange,
     label = "Pagination",
+    alwaysShow = false,
     className,
 }: PaginationProps) {
-    if (totalPages <= 1) return null;
+    if (pages <= 1 && !alwaysShow) return null;
+    const totalPages = Math.max(pages, 1);
 
     const isFirst = page <= 1;
     const isLast = page >= totalPages;

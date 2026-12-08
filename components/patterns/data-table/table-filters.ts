@@ -9,8 +9,9 @@ import {
  * The only filter parsers a table may use (spec 0001, useTableParams).
  * URL params hold ids, enum values and record dates only, never names,
  * emails, phone numbers, NIN, BVN or other personal data, because URLs end up
- * in history, logs and shared links. A free text filter, if ever needed,
- * stays in component state.
+ * in history, logs and shared links. A free text search stays in component
+ * state, unless the records it searches hold no personal data (role names and
+ * descriptions, spec 0007): then `tableFilter.text()` may keep it in the URL.
  *
  * Each builder returns a TableFilter, so `useTableParams` cannot be handed an
  * arbitrary nuqs parser by accident.
@@ -83,6 +84,17 @@ const recordId = createParser({
     },
 });
 
+/** Free text, trimmed, 1 to 100 characters. Blank reads as "off". */
+const searchText = createParser({
+    parse(query) {
+        const text = query.trim().slice(0, 100);
+        return text ? text : null;
+    },
+    serialize(value: string) {
+        return value;
+    },
+});
+
 export const tableFilter = {
     /** One value from a fixed list (an enum), or none. */
     oneOf<const T extends string>(values: readonly T[]) {
@@ -107,6 +119,17 @@ export const tableFilter = {
     /** One record date (created, updated, due). Never a date about a person. */
     isoDate() {
         return make<string | null>(isoDay, null, value => value !== null);
+    },
+    /**
+     * A search over records that hold no personal data (role names, not
+     * people). Never for names, emails or other personal data.
+     */
+    text() {
+        return make<string>(
+            searchText.withDefault(""),
+            "",
+            value => value.trim() !== "",
+        );
     },
     /** A record date range in one param. Counts once. */
     isoDateRange() {

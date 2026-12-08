@@ -52,6 +52,9 @@ export const ROUTE_PERMISSIONS: readonly RoutePermission[] = [
     needs("/reports", "REPORTS_ANALYTICS.read", TENANT),
     needs("/analytics", "REPORTS_ANALYTICS.read", TENANT),
     needs("/roles", "ACCESS_MANAGEMENT.read", BOTH),
+    // Page level only (no nav item): creating and editing roles (spec 0007 AC-16).
+    needs("/roles/new", "ACCESS_MANAGEMENT.configure", BOTH),
+    needs("/roles/edit", "ACCESS_MANAGEMENT.configure", BOTH),
     needs("/admins", "ACCESS_MANAGEMENT.read", BOTH),
     needs("/settings/sessions", "ACCESS_MANAGEMENT.read", BOTH),
     // Also covers /settings/staff and /settings/notifications.

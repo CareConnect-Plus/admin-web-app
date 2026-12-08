@@ -82,7 +82,7 @@ function Form<Values>({
         return () => window.clearTimeout(timer);
     }, [submitCount, isSubmitting, isValidating, errorCount]);
 
-    const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    const handleSubmit = (event: React.SubmitEvent<HTMLFormElement>) => {
         event.preventDefault();
         if (formik.isSubmitting) return;
         formik.handleSubmit(event);

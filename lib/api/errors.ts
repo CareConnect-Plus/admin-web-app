@@ -134,3 +134,8 @@ export function isRetryable(error: unknown): boolean {
     if (error.code === "NETWORK" || error.code === "TIMEOUT") return true;
     return error.status !== null && error.status >= 500;
 }
+
+/** The normalised message for any thrown value, for an error toast's body. */
+export function messageOf(error: unknown): string {
+    return toApiClientError(error).message;
+}

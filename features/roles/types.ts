@@ -57,3 +57,34 @@ export type RoleStatusInput = Input<
     Schema<"StatusRequest">,
     { status?: RoleStatus }
 >;
+
+/** One admin holding a role, from `GET /roles/{roleId}/users`. */
+export type AssignedUser = Domain<Schema<"AssignedUser">, "avatarUrl">;
+
+/**
+ * The three stat cards on the roles list. ASSUMED: hand written field names,
+ * because the snapshot points `/roles/summary` at the sessions `Summary`
+ * schema (spec 0007 follow up). Any field may be missing until that is fixed.
+ */
+export type RoleSummary = {
+    totalRoles?: number;
+    assignedUsers?: number;
+    activeRoles?: number;
+};
+
+/** One module's three flags in the role editor. */
+export type MatrixFlags = { read: boolean; write: boolean; configure: boolean };
+
+/** Every module's flags, keyed by module key. */
+export type MatrixValues = Record<string, MatrixFlags>;
+
+/**
+ * The create and edit form (spec 0007 data model). `matrix` has an entry for
+ * every module from `/roles/modules`.
+ */
+export type RoleFormValues = {
+    name: string;
+    description: string;
+    active: boolean;
+    matrix: MatrixValues;
+};

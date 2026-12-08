@@ -20,8 +20,8 @@ ends the session at once; there is no SMS option anywhere.
 
 - [x] Design it (spec): `/architect admin sign in with TOTP`
 - [x] Build it: `/develop admin sign in with TOTP`
-    - [x] First build (stubbed UI, then moved onto `authApi` by spec 0006):
-          both steps, validation, focus, keyboard pass
+    - [x] First build (stubbed UI, then moved onto `authApi` by spec 0006): both
+          steps, validation, focus, keyboard pass
     - [x] Real contract: mock handlers on the real codes, platform route
           `/platform/sign-in`, portal and remember device, redirects by portal
           (AC-1, AC-4, AC-8, AC-16, AC-19)
@@ -29,10 +29,10 @@ ends the session at once; there is no SMS option anywhere.
           to login (AC-5 to AC-7, AC-9 to AC-12, AC-15)
     - [x] Resend and dev code: countdown, resend, stale and concurrent calls,
           `devCode` in the console (AC-13 to AC-15a)
-    - [x] Keyboard pass on both routes, then sign in on the dev server
-          (AC-17, AC-18)
-    - [x] Portal switch: each sign in page links to the other under the
-          button, carrying `next` but not the email (AC-1, AC-1a, AC-18)
+    - [x] Keyboard pass on both routes, then sign in on the dev server (AC-17,
+          AC-18)
+    - [x] Portal switch: each sign in page links to the other under the button,
+          carrying `next` but not the email (AC-1, AC-1a, AC-18)
 - [ ] Verify it: `/check verify admin sign in with TOTP`
 - [x] Test it: `/test admin sign in with TOTP`
 - [x] Review it (fresh model): `/check review admin sign in with TOTP`
@@ -122,16 +122,36 @@ have been updated." and refreshes what you can see.
 
 - [ ] Design it (spec): `/architect session safeguards`
 
-### 12. Role management · needs a decision · GA
+### 12. Role management · in-progress · GA
 
-Super Admin builds roles from grouped permissions. **Done when:** Super Admin
-can list, create, edit, clone, and set roles Active or Inactive; permissions are
-picked from expandable groups; saving with none shows "Please select at least
-one permission before saving."; a summary grouped by category shows before save;
-deleting an assigned role is blocked with the user count; a second editor sees
-the "being edited by" warning.
+Super Admin and Tenant Admin build roles from a Read, Write and Configure
+matrix, on both portals, to the Figma frames. **Done when:** an admin who may
+configure access can list, create, edit, activate or deactivate, and delete
+roles; saving with no permission shows "Please select at least one permission
+before saving."; deleting an assigned role is blocked with the user count; built
+in roles show their controls blocked with a reason; changing your own role warns
+before you lose access. (Clone, a summary before save, and the "being edited by"
+warning moved to feature 34.)
 
-- [ ] Design it (spec): `/architect role management`
+- [x] Design it (spec): `/architect role management`
+- [x] Build it: `/develop role management`
+    - [x] Thin thread: the role list with stat cards, tabs, search, cards,
+          pagination, avatars and every state (AC-1 to AC-4, AC-20)
+    - [x] Role details read path, admins dialog, route entries and `<Can>`
+          (AC-11, AC-12, AC-16, AC-18)
+    - [x] Matrix rules, create and edit forms with discard prompt and built in
+          block (AC-5 to AC-10, AC-15)
+    - [x] Status switch, delete flows, and self lockout with permission refresh
+          (AC-13 to AC-15, AC-17)
+    - [x] Fidelity pass against the Figma frames at 1440 wide (AC-19)
+    - [x] Viewer fixture `viewer@careconnect.test` for the read only verify
+          steps (AC-16)
+- [x] Verify it: `/check verify role management`
+- [x] Test it: `/test role management`
+- [x] Review it (fresh model): `/check review role management`
+- [x] Document it: `/document role management` spec
+      [0007](../specs/0007-role-management/index.md) · code in
+      `features/roles/`, `app/(admin)/roles/`
 
 ### 13. Admin accounts · needs a decision
 
@@ -143,6 +163,16 @@ TOTP enrolment status; unlocking a locked account works if product confirms it
 belongs here.
 
 - [ ] Design it (spec): `/architect admin accounts`
+
+### 34. Role editing extras · needs a decision · from spec 0007
+
+The parts of role management that the Figma and the API do not cover yet: clone
+a role, a summary grouped by category before save, and the "being edited by"
+warning (which needs a lock endpoint). Confirm design and backend support first.
+**Done when:** an admin can clone a role into a prefilled create form; a summary
+shows before save; a second editor sees the "being edited by" warning.
+
+- [ ] Design it (spec): `/architect role editing extras`
 
 ## Slice 4: Supervisors
 

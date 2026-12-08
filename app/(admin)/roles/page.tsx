@@ -1,6 +1,12 @@
-import { ComingSoonPage } from "@/features/shell/components/ComingSoonPage";
+import type { Metadata } from "next";
 
-// Placeholder until this section's feature lands (spec 0004 AC-18).
-export default function Page() {
-    return <ComingSoonPage href="/roles" />;
+import { RolesScreen } from "@/features/roles/components/RolesScreen";
+
+export const metadata: Metadata = {
+    title: "Roles & Permissions",
+};
+
+/** Role Management, on both portals (spec 0007). */
+export default function RolesPage() {
+    return <RolesScreen />;
 }

@@ -45,14 +45,16 @@ function SwitchField({
             <label
                 className={cn(
                     "flex items-center justify-between gap-4",
-                    bordered && "border-border rounded-lg border p-3.5",
+                    bordered && "border-border rounded-lg border p-4",
                     disabled ? "cursor-not-allowed" : "cursor-pointer",
                 )}
             >
                 <span className="flex min-w-0 flex-col gap-0.5">
                     <span
                         className={cn(
-                            "text-sm font-medium",
+                            bordered
+                                ? "text-base font-semibold"
+                                : "text-sm font-medium",
                             disabled
                                 ? "text-muted-foreground"
                                 : "text-foreground",

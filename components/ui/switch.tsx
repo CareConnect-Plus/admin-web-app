@@ -7,14 +7,23 @@ import { cn } from "@/lib/utils";
 function Switch({
     className,
     size = "default",
+    ariaDisabled = false,
+    readOnly,
     ...props
 }: SwitchPrimitive.Root.Props & {
     size?: "sm" | "default";
+    /**
+     * Blocked but still focusable, for `DisabledReason` (a state based
+     * block): read only, announced as disabled, with the disabled look.
+     */
+    ariaDisabled?: boolean;
 }) {
     return (
         <SwitchPrimitive.Root
             data-slot="switch"
             data-size={size}
+            readOnly={readOnly || ariaDisabled}
+            aria-disabled={ariaDisabled || undefined}
             className={cn(
                 "peer group/switch focus-ring relative inline-flex shrink-0 items-center rounded-full border-2 border-transparent transition-colors",
                 // A larger hit area without changing the visual size.
@@ -23,6 +32,9 @@ function Switch({
                 "data-checked:bg-primary data-unchecked:bg-input",
                 "aria-invalid:outline-danger aria-invalid:outline-2 aria-invalid:outline-offset-2",
                 "data-disabled:bg-disabled data-disabled:cursor-not-allowed",
+                // `!` so the disabled look beats data-checked and data-unchecked,
+                // as Button does for `ariaDisabled`.
+                "aria-disabled:bg-disabled! aria-busy:cursor-progress aria-disabled:cursor-not-allowed",
                 className,
             )}
             {...props}

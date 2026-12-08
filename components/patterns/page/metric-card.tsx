@@ -6,7 +6,8 @@ import { cn } from "@/lib/utils";
 
 type MetricCardProps = {
     label: string;
-    value: number;
+    /** null when the figure is unknown: shows "–", never 0. */
+    value: number | null;
     /** Shows its own skeleton while the figure loads. */
     loading?: boolean;
     /** "number" shows 12,480; "money" shows ₦12,480.00. Never K or M. */
@@ -42,6 +43,11 @@ function MetricCard({
                     <>
                         <span className="sr-only">Loading</span>
                         <Skeleton className="my-1 h-8 w-24" />
+                    </>
+                ) : value === null ? (
+                    <>
+                        <span aria-hidden="true">–</span>
+                        <span className="sr-only">Not available</span>
                     </>
                 ) : format === "money" ? (
                     formatMoney(value)

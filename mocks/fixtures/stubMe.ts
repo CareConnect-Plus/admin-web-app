@@ -7,6 +7,7 @@ import type { AdminUser, Me, ModuleAccess } from "@/features/auth/types"; // STU
 // prettier-ignore
 import { MODULE_LABELS, PLATFORM_MODULES, TENANT_MODULES, type ModuleKey } from "@/features/permissions/modules"; // STUB:
 import type { Portal } from "@/lib/api/types"; // STUB:
+import { getMockStore } from "@/mocks/store"; // STUB:
 
 type Levels = "r" | "rw" | "rwc"; // STUB:
 type Grant = readonly [ModuleKey, Levels]; // STUB:
@@ -29,6 +30,10 @@ const FIXTURES: readonly Fixture[] = [ // STUB:
     ["supervisors@careconnect.test", "TENANT", "Supervisor Manager", false, [["CARE_STAFF", "rw"], ["VISIT_OPERATIONS", "r"]]], // STUB:
     ["support@careconnect.test", "TENANT", "Support Agent", false, [["COMMUNICATION", "rw"], ["CARE_STAFF", "r"]]], // STUB:
     ["readonly@careconnect.test", "TENANT", "Read Only Viewer", false, all(READ_ONLY_MODULES, "r")], // STUB:
+    // STUB: an editable role that may manage access, so self lockout can be tried (spec 0007 AC-17).
+    ["access@careconnect.test", "PLATFORM", "Access Admin", false, [["ACCESS_MANAGEMENT", "rwc"], ["PLATFORM_MONITORING", "r"]]], // STUB:
+    // STUB: a read only admin who still reaches Roles, for the AC-16 verify steps (spec 0007). No store role, so this matrix holds.
+    ["viewer@careconnect.test", "PLATFORM", "Access Viewer", false, [["ACCESS_MANAGEMENT", "r"]]], // STUB:
     [null, "TENANT", "Tenant Admin", true, all(TENANT_MODULES, "rwc")], // STUB:
 ]; // STUB:
 
@@ -39,8 +44,26 @@ const idFor = (prefix: string, n: number) => `${prefix}-0000-4000-8000-${String(
 // prettier-ignore
 const moduleAccess = ([module, levels]: Grant): ModuleAccess => ({ module, label: MODULE_LABELS[module], read: true, write: levels.includes("w"), configure: levels.includes("c") }); // STUB:
 
-/** STUB: the `Me` the API would return for this email. */
+/**
+ * STUB: the `Me` the API would return for this email. When the mock store
+ * holds an editable role with the stub's role name, its id, status and matrix
+ * win, so a change to your own role shows on the next `/auth/me` (spec 0007
+ * AC-17). Built in roles keep the stub's full matrix.
+ */
 export function stubMe(email: string): Me {
+    const me = fixtureMe(email); // STUB:
+    // prettier-ignore
+    const role = getMockStore().roles[me.portal].find(r => r.name === me.assignedRole.name && !r.isSystem); // STUB:
+    if (!role) return me; // STUB:
+    // STUB: an inactive role grants nothing; a row with no flag is no grant.
+    // prettier-ignore
+    const permissions = role.status === "ACTIVE" ? role.permissions.filter(p => p.read || p.write || p.configure) : []; // STUB:
+    // prettier-ignore
+    return { ...me, assignedRole: { id: role.id, name: role.name, status: role.status, isSystem: role.isSystem }, permissions, canManageAccess: permissions.some(p => p.module === "ACCESS_MANAGEMENT" && p.configure) }; // STUB:
+}
+
+/** STUB: the fixture row's `Me`, before the mock store has its say. */
+function fixtureMe(email: string): Me {
     const key = email.trim().toLowerCase(); // STUB:
     const found = FIXTURES.findIndex(([fixtureEmail]) => fixtureEmail === key); // STUB:
     const row = found === -1 ? FIXTURES.length - 1 : found; // STUB:

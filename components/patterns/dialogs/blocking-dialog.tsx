@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { BanIcon } from "lucide-react";
+import { BanIcon, type LucideIcon } from "lucide-react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 
@@ -19,6 +19,8 @@ type BlockingDialogProps = {
     description: React.ReactNode;
     /** An internal route that fixes the block, for example reassigning users. */
     nextStep?: { label: string; href: string };
+    /** Overrides the ban sign, when the design shows the blocked action's icon. */
+    icon?: LucideIcon;
     returnFocusTo?: React.RefObject<HTMLElement | null>;
 };
 
@@ -33,6 +35,7 @@ function BlockingDialog({
     title,
     description,
     nextStep,
+    icon = BanIcon,
     returnFocusTo,
 }: BlockingDialogProps) {
     const closeRef = React.useRef<HTMLButtonElement>(null);
@@ -48,7 +51,7 @@ function BlockingDialog({
             open={open}
             onOpenChange={handleOpenChange}
             tone="danger"
-            icon={BanIcon}
+            icon={icon}
             title={title}
             description={description}
             pending={false}

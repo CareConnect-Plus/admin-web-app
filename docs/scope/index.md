@@ -40,7 +40,7 @@ anything that does not fit: if you already know how to build a feature, use
 | 9   | User directory                    | Slice 2    | planned     |
 | 10  | User profile & account actions    | Slice 2    | planned     |
 | 11  | Session safeguards                | Slice 3    | planned     |
-| 12  | Role management                   | Slice 3    | planned     |
+| 12  | Role management                   | Slice 3    | in-progress |
 | 13  | Admin accounts                    | Slice 3    | planned     |
 | 14  | Supervisor assignment & teams     | Slice 4    | planned     |
 | 15  | Intake assessment review          | Slice 5    | planned     |
@@ -62,13 +62,14 @@ anything that does not fit: if you already know how to build a feature, use
 | 31  | Analytics dashboards              | Slice 8    | planned     |
 | 32  | Support tickets                   | Slice 9    | planned     |
 | 33  | System configuration              | Slice 9    | planned     |
+| 34  | Role editing extras               | Slice 3    | planned     |
 
 ## Epics
 
 - [Foundations](foundations.md): A, B, 1 to 4, plus the shared patterns 17
   (realtime and alerts) and 20 (exports). 2 existing, 4 in progress, 2 planned.
-- [Access & people](access.md): 5 to 14, sign in through supervisors (FRD
-  F-AD-01 to 05). 1 in progress, 9 planned.
+- [Access & people](access.md): 5 to 14 and 34, sign in through supervisors (FRD
+  F-AD-01 to 05). 1 done, 2 in progress, 8 planned.
 - [Intake & clinical](care.md): 15, 16, 18, 19, 21 to 24 (FRD F-AD-06 to 12). 8
   planned.
 - [Finance](finance.md): 25 to 28 (FRD F-AD-13 to 16). 4 planned.

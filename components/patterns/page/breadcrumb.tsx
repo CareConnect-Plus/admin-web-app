@@ -1,10 +1,26 @@
 import * as React from "react";
 import Link from "next/link";
-import { ChevronRightIcon } from "lucide-react";
+import { ChevronRightIcon, type LucideIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-export type BreadcrumbItem = { label: string; href?: string };
+export type BreadcrumbItem = {
+    label: string;
+    href?: string;
+    /** Shows the icon in place of the label; the label stays for screen readers. */
+    icon?: LucideIcon;
+};
+
+function CrumbLabel({ item }: { item: BreadcrumbItem }) {
+    if (!item.icon) return item.label;
+    const Icon = item.icon;
+    return (
+        <>
+            <Icon aria-hidden="true" className="size-5" />
+            <span className="sr-only">{item.label}</span>
+        </>
+    );
+}
 
 /**
  * Where this page sits. The last item is the current page
@@ -31,20 +47,20 @@ function Breadcrumb({
                                 <span
                                     aria-current={isLast ? "page" : undefined}
                                     className={cn(
-                                        "rounded-sm px-1.5 py-0.5 font-medium",
+                                        "flex items-center rounded-sm px-1.5 py-0.5 font-medium",
                                         isLast
                                             ? "bg-muted text-foreground"
                                             : "text-muted-foreground",
                                     )}
                                 >
-                                    {item.label}
+                                    <CrumbLabel item={item} />
                                 </span>
                             ) : (
                                 <Link
                                     href={item.href}
-                                    className="text-muted-foreground hover:bg-muted hover:text-foreground focus-ring rounded-sm px-1.5 py-0.5 font-medium transition-colors"
+                                    className="text-muted-foreground hover:bg-muted hover:text-foreground focus-ring flex items-center rounded-sm px-1.5 py-0.5 font-medium transition-colors"
                                 >
-                                    {item.label}
+                                    <CrumbLabel item={item} />
                                 </Link>
                             )}
                             {!isLast && (

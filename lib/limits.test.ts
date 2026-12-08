@@ -65,6 +65,14 @@ describe("LIMITS", () => {
         expect(LIMITS.session.idleTimeoutMinutes).toEqual({ min: 5, max: 720 });
     });
 
+    it("keeps the documented role name and description lengths", () => {
+        // From the API error docs (spec 0007); the snapshot has no maxLength.
+        expect(LIMITS.role).toEqual({
+            name: { min: 2, max: 60 },
+            description: { min: 1, max: 500 },
+        });
+    });
+
     it("exposes nested values", () => {
         expect(LIMITS.shift.cancelReason).toBe(500);
     });

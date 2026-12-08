@@ -15,7 +15,8 @@ import { cn } from "@/lib/utils";
 const buttonVariants = cva(
     [
         "group/button relative inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md border border-transparent text-sm font-medium whitespace-nowrap transition-colors select-none focus-ring",
-        "data-disabled:cursor-not-allowed aria-busy:cursor-progress",
+        // Every button shows the hand cursor, except while disabled or busy.
+        "cursor-pointer data-disabled:cursor-not-allowed aria-busy:cursor-progress",
         "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         // Loading swaps the leading icon (or the only icon) for the spinner.
         "data-loading:[&>[data-icon=inline-start]]:hidden",

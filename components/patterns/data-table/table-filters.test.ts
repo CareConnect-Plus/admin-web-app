@@ -115,3 +115,22 @@ describe("tableFilter.isoDateRange", () => {
         );
     });
 });
+
+// covers: spec 0007 AC-2 (role search in the URL)
+describe("tableFilter.text", () => {
+    const filter = tableFilter.text();
+    const parser = parserOf<string>(filter);
+
+    it("trims, caps at 100 characters and reads blank as off", () => {
+        expect(parser.parse("  care  ")).toBe("care");
+        expect(parser.parse("   ")).toBeNull();
+        expect(parser.parse("x".repeat(120))).toHaveLength(100);
+    });
+
+    it("is off by default and active once text is set", () => {
+        expect(filter.defaultValue).toBe("");
+        expect(filter.isActive("")).toBe(false);
+        expect(filter.isActive("   ")).toBe(false);
+        expect(filter.isActive("care")).toBe(true);
+    });
+});

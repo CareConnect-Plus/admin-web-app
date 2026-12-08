@@ -18,6 +18,27 @@ describe("Pagination", () => {
         expect(container).toBeEmptyDOMElement();
     });
 
+    it.each([0, 1])(
+        "with alwaysShow, keeps the row at %i pages with both ends blocked",
+        totalPages => {
+            render(
+                <Pagination
+                    page={1}
+                    totalPages={totalPages}
+                    onPageChange={vi.fn()}
+                    alwaysShow
+                />,
+            );
+            expect(screen.getByText("Page 1 of 1")).toBeInTheDocument();
+            for (const name of ["Previous", "Next"]) {
+                expect(screen.getByRole("button", { name })).toHaveAttribute(
+                    "aria-disabled",
+                    "true",
+                );
+            }
+        },
+    );
+
     it("shows Page X of Y inside a named navigation", () => {
         render(
             <Pagination

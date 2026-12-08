@@ -29,4 +29,12 @@ export const LIMITS = {
     carePlan: {
         approvedBy: 200,
     },
+    /**
+     * Characters after trimming (spec 0007 AC-5). From the API error docs;
+     * the snapshot has no `maxLength` for them yet.
+     */
+    role: {
+        name: { min: 2, max: 60 },
+        description: { min: 1, max: 500 },
+    },
 } as const;

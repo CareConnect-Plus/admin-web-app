@@ -1,6 +1,7 @@
 import * as React from "react";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Trash2Icon } from "lucide-react";
 import { describe, expect, it, vi } from "vitest";
 
 import { BlockingDialog } from "./blocking-dialog";
@@ -472,6 +473,34 @@ describe("BlockingDialog", () => {
         );
 
         expect(onOpenChange).toHaveBeenCalledWith(false);
+    });
+
+    it("shows the ban sign by default and a given icon in its place", async () => {
+        const { rerender } = render(
+            <BlockingDialog
+                open
+                onOpenChange={vi.fn()}
+                title="Cannot delete"
+                description="It is in use."
+            />,
+        );
+        const dialog = await screen.findByRole("alertdialog");
+        expect(dialog.querySelector("svg.lucide-ban")).not.toBeNull();
+
+        rerender(
+            <BlockingDialog
+                open
+                onOpenChange={vi.fn()}
+                title="Cannot delete"
+                description="It is in use."
+                icon={Trash2Icon}
+            />,
+        );
+
+        expect(dialog.querySelector("svg.lucide-ban")).toBeNull();
+        expect(
+            dialog.querySelector("svg[class*='lucide-trash']"),
+        ).not.toBeNull();
     });
 
     it("closes with the single Close button when there is no next step", async () => {
