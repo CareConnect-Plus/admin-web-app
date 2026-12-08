@@ -1,6 +1,5 @@
 "use client";
 
-import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -23,12 +22,12 @@ export function useSignOut() {
     const queryClient = useQueryClient();
     const portal = useAppSelector(selectPortal);
 
-    return React.useCallback(async () => {
+    return async () => {
         const signInPath = signInPathFor(portal ?? "TENANT");
         await authApi.logout().catch(() => undefined);
         clearSession();
         queryClient.clear();
         dispatch(logout());
         router.replace(signInPath);
-    }, [dispatch, router, queryClient, portal]);
+    };
 }

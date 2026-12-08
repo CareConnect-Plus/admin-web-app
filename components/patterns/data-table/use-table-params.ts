@@ -184,13 +184,10 @@ export function useTableParams<
         });
 
     /** Call when the list response arrives. Replaces a page beyond the last one. */
-    const clampPage = React.useCallback(
-        (totalPages: number) => {
-            const last = Math.max(totalPages, 1);
-            if (page > last) void setState({ page: last <= 1 ? null : last });
-        },
-        [page, setState],
-    );
+    const clampPage = (totalPages: number) => {
+        const last = Math.max(totalPages, 1);
+        if (page > last) void setState({ page: last <= 1 ? null : last });
+    };
 
     const hasActiveFilters =
         activeFilterCount > 0 || (defaultTab !== null && tab !== defaultTab);

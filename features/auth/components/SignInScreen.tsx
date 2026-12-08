@@ -60,40 +60,32 @@ export function SignInScreen({ portal }: SignInScreenProps) {
         }
     }, [isAuthenticated, next, permissions, signedInPortal, router]);
 
-    const isCurrent = React.useCallback(
-        (challengeId: string) => currentChallengeId.current === challengeId,
-        [],
-    );
+    const isCurrent = (challengeId: string) =>
+        currentChallengeId.current === challengeId;
 
-    const handleChallenge = React.useCallback(
-        (
-            acceptedEmail: string,
-            remember: boolean,
-            nextChallenge: Challenge,
-        ) => {
-            currentChallengeId.current = nextChallenge.challengeId;
-            setEmail(acceptedEmail);
-            setRememberDevice(remember);
-            setReturnAlert(null);
-            setChallenge(nextChallenge);
-        },
-        [],
-    );
+    const handleChallenge = (
+        acceptedEmail: string,
+        remember: boolean,
+        nextChallenge: Challenge,
+    ) => {
+        currentChallengeId.current = nextChallenge.challengeId;
+        setEmail(acceptedEmail);
+        setRememberDevice(remember);
+        setReturnAlert(null);
+        setChallenge(nextChallenge);
+    };
 
-    const handleChallengeChange = React.useCallback(
-        (nextChallenge: Challenge) => {
-            currentChallengeId.current = nextChallenge.challengeId;
-            setChallenge(nextChallenge);
-        },
-        [],
-    );
+    const handleChallengeChange = (nextChallenge: Challenge) => {
+        currentChallengeId.current = nextChallenge.challengeId;
+        setChallenge(nextChallenge);
+    };
 
-    const handleBack = React.useCallback((message: string | null) => {
+    const handleBack = (message: string | null) => {
         currentChallengeId.current = null;
         setReturnAlert(message);
         setChallenge(null);
         setVisit(count => count + 1);
-    }, []);
+    };
 
     if (isAuthenticated) return null;
 

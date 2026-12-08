@@ -52,11 +52,11 @@ export function CredentialsForm({
         passwordRef.current?.querySelector("input")?.focus();
 
     // Coming back from the code step: the email is kept, so start in Password.
-    React.useEffect(() => {
+    // Only on mount; a later prop change is not a new arrival.
+    const onArrive = React.useEffectEvent(() => {
         if (initialEmail) focusPassword();
-        // Only on mount; a later prop change is not a new arrival.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    });
+    React.useEffect(() => onArrive(), []);
 
     // After a rejected password the controller clears it; put the admin back
     // in the Password field. A locked account keeps the values and focus.

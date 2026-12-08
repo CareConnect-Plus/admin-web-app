@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+    // React Compiler memoizes components and hooks at build time, so plain
+    // code replaces manual useMemo, useCallback, and memo. Turbopack only
+    // runs it on files with JSX or hooks.
+    reactCompiler: true,
     turbopack: {
         resolveAlias: {
             // MSW's browser entry has no Node build. Server bundles get a

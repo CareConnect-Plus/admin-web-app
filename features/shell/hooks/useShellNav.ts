@@ -1,6 +1,5 @@
 "use client";
 
-import * as React from "react";
 import { usePathname } from "next/navigation";
 
 import {
@@ -32,18 +31,12 @@ export function useShellNav(): ShellNav {
     const portal = useAppSelector(selectPortal);
     const permissions = useAppSelector(selectPermissions);
 
-    const visibleNav = React.useMemo(
-        () => (portal ? buildVisibleNav(portal, permissions) : []),
-        [portal, permissions],
-    );
-
-    return React.useMemo(() => {
-        if (!portal) return EMPTY;
-        const activeHref = findActiveHref(pathname, visibleNav);
-        return {
-            visibleNav,
-            activeHref,
-            activeEntry: findActiveEntry(activeHref, visibleNav),
-        };
-    }, [portal, pathname, visibleNav]);
+    if (!portal) return EMPTY;
+    const visibleNav = buildVisibleNav(portal, permissions);
+    const activeHref = findActiveHref(pathname, visibleNav);
+    return {
+        visibleNav,
+        activeHref,
+        activeEntry: findActiveEntry(activeHref, visibleNav),
+    };
 }

@@ -100,13 +100,15 @@ function ComboboxField({
             };
     }
 
-    const items = React.useMemo(() => {
-        if (!isAsync) return options ?? [];
+    let items: readonly SelectOption[];
+    if (!isAsync) items = options ?? [];
+    else {
         const results = search.kind === "done" ? search.results : [];
-        if (!selected || results.some(item => item.value === selected.value))
-            return results;
-        return [...results, selected];
-    }, [isAsync, options, search, selected]);
+        items =
+            !selected || results.some(item => item.value === selected.value)
+                ? results
+                : [...results, selected];
+    }
 
     const runSearch = (text: string) => {
         window.clearTimeout(timerRef.current);
