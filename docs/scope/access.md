@@ -122,7 +122,7 @@ have been updated." and refreshes what you can see.
 
 - [ ] Design it (spec): `/architect session safeguards`
 
-### 12. Role management · in-progress · GA
+### 12. Role management · done · GA
 
 Super Admin and Tenant Admin build roles from a Read, Write and Configure
 matrix, on both portals, to the Figma frames. **Done when:** an admin who may

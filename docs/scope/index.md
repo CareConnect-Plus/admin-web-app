@@ -40,7 +40,7 @@ anything that does not fit: if you already know how to build a feature, use
 | 9   | User directory                    | Slice 2    | planned     |
 | 10  | User profile & account actions    | Slice 2    | planned     |
 | 11  | Session safeguards                | Slice 3    | planned     |
-| 12  | Role management                   | Slice 3    | in-progress |
+| 12  | Role management                   | Slice 3    | done        |
 | 13  | Admin accounts                    | Slice 3    | planned     |
 | 14  | Supervisor assignment & teams     | Slice 4    | planned     |
 | 15  | Intake assessment review          | Slice 5    | planned     |

@@ -1,6 +1,6 @@
 # 0007. Role management on both portals, built to the Figma frames
 
-**Date**: 2026-12-08 **Status**: In Progress
+**Date**: 2026-12-08 **Status**: Accepted
 
 ## Summary
 
