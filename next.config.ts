@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
@@ -14,6 +15,16 @@ const nextConfig: NextConfig = {
                 default: "./mocks/browser.server.ts",
             },
         },
+    },
+    // `yarn build` uses webpack: Turbopack stalls on Hostinger's shared
+    // hosting build limits and is killed with no error. Same stub as above.
+    webpack: (config, { isServer }) => {
+        if (isServer) {
+            config.resolve.alias["msw/browser$"] = path.resolve(
+                "mocks/browser.server.ts",
+            );
+        }
+        return config;
     },
     images: {
         remotePatterns: [
