@@ -26,9 +26,9 @@ import { SignInScreen } from "./SignInScreen";
 const KYC: Permission[] = [
     "CARE_STAFF.read",
     "CARE_STAFF.write",
-    "VISIT_OPERATIONS.read",
+    "VISITS_OPERATIONS.read",
 ];
-const SUPPORT: Permission[] = ["COMMUNICATION.read", "VISIT_OPERATIONS.read"];
+const SUPPORT: Permission[] = ["COMMUNICATION.read", "VISITS_OPERATIONS.read"];
 
 function signedInStore(permissions: Permission[]) {
     const store = configureStore({ reducer: { auth: authReducer } });

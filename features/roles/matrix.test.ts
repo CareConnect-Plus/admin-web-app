@@ -22,14 +22,21 @@ import type {
 const MODULES = [
     { key: "CARE_STAFF", label: "Care & Staff" },
     { key: "FINANCE", label: "Finance" },
-];
+] as const;
 
 const grant = (
     module: string,
     read: boolean,
     write = false,
     configure = false,
-): ModulePermission => ({ module, label: module, read, write, configure });
+): ModulePermission => ({
+    // A key the wire enum may not list yet: matching is by key alone.
+    module: module as ModulePermission["module"],
+    label: module,
+    read,
+    write,
+    configure,
+});
 
 const flags = (
     read: boolean,

@@ -106,7 +106,7 @@ function ToastContent({ className, ...props }: ToastPrimitive.Content.Props) {
         <ToastPrimitive.Content
             data-slot="toast-content"
             className={cn(
-                "flex h-full items-start gap-3 overflow-hidden p-4 transition-opacity duration-200 data-behind:opacity-0 data-expanded:opacity-100",
+                "flex h-full items-start gap-3 overflow-hidden px-4 py-3 transition-opacity duration-200 data-behind:opacity-0 data-expanded:opacity-100",
                 className,
             )}
             {...props}
@@ -186,13 +186,27 @@ function ToastClose({
     );
 }
 
+/*
+ * Solid, as in the Figma toast (frame 4064:41227): the circle or triangle is
+ * filled with the tone and the mark inside it is white.
+ */
+const solidIcon =
+    "[&>circle]:fill-current [&>line]:stroke-white [&>path]:stroke-white";
+
 function ToastIcon({ tone }: { tone: ToastTone }) {
     const Icon = toneIcons[tone];
     return (
         <Icon
             data-slot="toast-icon"
             aria-hidden="true"
-            className={cn("mt-0.5 size-5 shrink-0", toneStyles[tone].icon)}
+            className={cn(
+                "mt-0.5 size-5 shrink-0",
+                solidIcon,
+                // The warning triangle is a path, not a circle.
+                tone === "warning" &&
+                    "[&>path:first-child]:fill-current [&>path:first-child]:stroke-current",
+                toneStyles[tone].icon,
+            )}
         />
     );
 }

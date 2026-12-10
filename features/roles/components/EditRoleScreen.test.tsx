@@ -118,7 +118,8 @@ describe("EditRoleScreen", () => {
         const user = userEvent.setup();
         vi.spyOn(notify, "success").mockReturnValue("");
         stored(OPERATIONS_ADMIN)?.permissions.push({
-            module: "RETIRED",
+            // A key the wire enum no longer lists.
+            module: "RETIRED" as never,
             label: "Retired",
             read: true,
             write: false,

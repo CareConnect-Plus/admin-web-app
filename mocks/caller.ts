@@ -16,6 +16,8 @@ export type Caller = {
     email: string;
     fullName: string;
     portal: Portal;
+    /** The session this request belongs to; the sessions group marks it `current`. */
+    sessionId: string;
 };
 
 export type CallerResult =
@@ -48,7 +50,12 @@ export function mockCaller(
         const access = verifyMockToken(token, "access");
         if (!access) return { error: unauthorized() };
         const me = stubMe(access.email);
-        caller = { email: me.email, fullName: me.fullName, portal: me.portal };
+        caller = {
+            email: me.email,
+            fullName: me.fullName,
+            portal: me.portal,
+            sessionId: me.sessionId,
+        };
     } else {
         if (!token) return { error: unauthorized() };
         const user = selectUser(getState());
@@ -57,6 +64,7 @@ export function mockCaller(
             email: user.email,
             fullName: user.fullName || user.email,
             portal: user.portal,
+            sessionId: user.sessionId,
         };
     }
 

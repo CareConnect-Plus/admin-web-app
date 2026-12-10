@@ -1,6 +1,12 @@
-import { ComingSoonPage } from "@/features/shell/components/ComingSoonPage";
+import type { Metadata } from "next";
 
-// Placeholder until this section's feature lands (spec 0004 AC-18).
-export default function Page() {
-    return <ComingSoonPage href="/settings/sessions" />;
+import { SessionsScreen } from "@/features/sessions/components/SessionsScreen";
+
+export const metadata: Metadata = {
+    title: "Session Management",
+};
+
+/** Session Management, on both portals (spec 0008). */
+export default function SessionsPage() {
+    return <SessionsScreen />;
 }

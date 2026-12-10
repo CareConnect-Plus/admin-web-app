@@ -54,6 +54,11 @@ export function toIsoDate(value: DateInput) {
     return format(inZone(value), "yyyy-MM-dd");
 }
 
+/** True when `value` falls on the same calendar day in Lagos as `now`. */
+export function isTodayInLagos(value: DateInput, now: DateInput = new Date()) {
+    return toIsoDate(value) === toIsoDate(now);
+}
+
 const numberFormat = new Intl.NumberFormat(LOCALE);
 const moneyFormat = new Intl.NumberFormat(LOCALE, {
     style: "currency",

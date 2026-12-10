@@ -195,6 +195,27 @@ describe("useTableParams: writing the URL", () => {
         expect(lastUrl()?.queryString).toBe("");
     });
 
+    it("setView writes a tab and a filter in one URL change, resetting the page", async () => {
+        const { result, onUrlUpdate, lastUrl } = setup("?page=3");
+        onUrlUpdate.mockClear();
+        await act(() =>
+            result.current.setView({
+                tab: "inactive",
+                filters: { role: "admin" },
+            }),
+        );
+        expect(onUrlUpdate).toHaveBeenCalledTimes(1);
+        expect(lastUrl()?.queryString).toBe("?role=admin&tab=inactive");
+    });
+
+    it("setView can clear a filter while changing the tab", async () => {
+        const { result, lastUrl } = setup("?tab=inactive&role=admin");
+        await act(() =>
+            result.current.setView({ tab: "all", filters: { role: null } }),
+        );
+        expect(lastUrl()?.queryString).toBe("");
+    });
+
     it("writes prefixed keys when a prefix is set", async () => {
         const { result, lastUrl } = setup("", { prefix: "users" });
         await act(() => result.current.setFilters({ role: "viewer" }));

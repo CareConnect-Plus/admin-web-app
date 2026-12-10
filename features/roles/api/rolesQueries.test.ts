@@ -44,7 +44,7 @@ const input: RoleInput = {
     status: "ACTIVE",
     permissions: [
         {
-            module: "VISIT_OPERATIONS",
+            module: "VISITS_OPERATIONS",
             read: true,
             write: true,
             configure: false,

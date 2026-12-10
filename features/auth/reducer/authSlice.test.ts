@@ -33,10 +33,10 @@ describe("authSlice permissions", () => {
     it("replaces the permission list with setPermissions", () => {
         const state = reducer(
             signedIn(),
-            setPermissions(["VISIT_OPERATIONS.read"]),
+            setPermissions(["VISITS_OPERATIONS.read"]),
         );
         expect(selectPermissions({ auth: state })).toEqual([
-            "VISIT_OPERATIONS.read",
+            "VISITS_OPERATIONS.read",
         ]);
         expect(state.user?.role.name).toBe("KYC Officer");
     });

@@ -16,8 +16,8 @@ import type { Portal } from "@/lib/api/types";
 /**
  * What `GET /roles/modules` answers per portal, in the server's order. The
  * platform list is confirmed on the live server. The tenant list is the
- * Figma's eleven rows; its keys are ASSUMED until the backend publishes them
- * (spec 0007 follow up), and `TENANT_MODULES` stays as it is on purpose.
+ * Figma's eleven rows; its keys match the wire's module enum, its labels are
+ * ASSUMED.
  */
 export const MOCK_MODULES: Record<Portal, readonly PermissionModule[]> = {
     PLATFORM: [
@@ -29,17 +29,17 @@ export const MOCK_MODULES: Record<Portal, readonly PermissionModule[]> = {
         { key: "SUPPORT_ESCALATION", label: "Support & Escalation" },
     ],
     TENANT: [
-        { key: "DASHBOARD", label: "Dashboard" }, // ASSUMED: tenant module key
+        { key: "DASHBOARD", label: "Dashboard" }, // ASSUMED: tenant module label
         { key: "CARE_STAFF", label: "Care & Staff" },
-        { key: "PATIENT_CARE", label: "Patient & Care" }, // ASSUMED: tenant module key
-        { key: "VISIT_OPERATIONS", label: "Visits & Operations" }, // ASSUMED: tenant module key
-        { key: "CLINICAL_MANAGEMENT", label: "Clinical Management" }, // ASSUMED: tenant module key
-        { key: "FINANCE", label: "Finance" }, // ASSUMED: tenant module key
-        { key: "TRAINING_LMS", label: "Training & LMS" }, // ASSUMED: tenant module key
-        { key: "COMPLIANCE", label: "Compliance" }, // ASSUMED: tenant module key
-        { key: "COMMUNICATION", label: "Communication" }, // ASSUMED: tenant module key
-        { key: "REPORTS_ANALYTICS", label: "Reports & Analytics" }, // ASSUMED: tenant module key
-        { key: "SUPPORT", label: "Support" }, // ASSUMED: tenant module key
+        { key: "PATIENT_CARE", label: "Patient & Care" }, // ASSUMED: tenant module label
+        { key: "VISITS_OPERATIONS", label: "Visits & Operations" },
+        { key: "CLINICAL_MANAGEMENT", label: "Clinical Management" }, // ASSUMED: tenant module label
+        { key: "FINANCE", label: "Finance" }, // ASSUMED: tenant module label
+        { key: "TRAINING_LMS", label: "Training & LMS" }, // ASSUMED: tenant module label
+        { key: "COMPLIANCE", label: "Compliance" }, // ASSUMED: tenant module label
+        { key: "COMMUNICATION", label: "Communication" }, // ASSUMED: tenant module label
+        { key: "REPORTS_ANALYTICS", label: "Reports & Analytics" }, // ASSUMED: tenant module label
+        { key: "SUPPORT", label: "Support" }, // ASSUMED: tenant module label
     ],
 };
 
@@ -91,8 +91,8 @@ function holdersOf(n: number, names: readonly string[]): AssignedUser[] {
         userId: `30000000-0000-4000-8000-${String(n * 10 + i).padStart(12, "0")}`,
         fullName,
         email: `${fullName.split(" ")[0].toLowerCase()}@careconnect.test`,
-        // STUB: every fourth holder is suspended, so the dialog shows both tones.
-        accountStatus: i % 4 === 3 ? "SUSPENDED" : "ACTIVE",
+        // STUB: every fourth holder is invited, so the dialog shows both tones.
+        accountStatus: i % 4 === 3 ? "INVITED" : "ACTIVE",
         avatarUrl: null,
         assignedAt: `2026-10-${String(1 + i).padStart(2, "0")}T09:00:00Z`,
     }));
@@ -228,7 +228,7 @@ function seedAll(): Record<Portal, Seeded[]> {
                 description: "Runs clinical care and visits.",
                 grants: [
                     ["CLINICAL_MANAGEMENT", "rw"],
-                    ["VISIT_OPERATIONS", "rw"],
+                    ["VISITS_OPERATIONS", "rw"],
                     ["CARE_STAFF", "r"],
                     ["REPORTS_ANALYTICS", "r"],
                 ],

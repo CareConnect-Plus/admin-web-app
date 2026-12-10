@@ -1,4 +1,5 @@
 import type { AssignedUser, RoleDetail } from "@/features/roles/types";
+import type { SessionDetail } from "@/features/sessions/types";
 import type { Portal } from "@/lib/api/types";
 import { seedRolesAndUsers } from "@/mocks/fixtures/roles";
 
@@ -12,10 +13,15 @@ export type MockStore = {
     roles: Record<Portal, RoleDetail[]>;
     /** Who holds each role, keyed by role id (spec 0007 AC-12). */
     roleUsers: Record<string, AssignedUser[]>;
+    /**
+     * Every session per portal (spec 0008 AC-21). Null until the sessions
+     * group first asks: seeding reads the stub admins, which read this store.
+     */
+    sessions: Record<Portal, SessionDetail[]> | null;
 };
 
 function seed(): MockStore {
-    return seedRolesAndUsers();
+    return { ...seedRolesAndUsers(), sessions: null };
 }
 
 let store: MockStore = seed();

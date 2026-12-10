@@ -21,7 +21,7 @@ describe("toAdminUser", () => {
             portal: "TENANT",
             tenantSlug: "brightcare",
             organisationName: "Bright Care",
-            sessionId: "SES-STUB0001",
+            sessionId: "SES-STUB0004",
             role: me.assignedRole,
             permissions: ["CARE_STAFF.read", "CARE_STAFF.write"],
             canManageAccess: false,
@@ -40,7 +40,8 @@ describe("toAdminUser", () => {
             ...stubMe("kyc@careconnect.test"),
             permissions: [
                 {
-                    module: "BILLING_V2",
+                    // A key the wire enum does not list yet.
+                    module: "BILLING_V2" as never,
                     label: "Billing v2",
                     read: true,
                     write: true,
@@ -182,7 +183,7 @@ describe("stubMe", () => {
                     roleName === "Platform Owner" ||
                     roleName === "Tenant Admin",
             });
-            expect(me.sessionId).toBe("SES-STUB0001");
+            expect(me.sessionId).toBe(`SES-STUB${String(n).padStart(4, "0")}`);
         });
     }
 
@@ -218,8 +219,8 @@ describe("stubMe", () => {
     it("gives the Clinical Manager its store matrix, in the module order", () => {
         expect(stubAdminUser("clinical@careconnect.test").permissions).toEqual([
             "CARE_STAFF.read",
-            "VISIT_OPERATIONS.read",
-            "VISIT_OPERATIONS.write",
+            "VISITS_OPERATIONS.read",
+            "VISITS_OPERATIONS.write",
             "CLINICAL_MANAGEMENT.read",
             "CLINICAL_MANAGEMENT.write",
             "REPORTS_ANALYTICS.read",
@@ -268,7 +269,7 @@ describe("stubMe", () => {
         const permissions = stubAdminUser(
             "readonly@careconnect.test",
         ).permissions;
-        expect(permissions).toHaveLength(8);
+        expect(permissions).toHaveLength(11);
         expect(permissions.every(p => p.endsWith(".read"))).toBe(true);
         expect(permissions).not.toContain("ACCESS_MANAGEMENT.read");
         expect(permissions).not.toContain("SYSTEM_CONFIGURATION.read");
@@ -282,7 +283,7 @@ describe("stubMe", () => {
 
     it("gives the Tenant Admin every tenant module at every level", () => {
         const admin = stubAdminUser("anyone@example.com");
-        expect(admin.permissions).toHaveLength(30);
+        expect(admin.permissions).toHaveLength(39);
         expect(admin.canManageAccess).toBe(true);
     });
 

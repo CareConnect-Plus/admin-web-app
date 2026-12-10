@@ -18,14 +18,14 @@ describe("can", () => {
     it("refuses everything for an empty permission list", () => {
         expect(can([], "CARE_STAFF.read")).toBe(false);
         expect(
-            can([], { anyOf: ["CARE_STAFF.read", "VISIT_OPERATIONS.read"] }),
+            can([], { anyOf: ["CARE_STAFF.read", "VISITS_OPERATIONS.read"] }),
         ).toBe(false);
     });
 
     it("allows anyOf when at least one permission is held", () => {
         expect(
-            can(["VISIT_OPERATIONS.read"], {
-                anyOf: ["CARE_STAFF.read", "VISIT_OPERATIONS.read"],
+            can(["VISITS_OPERATIONS.read"], {
+                anyOf: ["CARE_STAFF.read", "VISITS_OPERATIONS.read"],
             }),
         ).toBe(true);
     });
@@ -33,14 +33,14 @@ describe("can", () => {
     it("refuses anyOf when none of the permissions are held", () => {
         expect(
             can(["COMMUNICATION.read"], {
-                anyOf: ["CARE_STAFF.read", "VISIT_OPERATIONS.read"],
+                anyOf: ["CARE_STAFF.read", "VISITS_OPERATIONS.read"],
             }),
         ).toBe(false);
     });
 
     it("refuses an empty anyOf, even for an admin holding everything", () => {
         expect(
-            can(["CARE_STAFF.read", "VISIT_OPERATIONS.read"], { anyOf: [] }),
+            can(["CARE_STAFF.read", "VISITS_OPERATIONS.read"], { anyOf: [] }),
         ).toBe(false);
     });
 

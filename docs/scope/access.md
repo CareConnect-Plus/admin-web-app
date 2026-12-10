@@ -153,6 +153,60 @@ warning moved to feature 34.)
       [0007](../specs/0007-role-management/index.md) · code in
       `features/roles/`, `app/(admin)/roles/`
 
+### 35. Session management · in-progress · GA
+
+Super Admin and Tenant Admin see who is signed in under Settings, open one
+session, override its idle timeout, and terminate it, on both portals, to the
+Figma frames and the live sessions API. **Done when:** the list shows stat
+cards, All, Active and Inactive tabs, search, an ended status filter and
+pagination, refreshing every 30 seconds; details show the session, a timeout
+override from 5 to 720 minutes and Terminate with a confirm; your own session is
+marked and cannot be ended; readers see no controls; ended sessions show why
+they ended; the app wide toast matches its frame.
+
+- [x] Design it (spec): `/architect session management`
+- [x] Build it: `/develop session management`
+    - [x] Thin thread: snapshot refresh, `sessions` mock group, API and queries,
+          list page with stat cards and table (AC-1, AC-3, AC-21, AC-22)
+    - [x] List controls, states and refresh: tabs and filter sync, search,
+          pagination, empty, no results, error, 30 second refetch (AC-2, AC-4 to
+          AC-9)
+    - [x] Details, terminate and timeout: read path, ended view, confirm dialog,
+          timeout form, permissions and every failure path (AC-10 to AC-18)
+    - [x] Toast and fidelity pass against the Figma frames at 1440 wide (AC-19,
+          AC-20)
+- [ ] Verify it: `/check verify session management`
+- [ ] Test it: `/test session management`
+- [ ] Review it (fresh model): `/check review session management`
+- [ ] Document it: `/document session management` spec
+      [0008](../specs/0008-session-management/index.md) · code in
+      `features/sessions/`, `app/(admin)/settings/sessions/`
+
+### 36. Tenant settings access · in-progress · GA · from spec 0009
+
+The built in Tenant Admin opens every Settings page on the tenant portal, as the
+backend allows, and platform session changes need configure. **Done when:** the
+built in Tenant Admin sees and opens Roles, Admins, Sessions and the other
+Settings pages; a custom or inactive tenant role sees none of them; write or
+configure also grants read; a platform admin without configure sees sessions
+read only; the mocks refuse what the backend refuses.
+
+- [x] Design it (spec): `/architect tenant settings access`
+- [ ] Build it: `/develop tenant settings access`
+    - [ ] Thin thread: added grants for the built in Tenant Admin, the 11 tenant
+          modules, fixtures (AC-1 to AC-3, AC-6, AC-7)
+    - [ ] Implied read and the deny path for custom and inactive tenant roles
+          (AC-2, AC-4, AC-5)
+    - [ ] Platform session changes need configure, the auditor login, the role
+          writes pin test (AC-8 to AC-10)
+    - [ ] Mock 403 gates through `requirePermission`, spec amendments, full
+          checks (AC-11 to AC-14)
+- [ ] Verify it: `/check verify tenant settings access`
+- [ ] Test it: `/test tenant settings access`
+- [ ] Review it (fresh model): `/check review tenant settings access`
+- [ ] Document it: `/document tenant settings access` spec
+      [0009](../specs/0009-tenant-settings-access.md)
+
 ### 13. Admin accounts · needs a decision
 
 Super Admin creates admin accounts and assigns their roles. The FRD assumes this

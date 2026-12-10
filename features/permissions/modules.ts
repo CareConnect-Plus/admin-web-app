@@ -24,19 +24,22 @@ export const PLATFORM_MODULES = [
 ] as const;
 
 /**
- * The Tenant portal's modules. Only `CARE_STAFF` is confirmed (the doc's
- * example); the rest mirror the tenant sidebar groups until the backend
- * publishes the list.
+ * The Tenant portal's modules, from the wire enum on `ModulePermission.module`.
+ * The wire lists every module in one enum without saying which portal owns
+ * it; the two shared keys below stay an assumption.
  */
 export const TENANT_MODULES = [
+    "DASHBOARD",
     "CARE_STAFF",
-    "VISIT_OPERATIONS", // ASSUMED: tenant module key
-    "CLINICAL_MANAGEMENT", // ASSUMED: tenant module key
-    "FINANCE", // ASSUMED: tenant module key
-    "TRAINING_COMPETENCY", // ASSUMED: tenant module key, guards no route yet
-    "COMPLIANCE", // ASSUMED: tenant module key
-    "COMMUNICATION", // ASSUMED: tenant module key
-    "REPORTS_ANALYTICS", // ASSUMED: tenant module key
+    "PATIENT_CARE",
+    "VISITS_OPERATIONS",
+    "CLINICAL_MANAGEMENT",
+    "FINANCE",
+    "TRAINING_LMS",
+    "COMPLIANCE",
+    "COMMUNICATION",
+    "REPORTS_ANALYTICS",
+    "SUPPORT",
     "ACCESS_MANAGEMENT", // ASSUMED: tenant module key, same as platform
     "SYSTEM_CONFIGURATION", // ASSUMED: tenant module key, same as platform
 ] as const;
@@ -57,14 +60,17 @@ export const MODULE_LABELS: Record<ModuleKey, string> = {
     ACCESS_MANAGEMENT: "Access Management",
     SYSTEM_CONFIGURATION: "System Configuration",
     SUPPORT_ESCALATION: "Support & Escalation",
+    DASHBOARD: "Dashboard",
     CARE_STAFF: "Care & Staff",
-    VISIT_OPERATIONS: "Visits & Operations", // ASSUMED: tenant module label
+    PATIENT_CARE: "Patient & Care", // ASSUMED: tenant module label
+    VISITS_OPERATIONS: "Visits & Operations", // ASSUMED: tenant module label
     CLINICAL_MANAGEMENT: "Clinical Management", // ASSUMED: tenant module label
     FINANCE: "Finance", // ASSUMED: tenant module label
-    TRAINING_COMPETENCY: "Training & Competency", // ASSUMED: tenant module label
+    TRAINING_LMS: "Training & LMS", // ASSUMED: tenant module label
     COMPLIANCE: "Compliance", // ASSUMED: tenant module label
     COMMUNICATION: "Communication", // ASSUMED: tenant module label
     REPORTS_ANALYTICS: "Reports & Analytics", // ASSUMED: tenant module label
+    SUPPORT: "Support", // ASSUMED: tenant module label
 };
 
 export function isModuleKey(value: string): value is ModuleKey {

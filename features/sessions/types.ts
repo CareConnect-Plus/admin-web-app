@@ -26,17 +26,45 @@ export const SESSION_ENDED_REASONS = [
 
 export type SessionEndedReason = (typeof SESSION_ENDED_REASONS)[number];
 
-export type SessionUser = Domain<Schema<"SessionUser">, "avatarUrl">;
+/** The `status` query on the list: one state, every ended state, or all. */
+export const SESSION_LIST_STATUSES = [
+    "ALL",
+    "ACTIVE",
+    "ENDED",
+    "LOGGED_OUT",
+    "EXPIRED",
+    "TERMINATED",
+    "REVOKED",
+] as const;
+
+export type SessionListStatus = (typeof SESSION_LIST_STATUSES)[number];
+
+/** The `scope` query. The platform portal never sends it (spec 0008 AC-1). */
+export const SESSION_SCOPES = ["PLATFORM", "ALL"] as const;
+
+export type SessionScope = (typeof SESSION_SCOPES)[number];
+
+export type SessionUser = Domain<
+    Schema<"SessionUser">,
+    "fullName" | "avatarUrl"
+>;
 
 export type SessionRow = Domain<
     Schema<"SessionRow">,
-    "tenantSlug" | "organisationName",
+    "roleName" | "device" | "ipAddress" | "tenantSlug",
     { status: SessionStatus; portal: Portal; user: SessionUser }
 >;
 
 export type SessionDetail = Domain<
     Schema<"SessionDetail">,
-    "tenantSlug" | "organisationName" | "expiresAt" | "endedAt" | "endedBy",
+    | "roleName"
+    | "device"
+    | "userAgent"
+    | "ipAddress"
+    | "tenantSlug"
+    | "expiresAt"
+    | "endedAt"
+    | "endedBy",
     {
         status: SessionStatus;
         endedReason: SessionEndedReason | null;
@@ -45,8 +73,8 @@ export type SessionDetail = Domain<
     }
 >;
 
-/** The sessions stat cards (wire `Summary`). */
-export type SessionSummary = Domain<Schema<"Summary">>;
+/** The sessions stat cards. */
+export type SessionSummary = Domain<Schema<"SessionSummary">>;
 
 /** `null` puts the timeout back to the platform default. */
 export type SessionTimeoutInput = Input<

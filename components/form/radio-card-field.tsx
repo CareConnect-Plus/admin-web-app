@@ -14,6 +14,12 @@ export type RadioCardOption = SelectOption & {
     description?: string;
     /** Usually a `<Badge>`, for example "Recommended". */
     badge?: React.ReactNode;
+    /**
+     * Controls inside the card but outside its label, such as a number box
+     * under "Override". Clicking or typing in them never selects the radio,
+     * and they are not part of the radio's accessible name.
+     */
+    content?: React.ReactNode;
 };
 
 type RadioCardFieldProps = HelperFieldProps<string | null> & {
@@ -30,10 +36,11 @@ const columnClass = {
 } as const;
 
 /**
- * The bordered radio cards from Session Details: a radio group where each
- * option is a card with a title, optional description and badge. The whole
- * card selects; the checked card gets the `primary` border and `brand-tint`
- * fill, and shows the focus outline on keyboard focus.
+ * The radio cards from Session Details: a radio group where each option is
+ * a card with a title, optional description and a badge at its right. The whole
+ * card selects (apart from its `content`); only the checked card is drawn,
+ * with the `primary` border and `brand-tint` fill. It shows the focus outline when
+ * its radio has keyboard focus.
  */
 function RadioCardField({
     field,
@@ -77,42 +84,52 @@ function RadioCardField({
                             ? `${baseId}-${index}-description`
                             : undefined;
                         return (
-                            <label
+                            <div
                                 key={option.value}
                                 className={cn(
-                                    "border-border bg-background flex cursor-pointer items-start gap-3 rounded-xl border p-4 shadow-xs transition-colors",
+                                    // As in the Figma: only the chosen card is drawn.
+                                    "rounded-xl border border-transparent transition-colors",
                                     "hover:border-input",
                                     "has-data-checked:border-primary has-data-checked:bg-brand-tint",
-                                    "outline-ring has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-solid",
+                                    "outline-ring has-[[role=radio]:focus-visible]:outline-2 has-[[role=radio]:focus-visible]:outline-offset-2 has-[[role=radio]:focus-visible]:outline-solid",
                                     error &&
                                         "not-has-data-checked:border-danger",
-                                    "has-data-disabled:bg-muted has-data-disabled:hover:border-border has-data-disabled:cursor-not-allowed",
+                                    "has-data-disabled:bg-muted has-data-disabled:hover:border-border",
                                 )}
                             >
-                                <RadioGroupItem
-                                    value={option.value}
-                                    disabled={option.disabled}
-                                    aria-describedby={descriptionId}
-                                    // The card draws the outline.
-                                    className="mt-0.5 focus-visible:outline-none"
-                                />
-                                <span className="flex min-w-0 flex-1 flex-col gap-1">
-                                    <span className="flex flex-wrap items-center gap-2">
+                                <label className="flex cursor-pointer items-start gap-3 p-4 has-data-disabled:cursor-not-allowed">
+                                    <RadioGroupItem
+                                        value={option.value}
+                                        disabled={option.disabled}
+                                        aria-describedby={descriptionId}
+                                        // The card draws the outline.
+                                        className="mt-0.5 focus-visible:outline-none"
+                                    />
+                                    <span className="flex min-w-0 flex-1 flex-col gap-1">
                                         <span className="text-foreground text-sm font-medium wrap-break-word">
                                             {option.label}
                                         </span>
-                                        {option.badge}
+                                        {option.description && (
+                                            <span
+                                                id={descriptionId}
+                                                className="text-muted-foreground text-sm"
+                                            >
+                                                {option.description}
+                                            </span>
+                                        )}
                                     </span>
-                                    {option.description && (
-                                        <span
-                                            id={descriptionId}
-                                            className="text-muted-foreground text-sm"
-                                        >
-                                            {option.description}
+                                    {option.badge && (
+                                        <span className="shrink-0 self-center">
+                                            {option.badge}
                                         </span>
                                     )}
-                                </span>
-                            </label>
+                                </label>
+                                {option.content && (
+                                    <div className="-mt-1 pr-4 pb-4 pl-11">
+                                        {option.content}
+                                    </div>
+                                )}
+                            </div>
                         );
                     })}
                 </RadioGroup>

@@ -47,8 +47,8 @@ describe("useCan", () => {
 
     it("supports anyOf checks", () => {
         const { result } = setup(
-            { anyOf: ["CARE_STAFF.read", "VISIT_OPERATIONS.read"] },
-            ["VISIT_OPERATIONS.read"],
+            { anyOf: ["CARE_STAFF.read", "VISITS_OPERATIONS.read"] },
+            ["VISITS_OPERATIONS.read"],
         );
         expect(result.current).toBe(true);
     });

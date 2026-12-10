@@ -12,7 +12,14 @@ function access(
     write = false,
     configure = false,
 ): ModuleAccess {
-    return { module, label: module, read, write, configure };
+    // A key the wire enum may not list yet: the flattener must still cope.
+    return {
+        module: module as ModuleAccess["module"],
+        label: module,
+        read,
+        write,
+        configure,
+    };
 }
 
 let warn: ReturnType<typeof vi.spyOn>;

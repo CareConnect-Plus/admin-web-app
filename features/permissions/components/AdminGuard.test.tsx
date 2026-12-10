@@ -30,12 +30,12 @@ import { ACCESS_DENIED_MESSAGE, AdminGuard } from "./AdminGuard";
 const KYC: Permission[] = [
     "CARE_STAFF.read",
     "CARE_STAFF.write",
-    "VISIT_OPERATIONS.read",
+    "VISITS_OPERATIONS.read",
 ];
 const SUPPORT: Permission[] = [
     "COMMUNICATION.read",
     "COMMUNICATION.write",
-    "VISIT_OPERATIONS.read",
+    "VISITS_OPERATIONS.read",
 ];
 
 function makeStore(permissions?: Permission[]) {

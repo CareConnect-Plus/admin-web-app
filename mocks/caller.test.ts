@@ -57,6 +57,7 @@ describe("mockCaller with auth mocked", () => {
             email: PLATFORM_EMAIL,
             fullName: stubMe(PLATFORM_EMAIL).fullName,
             portal: "PLATFORM",
+            sessionId: stubMe(PLATFORM_EMAIL).sessionId,
         });
     });
 
@@ -102,6 +103,7 @@ describe("mockCaller with auth real", () => {
             email: "real.admin@example.com",
             fullName: "Real Admin",
             portal: "PLATFORM",
+            sessionId: realAdmin.sessionId,
         });
     });
 

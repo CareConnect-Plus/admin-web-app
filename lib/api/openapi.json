@@ -2,7 +2,7 @@
   "openapi": "3.0.1",
   "info": {
     "title": "CareConnect Admin Service API",
-    "description": "CareConnect Admin (Back Office) API for the Super Admin and Tenant Admin interfaces.\n\n**Try it:** POST /api/v1/admin/auth/login, then POST /auth/mfa/verify with `challenge.devCode` (dev only),                                 then click **Authorize** and paste `session.accessToken`.\n\nSuper Admin routes are under `/api/v1/admin/sys`, Tenant Admin routes under `/api/v1/admin/tenant`.                                 Errors are always `{ \"error\": CODE, \"message\": text, \"details\"?: {...} }`; a 403 `PERMISSION_DENIED` means                                 the admin's role does not allow the call.",
+    "description": "CareConnect Admin (Back Office) API for the Super Admin and Tenant Admin interfaces.\n\n**Try it:** POST /api/v1/admin/auth/login, then POST /auth/mfa/verify with `challenge.devCode` (dev only),                                 then click **Authorize** and paste `session.accessToken`.\n\nSuper Admin routes are under `/api/v1/admin/sys`, Tenant Admin routes under `/api/v1/admin/tenant`.                                 Errors are always `{ \"error\": CODE, \"message\": text, \"details\"?: {...} }`; a 403 `PERMISSION_DENIED` means                                 the admin's role does not allow the call.\n\n**Required fields:** in a request body, fields marked `*` are required and the rest are optional.\nIn a response, fields marked `*` are always sent and the rest can be null or missing.",
     "version": "v1"
   },
   "servers": [
@@ -502,12 +502,9 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "object"
-                  }
+                  "$ref": "#/components/schemas/CompetencySaved"
                 }
               }
             }
@@ -739,14 +736,11 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
-                    "type": "object",
-                    "additionalProperties": {
-                      "type": "object"
-                    }
+                    "$ref": "#/components/schemas/Shift"
                   }
                 }
               }
@@ -773,12 +767,9 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "object"
-                  }
+                  "$ref": "#/components/schemas/Shift"
                 }
               }
             }
@@ -817,12 +808,9 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "object"
-                  }
+                  "$ref": "#/components/schemas/Shift"
                 }
               }
             }
@@ -861,12 +849,9 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "object"
-                  }
+                  "$ref": "#/components/schemas/Shift"
                 }
               }
             }
@@ -1033,6 +1018,11 @@
             "required": false,
             "schema": {
               "type": "string",
+              "enum": [
+                "ALL",
+                "ACTIVE",
+                "INACTIVE"
+              ],
               "default": "ALL"
             }
           },
@@ -1194,6 +1184,11 @@
             "required": false,
             "schema": {
               "type": "string",
+              "enum": [
+                "ALL",
+                "ACTIVE",
+                "INACTIVE"
+              ],
               "default": "ALL"
             }
           },
@@ -1371,12 +1366,9 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "object"
-                  }
+                  "$ref": "#/components/schemas/CarerDecisionResult"
                 }
               }
             }
@@ -1415,12 +1407,9 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "object"
-                  }
+                  "$ref": "#/components/schemas/CertificateReviewResult"
                 }
               }
             }
@@ -1459,12 +1448,9 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "object"
-                  }
+                  "$ref": "#/components/schemas/CarePlanApproved"
                 }
               }
             }
@@ -1722,7 +1708,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ResetPasswordRequest"
+                "$ref": "#/components/schemas/TenantAdminPasswordRequest"
               }
             }
           },
@@ -1732,12 +1718,9 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "object"
-                  }
+                  "$ref": "#/components/schemas/TenantPasswordUpdated"
                 }
               }
             }
@@ -1796,12 +1779,9 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "object"
-                  }
+                  "$ref": "#/components/schemas/TenantProvisioned"
                 }
               }
             }
@@ -3088,7 +3068,11 @@
             "description": "Super Admin only: PLATFORM (default) or ALL",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "PLATFORM",
+                "ALL"
+              ]
             }
           }
         ],
@@ -3098,7 +3082,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/Summary"
+                  "$ref": "#/components/schemas/SessionSummary"
                 }
               }
             }
@@ -3151,7 +3135,11 @@
             "description": "Super Admin only: PLATFORM (default) or ALL",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "PLATFORM",
+                "ALL"
+              ]
             }
           }
         ],
@@ -3161,7 +3149,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/Summary"
+                  "$ref": "#/components/schemas/SessionSummary"
                 }
               }
             }
@@ -3214,6 +3202,15 @@
             "required": false,
             "schema": {
               "type": "string",
+              "enum": [
+                "ACTIVE",
+                "ENDED",
+                "ALL",
+                "LOGGED_OUT",
+                "EXPIRED",
+                "TERMINATED",
+                "REVOKED"
+              ],
               "default": "ACTIVE"
             }
           },
@@ -3251,7 +3248,11 @@
             "description": "Super Admin only: PLATFORM (default) or ALL",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "PLATFORM",
+                "ALL"
+              ]
             }
           }
         ],
@@ -3314,6 +3315,15 @@
             "required": false,
             "schema": {
               "type": "string",
+              "enum": [
+                "ACTIVE",
+                "ENDED",
+                "ALL",
+                "LOGGED_OUT",
+                "EXPIRED",
+                "TERMINATED",
+                "REVOKED"
+              ],
               "default": "ACTIVE"
             }
           },
@@ -3351,7 +3361,11 @@
             "description": "Super Admin only: PLATFORM (default) or ALL",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "PLATFORM",
+                "ALL"
+              ]
             }
           }
         ],
@@ -3545,7 +3559,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/Summary"
+                  "$ref": "#/components/schemas/RoleSummary"
                 }
               }
             }
@@ -3587,7 +3601,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/Summary"
+                  "$ref": "#/components/schemas/RoleSummary"
                 }
               }
             }
@@ -3726,12 +3740,9 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "object"
-                  }
+                  "$ref": "#/components/schemas/CarerDetail"
                 }
               }
             }
@@ -3749,14 +3760,11 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
-                    "type": "object",
-                    "additionalProperties": {
-                      "type": "object"
-                    }
+                    "$ref": "#/components/schemas/PendingCarer"
                   }
                 }
               }
@@ -3770,6 +3778,7 @@
         "tags": [
           "tenant-command-center-controller"
         ],
+        "description": "Sample data only. The numbers are fixed and not connected to real visits yet.",
         "operationId": "getTenantLiveIncidentMap",
         "parameters": [
           {
@@ -3803,6 +3812,7 @@
         "tags": [
           "tenant-command-center-controller"
         ],
+        "description": "Sample data only. The numbers are fixed and not connected to real visits yet.",
         "operationId": "getTenantClinicalKPIs",
         "parameters": [
           {
@@ -3852,14 +3862,11 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
-                    "type": "object",
-                    "additionalProperties": {
-                      "type": "object"
-                    }
+                    "$ref": "#/components/schemas/CarerCertificate"
                   }
                 }
               }
@@ -4049,27 +4056,56 @@
   "components": {
     "schemas": {
       "PermissionInput": {
+        "required": [
+          "module"
+        ],
         "type": "object",
         "properties": {
           "module": {
             "type": "string",
-            "example": "CARE_STAFF"
+            "description": "Tenant Admin roles use DASHBOARD to SUPPORT; Super Admin roles use TENANT_MANAGEMENT to SUPPORT_ESCALATION.",
+            "example": "CARE_STAFF",
+            "enum": [
+              "DASHBOARD",
+              "CARE_STAFF",
+              "PATIENT_CARE",
+              "VISITS_OPERATIONS",
+              "CLINICAL_MANAGEMENT",
+              "FINANCE",
+              "TRAINING_LMS",
+              "COMPLIANCE",
+              "COMMUNICATION",
+              "REPORTS_ANALYTICS",
+              "SUPPORT",
+              "TENANT_MANAGEMENT",
+              "SUBSCRIPTION_BILLING",
+              "PLATFORM_MONITORING",
+              "ACCESS_MANAGEMENT",
+              "SYSTEM_CONFIGURATION",
+              "SUPPORT_ESCALATION"
+            ]
           },
           "read": {
             "type": "boolean",
+            "description": "Optional.",
             "example": true
           },
           "write": {
             "type": "boolean",
+            "description": "Optional.",
             "example": true
           },
           "configure": {
             "type": "boolean",
+            "description": "Optional.",
             "example": false
           }
         }
       },
       "RoleInput": {
+        "required": [
+          "name"
+        ],
         "type": "object",
         "properties": {
           "name": {
@@ -4078,10 +4114,12 @@
           },
           "description": {
             "type": "string",
+            "description": "Optional.",
             "example": "Assign carers to patients, manage care plans and monitor visits."
           },
           "status": {
             "type": "string",
+            "description": "Optional. New roles default to ACTIVE; on edit, leaving it out keeps the current status.",
             "example": "ACTIVE",
             "enum": [
               "ACTIVE",
@@ -4090,6 +4128,7 @@
           },
           "permissions": {
             "type": "array",
+            "description": "Optional. Modules left out get no access.",
             "items": {
               "$ref": "#/components/schemas/PermissionInput"
             }
@@ -4097,6 +4136,10 @@
         }
       },
       "ApiError": {
+        "required": [
+          "error",
+          "message"
+        ],
         "type": "object",
         "properties": {
           "error": {
@@ -4119,7 +4162,7 @@
                 "attemptsRemaining": 4
               }
             },
-            "description": "Extra data for some errors",
+            "description": "Can be null or missing. Extra data for some errors",
             "nullable": true,
             "example": {
               "attemptsRemaining": 4
@@ -4129,6 +4172,10 @@
         "description": "Every error has this shape. Branch on `error`; `message` is safe to show to users."
       },
       "AdminsAssigned": {
+        "required": [
+          "count",
+          "preview"
+        ],
         "type": "object",
         "properties": {
           "count": {
@@ -4147,18 +4194,48 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           },
           "email": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           }
         }
       },
       "ModulePermission": {
+        "required": [
+          "configure",
+          "label",
+          "module",
+          "read",
+          "write"
+        ],
         "type": "object",
         "properties": {
           "module": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "DASHBOARD",
+              "CARE_STAFF",
+              "PATIENT_CARE",
+              "VISITS_OPERATIONS",
+              "CLINICAL_MANAGEMENT",
+              "FINANCE",
+              "TRAINING_LMS",
+              "COMPLIANCE",
+              "COMMUNICATION",
+              "REPORTS_ANALYTICS",
+              "SUPPORT",
+              "TENANT_MANAGEMENT",
+              "SUBSCRIPTION_BILLING",
+              "PLATFORM_MONITORING",
+              "ACCESS_MANAGEMENT",
+              "SYSTEM_CONFIGURATION",
+              "SUPPORT_ESCALATION"
+            ]
           },
           "label": {
             "type": "string"
@@ -4175,6 +4252,10 @@
         }
       },
       "Person": {
+        "required": [
+          "email",
+          "userId"
+        ],
         "type": "object",
         "properties": {
           "userId": {
@@ -4182,17 +4263,34 @@
             "format": "uuid"
           },
           "fullName": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           },
           "email": {
             "type": "string"
           },
           "avatarUrl": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           }
         }
       },
       "RoleDetail": {
+        "required": [
+          "adminsAssigned",
+          "createdAt",
+          "deletable",
+          "editable",
+          "id",
+          "isSystem",
+          "lastModifiedAt",
+          "lastModifiedBy",
+          "name",
+          "permissions",
+          "status"
+        ],
         "type": "object",
         "properties": {
           "id": {
@@ -4203,10 +4301,16 @@
             "type": "string"
           },
           "description": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           },
           "status": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ]
           },
           "isSystem": {
             "type": "boolean"
@@ -4257,24 +4361,31 @@
           "description": {
             "maxLength": 1000,
             "minLength": 0,
-            "type": "string"
+            "type": "string",
+            "description": "Optional."
           },
           "achievedAt": {
             "type": "string",
+            "description": "Optional.",
             "format": "date"
           },
           "expiresAt": {
             "type": "string",
+            "description": "Optional.",
             "format": "date"
           },
           "details": {
             "maxLength": 2000,
             "minLength": 0,
-            "type": "string"
+            "type": "string",
+            "description": "Optional."
           }
         }
       },
       "AssignRequest": {
+        "required": [
+          "roleId"
+        ],
         "type": "object",
         "properties": {
           "roleId": {
@@ -4284,6 +4395,12 @@
         }
       },
       "AssignedUser": {
+        "required": [
+          "accountStatus",
+          "assignedAt",
+          "email",
+          "userId"
+        ],
         "type": "object",
         "properties": {
           "userId": {
@@ -4291,16 +4408,24 @@
             "format": "uuid"
           },
           "fullName": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           },
           "email": {
             "type": "string"
           },
           "accountStatus": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INVITED"
+            ]
           },
           "avatarUrl": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           },
           "assignedAt": {
             "type": "string",
@@ -4309,6 +4434,12 @@
         }
       },
       "ShiftOffer": {
+        "required": [
+          "carerId",
+          "endsAt",
+          "patientId",
+          "startsAt"
+        ],
         "type": "object",
         "properties": {
           "patientId": {
@@ -4321,12 +4452,14 @@
           },
           "carePlanId": {
             "type": "string",
+            "description": "Optional.",
             "format": "uuid"
           },
           "serviceType": {
             "maxLength": 100,
             "minLength": 0,
-            "type": "string"
+            "type": "string",
+            "description": "Optional. Defaults to Home Care Visit."
           },
           "startsAt": {
             "type": "string",
@@ -4339,6 +4472,9 @@
         }
       },
       "Reassign": {
+        "required": [
+          "carerId"
+        ],
         "type": "object",
         "properties": {
           "carerId": {
@@ -4361,6 +4497,19 @@
         }
       },
       "SessionDetail": {
+        "required": [
+          "current",
+          "defaultIdleTimeoutMinutes",
+          "idleTimeoutMinutes",
+          "idleTimeoutOverridden",
+          "lastActivityAt",
+          "organisationName",
+          "portal",
+          "sessionId",
+          "startedAt",
+          "status",
+          "user"
+        ],
         "type": "object",
         "properties": {
           "sessionId": {
@@ -4370,22 +4519,36 @@
             "$ref": "#/components/schemas/SessionUser"
           },
           "roleName": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           },
           "device": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           },
           "userAgent": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           },
           "ipAddress": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           },
           "portal": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "PLATFORM",
+              "TENANT"
+            ]
           },
           "tenantSlug": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           },
           "organisationName": {
             "type": "string"
@@ -4400,8 +4563,9 @@
           },
           "expiresAt": {
             "type": "string",
-            "description": "When the session ends if nothing else happens: idle timeout or the 12-hour limit, whichever is first; null once ended",
-            "format": "date-time"
+            "description": "Can be null or missing. When the session ends if nothing else happens: idle timeout or the 12-hour limit, whichever is first; null once ended",
+            "format": "date-time",
+            "nullable": true
           },
           "idleTimeoutMinutes": {
             "type": "integer",
@@ -4415,14 +4579,25 @@
             "format": "int32"
           },
           "status": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "LOGGED_OUT",
+              "EXPIRED",
+              "TERMINATED",
+              "REVOKED"
+            ]
           },
           "endedAt": {
             "type": "string",
-            "format": "date-time"
+            "description": "Can be null or missing.",
+            "format": "date-time",
+            "nullable": true
           },
           "endedReason": {
             "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true,
             "example": "TERMINATED_BY_ADMIN",
             "enum": [
               "LOGOUT",
@@ -4433,7 +4608,9 @@
             ]
           },
           "endedBy": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           },
           "current": {
             "type": "boolean"
@@ -4441,6 +4618,10 @@
         }
       },
       "SessionUser": {
+        "required": [
+          "email",
+          "userId"
+        ],
         "type": "object",
         "properties": {
           "userId": {
@@ -4448,17 +4629,25 @@
             "format": "uuid"
           },
           "fullName": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           },
           "email": {
             "type": "string"
           },
           "avatarUrl": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           }
         }
       },
       "Terminated": {
+        "required": [
+          "message",
+          "session"
+        ],
         "type": "object",
         "properties": {
           "message": {
@@ -4476,12 +4665,17 @@
         "type": "object",
         "properties": {
           "decision": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "APPROVE",
+              "REJECT"
+            ]
           },
           "reason": {
             "maxLength": 1000,
             "minLength": 0,
-            "type": "string"
+            "type": "string",
+            "description": "Optional. Required when decision is REJECT (at least 5 characters)."
           }
         }
       },
@@ -4492,19 +4686,26 @@
         "type": "object",
         "properties": {
           "decision": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "APPROVE",
+              "REJECT"
+            ]
           },
           "note": {
             "maxLength": 1000,
             "minLength": 0,
-            "type": "string"
+            "type": "string",
+            "description": "Optional. Required when decision is REJECT (at least 5 characters)."
           },
           "issuedOn": {
             "type": "string",
+            "description": "Optional.",
             "format": "date"
           },
           "expiresOn": {
             "type": "string",
+            "description": "Optional.",
             "format": "date"
           }
         }
@@ -4522,7 +4723,8 @@
             "type": "string"
           },
           "versionLabel": {
-            "type": "string"
+            "type": "string",
+            "description": "Like v1.0."
           }
         }
       },
@@ -4541,11 +4743,20 @@
           },
           "roleId": {
             "type": "string",
+            "description": "Optional. Left out, the admin gets the built-in Tenant Admin role.",
             "format": "uuid"
           }
         }
       },
       "InviteCreated": {
+        "required": [
+          "email",
+          "emailSent",
+          "expiresAt",
+          "inviteId",
+          "portal",
+          "userId"
+        ],
         "type": "object",
         "properties": {
           "inviteId": {
@@ -4560,20 +4771,32 @@
             "type": "string"
           },
           "fullName": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           },
           "portal": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "PLATFORM",
+              "TENANT"
+            ]
           },
           "tenantSlug": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           },
           "roleId": {
             "type": "string",
-            "format": "uuid"
+            "description": "Can be null or missing.",
+            "format": "uuid",
+            "nullable": true
           },
           "roleName": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           },
           "expiresAt": {
             "type": "string",
@@ -4583,11 +4806,23 @@
             "type": "boolean"
           },
           "devInviteLink": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           }
         }
       },
       "TenantSummary": {
+        "required": [
+          "adminEmail",
+          "createdAt",
+          "id",
+          "name",
+          "schemaName",
+          "slug",
+          "status",
+          "subscriptionTier"
+        ],
         "type": "object",
         "properties": {
           "id": {
@@ -4604,19 +4839,32 @@
             "type": "string"
           },
           "subscriptionTier": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "BASIC",
+              "STANDARD",
+              "PREMIUM"
+            ]
           },
           "status": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "SUSPENDED"
+            ]
           },
           "adminEmail": {
             "type": "string"
           },
           "payoutBankCode": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           },
           "payoutAccountMasked": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           },
           "createdAt": {
             "type": "string",
@@ -4624,7 +4872,7 @@
           }
         }
       },
-      "ResetPasswordRequest": {
+      "TenantAdminPasswordRequest": {
         "required": [
           "newPassword"
         ],
@@ -4652,7 +4900,12 @@
             "type": "string"
           },
           "subscriptionTier": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "BASIC",
+              "STANDARD",
+              "PREMIUM"
+            ]
           },
           "adminFullName": {
             "type": "string"
@@ -4661,13 +4914,16 @@
             "type": "string"
           },
           "adminPassword": {
-            "type": "string"
+            "type": "string",
+            "description": "Optional. Leave it out to email the admin an invitation to set their own."
           },
           "payoutBankCode": {
-            "type": "string"
+            "type": "string",
+            "description": "Optional."
           },
           "payoutAccountNumber": {
-            "type": "string"
+            "type": "string",
+            "description": "Optional."
           }
         }
       },
@@ -4686,10 +4942,17 @@
           },
           "roleId": {
             "type": "string",
+            "description": "Optional. Required unless the older role field is sent.",
             "format": "uuid"
           },
           "role": {
-            "type": "string"
+            "type": "string",
+            "description": "Optional. Older way to choose the role; use roleId.",
+            "enum": [
+              "SUPER_ADMIN",
+              "SYSTEM_AUDITOR",
+              "SYSTEM_FINANCE_DIRECTOR"
+            ]
           }
         }
       },
@@ -4705,13 +4968,26 @@
         }
       },
       "Tokens": {
+        "required": [
+          "accessToken",
+          "expiresInSeconds",
+          "idleTimeoutMinutes",
+          "refreshExpiresAt",
+          "refreshToken",
+          "sessionId",
+          "tokenType",
+          "user"
+        ],
         "type": "object",
         "properties": {
           "accessToken": {
             "type": "string"
           },
           "tokenType": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "Bearer"
+            ]
           },
           "expiresInSeconds": {
             "type": "integer",
@@ -4732,11 +5008,15 @@
             "format": "int32"
           },
           "trustedDeviceToken": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           },
           "trustedDeviceExpiresAt": {
             "type": "string",
-            "format": "date-time"
+            "description": "Can be null or missing.",
+            "format": "date-time",
+            "nullable": true
           },
           "user": {
             "$ref": "#/components/schemas/UserView"
@@ -4744,6 +5024,13 @@
         }
       },
       "UserView": {
+        "required": [
+          "email",
+          "id",
+          "organisationName",
+          "portal",
+          "role"
+        ],
         "type": "object",
         "properties": {
           "id": {
@@ -4754,23 +5041,60 @@
             "type": "string"
           },
           "fullName": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           },
           "role": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "ROLE_SUPER_ADMIN",
+              "ROLE_PLATFORM_ADMIN",
+              "ROLE_SYSTEM_AUDITOR",
+              "ROLE_SYSTEM_FINANCE_DIRECTOR",
+              "ROLE_TENANT_ADMIN"
+            ]
           },
           "portal": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "PLATFORM",
+              "TENANT"
+            ]
           },
           "tenantSlug": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           },
           "organisationName": {
             "type": "string"
           }
         }
       },
+      "ResetPasswordRequest": {
+        "required": [
+          "confirmPassword",
+          "newPassword",
+          "token"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "newPassword": {
+            "type": "string"
+          },
+          "confirmPassword": {
+            "type": "string"
+          }
+        }
+      },
       "MessageResponse": {
+        "required": [
+          "message"
+        ],
         "type": "object",
         "properties": {
           "message": {
@@ -4778,6 +5102,8 @@
           },
           "devResetLinks": {
             "type": "array",
+            "description": "Can be null or missing.",
+            "nullable": true,
             "items": {
               "type": "string"
             }
@@ -4796,6 +5122,10 @@
         }
       },
       "ResetView": {
+        "required": [
+          "email",
+          "expiresAt"
+        ],
         "type": "object",
         "properties": {
           "email": {
@@ -4819,6 +5149,7 @@
           },
           "portal": {
             "type": "string",
+            "description": "Optional. Send it every time. If left out, it is TENANT when tenantSlug is sent, otherwise PLATFORM.",
             "example": "TENANT",
             "enum": [
               "PLATFORM",
@@ -4826,7 +5157,8 @@
             ]
           },
           "tenantSlug": {
-            "type": "string"
+            "type": "string",
+            "description": "Optional."
           }
         }
       },
@@ -4848,10 +5180,17 @@
         }
       },
       "AuthResult": {
+        "required": [
+          "status"
+        ],
         "type": "object",
         "properties": {
           "status": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "MFA_REQUIRED",
+              "AUTHENTICATED"
+            ]
           },
           "challenge": {
             "$ref": "#/components/schemas/Challenge"
@@ -4862,6 +5201,13 @@
         }
       },
       "Challenge": {
+        "required": [
+          "challengeId",
+          "codeExpiresInSeconds",
+          "maskedEmail",
+          "resendAvailableInSeconds",
+          "resendsRemaining"
+        ],
         "type": "object",
         "properties": {
           "challengeId": {
@@ -4883,7 +5229,9 @@
             "format": "int32"
           },
           "devCode": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           }
         }
       },
@@ -4915,7 +5263,7 @@
           },
           "portal": {
             "type": "string",
-            "description": "PLATFORM (Super Admin) or TENANT (Tenant Admin)",
+            "description": "Optional. PLATFORM (Super Admin) or TENANT (Tenant Admin). Send it every time. If left out, it is TENANT when tenantSlug is sent, otherwise PLATFORM.",
             "example": "TENANT",
             "enum": [
               "PLATFORM",
@@ -4924,35 +5272,47 @@
           },
           "tenantSlug": {
             "type": "string",
-            "description": "Tenant only, after ORGANISATION_REQUIRED",
+            "description": "Optional. Tenant only, after ORGANISATION_REQUIRED",
             "nullable": true
           },
           "rememberDevice": {
             "type": "boolean",
-            "description": "The \"Remember for 30 days\" checkbox",
+            "description": "Optional. The \"Remember for 30 days\" checkbox",
             "example": true
           },
           "trustedDeviceToken": {
             "type": "string",
-            "description": "From an earlier sign-in on this device; skips the email code",
+            "description": "Optional. From an earlier sign-in on this device; skips the email code",
             "nullable": true
           }
         }
       },
       "InviteView": {
+        "required": [
+          "email",
+          "expiresAt",
+          "organisationName",
+          "portal"
+        ],
         "type": "object",
         "properties": {
           "email": {
             "type": "string"
           },
           "fullName": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           },
           "organisationName": {
             "type": "string"
           },
           "portal": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "PLATFORM",
+              "TENANT"
+            ]
           },
           "expiresAt": {
             "type": "string",
@@ -4984,7 +5344,7 @@
         "properties": {
           "idleTimeoutMinutes": {
             "type": "integer",
-            "description": "Minutes without activity before the session ends, 5-720; null = back to the platform default",
+            "description": "Optional. Minutes without activity before the session ends, 5-720; null = back to the platform default",
             "format": "int32",
             "nullable": true,
             "example": 60
@@ -4992,14 +5352,27 @@
         }
       },
       "StatusRequest": {
+        "required": [
+          "status"
+        ],
         "type": "object",
         "properties": {
           "status": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ]
           }
         }
       },
-      "Summary": {
+      "SessionSummary": {
+        "required": [
+          "activeSessions",
+          "defaultIdleTimeoutMinutes",
+          "terminatedToday",
+          "uniqueUsers"
+        ],
         "type": "object",
         "properties": {
           "activeSessions": {
@@ -5021,6 +5394,13 @@
         }
       },
       "PageSessionRow": {
+        "required": [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
         "type": "object",
         "properties": {
           "items": {
@@ -5048,6 +5428,16 @@
         }
       },
       "SessionRow": {
+        "required": [
+          "current",
+          "lastActivityAt",
+          "organisationName",
+          "portal",
+          "sessionId",
+          "startedAt",
+          "status",
+          "user"
+        ],
         "type": "object",
         "properties": {
           "sessionId": {
@@ -5059,14 +5449,20 @@
           },
           "roleName": {
             "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true,
             "example": "Tenant Admin"
           },
           "device": {
             "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true,
             "example": "Chrome · Windows"
           },
           "ipAddress": {
             "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true,
             "example": "102.89.34.12"
           },
           "startedAt": {
@@ -5090,10 +5486,16 @@
           },
           "portal": {
             "type": "string",
-            "description": "PLATFORM or TENANT"
+            "description": "PLATFORM or TENANT",
+            "enum": [
+              "PLATFORM",
+              "TENANT"
+            ]
           },
           "tenantSlug": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           },
           "organisationName": {
             "type": "string"
@@ -5104,11 +5506,56 @@
           }
         }
       },
+      "RoleSummary": {
+        "required": [
+          "activeRoles",
+          "assignedUsers",
+          "totalRoles"
+        ],
+        "type": "object",
+        "properties": {
+          "totalRoles": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "assignedUsers": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "activeRoles": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "Module": {
+        "required": [
+          "key",
+          "label"
+        ],
         "type": "object",
         "properties": {
           "key": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "DASHBOARD",
+              "CARE_STAFF",
+              "PATIENT_CARE",
+              "VISITS_OPERATIONS",
+              "CLINICAL_MANAGEMENT",
+              "FINANCE",
+              "TRAINING_LMS",
+              "COMPLIANCE",
+              "COMMUNICATION",
+              "REPORTS_ANALYTICS",
+              "SUPPORT",
+              "TENANT_MANAGEMENT",
+              "SUBSCRIPTION_BILLING",
+              "PLATFORM_MONITORING",
+              "ACCESS_MANAGEMENT",
+              "SYSTEM_CONFIGURATION",
+              "SUPPORT_ESCALATION"
+            ]
           },
           "label": {
             "type": "string"
@@ -5116,6 +5563,13 @@
         }
       },
       "PageRoleCard": {
+        "required": [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ],
         "type": "object",
         "properties": {
           "items": {
@@ -5143,6 +5597,15 @@
         }
       },
       "RoleCard": {
+        "required": [
+          "adminsAssigned",
+          "id",
+          "isSystem",
+          "lastModifiedAt",
+          "lastModifiedBy",
+          "name",
+          "status"
+        ],
         "type": "object",
         "properties": {
           "id": {
@@ -5153,10 +5616,16 @@
             "type": "string"
           },
           "description": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           },
           "status": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ]
           },
           "isSystem": {
             "type": "boolean"
@@ -5174,6 +5643,14 @@
         }
       },
       "PendingInvite": {
+        "required": [
+          "email",
+          "expiresAt",
+          "inviteId",
+          "sentAt",
+          "status",
+          "userId"
+        ],
         "type": "object",
         "properties": {
           "inviteId": {
@@ -5188,17 +5665,25 @@
             "type": "string"
           },
           "fullName": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           },
           "roleId": {
             "type": "string",
-            "format": "uuid"
+            "description": "Can be null or missing.",
+            "format": "uuid",
+            "nullable": true
           },
           "roleName": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           },
           "invitedBy": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           },
           "sentAt": {
             "type": "string",
@@ -5209,11 +5694,20 @@
             "format": "date-time"
           },
           "status": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "EXPIRED"
+            ]
           }
         }
       },
       "AdminRow": {
+        "required": [
+          "accountStatus",
+          "email",
+          "userId"
+        ],
         "type": "object",
         "properties": {
           "userId": {
@@ -5221,35 +5715,57 @@
             "format": "uuid"
           },
           "fullName": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           },
           "email": {
             "type": "string"
           },
           "accountStatus": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INVITED"
+            ]
           },
           "avatarUrl": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           },
           "roleId": {
             "type": "string",
-            "format": "uuid"
+            "description": "Can be null or missing.",
+            "format": "uuid",
+            "nullable": true
           },
           "roleName": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           },
           "lastLoginAt": {
             "type": "string",
-            "format": "date-time"
+            "description": "Can be null or missing.",
+            "format": "date-time",
+            "nullable": true
           },
           "createdAt": {
             "type": "string",
-            "format": "date-time"
+            "description": "Can be null or missing.",
+            "format": "date-time",
+            "nullable": true
           }
         }
       },
       "AssignedRole": {
+        "required": [
+          "id",
+          "isSystem",
+          "name",
+          "status"
+        ],
         "type": "object",
         "properties": {
           "id": {
@@ -5261,7 +5777,11 @@
           },
           "status": {
             "type": "string",
-            "example": "ACTIVE"
+            "example": "ACTIVE",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ]
           },
           "isSystem": {
             "type": "boolean"
@@ -5269,6 +5789,15 @@
         }
       },
       "MeResponse": {
+        "required": [
+          "canManageAccess",
+          "email",
+          "id",
+          "organisationName",
+          "permissions",
+          "portal",
+          "role"
+        ],
         "type": "object",
         "properties": {
           "id": {
@@ -5279,12 +5808,21 @@
             "type": "string"
           },
           "fullName": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
           },
           "role": {
             "type": "string",
             "description": "Account type, kept for compatibility; use assignedRole",
-            "example": "ROLE_TENANT_ADMIN"
+            "example": "ROLE_TENANT_ADMIN",
+            "enum": [
+              "ROLE_SUPER_ADMIN",
+              "ROLE_PLATFORM_ADMIN",
+              "ROLE_SYSTEM_AUDITOR",
+              "ROLE_SYSTEM_FINANCE_DIRECTOR",
+              "ROLE_TENANT_ADMIN"
+            ]
           },
           "portal": {
             "type": "string",
@@ -5296,6 +5834,7 @@
           },
           "tenantSlug": {
             "type": "string",
+            "description": "Can be null or missing.",
             "nullable": true,
             "example": "brightcare"
           },
@@ -5305,6 +5844,8 @@
           },
           "sessionId": {
             "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true,
             "example": "SES-4DCD3ACF"
           },
           "assignedRole": {
@@ -5324,11 +5865,37 @@
         }
       },
       "ModuleAccess": {
+        "required": [
+          "configure",
+          "label",
+          "module",
+          "read",
+          "write"
+        ],
         "type": "object",
         "properties": {
           "module": {
             "type": "string",
-            "example": "CARE_STAFF"
+            "example": "CARE_STAFF",
+            "enum": [
+              "DASHBOARD",
+              "CARE_STAFF",
+              "PATIENT_CARE",
+              "VISITS_OPERATIONS",
+              "CLINICAL_MANAGEMENT",
+              "FINANCE",
+              "TRAINING_LMS",
+              "COMPLIANCE",
+              "COMMUNICATION",
+              "REPORTS_ANALYTICS",
+              "SUPPORT",
+              "TENANT_MANAGEMENT",
+              "SUBSCRIPTION_BILLING",
+              "PLATFORM_MONITORING",
+              "ACCESS_MANAGEMENT",
+              "SYSTEM_CONFIGURATION",
+              "SUPPORT_ESCALATION"
+            ]
           },
           "label": {
             "type": "string",
@@ -5345,6 +5912,528 @@
           }
         },
         "description": "What the admin can do, one entry per module of the portal"
+      },
+      "PendingCarer": {
+        "required": [
+          "carerId",
+          "certificates",
+          "certificatesToReview",
+          "email",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "carerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
+          },
+          "email": {
+            "type": "string"
+          },
+          "phoneNumber": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
+          },
+          "submittedAt": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "format": "date-time",
+            "nullable": true
+          },
+          "ninMasked": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
+          },
+          "bvnMasked": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
+          },
+          "certificates": {
+            "type": "integer"
+          },
+          "certificatesToReview": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_TENANT_APPROVAL"
+            ]
+          }
+        }
+      },
+      "CarerBank": {
+        "required": [
+          "account_last4",
+          "bank_code",
+          "bank_name",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "bank_code": {
+            "type": "string"
+          },
+          "bank_name": {
+            "type": "string"
+          },
+          "account_last4": {
+            "type": "string"
+          },
+          "account_name": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_VERIFICATION"
+            ]
+          }
+        }
+      },
+      "CarerNextOfKin": {
+        "required": [
+          "email",
+          "full_name",
+          "phone",
+          "relationship"
+        ],
+        "type": "object",
+        "properties": {
+          "full_name": {
+            "type": "string"
+          },
+          "relationship": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          }
+        }
+      },
+      "CarerCertificate": {
+        "required": [
+          "id",
+          "reviewStatus",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "issuingBody": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
+          },
+          "type": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
+          },
+          "certificateNumber": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
+          },
+          "issuedOn": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "format": "date",
+            "nullable": true
+          },
+          "expiresOn": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "format": "date",
+            "nullable": true
+          },
+          "reviewStatus": {
+            "type": "string",
+            "enum": [
+              "PENDING_REVIEW",
+              "APPROVED",
+              "REJECTED"
+            ]
+          },
+          "fileName": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
+          },
+          "fileType": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
+          }
+        }
+      },
+      "CarerDetail": {
+        "required": [
+          "carerId",
+          "certificates",
+          "email",
+          "onboardingStatus"
+        ],
+        "type": "object",
+        "properties": {
+          "carerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
+          },
+          "email": {
+            "type": "string"
+          },
+          "phoneNumber": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
+          },
+          "dateOfBirth": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "format": "date",
+            "nullable": true
+          },
+          "onboardingStatus": {
+            "type": "string",
+            "enum": [
+              "IN_PROGRESS",
+              "SUBMITTED"
+            ]
+          },
+          "verificationStatus": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true,
+            "enum": [
+              "PENDING",
+              "VERIFIED",
+              "REJECTED"
+            ]
+          },
+          "active": {
+            "type": "boolean",
+            "description": "Can be null or missing.",
+            "nullable": true
+          },
+          "rejectionReason": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
+          },
+          "ninMasked": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
+          },
+          "bvnMasked": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
+          },
+          "bank": {
+            "$ref": "#/components/schemas/CarerBank"
+          },
+          "nextOfKin": {
+            "$ref": "#/components/schemas/CarerNextOfKin"
+          },
+          "certificates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CarerCertificate"
+            }
+          }
+        }
+      },
+      "CarerDecisionResult": {
+        "required": [
+          "carerId",
+          "decision",
+          "message",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "carerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "APPROVE",
+              "REJECT"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "FULLY_VETTED",
+              "REJECTED"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "CertificateReviewResult": {
+        "required": [
+          "id",
+          "reviewStatus"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reviewStatus": {
+            "type": "string",
+            "enum": [
+              "APPROVED",
+              "REJECTED"
+            ]
+          }
+        }
+      },
+      "CompetencySaved": {
+        "required": [
+          "carerId",
+          "code",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "carerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "Shift": {
+        "required": [
+          "id",
+          "patientId",
+          "startsAt",
+          "visitStatus"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "shiftRef": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
+          },
+          "patientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "patientName": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
+          },
+          "carerId": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "format": "uuid",
+            "nullable": true
+          },
+          "carerName": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
+          },
+          "serviceType": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "format": "date-time",
+            "nullable": true
+          },
+          "visitStatus": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "MISSED",
+              "CANCELLED"
+            ]
+          },
+          "offerStatus": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true,
+            "enum": [
+              "PENDING",
+              "ACCEPTED",
+              "DECLINED"
+            ]
+          },
+          "declineReason": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
+          }
+        }
+      },
+      "CarePlanApproved": {
+        "required": [
+          "approvedBy",
+          "carePlanId",
+          "message",
+          "versionLabel"
+        ],
+        "type": "object",
+        "properties": {
+          "carePlanId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "versionLabel": {
+            "type": "string"
+          },
+          "approvedBy": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "TenantProvisioned": {
+        "required": [
+          "adminEmail",
+          "adminStatus",
+          "name",
+          "provisionedAt",
+          "schemaName",
+          "slug",
+          "status",
+          "subscriptionTier",
+          "tenantId"
+        ],
+        "type": "object",
+        "properties": {
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "schemaName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE"
+            ]
+          },
+          "subscriptionTier": {
+            "type": "string",
+            "enum": [
+              "BASIC",
+              "STANDARD",
+              "PREMIUM"
+            ]
+          },
+          "adminEmail": {
+            "type": "string"
+          },
+          "adminStatus": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INVITED"
+            ]
+          },
+          "provisionedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "adminInviteId": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "format": "uuid",
+            "nullable": true
+          },
+          "adminInviteExpiresAt": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "format": "date-time",
+            "nullable": true
+          },
+          "devInviteLink": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
+          }
+        }
+      },
+      "TenantPasswordUpdated": {
+        "required": [
+          "message",
+          "tenantId"
+        ],
+        "type": "object",
+        "properties": {
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
       }
     },
     "securitySchemes": {

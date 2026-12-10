@@ -50,7 +50,7 @@ function roleNotFound() {
  * The API's field rules for a create or update body (spec 0007 AC-8), or
  * null when the body passes.
  */
-function validateRoleInput(portal: Portal, input: RoleInput) {
+function validateRoleInput(portal: Portal, input: Partial<RoleInput>) {
     const name = (input.name ?? "").trim();
     const description = (input.description ?? "").trim();
     // STUB: the backend's name rule, 2 to 60 characters after trimming.
@@ -85,7 +85,7 @@ function validateRoleInput(portal: Portal, input: RoleInput) {
 }
 
 /** The stored matrix for a create or update body. */
-function toPermissions(portal: Portal, input: RoleInput) {
+function toPermissions(portal: Portal, input: Partial<RoleInput>) {
     return (input.permissions ?? []).map(grant => {
         const moduleKey = grant.module ?? "";
         return {

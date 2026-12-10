@@ -24,10 +24,10 @@ const READ_ONLY_MODULES = TENANT_MODULES.filter(m => m !== "ACCESS_MANAGEMENT" &
 // prettier-ignore
 const FIXTURES: readonly Fixture[] = [ // STUB:
     ["platform@careconnect.test", "PLATFORM", "Platform Owner", true, all(PLATFORM_MODULES, "rwc")], // STUB:
-    ["clinical@careconnect.test", "TENANT", "Clinical Manager", false, [["CLINICAL_MANAGEMENT", "rw"], ["VISIT_OPERATIONS", "rw"], ["CARE_STAFF", "r"], ["REPORTS_ANALYTICS", "r"]]], // STUB:
+    ["clinical@careconnect.test", "TENANT", "Clinical Manager", false, [["CLINICAL_MANAGEMENT", "rw"], ["VISITS_OPERATIONS", "rw"], ["CARE_STAFF", "r"], ["REPORTS_ANALYTICS", "r"]]], // STUB:
     ["finance@careconnect.test", "TENANT", "Finance Manager", false, [["FINANCE", "rwc"], ["REPORTS_ANALYTICS", "r"], ["CARE_STAFF", "r"]]], // STUB:
     ["kyc@careconnect.test", "TENANT", "KYC Officer", false, [["CARE_STAFF", "rw"]]], // STUB:
-    ["supervisors@careconnect.test", "TENANT", "Supervisor Manager", false, [["CARE_STAFF", "rw"], ["VISIT_OPERATIONS", "r"]]], // STUB:
+    ["supervisors@careconnect.test", "TENANT", "Supervisor Manager", false, [["CARE_STAFF", "rw"], ["VISITS_OPERATIONS", "r"]]], // STUB:
     ["support@careconnect.test", "TENANT", "Support Agent", false, [["COMMUNICATION", "rw"], ["CARE_STAFF", "r"]]], // STUB:
     ["readonly@careconnect.test", "TENANT", "Read Only Viewer", false, all(READ_ONLY_MODULES, "r")], // STUB:
     // STUB: an editable role that may manage access, so self lockout can be tried (spec 0007 AC-17).
@@ -40,9 +40,19 @@ const FIXTURES: readonly Fixture[] = [ // STUB:
 // prettier-ignore
 const idFor = (prefix: string, n: number) => `${prefix}-0000-4000-8000-${String(n).padStart(12, "0")}`; // STUB:
 
+/** STUB: the session id the mock sign in gives fixture row `n` ("SES-STUB0004"). */
+// prettier-ignore
+export const stubSessionId = (n: number) => `SES-STUB${String(n).padStart(4, "0")}`; // STUB:
+
 // STUB: every listed level string starts with r, so read is always true.
 // prettier-ignore
 const moduleAccess = ([module, levels]: Grant): ModuleAccess => ({ module, label: MODULE_LABELS[module], read: true, write: levels.includes("w"), configure: levels.includes("c") }); // STUB:
+
+/** STUB: every fixture admin with an email, as the sessions mock seeds them. */
+export function stubAdmins(): Me[] {
+    // prettier-ignore
+    return FIXTURES.flatMap(([email]) => (email ? [fixtureMe(email)] : [])); // STUB:
+}
 
 /**
  * STUB: the `Me` the API would return for this email. When the mock store
@@ -82,7 +92,7 @@ function fixtureMe(email: string): Me {
         portal, // STUB:
         tenantSlug: isPlatform ? null : "brightcare", // STUB:
         organisationName: isPlatform ? "CareConnect" : "Bright Care", // STUB:
-        sessionId: "SES-STUB0001", // STUB:
+        sessionId: stubSessionId(n), // STUB: one per row, so "This device" marks only yours
         assignedRole: { id: idFor("10000000", n), name: roleName, status: "ACTIVE", isSystem }, // STUB:
         canManageAccess, // STUB:
         permissions: modules.map(moduleAccess), // STUB:

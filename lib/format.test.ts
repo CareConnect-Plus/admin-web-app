@@ -8,6 +8,7 @@ import {
     formatMoney,
     formatNumber,
     formatTime,
+    isTodayInLagos,
     toIsoDate,
 } from "./format";
 
@@ -47,6 +48,24 @@ describe("toIsoDate", () => {
 
     it("keeps the same day when Lagos and UTC agree", () => {
         expect(toIsoDate("2026-11-30T10:00:00Z")).toBe("2026-11-30");
+    });
+});
+
+describe("isTodayInLagos", () => {
+    it("compares calendar days in Lagos, not UTC", () => {
+        // 23:30 UTC on 30 Nov is 00:30 on 1 Dec in Lagos (UTC+1).
+        expect(
+            isTodayInLagos("2026-11-30T23:30:00Z", "2026-12-01T09:00:00Z"),
+        ).toBe(true);
+        expect(
+            isTodayInLagos("2026-11-30T22:30:00Z", "2026-12-01T09:00:00Z"),
+        ).toBe(false);
+    });
+
+    it("is false for tomorrow", () => {
+        expect(
+            isTodayInLagos("2026-12-02T08:00:00Z", "2026-12-01T09:00:00Z"),
+        ).toBe(false);
     });
 });
 

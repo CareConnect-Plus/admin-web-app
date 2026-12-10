@@ -4,11 +4,13 @@ import { isGroupMocked, type ApiConfig, apiConfig } from "@/lib/api/config";
 import type { ApiGroup } from "@/lib/api/groups";
 import { authHandlers } from "@/mocks/handlers/auth";
 import { rolesHandlers } from "@/mocks/handlers/roles";
+import { sessionsHandlers } from "@/mocks/handlers/sessions";
 
 /** Every group's handlers. A new group adds its entry here. */
 export const handlersByGroup: Record<ApiGroup, RequestHandler[]> = {
     auth: authHandlers,
     roles: rolesHandlers,
+    sessions: sessionsHandlers,
 };
 
 /** The handlers of the groups that are not real (spec 0006 AC-15). */

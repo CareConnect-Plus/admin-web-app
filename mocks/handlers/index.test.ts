@@ -5,6 +5,7 @@ import { API_GROUP_NAMES } from "@/lib/api/groups";
 import { authHandlers } from "@/mocks/handlers/auth";
 import { handlersByGroup, mockedHandlers } from "@/mocks/handlers";
 import { rolesHandlers } from "@/mocks/handlers/roles";
+import { sessionsHandlers } from "@/mocks/handlers/sessions";
 
 // covers: spec 0006 AC-15 (only the mocked groups get handlers)
 
@@ -26,11 +27,15 @@ describe("mockedHandlers", () => {
         expect(mockedHandlers(config([]))).toEqual([
             ...authHandlers,
             ...rolesHandlers,
+            ...sessionsHandlers,
         ]);
     });
 
     it("leaves out the handlers of real groups", () => {
-        expect(mockedHandlers(config(["auth"]))).toEqual(rolesHandlers);
+        expect(mockedHandlers(config(["auth"]))).toEqual([
+            ...rolesHandlers,
+            ...sessionsHandlers,
+        ]);
     });
 
     it("returns no handlers when every group is real", () => {

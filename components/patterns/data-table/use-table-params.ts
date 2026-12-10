@@ -171,6 +171,17 @@ export function useTableParams<
     const setFilters = (values: Partial<FilterValues<F>>) =>
         setState({ ...toFilterUpdate(values), page: null });
 
+    /**
+     * The tab and some filters together, in one URL update and one fetch,
+     * for screens where a filter implies a tab. Resets the page.
+     */
+    const setView = (view: { tab?: Tab; filters?: Partial<FilterValues<F>> }) =>
+        setState({
+            ...(view.filters ? toFilterUpdate(view.filters) : {}),
+            ...(tabs && view.tab !== undefined ? { tab: view.tab } : {}),
+            page: null,
+        });
+
     /** Every filter back to its default. Resets the page. */
     const resetFilters = () =>
         setState({ ...toFilterUpdate(defaultFilters), page: null });
@@ -206,6 +217,7 @@ export function useTableParams<
         setSort,
         setTab,
         setFilters,
+        setView,
         resetFilters,
         clearAll,
         clampPage,

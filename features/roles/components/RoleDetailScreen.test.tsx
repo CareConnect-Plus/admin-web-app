@@ -132,7 +132,7 @@ describe("RoleDetailScreen", () => {
         ).toBeVisible();
         expect(within(rows[0]).getByText("Active")).toBeVisible();
         expect(within(rows[0]).getByText("1 Oct 2026")).toBeVisible();
-        expect(within(rows[3]).getByText("Suspended")).toBeVisible();
+        expect(within(rows[3]).getByText("Invited")).toBeVisible();
     });
 
     it("shows Retry when the admins list fails", async () => {

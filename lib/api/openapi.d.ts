@@ -1011,6 +1011,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Sample data only. The numbers are fixed and not connected to real visits yet. */
         get: operations["getTenantLiveIncidentMap"];
         put?: never;
         post?: never;
@@ -1027,6 +1028,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Sample data only. The numbers are fixed and not connected to real visits yet. */
         get: operations["getTenantClinicalKPIs"];
         put?: never;
         post?: never;
@@ -1149,25 +1151,43 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         PermissionInput: {
-            /** @example CARE_STAFF */
-            module?: string;
-            /** @example true */
+            /**
+             * @description Tenant Admin roles use DASHBOARD to SUPPORT; Super Admin roles use TENANT_MANAGEMENT to SUPPORT_ESCALATION.
+             * @example CARE_STAFF
+             * @enum {string}
+             */
+            module: "DASHBOARD" | "CARE_STAFF" | "PATIENT_CARE" | "VISITS_OPERATIONS" | "CLINICAL_MANAGEMENT" | "FINANCE" | "TRAINING_LMS" | "COMPLIANCE" | "COMMUNICATION" | "REPORTS_ANALYTICS" | "SUPPORT" | "TENANT_MANAGEMENT" | "SUBSCRIPTION_BILLING" | "PLATFORM_MONITORING" | "ACCESS_MANAGEMENT" | "SYSTEM_CONFIGURATION" | "SUPPORT_ESCALATION";
+            /**
+             * @description Optional.
+             * @example true
+             */
             read?: boolean;
-            /** @example true */
+            /**
+             * @description Optional.
+             * @example true
+             */
             write?: boolean;
-            /** @example false */
+            /**
+             * @description Optional.
+             * @example false
+             */
             configure?: boolean;
         };
         RoleInput: {
             /** @example Care Coordinator */
-            name?: string;
-            /** @example Assign carers to patients, manage care plans and monitor visits. */
+            name: string;
+            /**
+             * @description Optional.
+             * @example Assign carers to patients, manage care plans and monitor visits.
+             */
             description?: string;
             /**
+             * @description Optional. New roles default to ACTIVE; on edit, leaving it out keeps the current status.
              * @example ACTIVE
              * @enum {string}
              */
             status?: "ACTIVE" | "INACTIVE";
+            /** @description Optional. Modules left out get no access. */
             permissions?: components["schemas"]["PermissionInput"][];
         };
         /** @description Every error has this shape. Branch on `error`; `message` is safe to show to users. */
@@ -1176,14 +1196,14 @@ export interface components {
              * @description Stable error code
              * @example INVALID_CODE
              */
-            error?: string;
+            error: string;
             /**
              * @description Human-readable message
              * @example The code is incorrect.
              */
-            message?: string;
+            message: string;
             /**
-             * @description Extra data for some errors
+             * @description Can be null or missing. Extra data for some errors
              * @example {
              *       "attemptsRemaining": 4
              *     }
@@ -1194,256 +1214,346 @@ export interface components {
         };
         AdminsAssigned: {
             /** Format: int32 */
-            count?: number;
-            preview?: components["schemas"]["Person"][];
+            count: number;
+            preview: components["schemas"]["Person"][];
         };
         ModifiedBy: {
-            name?: string;
-            email?: string;
+            /** @description Can be null or missing. */
+            name?: string | null;
+            /** @description Can be null or missing. */
+            email?: string | null;
         };
         ModulePermission: {
-            module?: string;
-            label?: string;
-            read?: boolean;
-            write?: boolean;
-            configure?: boolean;
+            /** @enum {string} */
+            module: "DASHBOARD" | "CARE_STAFF" | "PATIENT_CARE" | "VISITS_OPERATIONS" | "CLINICAL_MANAGEMENT" | "FINANCE" | "TRAINING_LMS" | "COMPLIANCE" | "COMMUNICATION" | "REPORTS_ANALYTICS" | "SUPPORT" | "TENANT_MANAGEMENT" | "SUBSCRIPTION_BILLING" | "PLATFORM_MONITORING" | "ACCESS_MANAGEMENT" | "SYSTEM_CONFIGURATION" | "SUPPORT_ESCALATION";
+            label: string;
+            read: boolean;
+            write: boolean;
+            configure: boolean;
         };
         Person: {
             /** Format: uuid */
-            userId?: string;
-            fullName?: string;
-            email?: string;
-            avatarUrl?: string;
+            userId: string;
+            /** @description Can be null or missing. */
+            fullName?: string | null;
+            email: string;
+            /** @description Can be null or missing. */
+            avatarUrl?: string | null;
         };
         RoleDetail: {
             /** Format: uuid */
-            id?: string;
-            name?: string;
-            description?: string;
-            status?: string;
-            isSystem?: boolean;
-            editable?: boolean;
-            deletable?: boolean;
+            id: string;
+            name: string;
+            /** @description Can be null or missing. */
+            description?: string | null;
+            /** @enum {string} */
+            status: "ACTIVE" | "INACTIVE";
+            isSystem: boolean;
+            editable: boolean;
+            deletable: boolean;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            lastModifiedAt?: string;
-            lastModifiedBy?: components["schemas"]["ModifiedBy"];
-            adminsAssigned?: components["schemas"]["AdminsAssigned"];
-            permissions?: components["schemas"]["ModulePermission"][];
+            lastModifiedAt: string;
+            lastModifiedBy: components["schemas"]["ModifiedBy"];
+            adminsAssigned: components["schemas"]["AdminsAssigned"];
+            permissions: components["schemas"]["ModulePermission"][];
         };
         CompetencyBody: {
             code: string;
             title: string;
+            /** @description Optional. */
             description?: string;
-            /** Format: date */
+            /**
+             * Format: date
+             * @description Optional.
+             */
             achievedAt?: string;
-            /** Format: date */
+            /**
+             * Format: date
+             * @description Optional.
+             */
             expiresAt?: string;
+            /** @description Optional. */
             details?: string;
         };
         AssignRequest: {
             /** Format: uuid */
-            roleId?: string;
+            roleId: string;
         };
         AssignedUser: {
             /** Format: uuid */
-            userId?: string;
-            fullName?: string;
-            email?: string;
-            accountStatus?: string;
-            avatarUrl?: string;
+            userId: string;
+            /** @description Can be null or missing. */
+            fullName?: string | null;
+            email: string;
+            /** @enum {string} */
+            accountStatus: "ACTIVE" | "INVITED";
+            /** @description Can be null or missing. */
+            avatarUrl?: string | null;
             /** Format: date-time */
-            assignedAt?: string;
+            assignedAt: string;
         };
         ShiftOffer: {
             /** Format: uuid */
-            patientId?: string;
+            patientId: string;
             /** Format: uuid */
-            carerId?: string;
-            /** Format: uuid */
+            carerId: string;
+            /**
+             * Format: uuid
+             * @description Optional.
+             */
             carePlanId?: string;
+            /** @description Optional. Defaults to Home Care Visit. */
             serviceType?: string;
             /** Format: date-time */
-            startsAt?: string;
+            startsAt: string;
             /** Format: date-time */
-            endsAt?: string;
+            endsAt: string;
         };
         Reassign: {
             /** Format: uuid */
-            carerId?: string;
+            carerId: string;
         };
         Cancel: {
             reason: string;
         };
         SessionDetail: {
-            sessionId?: string;
-            user?: components["schemas"]["SessionUser"];
-            roleName?: string;
-            device?: string;
-            userAgent?: string;
-            ipAddress?: string;
-            portal?: string;
-            tenantSlug?: string;
-            organisationName?: string;
+            sessionId: string;
+            user: components["schemas"]["SessionUser"];
+            /** @description Can be null or missing. */
+            roleName?: string | null;
+            /** @description Can be null or missing. */
+            device?: string | null;
+            /** @description Can be null or missing. */
+            userAgent?: string | null;
+            /** @description Can be null or missing. */
+            ipAddress?: string | null;
+            /** @enum {string} */
+            portal: "PLATFORM" | "TENANT";
+            /** @description Can be null or missing. */
+            tenantSlug?: string | null;
+            organisationName: string;
             /** Format: date-time */
-            startedAt?: string;
+            startedAt: string;
             /** Format: date-time */
-            lastActivityAt?: string;
+            lastActivityAt: string;
             /**
              * Format: date-time
-             * @description When the session ends if nothing else happens: idle timeout or the 12-hour limit, whichever is first; null once ended
+             * @description Can be null or missing. When the session ends if nothing else happens: idle timeout or the 12-hour limit, whichever is first; null once ended
              */
-            expiresAt?: string;
+            expiresAt?: string | null;
             /** Format: int32 */
-            idleTimeoutMinutes?: number;
-            idleTimeoutOverridden?: boolean;
+            idleTimeoutMinutes: number;
+            idleTimeoutOverridden: boolean;
             /** Format: int32 */
-            defaultIdleTimeoutMinutes?: number;
-            status?: string;
-            /** Format: date-time */
-            endedAt?: string;
+            defaultIdleTimeoutMinutes: number;
+            /** @enum {string} */
+            status: "ACTIVE" | "LOGGED_OUT" | "EXPIRED" | "TERMINATED" | "REVOKED";
             /**
-             * @example TERMINATED_BY_ADMIN
-             * @enum {string}
+             * Format: date-time
+             * @description Can be null or missing.
              */
-            endedReason?: "LOGOUT" | "IDLE_OR_MAX_LIFETIME" | "TERMINATED_BY_ADMIN" | "PASSWORD_RESET" | "ACCOUNT_DISABLED";
-            endedBy?: string;
-            current?: boolean;
+            endedAt?: string | null;
+            /**
+             * @description Can be null or missing.
+             * @example TERMINATED_BY_ADMIN
+             * @enum {string|null}
+             */
+            endedReason?: "LOGOUT" | "IDLE_OR_MAX_LIFETIME" | "TERMINATED_BY_ADMIN" | "PASSWORD_RESET" | "ACCOUNT_DISABLED" | null;
+            /** @description Can be null or missing. */
+            endedBy?: string | null;
+            current: boolean;
         };
         SessionUser: {
             /** Format: uuid */
-            userId?: string;
-            fullName?: string;
-            email?: string;
-            avatarUrl?: string;
+            userId: string;
+            /** @description Can be null or missing. */
+            fullName?: string | null;
+            email: string;
+            /** @description Can be null or missing. */
+            avatarUrl?: string | null;
         };
         Terminated: {
-            message?: string;
-            session?: components["schemas"]["SessionDetail"];
+            message: string;
+            session: components["schemas"]["SessionDetail"];
         };
         Decision: {
-            decision: string;
+            /** @enum {string} */
+            decision: "APPROVE" | "REJECT";
+            /** @description Optional. Required when decision is REJECT (at least 5 characters). */
             reason?: string;
         };
         CertificateReview: {
-            decision: string;
+            /** @enum {string} */
+            decision: "APPROVE" | "REJECT";
+            /** @description Optional. Required when decision is REJECT (at least 5 characters). */
             note?: string;
-            /** Format: date */
+            /**
+             * Format: date
+             * @description Optional.
+             */
             issuedOn?: string;
-            /** Format: date */
+            /**
+             * Format: date
+             * @description Optional.
+             */
             expiresOn?: string;
         };
         PlanApproval: {
             approvedBy: string;
+            /** @description Like v1.0. */
             versionLabel: string;
         };
         TenantInviteRequest: {
             email: string;
             fullName: string;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description Optional. Left out, the admin gets the built-in Tenant Admin role.
+             */
             roleId?: string;
         };
         InviteCreated: {
             /** Format: uuid */
-            inviteId?: string;
+            inviteId: string;
             /** Format: uuid */
-            userId?: string;
-            email?: string;
-            fullName?: string;
-            portal?: string;
-            tenantSlug?: string;
-            /** Format: uuid */
-            roleId?: string;
-            roleName?: string;
+            userId: string;
+            email: string;
+            /** @description Can be null or missing. */
+            fullName?: string | null;
+            /** @enum {string} */
+            portal: "PLATFORM" | "TENANT";
+            /** @description Can be null or missing. */
+            tenantSlug?: string | null;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            roleId?: string | null;
+            /** @description Can be null or missing. */
+            roleName?: string | null;
             /** Format: date-time */
-            expiresAt?: string;
-            emailSent?: boolean;
-            devInviteLink?: string;
+            expiresAt: string;
+            emailSent: boolean;
+            /** @description Can be null or missing. */
+            devInviteLink?: string | null;
         };
         TenantSummary: {
             /** Format: uuid */
-            id?: string;
-            name?: string;
-            slug?: string;
-            schemaName?: string;
-            subscriptionTier?: string;
-            status?: string;
-            adminEmail?: string;
-            payoutBankCode?: string;
-            payoutAccountMasked?: string;
+            id: string;
+            name: string;
+            slug: string;
+            schemaName: string;
+            /** @enum {string} */
+            subscriptionTier: "BASIC" | "STANDARD" | "PREMIUM";
+            /** @enum {string} */
+            status: "ACTIVE" | "SUSPENDED";
+            adminEmail: string;
+            /** @description Can be null or missing. */
+            payoutBankCode?: string | null;
+            /** @description Can be null or missing. */
+            payoutAccountMasked?: string | null;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
         };
-        ResetPasswordRequest: {
+        TenantAdminPasswordRequest: {
             newPassword: string;
         };
         SystemTenantProvisioningRequest: {
             organizationName: string;
             organizationSlug: string;
-            subscriptionTier: string;
+            /** @enum {string} */
+            subscriptionTier: "BASIC" | "STANDARD" | "PREMIUM";
             adminFullName: string;
             adminEmail: string;
+            /** @description Optional. Leave it out to email the admin an invitation to set their own. */
             adminPassword?: string;
+            /** @description Optional. */
             payoutBankCode?: string;
+            /** @description Optional. */
             payoutAccountNumber?: string;
         };
         PlatformInviteRequest: {
             email: string;
             fullName: string;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description Optional. Required unless the older role field is sent.
+             */
             roleId?: string;
-            role?: string;
+            /**
+             * @description Optional. Older way to choose the role; use roleId.
+             * @enum {string}
+             */
+            role?: "SUPER_ADMIN" | "SYSTEM_AUDITOR" | "SYSTEM_FINANCE_DIRECTOR";
         };
         RefreshRequest: {
             refreshToken: string;
         };
         Tokens: {
-            accessToken?: string;
-            tokenType?: string;
+            accessToken: string;
+            /** @enum {string} */
+            tokenType: "Bearer";
             /** Format: int64 */
-            expiresInSeconds?: number;
-            refreshToken?: string;
+            expiresInSeconds: number;
+            refreshToken: string;
             /** Format: date-time */
-            refreshExpiresAt?: string;
-            sessionId?: string;
+            refreshExpiresAt: string;
+            sessionId: string;
             /** Format: int32 */
-            idleTimeoutMinutes?: number;
-            trustedDeviceToken?: string;
-            /** Format: date-time */
-            trustedDeviceExpiresAt?: string;
-            user?: components["schemas"]["UserView"];
+            idleTimeoutMinutes: number;
+            /** @description Can be null or missing. */
+            trustedDeviceToken?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            trustedDeviceExpiresAt?: string | null;
+            user: components["schemas"]["UserView"];
         };
         UserView: {
             /** Format: uuid */
-            id?: string;
-            email?: string;
-            fullName?: string;
-            role?: string;
-            portal?: string;
-            tenantSlug?: string;
-            organisationName?: string;
+            id: string;
+            email: string;
+            /** @description Can be null or missing. */
+            fullName?: string | null;
+            /** @enum {string} */
+            role: "ROLE_SUPER_ADMIN" | "ROLE_PLATFORM_ADMIN" | "ROLE_SYSTEM_AUDITOR" | "ROLE_SYSTEM_FINANCE_DIRECTOR" | "ROLE_TENANT_ADMIN";
+            /** @enum {string} */
+            portal: "PLATFORM" | "TENANT";
+            /** @description Can be null or missing. */
+            tenantSlug?: string | null;
+            organisationName: string;
+        };
+        ResetPasswordRequest: {
+            token: string;
+            newPassword: string;
+            confirmPassword: string;
         };
         MessageResponse: {
-            message?: string;
-            devResetLinks?: string[];
+            message: string;
+            /** @description Can be null or missing. */
+            devResetLinks?: string[] | null;
         };
         TokenRequest: {
             token: string;
         };
         ResetView: {
-            email?: string;
+            email: string;
             /** Format: date-time */
-            expiresAt?: string;
+            expiresAt: string;
         };
         ForgotPasswordRequest: {
             /** @example admin@organisation.com */
             email: string;
             /**
+             * @description Optional. Send it every time. If left out, it is TENANT when tenantSlug is sent, otherwise PLATFORM.
              * @example TENANT
              * @enum {string}
              */
             portal?: "PLATFORM" | "TENANT";
+            /** @description Optional. */
             tenantSlug?: string;
         };
         VerifyRequest: {
@@ -1453,20 +1563,22 @@ export interface components {
             code: string;
         };
         AuthResult: {
-            status?: string;
+            /** @enum {string} */
+            status: "MFA_REQUIRED" | "AUTHENTICATED";
             challenge?: components["schemas"]["Challenge"];
             session?: components["schemas"]["Tokens"];
         };
         Challenge: {
-            challengeId?: string;
-            maskedEmail?: string;
+            challengeId: string;
+            maskedEmail: string;
             /** Format: int64 */
-            codeExpiresInSeconds?: number;
+            codeExpiresInSeconds: number;
             /** Format: int64 */
-            resendAvailableInSeconds?: number;
+            resendAvailableInSeconds: number;
             /** Format: int32 */
-            resendsRemaining?: number;
-            devCode?: string;
+            resendsRemaining: number;
+            /** @description Can be null or missing. */
+            devCode?: string | null;
         };
         ChallengeRequest: {
             challengeId: string;
@@ -1477,28 +1589,30 @@ export interface components {
             /** @example SecurePass123! */
             password: string;
             /**
-             * @description PLATFORM (Super Admin) or TENANT (Tenant Admin)
+             * @description Optional. PLATFORM (Super Admin) or TENANT (Tenant Admin). Send it every time. If left out, it is TENANT when tenantSlug is sent, otherwise PLATFORM.
              * @example TENANT
              * @enum {string}
              */
             portal?: "PLATFORM" | "TENANT";
-            /** @description Tenant only, after ORGANISATION_REQUIRED */
+            /** @description Optional. Tenant only, after ORGANISATION_REQUIRED */
             tenantSlug?: string | null;
             /**
-             * @description The "Remember for 30 days" checkbox
+             * @description Optional. The "Remember for 30 days" checkbox
              * @example true
              */
             rememberDevice?: boolean;
-            /** @description From an earlier sign-in on this device; skips the email code */
+            /** @description Optional. From an earlier sign-in on this device; skips the email code */
             trustedDeviceToken?: string | null;
         };
         InviteView: {
-            email?: string;
-            fullName?: string;
-            organisationName?: string;
-            portal?: string;
+            email: string;
+            /** @description Can be null or missing. */
+            fullName?: string | null;
+            organisationName: string;
+            /** @enum {string} */
+            portal: "PLATFORM" | "TENANT";
             /** Format: date-time */
-            expiresAt?: string;
+            expiresAt: string;
         };
         AcceptInviteRequest: {
             token: string;
@@ -1508,164 +1622,415 @@ export interface components {
         TimeoutRequest: {
             /**
              * Format: int32
-             * @description Minutes without activity before the session ends, 5-720; null = back to the platform default
+             * @description Optional. Minutes without activity before the session ends, 5-720; null = back to the platform default
              * @example 60
              */
             idleTimeoutMinutes?: number | null;
         };
         StatusRequest: {
-            status?: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "INACTIVE";
         };
-        Summary: {
+        SessionSummary: {
             /** Format: int32 */
-            activeSessions?: number;
+            activeSessions: number;
             /** Format: int32 */
-            uniqueUsers?: number;
+            uniqueUsers: number;
             /** Format: int32 */
-            terminatedToday?: number;
+            terminatedToday: number;
             /** Format: int32 */
-            defaultIdleTimeoutMinutes?: number;
+            defaultIdleTimeoutMinutes: number;
         };
         PageSessionRow: {
-            items?: components["schemas"]["SessionRow"][];
+            items: components["schemas"]["SessionRow"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalItems?: number;
+            totalItems: number;
             /** Format: int32 */
-            totalPages?: number;
+            totalPages: number;
         };
         SessionRow: {
             /** @example SES-4DCD3ACF */
-            sessionId?: string;
-            user?: components["schemas"]["SessionUser"];
-            /** @example Tenant Admin */
-            roleName?: string;
-            /** @example Chrome · Windows */
-            device?: string;
-            /** @example 102.89.34.12 */
-            ipAddress?: string;
+            sessionId: string;
+            user: components["schemas"]["SessionUser"];
+            /**
+             * @description Can be null or missing.
+             * @example Tenant Admin
+             */
+            roleName?: string | null;
+            /**
+             * @description Can be null or missing.
+             * @example Chrome · Windows
+             */
+            device?: string | null;
+            /**
+             * @description Can be null or missing.
+             * @example 102.89.34.12
+             */
+            ipAddress?: string | null;
             /** Format: date-time */
-            startedAt?: string;
+            startedAt: string;
             /** Format: date-time */
-            lastActivityAt?: string;
+            lastActivityAt: string;
             /**
              * @example ACTIVE
              * @enum {string}
              */
-            status?: "ACTIVE" | "LOGGED_OUT" | "EXPIRED" | "TERMINATED" | "REVOKED";
-            /** @description PLATFORM or TENANT */
-            portal?: string;
-            tenantSlug?: string;
-            organisationName?: string;
+            status: "ACTIVE" | "LOGGED_OUT" | "EXPIRED" | "TERMINATED" | "REVOKED";
+            /**
+             * @description PLATFORM or TENANT
+             * @enum {string}
+             */
+            portal: "PLATFORM" | "TENANT";
+            /** @description Can be null or missing. */
+            tenantSlug?: string | null;
+            organisationName: string;
             /** @description True for the caller's own session */
-            current?: boolean;
+            current: boolean;
+        };
+        RoleSummary: {
+            /** Format: int32 */
+            totalRoles: number;
+            /** Format: int32 */
+            assignedUsers: number;
+            /** Format: int32 */
+            activeRoles: number;
         };
         Module: {
-            key?: string;
-            label?: string;
+            /** @enum {string} */
+            key: "DASHBOARD" | "CARE_STAFF" | "PATIENT_CARE" | "VISITS_OPERATIONS" | "CLINICAL_MANAGEMENT" | "FINANCE" | "TRAINING_LMS" | "COMPLIANCE" | "COMMUNICATION" | "REPORTS_ANALYTICS" | "SUPPORT" | "TENANT_MANAGEMENT" | "SUBSCRIPTION_BILLING" | "PLATFORM_MONITORING" | "ACCESS_MANAGEMENT" | "SYSTEM_CONFIGURATION" | "SUPPORT_ESCALATION";
+            label: string;
         };
         PageRoleCard: {
-            items?: components["schemas"]["RoleCard"][];
+            items: components["schemas"]["RoleCard"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalItems?: number;
+            totalItems: number;
             /** Format: int32 */
-            totalPages?: number;
+            totalPages: number;
         };
         RoleCard: {
             /** Format: uuid */
-            id?: string;
-            name?: string;
-            description?: string;
-            status?: string;
-            isSystem?: boolean;
-            adminsAssigned?: components["schemas"]["AdminsAssigned"];
+            id: string;
+            name: string;
+            /** @description Can be null or missing. */
+            description?: string | null;
+            /** @enum {string} */
+            status: "ACTIVE" | "INACTIVE";
+            isSystem: boolean;
+            adminsAssigned: components["schemas"]["AdminsAssigned"];
             /** Format: date-time */
-            lastModifiedAt?: string;
-            lastModifiedBy?: components["schemas"]["ModifiedBy"];
+            lastModifiedAt: string;
+            lastModifiedBy: components["schemas"]["ModifiedBy"];
         };
         PendingInvite: {
             /** Format: uuid */
-            inviteId?: string;
+            inviteId: string;
             /** Format: uuid */
-            userId?: string;
-            email?: string;
-            fullName?: string;
-            /** Format: uuid */
-            roleId?: string;
-            roleName?: string;
-            invitedBy?: string;
+            userId: string;
+            email: string;
+            /** @description Can be null or missing. */
+            fullName?: string | null;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            roleId?: string | null;
+            /** @description Can be null or missing. */
+            roleName?: string | null;
+            /** @description Can be null or missing. */
+            invitedBy?: string | null;
             /** Format: date-time */
-            sentAt?: string;
+            sentAt: string;
             /** Format: date-time */
-            expiresAt?: string;
-            status?: string;
+            expiresAt: string;
+            /** @enum {string} */
+            status: "PENDING" | "EXPIRED";
         };
         AdminRow: {
             /** Format: uuid */
-            userId?: string;
-            fullName?: string;
-            email?: string;
-            accountStatus?: string;
-            avatarUrl?: string;
-            /** Format: uuid */
-            roleId?: string;
-            roleName?: string;
-            /** Format: date-time */
-            lastLoginAt?: string;
-            /** Format: date-time */
-            createdAt?: string;
+            userId: string;
+            /** @description Can be null or missing. */
+            fullName?: string | null;
+            email: string;
+            /** @enum {string} */
+            accountStatus: "ACTIVE" | "INVITED";
+            /** @description Can be null or missing. */
+            avatarUrl?: string | null;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            roleId?: string | null;
+            /** @description Can be null or missing. */
+            roleName?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            lastLoginAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            createdAt?: string | null;
         };
         AssignedRole: {
             /** Format: uuid */
-            id?: string;
-            name?: string;
-            /** @example ACTIVE */
-            status?: string;
-            isSystem?: boolean;
+            id: string;
+            name: string;
+            /**
+             * @example ACTIVE
+             * @enum {string}
+             */
+            status: "ACTIVE" | "INACTIVE";
+            isSystem: boolean;
         };
         MeResponse: {
             /** Format: uuid */
-            id?: string;
-            email?: string;
-            fullName?: string;
+            id: string;
+            email: string;
+            /** @description Can be null or missing. */
+            fullName?: string | null;
             /**
              * @description Account type, kept for compatibility; use assignedRole
              * @example ROLE_TENANT_ADMIN
+             * @enum {string}
              */
-            role?: string;
+            role: "ROLE_SUPER_ADMIN" | "ROLE_PLATFORM_ADMIN" | "ROLE_SYSTEM_AUDITOR" | "ROLE_SYSTEM_FINANCE_DIRECTOR" | "ROLE_TENANT_ADMIN";
             /**
              * @example TENANT
              * @enum {string}
              */
-            portal?: "PLATFORM" | "TENANT";
-            /** @example brightcare */
+            portal: "PLATFORM" | "TENANT";
+            /**
+             * @description Can be null or missing.
+             * @example brightcare
+             */
             tenantSlug?: string | null;
             /** @example Bright Care */
-            organisationName?: string;
-            /** @example SES-4DCD3ACF */
-            sessionId?: string;
+            organisationName: string;
+            /**
+             * @description Can be null or missing.
+             * @example SES-4DCD3ACF
+             */
+            sessionId?: string | null;
             assignedRole?: components["schemas"]["AssignedRole"];
             /** @description What the admin can do, one entry per module of the portal */
-            permissions?: components["schemas"]["ModuleAccess"][];
+            permissions: components["schemas"]["ModuleAccess"][];
             /** @description Show Role Management */
-            canManageAccess?: boolean;
+            canManageAccess: boolean;
         };
         /** @description What the admin can do, one entry per module of the portal */
         ModuleAccess: {
-            /** @example CARE_STAFF */
-            module?: string;
+            /**
+             * @example CARE_STAFF
+             * @enum {string}
+             */
+            module: "DASHBOARD" | "CARE_STAFF" | "PATIENT_CARE" | "VISITS_OPERATIONS" | "CLINICAL_MANAGEMENT" | "FINANCE" | "TRAINING_LMS" | "COMPLIANCE" | "COMMUNICATION" | "REPORTS_ANALYTICS" | "SUPPORT" | "TENANT_MANAGEMENT" | "SUBSCRIPTION_BILLING" | "PLATFORM_MONITORING" | "ACCESS_MANAGEMENT" | "SYSTEM_CONFIGURATION" | "SUPPORT_ESCALATION";
             /** @example Care & Staff */
-            label?: string;
-            read?: boolean;
-            write?: boolean;
-            configure?: boolean;
+            label: string;
+            read: boolean;
+            write: boolean;
+            configure: boolean;
+        };
+        PendingCarer: {
+            /** Format: uuid */
+            carerId: string;
+            /** @description Can be null or missing. */
+            fullName?: string | null;
+            email: string;
+            /** @description Can be null or missing. */
+            phoneNumber?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            submittedAt?: string | null;
+            /** @description Can be null or missing. */
+            ninMasked?: string | null;
+            /** @description Can be null or missing. */
+            bvnMasked?: string | null;
+            certificates: number;
+            certificatesToReview: number;
+            /** @enum {string} */
+            status: "PENDING_TENANT_APPROVAL";
+        };
+        CarerBank: {
+            bank_code: string;
+            bank_name: string;
+            account_last4: string;
+            /** @description Can be null or missing. */
+            account_name?: string | null;
+            /** @enum {string} */
+            status: "PENDING_VERIFICATION";
+        };
+        CarerNextOfKin: {
+            full_name: string;
+            relationship: string;
+            phone: string;
+            email: string;
+        };
+        CarerCertificate: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** @description Can be null or missing. */
+            issuingBody?: string | null;
+            /** @description Can be null or missing. */
+            type?: string | null;
+            /** @description Can be null or missing. */
+            certificateNumber?: string | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            issuedOn?: string | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            expiresOn?: string | null;
+            /** @enum {string} */
+            reviewStatus: "PENDING_REVIEW" | "APPROVED" | "REJECTED";
+            /** @description Can be null or missing. */
+            fileName?: string | null;
+            /** @description Can be null or missing. */
+            fileType?: string | null;
+        };
+        CarerDetail: {
+            /** Format: uuid */
+            carerId: string;
+            /** @description Can be null or missing. */
+            fullName?: string | null;
+            email: string;
+            /** @description Can be null or missing. */
+            phoneNumber?: string | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            dateOfBirth?: string | null;
+            /** @enum {string} */
+            onboardingStatus: "IN_PROGRESS" | "SUBMITTED";
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            verificationStatus?: "PENDING" | "VERIFIED" | "REJECTED" | null;
+            /** @description Can be null or missing. */
+            active?: boolean | null;
+            /** @description Can be null or missing. */
+            rejectionReason?: string | null;
+            /** @description Can be null or missing. */
+            ninMasked?: string | null;
+            /** @description Can be null or missing. */
+            bvnMasked?: string | null;
+            bank?: components["schemas"]["CarerBank"];
+            nextOfKin?: components["schemas"]["CarerNextOfKin"];
+            certificates: components["schemas"]["CarerCertificate"][];
+        };
+        CarerDecisionResult: {
+            /** Format: uuid */
+            carerId: string;
+            /** @enum {string} */
+            decision: "APPROVE" | "REJECT";
+            /** @enum {string} */
+            status: "FULLY_VETTED" | "REJECTED";
+            message: string;
+        };
+        CertificateReviewResult: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            reviewStatus: "APPROVED" | "REJECTED";
+        };
+        CompetencySaved: {
+            /** Format: uuid */
+            carerId: string;
+            code: string;
+            title: string;
+        };
+        Shift: {
+            /** Format: uuid */
+            id: string;
+            /** @description Can be null or missing. */
+            shiftRef?: string | null;
+            /** Format: uuid */
+            patientId: string;
+            /** @description Can be null or missing. */
+            patientName?: string | null;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            carerId?: string | null;
+            /** @description Can be null or missing. */
+            carerName?: string | null;
+            /** @description Can be null or missing. */
+            serviceType?: string | null;
+            /** Format: date-time */
+            startsAt: string;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            endsAt?: string | null;
+            /** @enum {string} */
+            visitStatus: "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "MISSED" | "CANCELLED";
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            offerStatus?: "PENDING" | "ACCEPTED" | "DECLINED" | null;
+            /** @description Can be null or missing. */
+            declineReason?: string | null;
+        };
+        CarePlanApproved: {
+            /** Format: uuid */
+            carePlanId: string;
+            versionLabel: string;
+            approvedBy: string;
+            message: string;
+        };
+        TenantProvisioned: {
+            /** Format: uuid */
+            tenantId: string;
+            name: string;
+            slug: string;
+            schemaName: string;
+            /** @enum {string} */
+            status: "ACTIVE";
+            /** @enum {string} */
+            subscriptionTier: "BASIC" | "STANDARD" | "PREMIUM";
+            adminEmail: string;
+            /** @enum {string} */
+            adminStatus: "ACTIVE" | "INVITED";
+            /** Format: date-time */
+            provisionedAt: string;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            adminInviteId?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            adminInviteExpiresAt?: string | null;
+            /** @description Can be null or missing. */
+            devInviteLink?: string | null;
+        };
+        TenantPasswordUpdated: {
+            /** Format: uuid */
+            tenantId: string;
+            message: string;
         };
     };
     responses: never;
@@ -2107,9 +2472,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": {
-                        [key: string]: Record<string, never>;
-                    };
+                    "application/json": components["schemas"]["CompetencySaved"];
                 };
             };
         };
@@ -2293,9 +2656,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": {
-                        [key: string]: Record<string, never>;
-                    }[];
+                    "application/json": components["schemas"]["Shift"][];
                 };
             };
         };
@@ -2319,9 +2680,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": {
-                        [key: string]: Record<string, never>;
-                    };
+                    "application/json": components["schemas"]["Shift"];
                 };
             };
         };
@@ -2347,9 +2706,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": {
-                        [key: string]: Record<string, never>;
-                    };
+                    "application/json": components["schemas"]["Shift"];
                 };
             };
         };
@@ -2375,9 +2732,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": {
-                        [key: string]: Record<string, never>;
-                    };
+                    "application/json": components["schemas"]["Shift"];
                 };
             };
         };
@@ -2507,7 +2862,7 @@ export interface operations {
     list_2: {
         parameters: {
             query?: {
-                status?: string;
+                status?: "ALL" | "ACTIVE" | "INACTIVE";
                 search?: string;
                 page?: number;
                 size?: number;
@@ -2636,7 +2991,7 @@ export interface operations {
     list_3: {
         parameters: {
             query?: {
-                status?: string;
+                status?: "ALL" | "ACTIVE" | "INACTIVE";
                 search?: string;
                 page?: number;
                 size?: number;
@@ -2783,9 +3138,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": {
-                        [key: string]: Record<string, never>;
-                    };
+                    "application/json": components["schemas"]["CarerDecisionResult"];
                 };
             };
         };
@@ -2811,9 +3164,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": {
-                        [key: string]: Record<string, never>;
-                    };
+                    "application/json": components["schemas"]["CertificateReviewResult"];
                 };
             };
         };
@@ -2839,9 +3190,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": {
-                        [key: string]: Record<string, never>;
-                    };
+                    "application/json": components["schemas"]["CarePlanApproved"];
                 };
             };
         };
@@ -3065,7 +3414,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ResetPasswordRequest"];
+                "application/json": components["schemas"]["TenantAdminPasswordRequest"];
             };
         };
         responses: {
@@ -3075,9 +3424,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": {
-                        [key: string]: Record<string, never>;
-                    };
+                    "application/json": components["schemas"]["TenantPasswordUpdated"];
                 };
             };
         };
@@ -3123,9 +3470,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": {
-                        [key: string]: Record<string, never>;
-                    };
+                    "application/json": components["schemas"]["TenantProvisioned"];
                 };
             };
         };
@@ -4202,7 +4547,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Super Admin only: PLATFORM (default) or ALL */
-                scope?: string;
+                scope?: "PLATFORM" | "ALL";
             };
             header?: never;
             path?: never;
@@ -4216,7 +4561,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["Summary"];
+                    "*/*": components["schemas"]["SessionSummary"];
                 };
             };
             /** @description `INVALID_SCOPE` */
@@ -4252,7 +4597,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Super Admin only: PLATFORM (default) or ALL */
-                scope?: string;
+                scope?: "PLATFORM" | "ALL";
             };
             header?: never;
             path?: never;
@@ -4266,7 +4611,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["Summary"];
+                    "*/*": components["schemas"]["SessionSummary"];
                 };
             };
             /** @description `INVALID_SCOPE` */
@@ -4301,12 +4646,12 @@ export interface operations {
     list: {
         parameters: {
             query?: {
-                status?: string;
+                status?: "ACTIVE" | "ENDED" | "ALL" | "LOGGED_OUT" | "EXPIRED" | "TERMINATED" | "REVOKED";
                 search?: string;
                 page?: number;
                 size?: number;
                 /** @description Super Admin only: PLATFORM (default) or ALL */
-                scope?: string;
+                scope?: "PLATFORM" | "ALL";
             };
             header?: never;
             path?: never;
@@ -4355,12 +4700,12 @@ export interface operations {
     list_1: {
         parameters: {
             query?: {
-                status?: string;
+                status?: "ACTIVE" | "ENDED" | "ALL" | "LOGGED_OUT" | "EXPIRED" | "TERMINATED" | "REVOKED";
                 search?: string;
                 page?: number;
                 size?: number;
                 /** @description Super Admin only: PLATFORM (default) or ALL */
-                scope?: string;
+                scope?: "PLATFORM" | "ALL";
             };
             header?: never;
             path?: never;
@@ -4531,7 +4876,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["Summary"];
+                    "*/*": components["schemas"]["RoleSummary"];
                 };
             };
             /**
@@ -4575,7 +4920,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["Summary"];
+                    "*/*": components["schemas"]["RoleSummary"];
                 };
             };
             /**
@@ -4709,9 +5054,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": {
-                        [key: string]: Record<string, never>;
-                    };
+                    "application/json": components["schemas"]["CarerDetail"];
                 };
             };
         };
@@ -4731,9 +5074,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": {
-                        [key: string]: Record<string, never>;
-                    }[];
+                    "application/json": components["schemas"]["PendingCarer"][];
                 };
             };
         };
@@ -4803,9 +5144,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": {
-                        [key: string]: Record<string, never>;
-                    }[];
+                    "application/json": components["schemas"]["CarerCertificate"][];
                 };
             };
         };

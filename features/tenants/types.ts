@@ -17,7 +17,8 @@ export type TenantStatus = (typeof TENANT_STATUSES)[number];
 export type TenantSummary = Domain<
     Schema<"TenantSummary">,
     "payoutBankCode" | "payoutAccountMasked",
-    { status: TenantStatus }
+    // The wire now lists BASIC, STANDARD and PREMIUM; kept a string on purpose.
+    { status: TenantStatus; subscriptionTier: string }
 >;
 
 export type ProvisionTenantInput = Input<

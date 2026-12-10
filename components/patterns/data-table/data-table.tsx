@@ -49,6 +49,8 @@ export type DataTableProps<T> = {
     onPageChange: (page: number) => void;
     /** Sent to the API with the query; never stored in the URL. Default 10. */
     pageSize?: number;
+    /** Keep the paging row with one page or none ("Page 1 of 1", both ends blocked). */
+    alwaysShowPagination?: boolean;
 
     sort: SortState | null;
     defaultSort?: SortState | null;
@@ -133,6 +135,7 @@ function DataTable<T>({
     totalPages,
     onPageChange,
     pageSize = 10,
+    alwaysShowPagination = false,
     sort,
     defaultSort = null,
     onSortChange,
@@ -449,6 +452,7 @@ function DataTable<T>({
                 totalPages={totalPages}
                 onPageChange={onPageChange}
                 label={`${label} pages`}
+                alwaysShow={alwaysShowPagination}
             />
         </div>
     );
