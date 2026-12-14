@@ -17,7 +17,7 @@ import { store } from "@/redux/store";
 // about 30 sessions per portal page three times; every ended status shows)
 
 const PLATFORM_EMAIL = "platform@careconnect.test";
-const TENANT_EMAIL = "kyc@careconnect.test";
+const TENANT_EMAIL = "anyone@careconnect.test";
 
 async function signInAs(email: string) {
     setSession(
@@ -60,18 +60,94 @@ describe("mock sessions: who may call", () => {
 
         expect(response.status).toBe(401);
     });
+
+    it("answers 403 to a tenant custom role on every sessions read", async () => {
+        await signInAs("kyc@careconnect.test");
+
+        for (const call of [
+            () => sessionsApi.list(all),
+            () => sessionsApi.summary(),
+            () => sessionsApi.detail("SES-STUB0001"),
+        ]) {
+            await expect(call()).rejects.toMatchObject({
+                status: 403,
+                code: "PERMISSION_DENIED",
+            });
+        }
+    });
+
+    it("lets a reader read but refuses terminate and timeout without configure", async () => {
+        await signInAs("viewer@careconnect.test");
+        const target = await someoneElsesActiveSession();
+
+        await expect(
+            sessionsApi.detail(target.sessionId),
+        ).resolves.toBeDefined();
+        await expect(
+            sessionsApi.terminate(target.sessionId),
+        ).rejects.toMatchObject({
+            status: 403,
+            code: "PERMISSION_DENIED",
+        });
+        await expect(
+            sessionsApi.timeout(target.sessionId, 60),
+        ).rejects.toMatchObject({
+            status: 403,
+            code: "PERMISSION_DENIED",
+        });
+    });
+
+    it("refuses a write without configure", async () => {
+        await signInAs("auditor@careconnect.test");
+        const target = await someoneElsesActiveSession();
+
+        await expect(
+            sessionsApi.detail(target.sessionId),
+        ).resolves.toBeDefined();
+        await expect(
+            sessionsApi.terminate(target.sessionId),
+        ).rejects.toMatchObject({
+            status: 403,
+            code: "PERMISSION_DENIED",
+        });
+    });
+
+    it("checks the permission before the 404 (AC-11)", async () => {
+        // A caller with no access read gets the 403 even for a session
+        // that does not exist.
+        await signInAs("finance@careconnect.test");
+
+        await expect(
+            sessionsApi.detail("SES-UNKNOWN404"),
+        ).rejects.toMatchObject({
+            status: 403,
+            code: "PERMISSION_DENIED",
+        });
+
+        // A reader without configure gets the 403 on terminate for an
+        // unknown session too, before the 404.
+        await signInAs("viewer@careconnect.test");
+
+        await expect(
+            sessionsApi.terminate("SES-UNKNOWN404"),
+        ).rejects.toMatchObject({
+            status: 403,
+            code: "PERMISSION_DENIED",
+        });
+    });
 });
 
 describe("mock sessions: GET /sessions", () => {
-    it("pages about 30 platform sessions into three pages of ten", async () => {
+    it("pages the platform sessions ten at a time", async () => {
         await signInAs(PLATFORM_EMAIL);
 
         const page = await sessionsApi.list(all);
 
         expect(page.items).toHaveLength(10);
-        expect(page.totalPages).toBe(3);
+        // The auditor fixture (spec 0009 AC-8) adds one platform session.
+        expect(page.totalPages).toBe(4);
         expect(page.totalItems).toBeGreaterThan(20);
-        expect(page.totalItems).toBeLessThanOrEqual(30);
+        expect(page.totalItems).toBeLessThanOrEqual(31);
     });
 
     it("keeps each portal's sessions apart", async () => {

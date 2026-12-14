@@ -33,6 +33,7 @@ import { store } from "@/redux/store";
 
 const PLATFORM_EMAIL = "platform@careconnect.test";
 const VIEWER_EMAIL = "viewer@careconnect.test";
+const AUDITOR_EMAIL = "auditor@careconnect.test";
 const SYS = "/api/v1/admin/sys/sessions";
 
 async function signInAs(email: string) {
@@ -182,6 +183,24 @@ describe("SessionDetailScreen: Terminate (AC-11, AC-12, AC-18)", () => {
         expect(
             screen.queryByRole("button", { name: "Terminate session" }),
         ).not.toBeInTheDocument();
+    });
+
+    it("hides Terminate and the editable timeout from a write without configure (AC-9)", async () => {
+        const target = await someoneElsesActiveSession();
+        await signInAs(AUDITOR_EMAIL);
+        renderScreen(target.sessionId);
+
+        await overview();
+        expect(
+            screen.queryByRole("button", { name: "Terminate session" }),
+        ).not.toBeInTheDocument();
+        const card = within(
+            await screen.findByRole("region", {
+                name: "Session timeout duration",
+            }),
+        );
+        expect(card.queryByRole("radio")).not.toBeInTheDocument();
+        expect(card.queryByRole("spinbutton")).not.toBeInTheDocument();
     });
 
     it("opens the danger dialog with the exact copy", async () => {

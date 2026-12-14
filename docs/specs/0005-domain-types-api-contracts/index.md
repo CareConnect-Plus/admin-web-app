@@ -3,6 +3,10 @@
 **Date**: 2026-12-07
 **Status**: Accepted
 
+Amended by [0009](../0009-tenant-settings-access/index.md): on the tenant portal,
+`ACCESS_MANAGEMENT` and `SYSTEM_CONFIGURATION` grants come from the built in
+Tenant Admin role.
+
 ## Summary
 
 This spec decides how the portal gets its data types. The backend already publishes an OpenAPI document (a machine readable description of every endpoint). We save a copy of it in the repo, generate raw TypeScript types from it, and build the types the app actually uses on top of them, so a backend rename breaks the build instead of a screen. Only endpoints the backend has properly typed get shared types now: auth, roles, admins and invites, sessions, and tenants. The permission model also moves to the API's shape (module plus read, write or configure), which replaces the 38 hand made names and 7 fixed roles from spec 0003.

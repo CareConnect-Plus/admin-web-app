@@ -4,10 +4,11 @@ import { toAdminUser } from "@/features/auth/toAdminUser";
 import type { AdminUser } from "@/features/auth/types";
 import type { ApiConfig } from "@/lib/api/config";
 import { mockCaller } from "@/mocks/caller";
-import { stubMe } from "@/mocks/fixtures/stubMe";
+import { stubAdminUser, stubMe } from "@/mocks/fixtures/stubMe";
 import { createMockToken } from "@/mocks/tokens";
 
-// covers: spec 0006 AC-23 (mocked groups with mocked and real auth)
+// covers: spec 0006 AC-23 (mocked groups with mocked and real auth);
+// spec 0009 AC-12 (caller carries permissions from toAdminUser on both paths)
 
 const BASE: ApiConfig = {
     baseUrl: "https://api.example.test",
@@ -58,6 +59,7 @@ describe("mockCaller with auth mocked", () => {
             fullName: stubMe(PLATFORM_EMAIL).fullName,
             portal: "PLATFORM",
             sessionId: stubMe(PLATFORM_EMAIL).sessionId,
+            permissions: stubAdminUser(PLATFORM_EMAIL).permissions,
         });
     });
 
@@ -104,6 +106,7 @@ describe("mockCaller with auth real", () => {
             fullName: "Real Admin",
             portal: "PLATFORM",
             sessionId: realAdmin.sessionId,
+            permissions: realAdmin.permissions,
         });
     });
 

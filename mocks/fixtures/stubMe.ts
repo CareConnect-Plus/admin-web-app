@@ -16,8 +16,6 @@ type Fixture = [email: string | null, portal: Portal, roleName: string, isSystem
 
 // prettier-ignore
 const all = (modules: readonly ModuleKey[], levels: Levels): Grant[] => modules.map(module => [module, levels]); // STUB:
-// prettier-ignore
-const READ_ONLY_MODULES = TENANT_MODULES.filter(m => m !== "ACCESS_MANAGEMENT" && m !== "SYSTEM_CONFIGURATION"); // STUB:
 
 // STUB: the rows of the spec's table, in order; the row number is N in the ids.
 // STUB: a null email is the "any other email" row, so it must stay last.
@@ -29,11 +27,13 @@ const FIXTURES: readonly Fixture[] = [ // STUB:
     ["kyc@careconnect.test", "TENANT", "KYC Officer", false, [["CARE_STAFF", "rw"]]], // STUB:
     ["supervisors@careconnect.test", "TENANT", "Supervisor Manager", false, [["CARE_STAFF", "rw"], ["VISITS_OPERATIONS", "r"]]], // STUB:
     ["support@careconnect.test", "TENANT", "Support Agent", false, [["COMMUNICATION", "rw"], ["CARE_STAFF", "r"]]], // STUB:
-    ["readonly@careconnect.test", "TENANT", "Read Only Viewer", false, all(READ_ONLY_MODULES, "r")], // STUB:
+    ["readonly@careconnect.test", "TENANT", "Read Only Viewer", false, all(TENANT_MODULES, "r")], // STUB:
     // STUB: an editable role that may manage access, so self lockout can be tried (spec 0007 AC-17).
     ["access@careconnect.test", "PLATFORM", "Access Admin", false, [["ACCESS_MANAGEMENT", "rwc"], ["PLATFORM_MONITORING", "r"]]], // STUB:
     // STUB: a read only admin who still reaches Roles, for the AC-16 verify steps (spec 0007). No store role, so this matrix holds.
     ["viewer@careconnect.test", "PLATFORM", "Access Viewer", false, [["ACCESS_MANAGEMENT", "r"]]], // STUB:
+    // STUB: write without configure, so the read only session controls can be seen and tested (spec 0009 AC-8). No store role, so this matrix holds.
+    ["auditor@careconnect.test","PLATFORM","Access Auditor",false,[["ACCESS_MANAGEMENT","rw"],["SYSTEM_CONFIGURATION","r"]]], // STUB:
     [null, "TENANT", "Tenant Admin", true, all(TENANT_MODULES, "rwc")], // STUB:
 ]; // STUB:
 
@@ -47,6 +47,7 @@ export const stubSessionId = (n: number) => `SES-STUB${String(n).padStart(4, "0"
 // STUB: every listed level string starts with r, so read is always true.
 // prettier-ignore
 const moduleAccess = ([module, levels]: Grant): ModuleAccess => ({ module, label: MODULE_LABELS[module], read: true, write: levels.includes("w"), configure: levels.includes("c") }); // STUB:
+// STUB: the built in Tenant Admin's derived grants come from `toAdminUser` (spec 0009 AC-1), not from a module row.
 
 /** STUB: every fixture admin with an email, as the sessions mock seeds them. */
 export function stubAdmins(): Me[] {

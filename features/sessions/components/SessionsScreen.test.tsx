@@ -1,6 +1,7 @@
 import {
     act,
     cleanup,
+    fireEvent,
     render,
     screen,
     waitFor,
@@ -133,7 +134,7 @@ describe("SessionsScreen: the page (AC-1)", () => {
     });
 
     it("calls the tenant prefix for a tenant admin", async () => {
-        await signInAs("kyc@careconnect.test");
+        await signInAs("anyone@careconnect.test");
         renderScreen();
         await rows();
 
@@ -161,12 +162,12 @@ describe("SessionsScreen: the table (AC-3, AC-4, AC-7)", () => {
         ]);
     });
 
-    it("shows ten rows and Page 1 of 3, with Previous blocked", async () => {
+    it("shows ten rows and Page 1 of 4, with Previous blocked", async () => {
         await signInAs(PLATFORM_EMAIL);
         renderScreen();
 
         expect(await rows()).toHaveLength(10);
-        expect(screen.getByText("Page 1 of 3")).toBeInTheDocument();
+        expect(screen.getByText("Page 1 of 4")).toBeInTheDocument();
         expect(blocked("Previous")).toHaveAttribute("aria-disabled", "true");
         expect(blocked("Next")).not.toHaveAttribute("aria-disabled", "true");
     });
@@ -200,9 +201,9 @@ describe("SessionsScreen: the table (AC-3, AC-4, AC-7)", () => {
 
     it("shows the email as the main line when there is no name", async () => {
         await signInAs(PLATFORM_EMAIL);
-        renderScreen();
+        renderScreen("?page=2");
 
-        await rows();
+        await screen.findByText("Page 2 of 4");
         const links = within(await table()).getAllByRole("link");
         const emailOnly = links.find(link =>
             /^[^@\s]+@careconnect\.test$/.test(link.textContent ?? ""),
@@ -240,7 +241,7 @@ describe("SessionsScreen: the table (AC-3, AC-4, AC-7)", () => {
 
         await user.click(await screen.findByRole("button", { name: "Next" }));
 
-        expect(await screen.findByText("Page 2 of 3")).toBeInTheDocument();
+        expect(await screen.findByText("Page 2 of 4")).toBeInTheDocument();
         expect(listCalls().at(-1)?.searchParams.get("page")).toBe("1");
         expect(blocked("Previous")).not.toHaveAttribute(
             "aria-disabled",
@@ -252,7 +253,7 @@ describe("SessionsScreen: the table (AC-3, AC-4, AC-7)", () => {
         await signInAs(PLATFORM_EMAIL);
         renderScreen("?page=99");
 
-        expect(await screen.findByText("Page 3 of 3")).toBeInTheDocument();
+        expect(await screen.findByText("Page 4 of 4")).toBeInTheDocument();
         expect(blocked("Next")).toHaveAttribute("aria-disabled", "true");
     });
 });
@@ -304,7 +305,6 @@ describe("SessionsScreen: search (AC-5)", () => {
     });
 
     it("sends the trimmed search 300 ms after the last key, and resets the page", async () => {
-        const user = userEvent.setup();
         await signInAs(PLATFORM_EMAIL);
         renderScreen("?page=2");
         const box = await screen.findByRole("searchbox", {
@@ -312,9 +312,14 @@ describe("SessionsScreen: search (AC-5)", () => {
         });
         const before = listCalls().length;
 
-        await user.type(box, " sequoia ");
+        // Fake timers keep the 300 ms debounce from firing partway through
+        // the word on a slow machine.
+        vi.useFakeTimers();
+        fireEvent.change(box, { target: { value: " sequoia " } });
 
         expect(listCalls().length).toBe(before);
+        act(() => vi.advanceTimersByTime(300));
+        vi.useRealTimers();
         await waitFor(
             () =>
                 expect(listCalls().at(-1)?.searchParams.get("search")).toBe(

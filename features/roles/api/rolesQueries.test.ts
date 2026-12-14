@@ -94,7 +94,7 @@ describe("rolesQueries.list", () => {
     });
 
     it("lists the TENANT roles for a tenant admin", async () => {
-        await signInAs("kyc@careconnect.test");
+        await signInAs("anyone@careconnect.test");
         const queryClient = createTestQueryClient();
 
         const page = await queryClient.fetchQuery(rolesQueries.list());
@@ -146,7 +146,7 @@ describe("rolesMutations.create", () => {
     });
 
     it("writes to the tenant store for a tenant admin", async () => {
-        await signInAs("kyc@careconnect.test");
+        await signInAs("anyone@careconnect.test");
         const queryClient = createTestQueryClient();
 
         await createRole(queryClient, input);

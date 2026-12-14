@@ -39,7 +39,7 @@ async function signInAs(email: string) {
 }
 
 const PLATFORM_EMAIL = "platform@careconnect.test";
-const TENANT_EMAIL = "kyc@careconnect.test";
+const TENANT_EMAIL = "anyone@careconnect.test";
 
 const firstPage: SessionListParams = { status: "ALL", page: 0, size: 10 };
 

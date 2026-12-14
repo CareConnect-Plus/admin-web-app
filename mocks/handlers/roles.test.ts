@@ -19,6 +19,7 @@ const PLATFORM_OWNER = "20000000-0000-4000-8000-000000000001";
 const OPERATIONS_ADMIN = "20000000-0000-4000-8000-000000000002";
 const BILLING_ANALYST = "20000000-0000-4000-8000-000000000005";
 const UNKNOWN = "20000000-0000-4000-8000-999999999999";
+const TENANT_ADMIN = "anyone@careconnect.test";
 
 async function signInAs(email: string) {
     setSession(
@@ -65,6 +66,87 @@ describe("mock roles: who may call", () => {
 
         expect(response.status).toBe(401);
     });
+
+    it("answers 403 to a tenant custom role on every roles read", async () => {
+        await signInAs("kyc@careconnect.test");
+
+        for (const call of [
+            () => rolesApi.list(),
+            () => rolesApi.summary(),
+            () => rolesApi.modules(),
+        ]) {
+            await expect(call()).rejects.toMatchObject({
+                status: 403,
+                code: "PERMISSION_DENIED",
+            });
+        }
+    });
+
+    it("lets a reader read but refuses every write without configure", async () => {
+        await signInAs("viewer@careconnect.test");
+
+        await expect(rolesApi.list()).resolves.toBeDefined();
+        for (const call of [
+            () => rolesApi.create(billingUpdate),
+            () => rolesApi.update(BILLING_ANALYST, billingUpdate),
+            () => rolesApi.updateStatus(BILLING_ANALYST, "INACTIVE"),
+            () => rolesApi.remove(BILLING_ANALYST),
+        ]) {
+            await expect(call()).rejects.toMatchObject({
+                status: 403,
+                code: "PERMISSION_DENIED",
+            });
+        }
+    });
+
+    it("refuses a write without configure", async () => {
+        await signInAs("auditor@careconnect.test");
+
+        await expect(rolesApi.list()).resolves.toBeDefined();
+        await expect(
+            rolesApi.update(BILLING_ANALYST, billingUpdate),
+        ).rejects.toMatchObject({
+            status: 403,
+            code: "PERMISSION_DENIED",
+        });
+    });
+
+    it("gates detail and users reads on access read, before the 404 (AC-11)", async () => {
+        await signInAs("finance@careconnect.test");
+
+        await expect(
+            rolesApi.detail("20000000-0000-4000-8000-000000000099"),
+        ).rejects.toMatchObject({
+            status: 403,
+            code: "PERMISSION_DENIED",
+        });
+        await expect(
+            rolesApi.users("20000000-0000-4000-8000-000000000099"),
+        ).rejects.toMatchObject({
+            status: 403,
+            code: "PERMISSION_DENIED",
+        });
+    });
+
+    it("checks the permission before validation and before the 404 (AC-11)", async () => {
+        await signInAs("viewer@careconnect.test");
+
+        await expect(
+            rolesApi.create({
+                ...billingUpdate,
+                name: "",
+            } as unknown as RoleInput),
+        ).rejects.toMatchObject({
+            status: 403,
+            code: "PERMISSION_DENIED",
+        });
+        await expect(
+            rolesApi.update(UNKNOWN, billingUpdate),
+        ).rejects.toMatchObject({
+            status: 403,
+            code: "PERMISSION_DENIED",
+        });
+    });
 });
 
 describe("mock roles: GET /roles/summary", () => {
@@ -86,7 +168,7 @@ describe("mock roles: GET /roles/summary", () => {
     });
 
     it("counts the tenant roles for a tenant admin", async () => {
-        await signInAs("kyc@careconnect.test");
+        await signInAs(TENANT_ADMIN);
 
         const summary = await rolesApi.summary();
 
@@ -108,7 +190,7 @@ describe("mock roles: GET /roles/modules", () => {
     });
 
     it("lists the 11 tenant modules for a tenant admin", async () => {
-        await signInAs("kyc@careconnect.test");
+        await signInAs(TENANT_ADMIN);
 
         expect(await rolesApi.modules()).toHaveLength(11);
     });

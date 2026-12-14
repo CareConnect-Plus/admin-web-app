@@ -16,9 +16,25 @@ import { PERMISSIONS, type Permission } from "./types";
 // covers: spec 0005 AC-8 (module catalog, access levels, derived permissions)
 
 describe("module catalog", () => {
-    it("has the 6 platform and 13 tenant modules", () => {
+    it("has the 6 platform and 11 tenant modules", () => {
         expect(PLATFORM_MODULES).toHaveLength(6);
-        expect(TENANT_MODULES).toHaveLength(13);
+        expect(TENANT_MODULES).toHaveLength(11);
+    });
+
+    it("lists the 11 wire tenant modules with no settings modules (AC-6)", () => {
+        expect([...TENANT_MODULES]).toEqual([
+            "DASHBOARD",
+            "CARE_STAFF",
+            "PATIENT_CARE",
+            "VISITS_OPERATIONS",
+            "CLINICAL_MANAGEMENT",
+            "FINANCE",
+            "TRAINING_LMS",
+            "COMPLIANCE",
+            "COMMUNICATION",
+            "REPORTS_ANALYTICS",
+            "SUPPORT",
+        ]);
     });
 
     it("counts the two shared keys once, 17 modules in all", () => {

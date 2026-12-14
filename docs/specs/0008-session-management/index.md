@@ -2,6 +2,10 @@
 
 **Date**: 2026-12-10 **Status**: In Progress
 
+Amended by [0009](../0009-tenant-settings-access/index.md): on the tenant portal,
+`ACCESS_MANAGEMENT` and `SYSTEM_CONFIGURATION` grants come from the built in
+Tenant Admin role.
+
 ## Summary
 
 This spec builds Session Management under Settings: a screen where a Super Admin
@@ -103,7 +107,7 @@ _Session details (`/settings/sessions/<sessionId>`)_
 missing; the other grid values are.)
 - **AC-11**: A "Terminate session" button (danger outline, X icon) sits right of
   the title only when the session is `ACTIVE`, is not the caller's own, and the
-  caller holds `ACCESS_MANAGEMENT.write`. Otherwise it is not rendered.
+  caller holds `ACCESS_MANAGEMENT.configure`. Otherwise it is not rendered.
 - **AC-12**: Terminate opens the danger confirm dialog: trash icon, "Terminate
   session?", "Are you sure you want to terminate this user's active session?
   They will be signed out immediately and will need to log in again.", and the
@@ -117,7 +121,7 @@ missing; the other grid values are.)
   terminated successfully" with "The user's session has been ended. They will
   need to sign in again to continue."
 - **AC-13**: For an `ACTIVE` session and a caller with
-  `ACCESS_MANAGEMENT.write`, the "Session timeout duration" card shows
+  `ACCESS_MANAGEMENT.configure`, the "Session timeout duration" card shows
   "Automatically sign out this session after a period of inactivity." and two
   radio cards: "Platform default" with "<defaultIdleTimeoutMinutes> minutes of
   inactivity" and a "Default" badge, and "Override for this session" with a
@@ -150,9 +154,10 @@ missing; the other grid values are.)
   `INVALID_TIMEOUT` puts the message on the field, using `details.min` and
   `details.max`, falling back to `LIMITS.session.idleTimeoutMinutes` when
   `details` is missing.
-- **AC-15**: A caller without `ACCESS_MANAGEMENT.write` sees the timeout card
-  read only: the description, "Signs out after N minutes of inactivity" with the
-  "Default" or "Override" badge, and the footer. No radios, input or Save.
+- **AC-15**: A caller without `ACCESS_MANAGEMENT.configure` sees the timeout
+  card read only: the description, "Signs out after N minutes of inactivity"
+  with the "Default" or "Override" badge, and the footer. No radios, input or
+  Save.
 - **AC-16**: An ended session shows no Terminate and no timeout card. In the
   timeout card's place a "Session ended" card shows Ended at (`formatDateTime`),
   Reason ("Signed out", "Idle or time limit reached", "Terminated by an admin",
@@ -176,8 +181,9 @@ _Access, fidelity and shared pieces_
 - **AC-18**: Both pages need `ACCESS_MANAGEMENT.read` on both portals (the
   existing `/settings/sessions` entry in `ROUTE_PERMISSIONS`, which also covers
   the details path). Terminate and the editable timeout card are wrapped in
-  `<Can permission="ACCESS_MANAGEMENT.write">`. Permissions hide controls, never
-  disable them.
+  `<Can permission="ACCESS_MANAGEMENT.configure">`. On the tenant portal these
+  names come from the built in Tenant Admin role (spec 0009). Permissions hide
+  controls, never disable them.
 - **AC-19**: At 1440 pixels wide each screen matches its Figma frame in layout,
   spacing and copy. Type sizes, control sizes, radius, shadows and colours
   follow `docs/design.md` and the shared components (the same rule as spec

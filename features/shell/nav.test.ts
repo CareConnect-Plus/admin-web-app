@@ -89,6 +89,31 @@ describe("buildVisibleNav", () => {
         expect(nav.map(e => e.label)).not.toContain("Settings");
     });
 
+    it("shows the whole Settings group to the built in Tenant Admin", () => {
+        const admin = stubAdminUser("anyone@careconnect.test");
+        const settings = buildVisibleNav(admin.portal, admin.permissions).find(
+            e => e.label === "Settings",
+        );
+        expect(settings?.href).toBe("/roles");
+        if (settings && settings.kind !== "link") {
+            expect(settings.children.map(c => c.href)).toEqual([
+                "/roles",
+                "/admins",
+                "/settings/sessions",
+                "/settings/staff",
+                "/settings/notifications",
+                "/settings",
+            ]);
+        }
+    });
+
+    it("hides the Settings group from a tenant custom role", () => {
+        const admin = stubAdminUser("finance@careconnect.test");
+        expect(
+            buildVisibleNav(admin.portal, admin.permissions).map(e => e.label),
+        ).not.toContain("Settings");
+    });
+
     it("never shows Training & Competency, which has no pages yet", () => {
         expect(buildVisibleNav("TENANT", ALL).map(e => e.label)).not.toContain(
             "Training & Competency",

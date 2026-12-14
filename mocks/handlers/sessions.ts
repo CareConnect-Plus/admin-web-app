@@ -14,7 +14,8 @@ import { isTodayInLagos } from "@/lib/format";
 import { LIMITS } from "@/lib/limits";
 import type { Page, Portal } from "@/lib/api/types";
 import { apiUrl } from "@/lib/api/url";
-import { mockCaller, type Caller } from "@/mocks/caller";
+import type { Permission } from "@/features/permissions/types";
+import { mockCaller, requirePermission, type Caller } from "@/mocks/caller";
 import { MOCK_IDLE_TIMEOUT_MINUTES } from "@/mocks/config";
 import {
     mockCurrentSession,
@@ -119,9 +120,15 @@ function handlersFor(portal: Portal) {
     const url = apiUrl(PREFIXES[portal]);
 
     /** The caller and the session named in the path, or an error response. */
-    function find(request: Request, sessionId: unknown) {
+    function find(
+        request: Request,
+        sessionId: unknown,
+        permission: Permission,
+    ) {
         const auth = mockCaller(request, portal);
         if (auth.error) return { error: auth.error };
+        const denied = requirePermission(auth.caller, permission);
+        if (denied) return { error: denied };
         touchCallerSession(portal, auth.caller);
         const session = sessionsOf(portal).find(s => s.sessionId === sessionId);
         if (!session) return { error: sessionNotFound() };
@@ -134,6 +141,11 @@ function handlersFor(portal: Portal) {
             await mockLatency();
             const auth = mockCaller(request, portal);
             if (auth.error) return auth.error;
+            const denied = requirePermission(
+                auth.caller,
+                "ACCESS_MANAGEMENT.read",
+            );
+            if (denied) return denied;
             touchCallerSession(portal, auth.caller);
 
             const scope = new URL(request.url).searchParams.get("scope");
@@ -162,7 +174,11 @@ function handlersFor(portal: Portal) {
 
         http.get(`${url}/:sessionId`, async ({ request, params }) => {
             await mockLatency();
-            const found = find(request, params.sessionId);
+            const found = find(
+                request,
+                params.sessionId,
+                "ACCESS_MANAGEMENT.read",
+            );
             if (found.error) return found.error;
             return HttpResponse.json(withCurrent(found.session, found.caller));
         }),
@@ -171,7 +187,11 @@ function handlersFor(portal: Portal) {
             `${url}/:sessionId/terminate`,
             async ({ request, params }) => {
                 await mockLatency();
-                const found = find(request, params.sessionId);
+                const found = find(
+                    request,
+                    params.sessionId,
+                    "ACCESS_MANAGEMENT.configure",
+                );
                 if (found.error) return found.error;
                 const { caller, session } = found;
 
@@ -201,7 +221,11 @@ function handlersFor(portal: Portal) {
 
         http.patch(`${url}/:sessionId/timeout`, async ({ request, params }) => {
             await mockLatency();
-            const found = find(request, params.sessionId);
+            const found = find(
+                request,
+                params.sessionId,
+                "ACCESS_MANAGEMENT.configure",
+            );
             if (found.error) return found.error;
             const { caller, session } = found;
 
@@ -238,6 +262,11 @@ function handlersFor(portal: Portal) {
             await mockLatency();
             const auth = mockCaller(request, portal);
             if (auth.error) return auth.error;
+            const denied = requirePermission(
+                auth.caller,
+                "ACCESS_MANAGEMENT.read",
+            );
+            if (denied) return denied;
             touchCallerSession(portal, auth.caller);
 
             const params = new URL(request.url).searchParams;

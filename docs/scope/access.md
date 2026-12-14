@@ -192,20 +192,21 @@ configure also grants read; a platform admin without configure sees sessions
 read only; the mocks refuse what the backend refuses.
 
 - [x] Design it (spec): `/architect tenant settings access`
-- [ ] Build it: `/develop tenant settings access`
-    - [ ] Thin thread: added grants for the built in Tenant Admin, the 11 tenant
+- [x] Build it: `/develop tenant settings access`
+    - [x] Thin thread: added grants for the built in Tenant Admin, the 11 tenant
           modules, fixtures (AC-1 to AC-3, AC-6, AC-7)
-    - [ ] Implied read and the deny path for custom and inactive tenant roles
+    - [x] Implied read and the deny path for custom and inactive tenant roles
           (AC-2, AC-4, AC-5)
-    - [ ] Platform session changes need configure, the auditor login, the role
+    - [x] Platform session changes need configure, the auditor login, the role
           writes pin test (AC-8 to AC-10)
-    - [ ] Mock 403 gates through `requirePermission`, spec amendments, full
+    - [x] Mock 403 gates through `requirePermission`, spec amendments, full
           checks (AC-11 to AC-14)
 - [ ] Verify it: `/check verify tenant settings access`
-- [ ] Test it: `/test tenant settings access`
-- [ ] Review it (fresh model): `/check review tenant settings access`
-- [ ] Document it: `/document tenant settings access` spec
-      [0009](../specs/0009-tenant-settings-access.md)
+- [x] Test it: `/test tenant settings access`
+- [x] Review it (fresh model): `/check review tenant settings access`
+- [x] Document it: `/document tenant settings access` spec
+      [0009](../specs/0009-tenant-settings-access/index.md) · code in
+      `features/permissions/`, `features/sessions/`, `mocks/`
 
 ### 13. Admin accounts · needs a decision
 

@@ -159,11 +159,18 @@ describe("stubMe", () => {
             fixtureRole(9),
         ],
         [
+            "auditor@careconnect.test",
+            "PLATFORM",
+            "Access Auditor",
+            10,
+            fixtureRole(10),
+        ],
+        [
             "someone@careconnect.test",
             "TENANT",
             "Tenant Admin",
-            10,
-            fixtureRole(10),
+            11,
+            fixtureRole(11),
         ],
     ];
 
@@ -281,17 +288,42 @@ describe("stubMe", () => {
         expect(admin.canManageAccess).toBe(false);
     });
 
-    it("gives the Tenant Admin every tenant module at every level", () => {
+    it("gives the Tenant Admin its 11 tenant modules plus the 6 derived grants", () => {
         const admin = stubAdminUser("anyone@example.com");
         expect(admin.permissions).toHaveLength(39);
-        expect(admin.canManageAccess).toBe(true);
+        expect(
+            admin.permissions.filter(
+                permission =>
+                    permission.startsWith("ACCESS_MANAGEMENT.") ||
+                    permission.startsWith("SYSTEM_CONFIGURATION."),
+            ),
+        ).toEqual([
+            "ACCESS_MANAGEMENT.read",
+            "ACCESS_MANAGEMENT.write",
+            "ACCESS_MANAGEMENT.configure",
+            "SYSTEM_CONFIGURATION.read",
+            "SYSTEM_CONFIGURATION.write",
+            "SYSTEM_CONFIGURATION.configure",
+        ]);
+        // Passed through from `/auth/me` unchanged (spec 0009 security model).
+        expect(admin.canManageAccess).toBe(false);
     });
 
-    it("grants canManageAccess only with ACCESS_MANAGEMENT.configure", () => {
+    it("gives the Access Auditor write without configure", () => {
+        const admin = stubAdminUser("auditor@careconnect.test");
+        expect(admin.permissions).toEqual([
+            "ACCESS_MANAGEMENT.read",
+            "ACCESS_MANAGEMENT.write",
+            "SYSTEM_CONFIGURATION.read",
+        ]);
+        expect(admin.canManageAccess).toBe(false);
+    });
+
+    it("passes canManageAccess through from /auth/me unchanged", () => {
         for (const [email] of rows) {
             const admin = stubAdminUser(email);
             expect(admin.canManageAccess, email).toBe(
-                admin.permissions.includes("ACCESS_MANAGEMENT.configure"),
+                stubMe(email).canManageAccess,
             );
         }
     });

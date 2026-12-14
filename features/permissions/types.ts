@@ -11,7 +11,7 @@ import {
  */
 export type Permission = `${ModuleKey}.${AccessLevel}`;
 
-/** Every permission: each module crossed with each level, 42 names. */
+/** Every permission: each module crossed with each level, 51 names. */
 export const PERMISSIONS: readonly Permission[] = MODULE_KEYS.flatMap(module =>
     ACCESS_LEVELS.map(level => `${module}.${level}` as const),
 );

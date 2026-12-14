@@ -9,7 +9,7 @@ import type {
 } from "@/features/roles/types";
 import type { Page, Portal } from "@/lib/api/types";
 import { apiUrl } from "@/lib/api/url";
-import { mockCaller } from "@/mocks/caller";
+import { mockCaller, requirePermission } from "@/mocks/caller";
 import { MOCK_MODULES, mockModuleLabel } from "@/mocks/fixtures/roles";
 import { apiError, mockLatency, readJson } from "@/mocks/respond";
 import { getMockStore } from "@/mocks/store";
@@ -114,6 +114,11 @@ function handlersFor(portal: Portal) {
             await mockLatency();
             const auth = mockCaller(request, portal);
             if (auth.error) return auth.error;
+            const denied = requirePermission(
+                auth.caller,
+                "ACCESS_MANAGEMENT.read",
+            );
+            if (denied) return denied;
 
             const roles = getMockStore().roles[portal];
             // ASSUMED: field names (the snapshot points at the sessions Summary).
@@ -135,6 +140,11 @@ function handlersFor(portal: Portal) {
             await mockLatency();
             const auth = mockCaller(request, portal);
             if (auth.error) return auth.error;
+            const denied = requirePermission(
+                auth.caller,
+                "ACCESS_MANAGEMENT.read",
+            );
+            if (denied) return denied;
             return HttpResponse.json(MOCK_MODULES[portal]);
         }),
 
@@ -142,6 +152,11 @@ function handlersFor(portal: Portal) {
             await mockLatency();
             const auth = mockCaller(request, portal);
             if (auth.error) return auth.error;
+            const denied = requirePermission(
+                auth.caller,
+                "ACCESS_MANAGEMENT.read",
+            );
+            if (denied) return denied;
 
             const role = getMockStore().roles[portal].find(
                 r => r.id === params.roleId,
@@ -154,6 +169,11 @@ function handlersFor(portal: Portal) {
             await mockLatency();
             const auth = mockCaller(request, portal);
             if (auth.error) return auth.error;
+            const denied = requirePermission(
+                auth.caller,
+                "ACCESS_MANAGEMENT.read",
+            );
+            if (denied) return denied;
 
             const store = getMockStore();
             const role = store.roles[portal].find(r => r.id === params.roleId);
@@ -165,6 +185,11 @@ function handlersFor(portal: Portal) {
             await mockLatency();
             const auth = mockCaller(request, portal);
             if (auth.error) return auth.error;
+            const denied = requirePermission(
+                auth.caller,
+                "ACCESS_MANAGEMENT.read",
+            );
+            if (denied) return denied;
 
             const params = new URL(request.url).searchParams;
             const status = params.get("status") ?? "ALL";
@@ -200,6 +225,11 @@ function handlersFor(portal: Portal) {
             await mockLatency();
             const auth = mockCaller(request, portal);
             if (auth.error) return auth.error;
+            const denied = requirePermission(
+                auth.caller,
+                "ACCESS_MANAGEMENT.configure",
+            );
+            if (denied) return denied;
 
             const input = await readJson<RoleInput>(request);
             const invalid = validateRoleInput(portal, input);
@@ -246,6 +276,11 @@ function handlersFor(portal: Portal) {
             await mockLatency();
             const auth = mockCaller(request, portal);
             if (auth.error) return auth.error;
+            const denied = requirePermission(
+                auth.caller,
+                "ACCESS_MANAGEMENT.configure",
+            );
+            if (denied) return denied;
 
             const roles = getMockStore().roles[portal];
             const index = roles.findIndex(r => r.id === params.roleId);
@@ -294,6 +329,11 @@ function handlersFor(portal: Portal) {
             await mockLatency();
             const auth = mockCaller(request, portal);
             if (auth.error) return auth.error;
+            const denied = requirePermission(
+                auth.caller,
+                "ACCESS_MANAGEMENT.configure",
+            );
+            if (denied) return denied;
 
             const roles = getMockStore().roles[portal];
             const index = roles.findIndex(r => r.id === params.roleId);
@@ -329,6 +369,11 @@ function handlersFor(portal: Portal) {
             await mockLatency();
             const auth = mockCaller(request, portal);
             if (auth.error) return auth.error;
+            const denied = requirePermission(
+                auth.caller,
+                "ACCESS_MANAGEMENT.configure",
+            );
+            if (denied) return denied;
 
             const store = getMockStore();
             const roles = store.roles[portal];

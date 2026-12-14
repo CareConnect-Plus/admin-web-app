@@ -4,7 +4,8 @@ import type { ModuleAccess } from "@/features/auth/types";
 
 import { flattenModuleAccess, resetUnknownModuleWarnings } from "./flatten";
 
-// covers: spec 0005 AC-9 (flatten the module matrix, fail closed on unknown modules)
+// covers: spec 0005 AC-9 (flatten the module matrix, fail closed on unknown
+// modules); spec 0009 AC-5 (write or configure also grants read)
 
 function access(
     module: string,
@@ -49,10 +50,22 @@ describe("flattenModuleAccess", () => {
         ]);
     });
 
-    it("treats the levels as independent flags, never a ladder", () => {
+    it("grants read with configure, but never write", () => {
         expect(
             flattenModuleAccess([access("FINANCE", false, false, true)]),
-        ).toEqual(["FINANCE.configure"]);
+        ).toEqual(["FINANCE.read", "FINANCE.configure"]);
+    });
+
+    it("grants read with write, but never configure", () => {
+        expect(
+            flattenModuleAccess([access("FINANCE", false, true, false)]),
+        ).toEqual(["FINANCE.read", "FINANCE.write"]);
+    });
+
+    it("keeps write and configure independent of each other", () => {
+        expect(
+            flattenModuleAccess([access("FINANCE", false, true, true)]),
+        ).toEqual(["FINANCE.read", "FINANCE.write", "FINANCE.configure"]);
     });
 
     it("grants nothing for a module with every flag false", () => {

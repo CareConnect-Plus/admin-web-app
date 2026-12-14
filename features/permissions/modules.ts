@@ -4,13 +4,12 @@
  *
  * ASSUMED: what each access level means, until the backend confirms it. The
  * levels are independent flags, never a ladder: `configure` does not imply
- * `write`.
+ * `write`. Write or configure does imply read (spec 0009 AC-5).
  * - read: see the module's pages and data.
- * - write: everyday actions, such as create, edit, decide, invite, assign, and
- *   terminate a session.
+ * - write: everyday actions, such as create, edit, decide, invite, and assign.
  * - configure: change how the module works, such as role definitions and the
  *   permission matrix, defaults like the idle timeout, thresholds, rates, and
- *   gateways.
+ *   gateways, and ending a session.
  */
 
 /** The Platform portal's modules, confirmed on the live server. */
@@ -24,9 +23,10 @@ export const PLATFORM_MODULES = [
 ] as const;
 
 /**
- * The Tenant portal's modules, from the wire enum on `ModulePermission.module`.
- * The wire lists every module in one enum without saying which portal owns
- * it; the two shared keys below stay an assumption.
+ * The Tenant portal's modules, from the wire enum on `ModulePermission.module`
+ * (spec 0009 AC-6). The wire lists every module in one enum without saying
+ * which portal owns it; these eleven are the tenant's, and the two Settings
+ * modules belong to the platform only.
  */
 export const TENANT_MODULES = [
     "DASHBOARD",
@@ -40,8 +40,6 @@ export const TENANT_MODULES = [
     "COMMUNICATION",
     "REPORTS_ANALYTICS",
     "SUPPORT",
-    "ACCESS_MANAGEMENT", // ASSUMED: tenant module key, same as platform
-    "SYSTEM_CONFIGURATION", // ASSUMED: tenant module key, same as platform
 ] as const;
 
 export type ModuleKey =

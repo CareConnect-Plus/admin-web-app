@@ -12,8 +12,10 @@ export function resetUnknownModuleWarnings() {
 /**
  * Turns the module matrix from `/auth/me` into permission names: one
  * `<MODULE>.<level>` for each flag that is `true`, in API order, with no
- * duplicates. A module the app does not know grants nothing (fail closed),
- * and outside production it is logged once per key.
+ * duplicates. Write or configure also grants read, as the contract says
+ * (spec 0009 AC-5); neither implies the other. A module the app does not know
+ * grants nothing (fail closed), and outside production it is logged once per
+ * key.
  */
 export function flattenModuleAccess(
     access: readonly ModuleAccess[],
@@ -32,8 +34,12 @@ export function flattenModuleAccess(
             }
             continue;
         }
+        const granted = new Set<(typeof ACCESS_LEVELS)[number]>();
+        if (entry.read || entry.write || entry.configure) granted.add("read");
+        if (entry.write) granted.add("write");
+        if (entry.configure) granted.add("configure");
         for (const level of ACCESS_LEVELS) {
-            if (entry[level] === true) {
+            if (granted.has(level)) {
                 permissions.add(`${entry.module}.${level}`);
             }
         }

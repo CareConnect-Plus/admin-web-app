@@ -119,6 +119,40 @@ describe("ROUTE_PERMISSIONS", () => {
     });
 });
 
+describe("tenant settings access (spec 0009 AC-3, AC-4)", () => {
+    const SETTINGS_PATHS = [
+        "/roles",
+        "/roles/new",
+        "/roles/edit/abc",
+        "/admins",
+        "/settings/sessions",
+        "/settings/sessions/abc",
+        "/settings/staff",
+        "/settings/notifications",
+        "/settings",
+    ];
+
+    it("lets the built in Tenant Admin open every Settings path", () => {
+        const admin = stubAdminUser("anyone@careconnect.test");
+        for (const path of SETTINGS_PATHS) {
+            expect(
+                resolveRouteAccess(path, admin.permissions, admin.portal),
+                path,
+            ).toBe("allow");
+        }
+    });
+
+    it("denies a tenant custom role every Settings path", () => {
+        const admin = stubAdminUser("finance@careconnect.test");
+        for (const path of SETTINGS_PATHS) {
+            expect(
+                resolveRouteAccess(path, admin.permissions, admin.portal),
+                path,
+            ).toBe("deny");
+        }
+    });
+});
+
 describe("resolveRouteAccess", () => {
     it("allows a section the admin may view", () => {
         expect(resolveRouteAccess("/kyc", KYC, "TENANT")).toBe("allow");

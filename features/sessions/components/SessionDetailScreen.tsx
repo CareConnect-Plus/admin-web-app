@@ -35,8 +35,8 @@ import type { SessionDetail } from "@/features/sessions/types";
 import { useNow } from "@/hooks/useNow";
 import { formatDateTime } from "@/lib/format";
 
-/** Terminate and the editable timeout need this (AC-18). */
-export const SESSIONS_WRITE = "ACCESS_MANAGEMENT.write" as const;
+/** Terminate and the editable timeout need this (AC-18, spec 0009 AC-9). */
+export const SESSIONS_CONFIGURE = "ACCESS_MANAGEMENT.configure" as const;
 
 const BREADCRUMB: readonly BreadcrumbItem[] = [
     { label: "Settings", icon: SettingsIcon },
@@ -94,7 +94,7 @@ function SessionDetailView({ session }: { session: SessionDetail }) {
                 breadcrumb={BREADCRUMB}
                 actions={
                     active && !session.current ? (
-                        <Can permission={SESSIONS_WRITE}>
+                        <Can permission={SESSIONS_CONFIGURE}>
                             <TerminateAction
                                 sessionId={session.sessionId}
                                 returnFocusTo={titleRef}
@@ -107,7 +107,7 @@ function SessionDetailView({ session }: { session: SessionDetail }) {
                 <SessionOverviewCard session={session} />
                 {active ? (
                     <Can
-                        permission={SESSIONS_WRITE}
+                        permission={SESSIONS_CONFIGURE}
                         fallback={<SessionTimeoutReadOnly session={session} />}
                     >
                         <SessionTimeoutCard session={session} />

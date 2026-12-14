@@ -1,7 +1,8 @@
 import { selectUser } from "@/features/auth/reducer/authSlice";
+import type { Permission } from "@/features/permissions/types";
 import { isGroupMocked, type ApiConfig, apiConfig } from "@/lib/api/config";
 import type { Portal } from "@/lib/api/types";
-import { stubMe } from "@/mocks/fixtures/stubMe";
+import { stubAdminUser } from "@/mocks/fixtures/stubMe";
 import { apiError, bearerToken } from "@/mocks/respond";
 import { verifyMockToken } from "@/mocks/tokens";
 import { store } from "@/redux/store";
@@ -18,6 +19,8 @@ export type Caller = {
     portal: Portal;
     /** The session this request belongs to; the sessions group marks it `current`. */
     sessionId: string;
+    /** What this admin may do, through `toAdminUser` (spec 0009 AC-12). */
+    permissions: Permission[];
 };
 
 export type CallerResult =
@@ -49,12 +52,13 @@ export function mockCaller(
     if (isGroupMocked("auth", config)) {
         const access = verifyMockToken(token, "access");
         if (!access) return { error: unauthorized() };
-        const me = stubMe(access.email);
+        const user = stubAdminUser(access.email);
         caller = {
-            email: me.email,
-            fullName: me.fullName,
-            portal: me.portal,
-            sessionId: me.sessionId,
+            email: user.email,
+            fullName: user.fullName,
+            portal: user.portal,
+            sessionId: user.sessionId,
+            permissions: user.permissions,
         };
     } else {
         if (!token) return { error: unauthorized() };
@@ -65,6 +69,7 @@ export function mockCaller(
             fullName: user.fullName || user.email,
             portal: user.portal,
             sessionId: user.sessionId,
+            permissions: user.permissions,
         };
     }
 
@@ -79,4 +84,17 @@ export function mockCaller(
         };
     }
     return { caller };
+}
+
+/**
+ * The 403 a handler answers when the caller lacks `permission`, or null when
+ * it may pass (spec 0009 AC-11). The check reads the caller's permission list,
+ * so a handler never inspects the role itself.
+ */
+export function requirePermission(
+    caller: Caller,
+    permission: Permission,
+): Response | null {
+    if (caller.permissions.includes(permission)) return null;
+    return apiError(403, "PERMISSION_DENIED", "You don't have access to this."); // ASSUMED: error code
 }
