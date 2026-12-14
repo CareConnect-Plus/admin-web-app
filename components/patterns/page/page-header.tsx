@@ -13,6 +13,11 @@ type PageHeaderProps = {
     breadcrumb?: readonly BreadcrumbItem[];
     /** Buttons at the right, such as "Create role". */
     actions?: React.ReactNode;
+    /**
+     * The h1, for dialogs whose trigger unmounts: pass it as `returnFocusTo`
+     * so focus lands on the page title rather than the document.
+     */
+    titleRef?: React.Ref<HTMLHeadingElement>;
     className?: string;
 };
 
@@ -23,6 +28,7 @@ function PageHeader({
     description,
     breadcrumb,
     actions,
+    titleRef,
     className,
 }: PageHeaderProps) {
     return (
@@ -34,13 +40,19 @@ function PageHeader({
                 <div className="flex min-w-0 flex-col gap-1">
                     {titleAddon ? (
                         <div className="flex flex-wrap items-center gap-2">
-                            <h1 className="text-foreground text-2xl font-semibold break-words">
+                            <h1
+                                ref={titleRef}
+                                className="text-foreground text-2xl font-semibold break-words"
+                            >
                                 {title}
                             </h1>
                             {titleAddon}
                         </div>
                     ) : (
-                        <h1 className="text-foreground text-2xl font-semibold break-words">
+                        <h1
+                            ref={titleRef}
+                            className="text-foreground text-2xl font-semibold break-words"
+                        >
                             {title}
                         </h1>
                     )}

@@ -209,6 +209,8 @@ function handlersFor(portal: Portal) {
             const minutes = input.idleTimeoutMinutes ?? null;
             const { min, max } = LIMITS.session.idleTimeoutMinutes;
             // STUB: the backend's rule, a whole number from 5 to 720, or null.
+            // ASSUMED: the range is checked before the ACTIVE check, so an ended
+            // session with a bad body answers 400 rather than 409.
             if (
                 minutes !== null &&
                 (!Number.isInteger(minutes) || minutes < min || minutes > max)

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { parseAsInteger, parseAsString, useQueryStates } from "nuqs";
+import { parseAsString } from "nuqs";
 
 import {
     tableFilter,
@@ -41,21 +41,26 @@ export function useSessionListParams() {
         tabs: SESSION_TAB_VALUES,
         sortableFields: [],
         filters: FILTERS,
+        // `q` lives in the table's own URL state, so Clear filters resets it
+        // in the same update as the tab and the filter.
+        extra: { q: parseAsString.withDefault("") },
     });
-    const [search, setSearchState] = useQueryStates(
-        { q: parseAsString.withDefault(""), page: parseAsInteger },
-        { history: "replace" },
-    );
 
     const endedStatus = table.filters.endedStatus;
     const urlTab = table.tab;
     const tab: SessionTab = endedStatus ? "inactive" : urlTab;
-    const searchText = search.q.trim();
+    const search = table.extra.q as string;
+    const searchText = search.trim();
 
     const { setView } = table;
+    // The setter is recreated on every render; an effect event keeps it out
+    // of the dependency list, so the rewrite runs only when the URL disagrees.
+    const normaliseTab = React.useEffectEvent(() =>
+        setView({ tab: "inactive" }),
+    );
     React.useEffect(() => {
-        if (endedStatus && urlTab !== "inactive") setView({ tab: "inactive" });
-    }, [endedStatus, urlTab, setView]);
+        if (endedStatus && urlTab !== "inactive") normaliseTab();
+    }, [endedStatus, urlTab]);
 
     const status: SessionListStatus = endedStatus ?? STATUS_BY_TAB[tab];
 
@@ -76,22 +81,16 @@ export function useSessionListParams() {
     /** Writes the box's text as typed (blank removes it); resets the page. */
     const setSearch = (text: string) => {
         const next = text.slice(0, SESSION_SEARCH_MAX);
-        return setSearchState({
-            q: next.trim() ? next : null,
-            page: null,
-        });
+        return table.setExtra({ q: next.trim() ? next : null });
     };
 
     /** The no results panel's Clear filters: All, no search, no filter. */
-    const clearAll = () => {
-        void setSearchState({ q: null });
-        return table.clearAll();
-    };
+    const clearAll = () => table.clearAll();
 
     return {
         tab,
         status,
-        search: search.q,
+        search,
         /** Sent to the API only when not blank. */
         searchText,
         page: table.page,

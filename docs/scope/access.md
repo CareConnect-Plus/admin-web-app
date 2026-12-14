@@ -176,8 +176,8 @@ they ended; the app wide toast matches its frame.
     - [x] Toast and fidelity pass against the Figma frames at 1440 wide (AC-19,
           AC-20)
 - [ ] Verify it: `/check verify session management`
-- [ ] Test it: `/test session management`
-- [ ] Review it (fresh model): `/check review session management`
+- [x] Test it: `/test session management`
+- [x] Review it (fresh model): `/check review session management`
 - [ ] Document it: `/document session management` spec
       [0008](../specs/0008-session-management/index.md) · code in
       `features/sessions/`, `app/(admin)/settings/sessions/`

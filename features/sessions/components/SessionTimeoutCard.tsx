@@ -46,7 +46,10 @@ export function SessionTimeoutCard({ session }: { session: SessionDetail }) {
                         {DESCRIPTION}
                     </p>
                     <RadioCardField
-                        label="Timeout for this session"
+                        // Visually hidden, so it names the group with the same words
+                        // the card heading shows: sighted and screen-reader users get
+                        // one name, not two.
+                        label={TITLE}
                         className="[&>label]:sr-only"
                         field={formik.getFieldProps("mode")}
                         meta={formik.getFieldMeta("mode")}

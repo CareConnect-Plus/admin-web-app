@@ -71,7 +71,7 @@ anything that does not fit: if you already know how to build a feature, use
 - [Foundations](foundations.md): A, B, 1 to 4, plus the shared patterns 17
   (realtime and alerts) and 20 (exports). 2 existing, 4 in progress, 2 planned.
 - [Access & people](access.md): 5 to 14 and 34 to 36, sign in through
-  supervisors (FRD F-AD-01 to 05). 1 done, 3 in progress, 8 planned.
+  supervisors (FRD F-AD-01 to 05). 2 done, 3 in progress, 8 planned.
 - [Intake & clinical](care.md): 15, 16, 18, 19, 21 to 24 (FRD F-AD-06 to 12). 8
   planned.
 - [Finance](finance.md): 25 to 28 (FRD F-AD-13 to 16). 4 planned.

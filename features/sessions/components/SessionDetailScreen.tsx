@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { SearchXIcon, SettingsIcon, XIcon } from "lucide-react";
@@ -31,6 +32,7 @@ import { useSessionsPortal } from "@/features/sessions/hooks/useSessionsPortal";
 import { useTerminateSession } from "@/features/sessions/hooks/useTerminateSession";
 import { sessionEndedReasonLabel } from "@/features/sessions/status";
 import type { SessionDetail } from "@/features/sessions/types";
+import { useNow } from "@/hooks/useNow";
 import { formatDateTime } from "@/lib/format";
 
 /** Terminate and the editable timeout need this (AC-18). */
@@ -80,17 +82,23 @@ export function SessionDetailScreen({ sessionId }: { sessionId: string }) {
 
 function SessionDetailView({ session }: { session: SessionDetail }) {
     const active = session.status === "ACTIVE";
+    // Terminate unmounts its own button, so focus goes back to the page title.
+    const titleRef = React.useRef<HTMLHeadingElement>(null);
 
     return (
         <div className="flex flex-col gap-8">
             <PageHeader
                 title={TITLE}
+                titleRef={titleRef}
                 description={DESCRIPTION}
                 breadcrumb={BREADCRUMB}
                 actions={
                     active && !session.current ? (
                         <Can permission={SESSIONS_WRITE}>
-                            <TerminateAction sessionId={session.sessionId} />
+                            <TerminateAction
+                                sessionId={session.sessionId}
+                                returnFocusTo={titleRef}
+                            />
                         </Can>
                     ) : undefined
                 }
@@ -113,7 +121,13 @@ function SessionDetailView({ session }: { session: SessionDetail }) {
 }
 
 /** The danger outline button and its confirm (AC-11, AC-12). */
-function TerminateAction({ sessionId }: { sessionId: string }) {
+function TerminateAction({
+    sessionId,
+    returnFocusTo,
+}: {
+    sessionId: string;
+    returnFocusTo: React.RefObject<HTMLElement | null>;
+}) {
     const terminate = useTerminateSession(sessionId);
     return (
         <>
@@ -127,6 +141,7 @@ function TerminateAction({ sessionId }: { sessionId: string }) {
             </Button>
             <ConfirmDialog
                 {...terminate.confirmDialog}
+                returnFocusTo={returnFocusTo}
                 tone="danger"
                 title="Terminate session?"
                 description="Are you sure you want to terminate this user's active session? They will be signed out immediately and will need to log in again."
@@ -139,6 +154,7 @@ function TerminateAction({ sessionId }: { sessionId: string }) {
 /** Name, email, badges, then the three column grid (AC-10). */
 function SessionOverviewCard({ session }: { session: SessionDetail }) {
     const hasName = Boolean(session.user.fullName?.trim());
+    const now = useNow();
     return (
         <section
             aria-label="Session overview"
@@ -168,7 +184,12 @@ function SessionOverviewCard({ session }: { session: SessionDetail }) {
                     },
                     {
                         label: "Last activity",
-                        value: <RelativeTime value={session.lastActivityAt} />,
+                        value: (
+                            <RelativeTime
+                                value={session.lastActivityAt}
+                                now={now}
+                            />
+                        ),
                     },
                     {
                         label: "Organization",

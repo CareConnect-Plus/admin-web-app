@@ -98,8 +98,9 @@ _Session details (`/settings/sessions/<sessionId>`)_
   settings." The top card shows the full name (or email), the email, the status
   badge (AC-3) and the "This device" badge (AC-4), then a three column grid:
   Role, Browser & operating system (`device`; `userAgent` is not shown), Last
-  activity, Organization, IP address, Session ID. Missing values (including a
-  null `organisationName`) show "Not recorded".
+  activity, Organization, IP address, Session ID. Missing values show "Not
+  recorded". (`organisationName` is non-nullable in the API, so it is never
+missing; the other grid values are.)
 - **AC-11**: A "Terminate session" button (danger outline, X icon) sits right of
   the title only when the session is `ACTIVE`, is not the caller's own, and the
   caller holds `ACCESS_MANAGEMENT.write`. Otherwise it is not rendered.

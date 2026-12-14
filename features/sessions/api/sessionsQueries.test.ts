@@ -1,4 +1,9 @@
-import { MutationObserver, type QueryClient } from "@tanstack/react-query";
+import {
+    MutationObserver,
+    QueryObserver,
+    focusManager,
+    type QueryClient,
+} from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { authApi } from "@/features/auth/api/authApi";
@@ -129,6 +134,102 @@ describe("sessionsQueries polling (AC-9)", () => {
         );
         expect(interval({ state: {} })).toBe(false);
         expect(options.refetchIntervalInBackground).toBe(false);
+    });
+});
+
+describe("sessionsQueries polling behaviour (AC-9)", () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        focusManager.setFocused(undefined);
+    });
+
+    const emptyPage = {
+        items: [],
+        page: 0,
+        size: 10,
+        totalItems: 0,
+        totalPages: 0,
+    };
+
+    it("refetches the list every 30 seconds while the tab is visible", async () => {
+        const queryClient = createTestQueryClient();
+        let calls = 0;
+        const observer = new QueryObserver(queryClient, {
+            ...sessionsQueries.list("PLATFORM", firstPage),
+            queryFn: async () => {
+                calls += 1;
+                return emptyPage;
+            },
+        });
+        const unsubscribe = observer.subscribe(() => {});
+        await vi.advanceTimersByTimeAsync(0);
+        expect(calls).toBe(1);
+
+        await vi.advanceTimersByTimeAsync(SESSIONS_REFETCH_MS);
+        expect(calls).toBe(2);
+
+        await vi.advanceTimersByTimeAsync(SESSIONS_REFETCH_MS);
+        expect(calls).toBe(3);
+
+        unsubscribe();
+    });
+
+    it("does not refetch while the tab is hidden, and refetches once on return", async () => {
+        const queryClient = createTestQueryClient();
+        // The focus subscription lives on the client's mount, as the provider
+        // does in the app.
+        queryClient.mount();
+        let calls = 0;
+        const observer = new QueryObserver(queryClient, {
+            ...sessionsQueries.list("PLATFORM", firstPage),
+            queryFn: async () => {
+                calls += 1;
+                return emptyPage;
+            },
+        });
+        const unsubscribe = observer.subscribe(() => {});
+        await vi.advanceTimersByTimeAsync(0);
+        expect(calls).toBe(1);
+
+        focusManager.setFocused(false);
+        await vi.advanceTimersByTimeAsync(SESSIONS_REFETCH_MS * 3);
+        expect(calls).toBe(1);
+
+        focusManager.setFocused(true);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(calls).toBe(2);
+
+        unsubscribe();
+        queryClient.unmount();
+    });
+
+    it("stops polling details once the session has ended", async () => {
+        const queryClient = createTestQueryClient();
+        let calls = 0;
+        const observer = new QueryObserver(queryClient, {
+            ...sessionsQueries.detail("PLATFORM", "SES-1"),
+            queryFn: async () => {
+                calls += 1;
+                return {
+                    status: calls === 1 ? "ACTIVE" : "TERMINATED",
+                } as unknown as SessionDetail;
+            },
+        });
+        const unsubscribe = observer.subscribe(() => {});
+        await vi.advanceTimersByTimeAsync(0);
+        expect(calls).toBe(1);
+
+        await vi.advanceTimersByTimeAsync(SESSIONS_REFETCH_MS);
+        expect(calls).toBe(2);
+
+        await vi.advanceTimersByTimeAsync(SESSIONS_REFETCH_MS * 3);
+        expect(calls).toBe(2);
+
+        unsubscribe();
     });
 });
 

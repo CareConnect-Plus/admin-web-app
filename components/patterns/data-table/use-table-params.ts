@@ -34,6 +34,12 @@ export type TableParamsConfig<
     defaultSort?: SortState;
     /** Built with `tableFilter.*` only. */
     filters?: F;
+    /**
+     * Extra URL keys this table owns, so a screen can read and reset them in
+     * the same update as the tab and filters. Not filters: they never count
+     * towards `activeFilterCount`.
+     */
+    extra?: Record<string, unknown>;
 };
 
 const sortEq = (a: SortState, b: SortState) =>
@@ -93,12 +99,14 @@ export function useTableParams<
         sortableFields,
         defaultSort,
         filters = {} as F,
+        extra = {} as Record<string, unknown>,
     } = config;
     const defaultTab = (config.defaultTab ?? tabs?.[0] ?? null) as Tab | null;
 
     // The config is static per screen; build the key map once.
-    const [{ keyMap, urlKeys, filterKeys }] = React.useState(() => {
+    const [{ keyMap, urlKeys, filterKeys, extraKeys }] = React.useState(() => {
         const filterKeys = Object.keys(filters) as (keyof F & string)[];
+        const extraKeys = Object.keys(extra);
         const map: Record<string, ParserBuilder<unknown>> = {
             page: pageParser.withDefault(1) as ParserBuilder<unknown>,
             sort: (defaultSort
@@ -113,12 +121,15 @@ export function useTableParams<
         for (const key of filterKeys) {
             map[`f_${key}`] = filters[key].parser as ParserBuilder<unknown>;
         }
+        for (const key of extraKeys) {
+            map[key] = extra[key] as ParserBuilder<unknown>;
+        }
         const urlKeys: Record<string, string> = {};
         for (const key of Object.keys(map)) {
             const plain = key.startsWith("f_") ? key.slice(2) : key;
             urlKeys[key] = prefix ? `${prefix}_${plain}` : plain;
         }
-        return { keyMap: map, urlKeys, filterKeys };
+        return { keyMap: map, urlKeys, filterKeys, extraKeys };
     });
 
     const [state, setState] = useQueryStates(keyMap, {
@@ -142,6 +153,9 @@ export function useTableParams<
             filter.defaultValue as FilterValues<F>[typeof key];
         if (filter.isActive(value)) activeFilterCount += 1;
     }
+
+    const extraValues: Record<string, unknown> = {};
+    for (const key of extraKeys) extraValues[key] = state[key];
 
     const toFilterUpdate = (values: Partial<FilterValues<F>>) => {
         const update: Record<string, unknown> = {};
@@ -182,15 +196,20 @@ export function useTableParams<
             page: null,
         });
 
+    /** Writes the extra keys (others unchanged). Resets the page. */
+    const setExtra = (values: Record<string, unknown>) =>
+        setState({ ...values, page: null });
+
     /** Every filter back to its default. Resets the page. */
     const resetFilters = () =>
         setState({ ...toFilterUpdate(defaultFilters), page: null });
 
-    /** Filters and tab back to their defaults: the "Clear filters" action. */
+    /** Filters, tab and extra keys back to their defaults: "Clear filters". */
     const clearAll = () =>
         setState({
             ...toFilterUpdate(defaultFilters),
             ...(tabs ? { tab: null } : {}),
+            ...Object.fromEntries(extraKeys.map(key => [key, null])),
             page: null,
         });
 
@@ -218,6 +237,8 @@ export function useTableParams<
         setTab,
         setFilters,
         setView,
+        setExtra,
+        extra: extraValues,
         resetFilters,
         clearAll,
         clampPage,

@@ -32,54 +32,59 @@ import { useSessionsPortal } from "@/features/sessions/hooks/useSessionsPortal";
 import { ENDED_STATUS_OPTIONS, SESSION_TABS } from "@/features/sessions/status";
 import type { SessionRow } from "@/features/sessions/types";
 import { useDebounce } from "@/hooks/useDebounce";
+import { useNow } from "@/hooks/useNow";
 
 /** Ten rows per page (AC-7). */
 export const SESSIONS_PAGE_SIZE = 10;
 
 const SEARCH_DEBOUNCE_MS = 300;
 
-const columns: DataTableColumn<SessionRow>[] = [
-    {
-        id: "user",
-        header: "User",
-        // Your own session carries "This device" beside the name (AC-4).
-        cell: s =>
-            s.current ? (
-                <span className="inline-flex flex-wrap items-center gap-2">
-                    {displayName(s.user)}
-                    <ThisDeviceBadge />
-                </span>
-            ) : (
-                displayName(s.user)
-            ),
-        secondary: s => (s.user.fullName?.trim() ? s.user.email : undefined),
-        rowLink: true,
-        className: "min-w-60",
-    },
-    { id: "role", header: "Role", cell: s => orNotRecorded(s.roleName) },
-    {
-        id: "device",
-        header: "Device",
-        cell: s => orNotRecorded(s.device),
-        className: "min-w-44",
-    },
-    {
-        id: "ipAddress",
-        header: "IP Address",
-        cell: s => orNotRecorded(s.ipAddress),
-    },
-    {
-        id: "lastActivity",
-        header: "Last Activity",
-        cell: s => <RelativeTime value={s.lastActivityAt} />,
-        className: "whitespace-nowrap",
-    },
-    {
-        id: "status",
-        header: "Status",
-        cell: s => <SessionStatusBadge status={s.status} />,
-    },
-];
+/** One clock for the whole table, so every row's relative time agrees. */
+function sessionColumns(now: number): DataTableColumn<SessionRow>[] {
+    return [
+        {
+            id: "user",
+            header: "User",
+            // Your own session carries "This device" beside the name (AC-4).
+            cell: s =>
+                s.current ? (
+                    <span className="inline-flex flex-wrap items-center gap-2">
+                        {displayName(s.user)}
+                        <ThisDeviceBadge />
+                    </span>
+                ) : (
+                    displayName(s.user)
+                ),
+            secondary: s =>
+                s.user.fullName?.trim() ? s.user.email : undefined,
+            rowLink: true,
+            className: "min-w-60",
+        },
+        { id: "role", header: "Role", cell: s => orNotRecorded(s.roleName) },
+        {
+            id: "device",
+            header: "Device",
+            cell: s => orNotRecorded(s.device),
+            className: "min-w-44",
+        },
+        {
+            id: "ipAddress",
+            header: "IP Address",
+            cell: s => orNotRecorded(s.ipAddress),
+        },
+        {
+            id: "lastActivity",
+            header: "Last Activity",
+            cell: s => <RelativeTime value={s.lastActivityAt} now={now} />,
+            className: "whitespace-nowrap",
+        },
+        {
+            id: "status",
+            header: "Status",
+            cell: s => <SessionStatusBadge status={s.status} />,
+        },
+    ];
+}
 
 /**
  * Session Management (spec 0008 AC-1 to AC-9): stat cards, status tabs,
@@ -118,6 +123,7 @@ function SessionListFallback() {
 function SessionList() {
     const portal = useSessionsPortal();
     const params = useSessionListParams();
+    const now = useNow();
 
     const query = useQuery(
         sessionsQueries.list(portal, {
@@ -130,9 +136,12 @@ function SessionList() {
 
     const totalPages = query.data?.totalPages;
     const { clampPage } = params;
+    // The setter is recreated every render; an effect event keeps it out of
+    // the dependency list, so the clamp runs only when the page count changes.
+    const clamp = React.useEffectEvent((total: number) => clampPage(total));
     React.useEffect(() => {
-        if (totalPages !== undefined) clampPage(totalPages);
-    }, [totalPages, clampPage]);
+        if (totalPages !== undefined) clamp(totalPages);
+    }, [totalPages]);
 
     // The busy bar marks a new view (page, tab, filter, search), not the
     // silent 30 second refresh.
@@ -178,7 +187,7 @@ function SessionList() {
         >
             <DataTable
                 label="Sessions"
-                columns={columns}
+                columns={sessionColumns(now)}
                 data={query.data?.items ?? []}
                 getRowId={s => s.sessionId}
                 getRowHref={s =>
@@ -227,8 +236,12 @@ function SessionSearch({
 
     const settled = useDebounce(draft, SEARCH_DEBOUNCE_MS);
     React.useEffect(() => {
-        // Only a value the user has stopped typing, never a stale one.
-        if (settled === draft && settled !== value) onChange(settled);
+        // Only a value the user has stopped typing, never a stale one. Compare
+        // trimmed text: the URL drops `q` when it is blank, so a whitespace-only
+        // box would otherwise never settle and would rewrite the URL each render.
+        if (settled !== draft) return;
+        if (settled.trim() === value.trim()) return;
+        onChange(settled);
     }, [settled, draft, value, onChange]);
 
     return (

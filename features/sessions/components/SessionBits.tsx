@@ -2,7 +2,6 @@
 
 import { Badge } from "@/components/ui/badge";
 import { sessionStatusBadge } from "@/features/sessions/status";
-import { useNow } from "@/hooks/useNow";
 import { formatActivityTime, formatDateTime } from "@/lib/format";
 
 /** Shown in muted text where the backend recorded no value (AC-3, AC-10). */
@@ -38,9 +37,11 @@ export function ThisDeviceBadge() {
     return <Badge tone="neutral">This device</Badge>;
 }
 
-/** "2 mins ago", re-rendered on a 30 second tick even if the data is unchanged (AC-9). */
-export function RelativeTime({ value }: { value: string }) {
-    const now = useNow();
+/**
+ * "2 mins ago", re-rendered on a 30 second tick even if the data is unchanged
+ * (AC-9). `now` comes from one `useNow()` per screen, so every row agrees.
+ */
+export function RelativeTime({ value, now }: { value: string; now: number }) {
     return (
         <time dateTime={value} title={formatDateTime(value)}>
             {formatActivityTime(value, now)}
