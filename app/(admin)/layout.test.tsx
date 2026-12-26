@@ -1,6 +1,7 @@
 import { configureStore } from "@reduxjs/toolkit";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TestProviders } from "@/lib/test/TestProviders";
 
@@ -19,7 +20,7 @@ import AdminLayout from "./layout";
 import Home from "./page";
 
 // covers: spec 0003 AC-7 (every page in the (admin) group goes through the guard);
-// spec 0004 AC-6, AC-7, AC-9, AC-11, AC-12, AC-13, AC-14, AC-17, AC-19
+// spec 0004 AC-6, AC-7, AC-9, AC-11, AC-12, AC-13, AC-14, AC-19
 
 const KYC_OFFICER: AdminUser = {
     ...stubAdminUser("kyc@careconnect.test"),
@@ -35,9 +36,11 @@ function renderInLayout(
     const store = configureStore({ reducer: { auth: authReducer } });
     if (user) store.dispatch(login(user));
     const result = render(
-        <TestProviders store={store}>
-            <AdminLayout>{children}</AdminLayout>
-        </TestProviders>,
+        <NuqsTestingAdapter>
+            <TestProviders store={store}>
+                <AdminLayout>{children}</AdminLayout>
+            </TestProviders>
+        </NuqsTestingAdapter>,
     );
     return { store, ...result };
 }
@@ -59,13 +62,13 @@ describe("(admin) layout", () => {
         expect(nav.replace).toHaveBeenCalledWith("/sign-in?next=%2F");
     });
 
-    it("shows the shell and the welcome page to a signed in admin", () => {
+    it("shows the shell and the dashboard to a signed in admin", () => {
         renderInLayout(KYC_OFFICER);
         expect(
-            screen.getByRole("heading", { level: 1, name: "Welcome, Ada Obi" }),
-        ).toBeInTheDocument();
-        expect(
-            screen.getByText("KYC Officer, Tenant portal"),
+            screen.getByRole("heading", {
+                level: 1,
+                name: "Operational Dashboard",
+            }),
         ).toBeInTheDocument();
         expect(screen.getByRole("main")).toHaveAttribute("id", "main-content");
         expect(

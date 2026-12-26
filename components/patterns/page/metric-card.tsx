@@ -12,8 +12,16 @@ type MetricCardProps = {
     loading?: boolean;
     /** "number" shows 12,480; "money" shows ₦12,480.00. Never K or M. */
     format?: "number" | "money";
+    /** Shows the figure as a part of a whole, "83 / 96" (read as "83 of 96"). */
+    total?: number;
+    /** A supporting line under the figure. */
+    hint?: string;
     className?: string;
 };
+
+function formatFigure(value: number, format: "number" | "money") {
+    return format === "money" ? formatMoney(value) : formatNumber(value);
+}
 
 /**
  * One headline figure. Place cards inside a `MetricGroup` (a description
@@ -24,6 +32,8 @@ function MetricCard({
     value,
     loading = false,
     format = "number",
+    total,
+    hint,
     className,
 }: MetricCardProps) {
     return (
@@ -49,12 +59,22 @@ function MetricCard({
                         <span aria-hidden="true">–</span>
                         <span className="sr-only">Not available</span>
                     </>
-                ) : format === "money" ? (
-                    formatMoney(value)
+                ) : total !== undefined ? (
+                    <>
+                        <span aria-hidden="true">
+                            {formatFigure(value, format)} /{" "}
+                            {formatFigure(total, format)}
+                        </span>
+                        <span className="sr-only">
+                            {formatFigure(value, format)} of{" "}
+                            {formatFigure(total, format)}
+                        </span>
+                    </>
                 ) : (
-                    formatNumber(value)
+                    formatFigure(value, format)
                 )}
             </dd>
+            {hint && <dd className="text-muted-foreground text-sm">{hint}</dd>}
         </div>
     );
 }

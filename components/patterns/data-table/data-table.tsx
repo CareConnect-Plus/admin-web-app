@@ -79,6 +79,12 @@ export type DataTableProps<T> = {
     /** Changes whenever tab or filters change (from useTableParams); clears the selection. */
     viewKey?: string;
 
+    /**
+     * Sits flush inside a parent card (a dashboard panel): no card of its own,
+     * only top and bottom borders, and the paging row inside the parent.
+     */
+    embedded?: boolean;
+
     className?: string;
 };
 
@@ -147,6 +153,7 @@ function DataTable<T>({
     selectable = false,
     bulkActions,
     viewKey = "",
+    embedded = false,
     className,
 }: DataTableProps<T>) {
     const labelId = React.useId();
@@ -221,7 +228,7 @@ function DataTable<T>({
     const someSelected = table.getIsSomePageRowsSelected();
 
     return (
-        <div className={cn("flex flex-col gap-4", className)}>
+        <div className={cn("flex flex-col", !embedded && "gap-4", className)}>
             {selectable && (
                 <div
                     className={cn(
@@ -253,7 +260,10 @@ function DataTable<T>({
 
             <div
                 aria-busy={isBusy || undefined}
-                className="border-border bg-card relative overflow-hidden rounded-xl border shadow-sm"
+                className={cn(
+                    "border-border bg-card relative overflow-hidden",
+                    embedded ? "border-y" : "rounded-xl border shadow-sm",
+                )}
             >
                 {status === "fetching" && <ProgressBar />}
                 <p role="status" className="sr-only">
@@ -453,6 +463,7 @@ function DataTable<T>({
                 onPageChange={onPageChange}
                 label={`${label} pages`}
                 alwaysShow={alwaysShowPagination}
+                className={cn(embedded && "px-6 pt-3")}
             />
         </div>
     );

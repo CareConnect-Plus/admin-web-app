@@ -73,6 +73,25 @@ export function formatNumber(value: number) {
     return numberFormat.format(value);
 }
 
+/** A share of a whole: 0.632 gives "63.2%" with 1 digit, "63%" with 0. */
+export function formatPercent(ratio: number, digits = 0) {
+    return new Intl.NumberFormat(LOCALE, {
+        style: "percent",
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+    }).format(Number.isFinite(ratio) ? ratio : 0);
+}
+
+/** A length of time in whole minutes: 65 gives "1h 05m", 60 "1h", 45 "45m". */
+export function formatDuration(minutes: number) {
+    const whole = Math.max(0, Math.round(minutes));
+    const hours = Math.floor(whole / 60);
+    const rest = whole % 60;
+    if (hours === 0) return `${rest}m`;
+    if (rest === 0) return `${hours}h`;
+    return `${hours}h ${String(rest).padStart(2, "0")}m`;
+}
+
 /** ₦12,480.00 */
 export function formatMoney(value: number) {
     return moneyFormat.format(value);
