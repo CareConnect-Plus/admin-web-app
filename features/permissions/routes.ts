@@ -58,7 +58,14 @@ export const ROUTE_PERMISSIONS: readonly RoutePermission[] = [
     needs("/audit", "COMPLIANCE.read", TENANT),
     // The Figma Compliance sections: consent audit log and NDPR report (spec 0013).
     needs("/compliance", "COMPLIANCE.read", TENANT),
-    needs("/tickets", "COMMUNICATION.read", TENANT),
+    // The Figma Communication sections: safeguarding logs and internal messaging (spec 0015).
+    needs("/communication", "COMMUNICATION.read", TENANT),
+    // Page level: the Clinical Manager signs flags off, so clinical read opens it too (spec 0015).
+    {
+        path: "/communication/safeguarding",
+        access: { anyOf: ["COMMUNICATION.read", "CLINICAL_MANAGEMENT.read"] },
+        portals: TENANT,
+    },
     // The Figma Support section, opened from the header headset (spec 0016).
     needs("/support", "SUPPORT.read", TENANT),
     // The Figma Reports sections: satisfaction rating, operational & care (spec 0014).

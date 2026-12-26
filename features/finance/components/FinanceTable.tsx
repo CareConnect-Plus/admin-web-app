@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import type { LucideIcon } from "lucide-react";
 
 import { DateRangeField } from "@/components/form/date-range-field";
 import {
@@ -14,6 +13,7 @@ import {
     type DataTableColumn,
 } from "@/components/patterns/data-table";
 import { EmptyState, NoResults } from "@/components/patterns/states";
+import type { StateIcon } from "@/components/patterns/states/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toIsoDate } from "@/lib/format";
 
@@ -46,7 +46,7 @@ type FinanceTableProps<Row> = {
     /** Names the date range field, such as "Visit date". */
     dateLabel: string;
     empty: {
-        icon: LucideIcon;
+        icon: StateIcon;
         title: string;
         text?: React.ReactNode;
         action?: React.ReactNode;

@@ -42,7 +42,9 @@ const FINANCE_PAGES = [
     "/finance/deductions/new",
     "/finance/deductions/edit",
 ];
-const PAGE_ENTRIES = [...ROLE_PAGES, ...FINANCE_PAGES];
+/** Safeguarding also opens to Clinical Management read (spec 0015). */
+const COMMUNICATION_PAGES = ["/communication/safeguarding"];
+const PAGE_ENTRIES = [...ROLE_PAGES, ...FINANCE_PAGES, ...COMMUNICATION_PAGES];
 const SECTIONS = ROUTE_PERMISSIONS.filter(r => !PAGE_ENTRIES.includes(r.path));
 
 describe("ROUTE_PERMISSIONS", () => {
@@ -105,6 +107,47 @@ describe("ROUTE_PERMISSIONS", () => {
                 "deny",
             );
         }
+    });
+
+    // covers: spec 0015 (Communication read opens every communication page)
+    it("opens every communication page to Communication read", () => {
+        const reader: typeof ALL = ["COMMUNICATION.read"];
+        for (const path of [
+            "/communication",
+            "/communication/safeguarding",
+            "/communication/safeguarding/SG-00042",
+            "/communication/messages",
+        ]) {
+            expect(resolveRouteAccess(path, reader, "TENANT"), path).toBe(
+                "allow",
+            );
+            expect(resolveRouteAccess(path, [], "TENANT"), path).not.toBe(
+                "allow",
+            );
+            expect(resolveRouteAccess(path, reader, "PLATFORM"), path).toBe(
+                "deny",
+            );
+        }
+    });
+
+    // covers: spec 0015 (the Clinical Manager reaches safeguarding, not messaging)
+    it("opens safeguarding, but not messaging, to Clinical Management read", () => {
+        const clinical = stubAdminUser("clinical@careconnect.test").permissions;
+        for (const path of [
+            "/communication/safeguarding",
+            "/communication/safeguarding/SG-00042",
+        ]) {
+            expect(resolveRouteAccess(path, clinical, "TENANT"), path).toBe(
+                "allow",
+            );
+        }
+        expect(
+            resolveRouteAccess("/communication/messages", clinical, "TENANT"),
+        ).toBe("deny");
+    });
+
+    it("no longer maps the Support tickets placeholder", () => {
+        expect(resolveRouteAccess("/tickets", ALL, "TENANT")).toBe("unmapped");
     });
 
     // covers: spec 0011 (every clinical page needs Clinical Management read)

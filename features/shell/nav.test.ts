@@ -179,6 +179,35 @@ describe("buildVisibleNav", () => {
         }
     });
 
+    // covers: spec 0015 (Communication expands to the two Figma sections)
+    it("shows the Communication group with its two pages to Communication read", () => {
+        const nav = buildVisibleNav("TENANT", ["COMMUNICATION.read"]);
+        const communication = nav.find(e => e.label === "Communication");
+        expect(communication?.kind).toBe("group");
+        expect(communication?.href).toBe("/communication/safeguarding");
+        if (communication && communication.kind !== "link") {
+            expect(communication.children.map(c => c.href)).toEqual([
+                "/communication/safeguarding",
+                "/communication/messages",
+            ]);
+        }
+    });
+
+    // covers: spec 0015 (a Clinical Manager sees only Safeguarding logs)
+    it("shows a Clinical Manager only Safeguarding logs under Communication", () => {
+        const nav = buildVisibleNav(
+            "TENANT",
+            stubAdminUser("clinical@careconnect.test").permissions,
+        );
+        const communication = nav.find(e => e.label === "Communication");
+        expect(communication?.href).toBe("/communication/safeguarding");
+        if (communication && communication.kind !== "link") {
+            expect(communication.children.map(c => c.label)).toEqual([
+                "Safeguarding logs",
+            ]);
+        }
+    });
+
     it("shows Session Management with Access Management, not System Configuration", () => {
         const nav = buildVisibleNav("TENANT", ["ACCESS_MANAGEMENT.read"]);
         const settings = nav.find(e => e.label === "Settings");

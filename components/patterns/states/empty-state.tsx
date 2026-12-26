@@ -1,12 +1,13 @@
 import * as React from "react";
-import type { LucideIcon } from "lucide-react";
-
 import { cn } from "@/lib/utils";
 
 type StateTone = "neutral" | "danger";
 
+/** A lucide icon, or any SVG icon component that takes a class name. */
+export type StateIcon = React.ComponentType<{ className?: string }>;
+
 type StatePanelProps = {
-    icon: LucideIcon;
+    icon: StateIcon;
     title: string;
     text?: React.ReactNode;
     /** A button or link, such as "Create role". */

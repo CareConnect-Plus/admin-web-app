@@ -17,6 +17,10 @@ type SideSheetProps = {
     footer?: React.ReactNode;
     children: React.ReactNode;
     className?: string;
+    /** Overrides the title's type size, such as the 20px New Message title. */
+    titleClassName?: string;
+    /** A rule under the header, as on the Figma New Message panel. */
+    divided?: boolean;
 };
 
 /**
@@ -33,6 +37,8 @@ function SideSheet({
     footer,
     children,
     className,
+    titleClassName,
+    divided = false,
 }: SideSheetProps) {
     return (
         <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
@@ -44,8 +50,18 @@ function SideSheet({
                         className,
                     )}
                 >
-                    <div className="relative flex flex-col gap-1 px-6 pt-6 pr-14 pb-5">
-                        <DialogPrimitive.Title className="text-foreground text-2xl font-semibold">
+                    <div
+                        className={cn(
+                            "relative flex flex-col gap-1 px-6 pt-6 pr-14 pb-5",
+                            divided && "border-border mb-6 border-b pb-6",
+                        )}
+                    >
+                        <DialogPrimitive.Title
+                            className={cn(
+                                "text-foreground text-2xl font-semibold",
+                                titleClassName,
+                            )}
+                        >
                             {title}
                         </DialogPrimitive.Title>
                         {description && (

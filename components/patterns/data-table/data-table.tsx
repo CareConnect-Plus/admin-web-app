@@ -9,13 +9,9 @@ import {
     type RowSelectionState,
     type Updater,
 } from "@tanstack/react-table";
-import {
-    ArrowDownIcon,
-    ArrowUpIcon,
-    ChevronsUpDownIcon,
-    type LucideIcon,
-} from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, ChevronsUpDownIcon } from "lucide-react";
 
+import type { StateIcon } from "@/components/patterns/states/empty-state";
 import {
     EmptyState,
     ErrorState,
@@ -63,7 +59,7 @@ export type DataTableProps<T> = {
     onRetry: () => void;
 
     empty: {
-        icon: LucideIcon;
+        icon: StateIcon;
         title: string;
         text?: React.ReactNode;
         action?: React.ReactNode;
