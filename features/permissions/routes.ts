@@ -43,6 +43,10 @@ export const ROUTE_PERMISSIONS: readonly RoutePermission[] = [
     needs("/intake", "CLINICAL_MANAGEMENT.read", TENANT),
     needs("/emar", "CLINICAL_MANAGEMENT.read", TENANT),
     needs("/finance", "FINANCE.read", TENANT),
+    // Page level only (no nav item): creating finance records (spec 0010).
+    needs("/finance/invoices/new", "FINANCE.write", TENANT),
+    needs("/finance/deductions/new", "FINANCE.write", TENANT),
+    needs("/finance/deductions/edit", "FINANCE.write", TENANT),
     needs("/payroll", "FINANCE.read", TENANT),
     needs("/fx", "FINANCE.read", TENANT),
     needs("/gateways", "FINANCE.read", TENANT),

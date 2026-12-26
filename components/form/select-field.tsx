@@ -96,7 +96,12 @@ function SelectField(props: SelectFieldProps) {
                         );
                     }}
                     onOpenChange={open => {
-                        if (!open) void helpers.setTouched(true);
+                        // Picking an option also closes the popup. Touching in
+                        // the same tick validates the old value, and that
+                        // result can land after the new one, leaving a stale
+                        // "required" error. A tick later Formik reads the new value.
+                        if (!open)
+                            setTimeout(() => void helpers.setTouched(true));
                     }}
                 >
                     <SelectTrigger {...a11y}>

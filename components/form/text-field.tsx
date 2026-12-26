@@ -22,6 +22,8 @@ type TextFieldProps = BaseFieldProps<string> & {
     prefix?: React.ReactNode;
     /** Text or an icon inside the input, after the value. */
     suffix?: React.ReactNode;
+    /** Screen reader only label, for rows under column headers. */
+    labelHidden?: boolean;
 };
 
 /**
@@ -39,6 +41,7 @@ function TextField({
     prefix,
     suffix,
     disabled,
+    labelHidden,
     ...inputProps
 }: TextFieldProps) {
     const [revealed, setRevealed] = React.useState(false);
@@ -74,6 +77,7 @@ function TextField({
             error={error}
             required={required}
             className={className}
+            labelHidden={labelHidden}
         >
             {a11y => {
                 const input = (

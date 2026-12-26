@@ -1,0 +1,84 @@
+"use client";
+
+import * as React from "react";
+import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
+import { XIcon } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+type SideSheetProps = {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    /** The sheet's heading, also its accessible name. */
+    title: string;
+    description?: React.ReactNode;
+    /** Pinned under the scrolling body, such as Cancel and Save. */
+    footer?: React.ReactNode;
+    children: React.ReactNode;
+    className?: string;
+};
+
+/**
+ * The Figma "Modal" that slides in from the right over a dimmed page: a
+ * 768px panel with a title, a close button, a scrolling body and an optional
+ * pinned footer. A modal dialog, so focus moves in on open and back to the
+ * trigger on close; Escape and an outside click close it.
+ */
+function SideSheet({
+    open,
+    onOpenChange,
+    title,
+    description,
+    footer,
+    children,
+    className,
+}: SideSheetProps) {
+    return (
+        <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
+            <DialogPrimitive.Portal>
+                <DialogPrimitive.Backdrop className="bg-overlay/70 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 fixed inset-0 z-50 duration-150" />
+                <DialogPrimitive.Popup
+                    className={cn(
+                        "bg-card data-open:animate-in data-open:slide-in-from-right data-closed:animate-out data-closed:slide-out-to-right fixed inset-y-0 right-0 z-50 flex w-[768px] max-w-full flex-col overflow-hidden rounded-l-2xl shadow-xl duration-200 outline-none",
+                        className,
+                    )}
+                >
+                    <div className="relative flex flex-col gap-1 px-6 pt-6 pr-14 pb-5">
+                        <DialogPrimitive.Title className="text-foreground text-2xl font-semibold">
+                            {title}
+                        </DialogPrimitive.Title>
+                        {description && (
+                            <DialogPrimitive.Description className="text-muted-foreground text-sm">
+                                {description}
+                            </DialogPrimitive.Description>
+                        )}
+                        <DialogPrimitive.Close
+                            render={
+                                <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    aria-label="Close"
+                                    className="text-muted-foreground absolute top-5 right-5"
+                                />
+                            }
+                        >
+                            <XIcon aria-hidden="true" className="size-5" />
+                        </DialogPrimitive.Close>
+                    </div>
+                    <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
+                        {children}
+                    </div>
+                    {footer && (
+                        <div className="border-border flex flex-wrap justify-end gap-3 border-t px-6 py-4">
+                            {footer}
+                        </div>
+                    )}
+                </DialogPrimitive.Popup>
+            </DialogPrimitive.Portal>
+        </DialogPrimitive.Root>
+    );
+}
+
+export { SideSheet };
+export type { SideSheetProps };

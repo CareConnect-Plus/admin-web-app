@@ -1,9 +1,9 @@
 import * as React from "react";
-import { CircleAlertIcon, InfoIcon } from "lucide-react";
+import { CircleAlertIcon, InfoIcon, TriangleAlertIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-type AlertTone = "danger" | "info";
+type AlertTone = "danger" | "warning" | "info";
 
 const toneStyles: Record<
     AlertTone,
@@ -20,6 +20,12 @@ const toneStyles: Record<
         Icon: CircleAlertIcon,
         role: "alert",
     },
+    warning: {
+        surface: "border-warning-border bg-warning-tint",
+        icon: "text-warning",
+        Icon: TriangleAlertIcon,
+        role: "status",
+    },
     info: {
         surface: "border-info-border bg-info-tint",
         icon: "text-info",
@@ -28,20 +34,31 @@ const toneStyles: Record<
     },
 };
 
-type AlertProps = Omit<React.ComponentProps<"div">, "role"> & {
+type AlertProps = Omit<React.ComponentProps<"div">, "role" | "title"> & {
     tone?: AlertTone;
+    /** A bold first line, such as "Payout paused". The children follow it. */
+    title?: React.ReactNode;
+    /** A button at the right, such as "Convert to manual invoice". */
+    action?: React.ReactNode;
 };
 
 /**
  * An inline message for a problem no single field owns (wrong credentials,
  * a locked account, an expired code). The icon plus the text carry the tone,
- * never colour alone. `danger` is announced at once (`role="alert"`), `info`
- * politely (`role="status"`). It is announced, never focused.
+ * never colour alone. `danger` is announced at once (`role="alert"`),
+ * `warning` and `info` politely (`role="status"`). It is announced, never focused.
  *
  * To announce the same message twice in a row, remount it with a `key`
  * (for example `key={formik.submitCount}`).
  */
-function Alert({ tone = "danger", className, children, ...props }: AlertProps) {
+function Alert({
+    tone = "danger",
+    title,
+    action,
+    className,
+    children,
+    ...props
+}: AlertProps) {
     const { surface, icon, Icon, role } = toneStyles[tone];
 
     return (
@@ -60,7 +77,11 @@ function Alert({ tone = "danger", className, children, ...props }: AlertProps) {
                 aria-hidden="true"
                 className={cn("mt-0.5 size-4 shrink-0", icon)}
             />
-            <p className="min-w-0 flex-1 text-pretty">{children}</p>
+            <p className="min-w-0 flex-1 text-pretty">
+                {title && <span className="block font-semibold">{title}</span>}
+                {children}
+            </p>
+            {action && <div className="shrink-0 self-center">{action}</div>}
         </div>
     );
 }

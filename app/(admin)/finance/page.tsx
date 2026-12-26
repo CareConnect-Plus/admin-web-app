@@ -1,6 +1,6 @@
-import { ComingSoonPage } from "@/features/shell/components/ComingSoonPage";
+import { redirect } from "next/navigation";
 
-// Placeholder until this section's feature lands (spec 0004 AC-18).
-export default function Page() {
-    return <ComingSoonPage href="/finance" />;
+/** Finance opens on its first section, Earnings settlement (spec 0010). */
+export default function FinancePage() {
+    redirect("/finance/settlements");
 }

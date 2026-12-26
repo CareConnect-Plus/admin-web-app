@@ -25,6 +25,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     const pathname = usePathname();
     const { visibleNav, activeHref, activeEntry } = useShellNav();
     const [drawerOpen, setDrawerOpen] = React.useState(false);
+    /*
+     * Links the header's hamburger to the drawer without the drawer's dialog
+     * root wrapping the page. When it wrapped the page, Base UI treated every
+     * page dialog (and the notifications panel) as nested in the drawer and
+     * skipped their dark backdrop.
+     */
+    const [navDrawer] = React.useState(() => DialogPrimitive.createHandle());
 
     // The drawer closes after any navigation (AC-16).
     const [lastPathname, setLastPathname] = React.useState(pathname);
@@ -44,7 +51,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }, []);
 
     return (
-        <DialogPrimitive.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
+        <>
             <div className="bg-muted flex min-h-dvh flex-1">
                 <a
                     href="#main-content"
@@ -56,7 +63,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <Sidebar visibleNav={visibleNav} activeHref={activeHref} />
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col">
-                    <AppHeader activeEntry={activeEntry} />
+                    <AppHeader
+                        activeEntry={activeEntry}
+                        navDrawer={navDrawer}
+                    />
                     <main
                         id="main-content"
                         tabIndex={-1}
@@ -70,31 +80,38 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     </main>
                 </div>
             </div>
-            <DialogPrimitive.Portal>
-                <DialogPrimitive.Backdrop className="bg-overlay/70 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 fixed inset-0 z-50 duration-150 lg:hidden" />
-                <DialogPrimitive.Popup className="data-open:animate-in data-open:slide-in-from-left data-closed:animate-out data-closed:slide-out-to-left fixed inset-y-0 left-0 z-50 flex max-w-[85vw] shadow-xl duration-200 outline-none lg:hidden">
-                    <DialogPrimitive.Title className="sr-only">
-                        Navigation
-                    </DialogPrimitive.Title>
-                    <Sidebar
-                        visibleNav={visibleNav}
-                        activeHref={activeHref}
-                        onNavigate={() => setDrawerOpen(false)}
-                    />
-                    <DialogPrimitive.Close
-                        render={
-                            <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                aria-label="Close navigation"
-                                className="absolute top-5 right-3"
-                            />
-                        }
-                    >
-                        <XIcon aria-hidden="true" />
-                    </DialogPrimitive.Close>
-                </DialogPrimitive.Popup>
-            </DialogPrimitive.Portal>
-        </DialogPrimitive.Root>
+            {/* Wraps only the drawer: the page stays outside, so page dialogs are not nested in it. */}
+            <DialogPrimitive.Root
+                handle={navDrawer}
+                open={drawerOpen}
+                onOpenChange={setDrawerOpen}
+            >
+                <DialogPrimitive.Portal>
+                    <DialogPrimitive.Backdrop className="bg-overlay/70 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 fixed inset-0 z-50 duration-150 lg:hidden" />
+                    <DialogPrimitive.Popup className="data-open:animate-in data-open:slide-in-from-left data-closed:animate-out data-closed:slide-out-to-left fixed inset-y-0 left-0 z-50 flex max-w-[85vw] shadow-xl duration-200 outline-none lg:hidden">
+                        <DialogPrimitive.Title className="sr-only">
+                            Navigation
+                        </DialogPrimitive.Title>
+                        <Sidebar
+                            visibleNav={visibleNav}
+                            activeHref={activeHref}
+                            onNavigate={() => setDrawerOpen(false)}
+                        />
+                        <DialogPrimitive.Close
+                            render={
+                                <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    aria-label="Close navigation"
+                                    className="absolute top-5 right-3"
+                                />
+                            }
+                        >
+                            <XIcon aria-hidden="true" />
+                        </DialogPrimitive.Close>
+                    </DialogPrimitive.Popup>
+                </DialogPrimitive.Portal>
+            </DialogPrimitive.Root>
+        </>
     );
 }

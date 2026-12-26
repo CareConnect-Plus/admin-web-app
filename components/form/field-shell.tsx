@@ -20,6 +20,11 @@ type FieldShellProps = {
     className?: string;
     /** Sits at the right of the hint row, for example a "12 / 500" counter. */
     aside?: React.ReactNode;
+    /**
+     * Keeps the label for screen readers only, for rows under visible column
+     * headers (the deductible entries). Hint and error still show.
+     */
+    labelHidden?: boolean;
     /** Receives the ids and aria attributes to spread on the control. */
     children: (
         control: ControlA11yProps,
@@ -39,6 +44,7 @@ function FieldShell({
     required,
     className,
     aside,
+    labelHidden = false,
     children,
 }: FieldShellProps) {
     const id = React.useId();
@@ -58,7 +64,10 @@ function FieldShell({
             <label
                 id={labelId}
                 htmlFor={id}
-                className="text-foreground w-fit text-sm font-medium"
+                className={cn(
+                    "text-foreground w-fit text-sm font-medium",
+                    labelHidden && "sr-only",
+                )}
             >
                 {label}
                 {required && <RequiredMarker />}

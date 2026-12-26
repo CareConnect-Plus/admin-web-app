@@ -35,7 +35,14 @@ const FIXTURE_EMAILS = [
 ];
 
 /** Page level entries deeper than a section root that need more than view access. */
-const PAGE_ENTRIES = ["/roles/new", "/roles/edit"];
+const ROLE_PAGES = ["/roles/new", "/roles/edit"];
+/** Creating and editing finance records (spec 0010). */
+const FINANCE_PAGES = [
+    "/finance/invoices/new",
+    "/finance/deductions/new",
+    "/finance/deductions/edit",
+];
+const PAGE_ENTRIES = [...ROLE_PAGES, ...FINANCE_PAGES];
 const SECTIONS = ROUTE_PERMISSIONS.filter(r => !PAGE_ENTRIES.includes(r.path));
 
 describe("ROUTE_PERMISSIONS", () => {
@@ -49,7 +56,7 @@ describe("ROUTE_PERMISSIONS", () => {
     it("gives role create and edit their own configure entries", () => {
         const find = (path: string) =>
             ROUTE_PERMISSIONS.find(r => r.path === path)?.access;
-        for (const path of PAGE_ENTRIES) {
+        for (const path of ROLE_PAGES) {
             expect(find(path)).toEqual({
                 anyOf: ["ACCESS_MANAGEMENT.configure"],
             });
@@ -76,6 +83,32 @@ describe("ROUTE_PERMISSIONS", () => {
             expect(resolveRouteAccess("/roles/edit/x", editor, portal)).toBe(
                 "allow",
             );
+        }
+    });
+
+    // covers: spec 0010 (finance create and edit pages need write)
+    it("gives finance create and edit pages their own write entries", () => {
+        const find = (path: string) =>
+            ROUTE_PERMISSIONS.find(r => r.path === path)?.access;
+        for (const path of FINANCE_PAGES) {
+            expect(find(path)).toEqual({ anyOf: ["FINANCE.write"] });
+        }
+        const reader: typeof ALL = ["FINANCE.read"];
+        const writer: typeof ALL = ["FINANCE.read", "FINANCE.write"];
+        const pages = [
+            "/finance/invoices/new",
+            "/finance/deductions/new",
+            "/finance/deductions/edit/ded-1",
+        ];
+        for (const path of pages) {
+            expect(resolveRouteAccess(path, reader, "TENANT")).toBe("deny");
+            expect(resolveRouteAccess(path, writer, "TENANT")).toBe("allow");
+        }
+        for (const path of [
+            "/finance/invoices/INV-1",
+            "/finance/deductions/ded-1",
+        ]) {
+            expect(resolveRouteAccess(path, reader, "TENANT")).toBe("allow");
         }
     });
 

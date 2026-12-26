@@ -15,6 +15,8 @@ import type { VisibleNavEntry } from "@/features/shell/nav";
 type AppHeaderProps = {
     /** The active top level entry; its icon and label show on the left. */
     activeEntry: VisibleNavEntry | null;
+    /** Opens the navigation drawer (AppShell owns it). */
+    navDrawer?: DialogPrimitive.Handle<unknown>;
 };
 
 /**
@@ -23,13 +25,14 @@ type AppHeaderProps = {
  * shows below 1024px and opens the drawer (it is the drawer's trigger, so
  * focus returns to it on close).
  */
-export function AppHeader({ activeEntry }: AppHeaderProps) {
+export function AppHeader({ activeEntry, navDrawer }: AppHeaderProps) {
     const LocationIcon = activeEntry?.icon;
 
     return (
         <header className="bg-background border-border sticky top-0 z-30 flex items-center justify-between gap-4 border-b py-3 pr-7 pl-6">
             <div className="flex min-w-0 items-center gap-2">
                 <DialogPrimitive.Trigger
+                    handle={navDrawer}
                     render={
                         <Button
                             variant="ghost"

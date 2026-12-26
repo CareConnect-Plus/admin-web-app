@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
  * `ariaDisabled` buttons: they stay hoverable (for the DisabledReason tooltip)
  * but must keep the disabled look.
  */
-const buttonVariants = cva(
+const buttonStyles = cva(
     [
         "group/button relative inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md border border-transparent text-sm font-medium whitespace-nowrap transition-colors select-none focus-ring",
         // Every button shows the hand cursor, except while disabled or busy.
@@ -58,9 +58,15 @@ const buttonVariants = cva(
     },
 );
 
-type ButtonVariant = NonNullable<
-    VariantProps<typeof buttonVariants>["variant"]
->;
+/**
+ * The button classes, merged so a variant's border colour replaces the base
+ * `border-transparent`. Without the merge, a link styled as a secondary
+ * button (`<Link className={buttonVariants(...)}>`) lost its border.
+ */
+const buttonVariants = (...args: Parameters<typeof buttonStyles>) =>
+    cn(buttonStyles(...args));
+
+type ButtonVariant = NonNullable<VariantProps<typeof buttonStyles>["variant"]>;
 type TextSize = "sm" | "md" | "lg";
 type IconSize = "icon-sm" | "icon-md" | "icon-lg";
 

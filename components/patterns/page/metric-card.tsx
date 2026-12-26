@@ -1,8 +1,10 @@
 import * as React from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatMoney, formatNumber } from "@/lib/format";
+import { formatMoney, formatNumber, formatPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
+
+type MetricFormat = "number" | "money" | "percent";
 
 type MetricCardProps = {
     label: string;
@@ -10,8 +12,11 @@ type MetricCardProps = {
     value: number | null;
     /** Shows its own skeleton while the figure loads. */
     loading?: boolean;
-    /** "number" shows 12,480; "money" shows ₦12,480.00. Never K or M. */
-    format?: "number" | "money";
+    /**
+     * "number" shows 12,480; "money" shows ₦12,480.00 (never K or M);
+     * "percent" takes a ratio, so 0.876 shows 87.6%.
+     */
+    format?: MetricFormat;
     /** Shows the figure as a part of a whole, "83 / 96" (read as "83 of 96"). */
     total?: number;
     /** A supporting line under the figure. */
@@ -19,8 +24,10 @@ type MetricCardProps = {
     className?: string;
 };
 
-function formatFigure(value: number, format: "number" | "money") {
-    return format === "money" ? formatMoney(value) : formatNumber(value);
+function formatFigure(value: number, format: MetricFormat) {
+    if (format === "money") return formatMoney(value);
+    if (format === "percent") return formatPercent(value, 1);
+    return formatNumber(value);
 }
 
 /**

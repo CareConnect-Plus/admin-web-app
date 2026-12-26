@@ -23,7 +23,7 @@ export type NavChild = { label: string; href: string };
 /**
  * A top level sidebar entry (spec 0004). A `link` is one page. A `section`
  * links to its first allowed page and shows its pages as tabs. A `group`
- * (only Settings) expands in the sidebar to list its pages.
+ * (Finance and Settings) expands in the sidebar to list its pages.
  */
 export type NavEntry =
     | { kind: "link"; label: string; icon: NavIcon; href: string }
@@ -86,15 +86,19 @@ export const NAV_CONFIG: Record<Portal, readonly NavEntry[]> = {
             ],
         },
         {
-            kind: "section",
+            // Expands in the sidebar like Settings, as in the Figma frames (spec 0010).
+            kind: "group",
             label: "Finance",
             icon: WalletIcon,
             children: [
-                { label: "Overview", href: "/finance" },
-                { label: "Payroll", href: "/payroll" },
-                { label: "FX rates", href: "/fx" },
-                { label: "Gateways", href: "/gateways" },
-                { label: "Plans", href: "/plans" },
+                // The Figma Finance sections (spec 0010).
+                { label: "Earnings settlement", href: "/finance/settlements" },
+                { label: "Direct debit", href: "/finance/direct-debit" },
+                { label: "Invoices", href: "/finance/invoices" },
+                { label: "Payouts", href: "/finance/payouts" },
+                { label: "Pay bands", href: "/finance/pay-bands" },
+                { label: "Deductions", href: "/finance/deductions" },
+                { label: "Financial reports", href: "/finance/reports" },
             ],
         },
         {

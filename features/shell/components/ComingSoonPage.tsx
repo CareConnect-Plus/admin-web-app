@@ -10,12 +10,19 @@ import { useAppSelector } from "@/redux/hook";
 
 /**
  * Stands in for a section that is not built yet (spec 0004 AC-18). Each
- * feature replaces its page file with the real screen.
+ * feature replaces its page file with the real screen. A route that is not in
+ * the sidebar passes its own `title`.
  */
-export function ComingSoonPage({ href }: { href: string }) {
+export function ComingSoonPage({
+    href,
+    title,
+}: {
+    href: string;
+    title?: string;
+}) {
     const portal = useAppSelector(selectPortal);
     if (!portal) return null;
-    const label = navLabelFor(href, portal);
+    const label = title ?? navLabelFor(href, portal);
 
     return (
         <div className="flex flex-col gap-8">

@@ -102,11 +102,7 @@ export function NotificationsPanel() {
                 <BellIcon aria-hidden="true" className="size-5" />
             </DialogPrimitive.Trigger>
             <DialogPrimitive.Portal>
-                <DialogPrimitive.Backdrop
-                    // Sits inside the shell drawer's dialog, so Base UI counts it as nested.
-                    forceRender
-                    className="bg-overlay/70 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 fixed inset-0 z-50 duration-150"
-                />
+                <DialogPrimitive.Backdrop className="bg-overlay/70 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 fixed inset-0 z-50 duration-150" />
                 <DialogPrimitive.Popup className="border-border bg-card data-open:animate-in data-open:slide-in-from-right data-closed:animate-out data-closed:slide-out-to-right fixed inset-y-0 right-0 z-50 flex w-[531px] max-w-full flex-col overflow-hidden rounded-xl border-l shadow-xl duration-200 outline-none">
                     <div className="relative p-6 pr-14">
                         <DialogPrimitive.Title className="text-foreground text-lg font-semibold">
