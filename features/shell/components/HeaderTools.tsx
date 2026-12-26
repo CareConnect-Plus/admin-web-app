@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { BellIcon, HeadsetIcon, SearchIcon } from "lucide-react";
+import { HeadsetIcon, SearchIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -53,7 +53,7 @@ function EmptyToolPopover({
     text,
 }: {
     label: string;
-    icon: typeof BellIcon;
+    icon: typeof HeadsetIcon;
     title: string;
     text: string;
 }) {
@@ -84,18 +84,6 @@ function EmptyToolPopover({
                 </PopoverHeader>
             </PopoverContent>
         </Popover>
-    );
-}
-
-/** Notifications: no feed until feature 17, so no unread dot. */
-export function NotificationsButton() {
-    return (
-        <EmptyToolPopover
-            label="Notifications"
-            icon={BellIcon}
-            title="No notifications yet" // STUB: until feature 17 (realtime alerts)
-            text="New alerts will show up here."
-        />
     );
 }
 

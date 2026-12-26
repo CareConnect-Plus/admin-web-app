@@ -4,11 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { notify } from "@/lib/notify";
 
-import {
-    HeaderSearch,
-    NotificationsButton,
-    SupportButton,
-} from "./HeaderTools";
+import { HeaderSearch, SupportButton } from "./HeaderTools";
 
 // covers: spec 0004 AC-13 (honest header tool stubs), AC-15 (popovers close
 // on Esc and return focus to their trigger)
@@ -62,41 +58,6 @@ describe("HeaderSearch", () => {
         await user.type(box, "ada{Enter}");
 
         expect(box).toHaveValue("ada");
-    });
-});
-
-describe("NotificationsButton", () => {
-    it("opens an empty popover with no notifications", async () => {
-        const user = userEvent.setup();
-        render(<NotificationsButton />);
-
-        await user.click(screen.getByRole("button", { name: "Notifications" }));
-
-        const popover = await screen.findByRole("dialog");
-        expect(popover).toHaveTextContent("No notifications yet");
-        expect(popover).toHaveTextContent("New alerts will show up here.");
-    });
-
-    it("closes on Esc and returns focus to the bell", async () => {
-        const user = userEvent.setup();
-        render(<NotificationsButton />);
-        const bell = screen.getByRole("button", { name: "Notifications" });
-
-        await user.click(bell);
-        await screen.findByRole("dialog");
-        await user.keyboard("{Escape}");
-
-        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-        expect(bell).toHaveFocus();
-    });
-
-    it("shows no unread dot or count (no feed until feature 17)", () => {
-        render(<NotificationsButton />);
-        const bell = screen.getByRole("button", { name: "Notifications" });
-        // Only the hidden bell icon sits inside: no badge, dot or number.
-        expect(bell.textContent).toBe("");
-        expect(bell.children).toHaveLength(1);
-        expect(bell.firstElementChild).toHaveAttribute("aria-hidden", "true");
     });
 });
 

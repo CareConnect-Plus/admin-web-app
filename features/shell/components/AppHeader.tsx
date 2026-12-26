@@ -4,10 +4,10 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { MenuIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { NotificationsPanel } from "@/features/notifications/components/NotificationsPanel";
 import { AccountMenu } from "@/features/shell/components/AccountMenu";
 import {
     HeaderSearch,
-    NotificationsButton,
     SupportButton,
 } from "@/features/shell/components/HeaderTools";
 import type { VisibleNavEntry } from "@/features/shell/nav";
@@ -55,7 +55,7 @@ export function AppHeader({ activeEntry }: AppHeaderProps) {
                 <HeaderSearch />
                 <div className="flex shrink-0 items-center gap-3">
                     <div className="flex items-center gap-0.5">
-                        <NotificationsButton />
+                        <NotificationsPanel />
                         <SupportButton />
                     </div>
                     <AccountMenu variant="avatar" />

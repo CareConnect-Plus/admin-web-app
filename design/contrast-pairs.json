@@ -302,6 +302,12 @@
             "bg": "background",
             "min": 3,
             "use": "account card chevrons"
+        },
+        {
+            "fg": "primary-foreground",
+            "bg": "foreground",
+            "min": 4.5,
+            "use": "selected filter chip in the notifications panel"
         }
     ]
 }
