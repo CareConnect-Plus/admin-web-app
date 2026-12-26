@@ -59,6 +59,8 @@ export const ROUTE_PERMISSIONS: readonly RoutePermission[] = [
     // The Figma Compliance sections: consent audit log and NDPR report (spec 0013).
     needs("/compliance", "COMPLIANCE.read", TENANT),
     needs("/tickets", "COMMUNICATION.read", TENANT),
+    // The Figma Support section, opened from the header headset (spec 0016).
+    needs("/support", "SUPPORT.read", TENANT),
     // The Figma Reports sections: satisfaction rating, operational & care (spec 0014).
     needs("/reports", "REPORTS_ANALYTICS.read", TENANT),
     needs("/roles", "ACCESS_MANAGEMENT.read", BOTH),

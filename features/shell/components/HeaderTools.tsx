@@ -1,19 +1,20 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { HeadsetIcon, SearchIcon } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-    Popover,
-    PopoverContent,
-    PopoverDescription,
-    PopoverHeader,
-    PopoverTitle,
-    PopoverTrigger,
-} from "@/components/ui/popover";
+    selectPermissions,
+    selectPortal,
+} from "@/features/auth/reducer/authSlice";
+import { resolveRouteAccess } from "@/features/permissions/routes";
 import { notify } from "@/lib/notify";
+import { cn } from "@/lib/utils";
+import { useAppSelector } from "@/redux/hook";
 
 /** The header search box. Nothing to search yet (spec 0004 AC-13). */
 export function HeaderSearch() {
@@ -45,56 +46,44 @@ export function HeaderSearch() {
     );
 }
 
-/** A header icon button that opens an honest empty popover. */
-function EmptyToolPopover({
-    label,
-    icon: Icon,
-    title,
-    text,
-}: {
-    label: string;
-    icon: typeof HeadsetIcon;
-    title: string;
-    text: string;
-}) {
-    return (
-        <Popover>
-            <PopoverTrigger
-                render={
-                    <Button
-                        variant="ghost"
-                        size="icon-md"
-                        aria-label={label}
-                        className="text-subtle-foreground"
-                    />
-                }
-            >
-                <Icon aria-hidden="true" className="size-5" />
-            </PopoverTrigger>
-            <PopoverContent align="end" className="items-center text-center">
-                <span
-                    aria-hidden="true"
-                    className="bg-muted text-foreground flex size-10 items-center justify-center rounded-full"
-                >
-                    <Icon className="size-5" />
-                </span>
-                <PopoverHeader>
-                    <PopoverTitle>{title}</PopoverTitle>
-                    <PopoverDescription>{text}</PopoverDescription>
-                </PopoverHeader>
-            </PopoverContent>
-        </Popover>
-    );
+/** Support has no sidebar entry; the header headset opens it (spec 0016). */
+export const SUPPORT_HREF = "/support";
+
+/** True on any Support page, so the header can say where you are. */
+export function isSupportPath(pathname: string) {
+    return pathname === SUPPORT_HREF || pathname.startsWith(`${SUPPORT_HREF}/`);
 }
 
-/** Support: no tools until feature 32. */
+/**
+ * The header headset: a link to Support, tinted while you are in it, and
+ * hidden from admins who cannot open it (spec 0016).
+ */
 export function SupportButton() {
+    const pathname = usePathname();
+    const portal = useAppSelector(selectPortal);
+    const permissions = useAppSelector(selectPermissions);
+
+    if (
+        !portal ||
+        resolveRouteAccess(SUPPORT_HREF, permissions, portal) !== "allow"
+    ) {
+        return null;
+    }
+
+    const active = isSupportPath(pathname);
     return (
-        <EmptyToolPopover
-            label="Support"
-            icon={HeadsetIcon}
-            title="Support" // STUB: until feature 32 (support tickets)
-            text="Help and escalation tools are on the way."
-        />
+        <Link
+            href={SUPPORT_HREF}
+            aria-label="Support"
+            aria-current={active ? "page" : undefined}
+            className={cn(
+                buttonVariants({ variant: "ghost", size: "icon-md" }),
+                active
+                    ? "bg-brand-tint text-primary hover:bg-brand-tint"
+                    : "text-subtle-foreground",
+            )}
+        >
+            <HeadsetIcon aria-hidden="true" className="size-5" />
+        </Link>
     );
 }

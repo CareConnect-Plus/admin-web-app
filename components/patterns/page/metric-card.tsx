@@ -17,6 +17,8 @@ type MetricCardProps = {
      * "percent" takes a ratio, so 0.876 shows 87.6%.
      */
     format?: MetricFormat;
+    /** Decimal places for "percent". Default 1. */
+    digits?: number;
     /** Shows the figure as a part of a whole, "83 / 96" (read as "83 of 96"). */
     total?: number;
     /** A supporting line under the figure. */
@@ -29,9 +31,9 @@ type MetricCardProps = {
     className?: string;
 };
 
-function formatFigure(value: number, format: MetricFormat) {
+function formatFigure(value: number, format: MetricFormat, digits = 1) {
     if (format === "money") return formatMoney(value);
-    if (format === "percent") return formatPercent(value, 1);
+    if (format === "percent") return formatPercent(value, digits);
     return formatNumber(value);
 }
 
@@ -44,6 +46,7 @@ function MetricCard({
     value,
     loading = false,
     format = "number",
+    digits,
     total,
     hint,
     onHintClick,
@@ -77,16 +80,16 @@ function MetricCard({
                 ) : total !== undefined ? (
                     <>
                         <span aria-hidden="true">
-                            {formatFigure(value, format)} /{" "}
+                            {formatFigure(value, format, digits)} /{" "}
                             {formatFigure(total, format)}
                         </span>
                         <span className="sr-only">
-                            {formatFigure(value, format)} of{" "}
+                            {formatFigure(value, format, digits)} of{" "}
                             {formatFigure(total, format)}
                         </span>
                     </>
                 ) : (
-                    formatFigure(value, format)
+                    formatFigure(value, format, digits)
                 )}
             </dd>
             {hint && (

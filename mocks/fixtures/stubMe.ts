@@ -26,7 +26,7 @@ const FIXTURES: readonly Fixture[] = [ // STUB:
     ["finance@careconnect.test", "TENANT", "Finance Manager", false, [["FINANCE", "rwc"], ["REPORTS_ANALYTICS", "r"], ["CARE_STAFF", "r"]]], // STUB:
     ["kyc@careconnect.test", "TENANT", "KYC Officer", false, [["CARE_STAFF", "rw"]]], // STUB:
     ["supervisors@careconnect.test", "TENANT", "Supervisor Manager", false, [["CARE_STAFF", "rw"], ["VISITS_OPERATIONS", "r"]]], // STUB:
-    ["support@careconnect.test", "TENANT", "Support Agent", false, [["COMMUNICATION", "rw"], ["CARE_STAFF", "r"]]], // STUB:
+    ["support@careconnect.test", "TENANT", "Support Agent", false, [["COMMUNICATION", "rw"], ["SUPPORT", "rw"], ["CARE_STAFF", "r"]]], // STUB:
     ["readonly@careconnect.test", "TENANT", "Read Only Viewer", false, all(TENANT_MODULES, "r")], // STUB:
     // STUB: an editable role that may manage access, so self lockout can be tried (spec 0007 AC-17).
     ["access@careconnect.test", "PLATFORM", "Access Admin", false, [["ACCESS_MANAGEMENT", "rwc"], ["PLATFORM_MONITORING", "r"]]], // STUB:

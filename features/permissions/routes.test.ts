@@ -46,10 +46,27 @@ const PAGE_ENTRIES = [...ROLE_PAGES, ...FINANCE_PAGES];
 const SECTIONS = ROUTE_PERMISSIONS.filter(r => !PAGE_ENTRIES.includes(r.path));
 
 describe("ROUTE_PERMISSIONS", () => {
-    it("lists the 29 planned section roots once each", () => {
+    it("lists the 30 planned section roots once each", () => {
         const paths = SECTIONS.map(r => r.path);
-        expect(paths).toHaveLength(29);
-        expect(new Set(paths).size).toBe(29);
+        expect(paths).toHaveLength(30);
+        expect(new Set(paths).size).toBe(30);
+    });
+
+    // covers: spec 0016 (every support page needs Support read, tenant only)
+    it("opens every support page to Support read", () => {
+        const reader: typeof ALL = ["SUPPORT.read"];
+        for (const path of ["/support", "/support/TCK-1044"]) {
+            expect(resolveRouteAccess(path, reader, "TENANT"), path).toBe(
+                "allow",
+            );
+            expect(
+                resolveRouteAccess(path, ["COMMUNICATION.read"], "TENANT"),
+                path,
+            ).not.toBe("allow");
+            expect(resolveRouteAccess(path, reader, "PLATFORM"), path).toBe(
+                "deny",
+            );
+        }
     });
 
     // covers: spec 0012 (every staff page needs Care & Staff read)

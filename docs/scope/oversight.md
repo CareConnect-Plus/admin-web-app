@@ -43,7 +43,7 @@ successful refresh.
 
 ## Slice 9: Support & configuration
 
-### 32. Support tickets · needs a decision
+### 32. Support tickets · in-progress
 
 The Support Agent's queue and conversation view for user tickets. **Done when:**
 the queue sorts oldest first with status, account type, priority, and agent
@@ -53,6 +53,10 @@ ticket to In Progress; closing needs 10 char resolution notes; reopened tickets
 show a Reopened label.
 
 - [ ] Design it (spec): `/architect support tickets`
+- Spec: [0016](../specs/0016-support-tickets-ui/index.md), assumed decision
+  (spec 0016), built to the Figma model, owes ratification.
+- [x] Build it: `/develop support tickets`
+- Code in `features/support/` and `app/(admin)/support/`.
 
 ### 33. System configuration
 
