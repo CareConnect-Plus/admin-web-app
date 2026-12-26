@@ -12,6 +12,8 @@ import { visibleError, type HelperFieldProps } from "./types";
 type RadioGroupFieldProps = HelperFieldProps<string | null> & {
     options: readonly SelectOption[];
     orientation?: "vertical" | "horizontal";
+    /** Lays the options in a two column grid, as in Schedule Review. */
+    columns?: 1 | 2;
     disabled?: boolean;
 };
 
@@ -36,6 +38,7 @@ function RadioGroupField({
     className,
     options,
     orientation = "vertical",
+    columns = 1,
     disabled,
 }: RadioGroupFieldProps) {
     const error = visibleError(meta);
@@ -63,6 +66,7 @@ function RadioGroupField({
                     className={cn(
                         orientation === "horizontal" &&
                             "flex-row flex-wrap gap-x-6",
+                        columns === 2 && "grid grid-cols-2 gap-x-6 gap-y-5",
                     )}
                 >
                     {options.map(option => (

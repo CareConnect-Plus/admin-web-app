@@ -46,10 +46,33 @@ const PAGE_ENTRIES = [...ROLE_PAGES, ...FINANCE_PAGES];
 const SECTIONS = ROUTE_PERMISSIONS.filter(r => !PAGE_ENTRIES.includes(r.path));
 
 describe("ROUTE_PERMISSIONS", () => {
-    it("lists the 27 planned section roots once each", () => {
+    it("lists the 28 planned section roots once each", () => {
         const paths = SECTIONS.map(r => r.path);
-        expect(paths).toHaveLength(27);
-        expect(new Set(paths).size).toBe(27);
+        expect(paths).toHaveLength(28);
+        expect(new Set(paths).size).toBe(28);
+    });
+
+    // covers: spec 0011 (every clinical page needs Clinical Management read)
+    it("opens every clinical page to Clinical Management read", () => {
+        const reader: typeof ALL = ["CLINICAL_MANAGEMENT.read"];
+        for (const path of [
+            "/clinical",
+            "/clinical/incidents/INC-00128",
+            "/clinical/ews/pc-128",
+            "/clinical/emar/emar-0123",
+            "/clinical/biometrics/OX-73042",
+            "/clinical/reviews/rev-122",
+        ]) {
+            expect(resolveRouteAccess(path, reader, "TENANT"), path).toBe(
+                "allow",
+            );
+            expect(resolveRouteAccess(path, TICKETS_ONLY, "TENANT"), path).toBe(
+                "deny",
+            );
+            expect(resolveRouteAccess(path, ALL, "PLATFORM"), path).toBe(
+                "deny",
+            );
+        }
     });
 
     // covers: spec 0007 AC-16

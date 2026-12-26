@@ -42,6 +42,8 @@ export const ROUTE_PERMISSIONS: readonly RoutePermission[] = [
     needs("/devices", "VISITS_OPERATIONS.read", TENANT),
     needs("/intake", "CLINICAL_MANAGEMENT.read", TENANT),
     needs("/emar", "CLINICAL_MANAGEMENT.read", TENANT),
+    // The Figma Clinical Management sections (spec 0011).
+    needs("/clinical", "CLINICAL_MANAGEMENT.read", TENANT),
     needs("/finance", "FINANCE.read", TENANT),
     // Page level only (no nav item): creating finance records (spec 0010).
     needs("/finance/invoices/new", "FINANCE.write", TENANT),

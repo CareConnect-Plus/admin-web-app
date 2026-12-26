@@ -3,7 +3,7 @@ import { CircleAlertIcon, InfoIcon, TriangleAlertIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-type AlertTone = "danger" | "warning" | "info";
+type AlertTone = "danger" | "warning" | "info" | "neutral";
 
 const toneStyles: Record<
     AlertTone,
@@ -32,6 +32,14 @@ const toneStyles: Record<
         Icon: InfoIcon,
         role: "status",
     },
+    // A standing rule rather than a problem, such as "Open until formally
+    // signed off" on an incident (spec 0011).
+    neutral: {
+        surface: "border-border bg-card",
+        icon: "text-foreground",
+        Icon: CircleAlertIcon,
+        role: "status",
+    },
 };
 
 type AlertProps = Omit<React.ComponentProps<"div">, "role" | "title"> & {
@@ -46,7 +54,7 @@ type AlertProps = Omit<React.ComponentProps<"div">, "role" | "title"> & {
  * An inline message for a problem no single field owns (wrong credentials,
  * a locked account, an expired code). The icon plus the text carry the tone,
  * never colour alone. `danger` is announced at once (`role="alert"`),
- * `warning` and `info` politely (`role="status"`). It is announced, never focused.
+ * `warning`, `info` and `neutral` politely (`role="status"`). It is announced, never focused.
  *
  * To announce the same message twice in a row, remount it with a `key`
  * (for example `key={formik.submitCount}`).

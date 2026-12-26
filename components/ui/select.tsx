@@ -61,7 +61,7 @@ function SelectContent({
             <SelectPrimitive.Positioner
                 sideOffset={6}
                 alignItemWithTrigger={false}
-                className="isolate z-40 outline-none select-none"
+                className="isolate z-50 outline-none select-none"
             >
                 <SelectPrimitive.Popup
                     data-slot="select-content"

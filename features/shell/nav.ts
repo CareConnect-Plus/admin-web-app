@@ -23,7 +23,8 @@ export type NavChild = { label: string; href: string };
 /**
  * A top level sidebar entry (spec 0004). A `link` is one page. A `section`
  * links to its first allowed page and shows its pages as tabs. A `group`
- * (Finance and Settings) expands in the sidebar to list its pages.
+ * (Clinical Management, Finance and Settings) expands in the sidebar to list
+ * its pages.
  */
 export type NavEntry =
     | { kind: "link"; label: string; icon: NavIcon; href: string }
@@ -77,12 +78,17 @@ export const NAV_CONFIG: Record<Portal, readonly NavEntry[]> = {
             ],
         },
         {
-            kind: "section",
+            // Expands in the sidebar, as in the Figma frames (spec 0011).
+            kind: "group",
             label: "Clinical Management",
             icon: HeartBeatIcon,
             children: [
-                { label: "Intake", href: "/intake" },
-                { label: "eMAR", href: "/emar" },
+                // The Figma Clinical Management sections (spec 0011).
+                { label: "Incident logs", href: "/clinical/incidents" },
+                { label: "EWS/NEWS2", href: "/clinical/ews" },
+                { label: "eMAR/Medication", href: "/clinical/emar" },
+                { label: "Biometrics", href: "/clinical/biometrics" },
+                { label: "Clinical review", href: "/clinical/reviews" },
             ],
         },
         {
