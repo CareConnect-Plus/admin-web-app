@@ -46,10 +46,28 @@ const PAGE_ENTRIES = [...ROLE_PAGES, ...FINANCE_PAGES];
 const SECTIONS = ROUTE_PERMISSIONS.filter(r => !PAGE_ENTRIES.includes(r.path));
 
 describe("ROUTE_PERMISSIONS", () => {
-    it("lists the 28 planned section roots once each", () => {
+    it("lists the 29 planned section roots once each", () => {
         const paths = SECTIONS.map(r => r.path);
-        expect(paths).toHaveLength(28);
-        expect(new Set(paths).size).toBe(28);
+        expect(paths).toHaveLength(29);
+        expect(new Set(paths).size).toBe(29);
+    });
+
+    // covers: spec 0012 (every staff page needs Care & Staff read)
+    it("opens every staff page to Care & Staff read", () => {
+        const reader: typeof ALL = ["CARE_STAFF.read"];
+        for (const path of [
+            "/staff",
+            "/staff/staff-00124",
+            "/staff/types",
+            "/staff/types/type-senior-carer",
+        ]) {
+            expect(resolveRouteAccess(path, reader, "TENANT"), path).toBe(
+                "allow",
+            );
+            expect(resolveRouteAccess(path, [], "TENANT"), path).not.toBe(
+                "allow",
+            );
+        }
     });
 
     // covers: spec 0011 (every clinical page needs Clinical Management read)

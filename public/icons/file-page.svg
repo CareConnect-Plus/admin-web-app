@@ -1,0 +1,9 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="28.8" height="36" viewBox="0 0 28.8 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Page">
+<mask id="stroke0_0_12" fill="white">
+<path d="M0 4C0 1.79086 1.79086 0 4 0H18C18.2881 0 18.5645 0.114459 18.7682 0.318198L28.4818 10.0318C28.6855 10.2355 28.8 10.5119 28.8 10.8V32C28.8 34.2091 27.0091 36 24.8 36H4C1.79086 36 0 34.2091 0 32V4Z"/>
+</mask>
+<path id="Page background" d="M18 0H4C1.79086 0 0 1.79086 0 4V32C0 34.2091 1.79086 36 4 36H24.8C27.0091 36 28.8 34.2091 28.8 32V10.8C28.8 10.5119 28.6855 10.2355 28.4818 10.0318L18.7682 0.318198C18.5645 0.114459 18.2881 0 18 0Z" stroke-width="3" stroke="#D5D7DA" mask="url(#stroke0_0_12)"/>
+<path id="Earmark" d="M18 0.45V6.8C18 9.00914 19.7909 10.8 22 10.8H28.35" stroke-width="1.5" stroke="#D5D7DA"/>
+</g>
+</svg>

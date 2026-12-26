@@ -9,6 +9,7 @@ import {
     SettingsIcon,
     ShieldTickIcon,
     UserGroupIcon,
+    UsersIcon,
     WalletIcon,
     type NavIcon,
 } from "@/features/shell/icons";
@@ -23,7 +24,7 @@ export type NavChild = { label: string; href: string };
 /**
  * A top level sidebar entry (spec 0004). A `link` is one page. A `section`
  * links to its first allowed page and shows its pages as tabs. A `group`
- * (Clinical Management, Finance and Settings) expands in the sidebar to list
+ * (Clinical Management, Finance, Staff Management and Settings) expands in the sidebar to list
  * its pages.
  */
 export type NavEntry =
@@ -132,6 +133,16 @@ export const NAV_CONFIG: Record<Portal, readonly NavEntry[]> = {
             children: [
                 { label: "Reports", href: "/reports" },
                 { label: "Analytics", href: "/analytics" },
+            ],
+        },
+        {
+            // Expands in the sidebar, as in the Figma frames (spec 0012).
+            kind: "group",
+            label: "Staff Management",
+            icon: UsersIcon,
+            children: [
+                { label: "Staff", href: "/staff" },
+                { label: "Staff types", href: "/staff/types" },
             ],
         },
         {

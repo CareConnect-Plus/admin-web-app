@@ -39,6 +39,7 @@ describe("NAV_CONFIG", () => {
             "Compliance",
             "Communication",
             "Reports",
+            "Staff Management",
             "Settings",
         ]);
         expect(NAV_CONFIG.PLATFORM.map(e => e.label)).toEqual([
@@ -63,12 +64,17 @@ describe("NAV_CONFIG", () => {
 });
 
 describe("buildVisibleNav", () => {
-    it("shows a KYC Officer Dashboard and People & Care", () => {
+    // covers: spec 0012 (Care & Staff read also opens Staff Management)
+    it("shows a KYC Officer Dashboard, People & Care and Staff Management", () => {
         const nav = buildVisibleNav(
             "TENANT",
             stubAdminUser("kyc@careconnect.test").permissions,
         );
-        expect(nav.map(e => e.label)).toEqual(["Dashboard", "People & Care"]);
+        expect(nav.map(e => e.label)).toEqual([
+            "Dashboard",
+            "People & Care",
+            "Staff Management",
+        ]);
         const people = nav[1];
         expect(people.kind).toBe("section");
         expect(people.href).toBe("/kyc");

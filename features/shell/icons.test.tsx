@@ -9,6 +9,7 @@ import * as icons from "./icons";
 const TWENTY = [
     "PieChartIcon",
     "UserGroupIcon",
+    "UsersIcon", // spec 0012, the Staff Management group
     "WalletIcon",
     "HeartBeatIcon",
     "GraduatingCapIcon",

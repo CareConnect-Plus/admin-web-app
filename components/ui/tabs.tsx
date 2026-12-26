@@ -31,6 +31,8 @@ const tabsListVariants = cva(
                 default:
                     "gap-0.5 rounded-lg border border-border bg-muted p-0.5 group-data-horizontal/tabs:h-10",
                 line: "gap-4 border-b border-border bg-transparent group-data-horizontal/tabs:h-10",
+                // Separate rounded chips, the active one filled dark (the Figma profile tabs).
+                pill: "flex-wrap justify-start gap-2 bg-transparent",
             },
         },
         defaultVariants: {
@@ -64,6 +66,9 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
                 "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
                 // Default: a white pill on the grey track.
                 "group-data-[variant=default]/tabs-list:data-active:border-border group-data-[variant=default]/tabs-list:data-active:bg-background group-data-[variant=default]/tabs-list:data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-xs",
+                // Pill: a bordered chip; the active one is solid dark.
+                "group-data-[variant=pill]/tabs-list:border-border group-data-[variant=pill]/tabs-list:bg-card group-data-[variant=pill]/tabs-list:text-foreground group-data-[variant=pill]/tabs-list:hover:bg-muted group-data-[variant=pill]/tabs-list:h-auto group-data-[variant=pill]/tabs-list:flex-none group-data-[variant=pill]/tabs-list:rounded-full group-data-[variant=pill]/tabs-list:py-2 group-data-[variant=pill]/tabs-list:text-xs",
+                "group-data-[variant=pill]/tabs-list:data-active:border-foreground group-data-[variant=pill]/tabs-list:data-active:bg-foreground group-data-[variant=pill]/tabs-list:data-active:text-primary-foreground",
                 // Line: an underline in the brand colour.
                 "group-data-[variant=line]/tabs-list:data-active:text-primary group-data-[variant=line]/tabs-list:rounded-sm group-data-[variant=line]/tabs-list:px-0.5",
                 "after:bg-primary after:absolute after:opacity-0 after:transition-opacity group-data-horizontal/tabs:after:inset-x-0 group-data-horizontal/tabs:after:-bottom-px group-data-horizontal/tabs:after:h-0.5 group-data-vertical/tabs:after:inset-y-0 group-data-vertical/tabs:after:-right-1 group-data-vertical/tabs:after:w-0.5 group-data-[variant=line]/tabs-list:data-active:after:opacity-100",

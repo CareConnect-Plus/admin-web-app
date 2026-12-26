@@ -17,6 +17,8 @@ export type SelectOption = {
     value: string;
     label: string;
     disabled?: boolean;
+    /** Shown before the label in the list and in a single select's value, such as an avatar. */
+    icon?: React.ReactNode;
 };
 
 type CommonProps = {
@@ -57,6 +59,17 @@ function SelectField(props: SelectFieldProps) {
     const labelOf = (value: string) =>
         options.find(option => option.value === value)?.label ?? value;
 
+    const withIcon = (value: string) => {
+        const option = options.find(o => o.value === value);
+        if (!option?.icon) return labelOf(value);
+        return (
+            <span className="flex min-w-0 items-center gap-3">
+                {option.icon}
+                <span className="truncate">{option.label}</span>
+            </span>
+        );
+    };
+
     const renderValue = (value: unknown) => {
         if (multiple) {
             const values = (value as string[] | null) ?? [];
@@ -64,7 +77,7 @@ function SelectField(props: SelectFieldProps) {
             if (values.length <= 2) return values.map(labelOf).join(", ");
             return `${values.length} selected`;
         }
-        return value ? labelOf(value as string) : placeholder;
+        return value ? withIcon(value as string) : placeholder;
     };
 
     const value = multiple
@@ -118,7 +131,16 @@ function SelectField(props: SelectFieldProps) {
                                 value={option.value}
                                 disabled={option.disabled}
                             >
-                                {option.label}
+                                {option.icon ? (
+                                    <span className="flex min-w-0 items-center gap-3">
+                                        {option.icon}
+                                        <span className="truncate">
+                                            {option.label}
+                                        </span>
+                                    </span>
+                                ) : (
+                                    option.label
+                                )}
                             </SelectItem>
                         ))}
                     </SelectContent>

@@ -53,6 +53,7 @@ describe("useShellNav", () => {
         expect(result.current.visibleNav.map(entry => entry.label)).toEqual([
             "Dashboard",
             "People & Care",
+            "Staff Management",
         ]);
     });
 
