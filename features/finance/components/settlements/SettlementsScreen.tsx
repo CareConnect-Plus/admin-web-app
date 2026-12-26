@@ -20,7 +20,7 @@ import {
     type FinanceTab,
 } from "@/features/finance/components/FinanceTable";
 import { SETTLEMENT_STATUS } from "@/features/finance/components/settlements/settlementStatus";
-import { downloadCsv, type CsvColumn } from "@/features/finance/lib/csv";
+import { downloadCsv, type CsvColumn } from "@/lib/csv";
 import {
     SETTLEMENTS_STUB,
     type Settlement,

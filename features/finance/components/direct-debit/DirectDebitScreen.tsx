@@ -23,7 +23,7 @@ import {
     COLLECTION_STATUS,
     MANDATE_STATUS,
 } from "@/features/finance/components/direct-debit/directDebitStatus";
-import { downloadCsv } from "@/features/finance/lib/csv";
+import { downloadCsv } from "@/lib/csv";
 import {
     MANDATES_STUB,
     type Mandate,

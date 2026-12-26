@@ -21,13 +21,13 @@ import {
 import {
     ReportTable,
     type ReportColumn,
-} from "@/features/finance/components/reports/ReportTable";
+} from "@/components/patterns/report-table";
 import {
     PAYOUT_STATE,
     REVENUE_STATUS,
     successRateTone,
 } from "@/features/finance/components/reports/reportStatus";
-import { downloadCsv } from "@/features/finance/lib/csv";
+import { downloadCsv } from "@/lib/csv";
 import {
     FAILURE_REASON_LABEL,
     type CollectionReport,

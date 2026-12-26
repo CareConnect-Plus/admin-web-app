@@ -57,8 +57,8 @@ export const ROUTE_PERMISSIONS: readonly RoutePermission[] = [
     needs("/plans", "FINANCE.read", TENANT),
     needs("/audit", "COMPLIANCE.read", TENANT),
     needs("/tickets", "COMMUNICATION.read", TENANT),
+    // The Figma Reports sections: satisfaction rating, operational & care (spec 0014).
     needs("/reports", "REPORTS_ANALYTICS.read", TENANT),
-    needs("/analytics", "REPORTS_ANALYTICS.read", TENANT),
     needs("/roles", "ACCESS_MANAGEMENT.read", BOTH),
     // Page level only (no nav item): creating and editing roles (spec 0007 AC-16).
     needs("/roles/new", "ACCESS_MANAGEMENT.configure", BOTH),

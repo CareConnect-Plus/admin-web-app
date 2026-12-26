@@ -17,7 +17,7 @@ import {
     type FinanceTab,
 } from "@/features/finance/components/FinanceTable";
 import { PAYOUT_STATUS } from "@/features/finance/components/payouts/payoutStatus";
-import { downloadCsv } from "@/features/finance/lib/csv";
+import { downloadCsv } from "@/lib/csv";
 import { PAYOUTS_STUB, type Payout } from "@/features/finance/stubs/payouts";
 import { formatMoney } from "@/lib/format";
 

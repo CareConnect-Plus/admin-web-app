@@ -1,6 +1,6 @@
-import { ComingSoonPage } from "@/features/shell/components/ComingSoonPage";
+import { redirect } from "next/navigation";
 
-// Placeholder until this section's feature lands (spec 0004 AC-18).
-export default function Page() {
-    return <ComingSoonPage href="/reports" />;
+/** Reports opens on its first section, Satisfaction rating (spec 0014). */
+export default function ReportsPage() {
+    redirect("/reports/satisfaction");
 }

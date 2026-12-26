@@ -58,6 +58,9 @@
     --color-warning-300: #fec84b;
     --color-warning-700: #b54708; /* added for contrast */
 
+    /* The Figma rating star (spec 0014). Decorative: the number beside it carries the value. */
+    --color-amber-500: #ef9b0a;
+
     --color-danger-50: #fbebea;
     --color-danger-200: #f4c7c3;
     --color-danger-500: #d64545;
@@ -169,6 +172,8 @@
     --color-chart-3: var(--chart-3);
     --color-chart-4: var(--chart-4);
     --color-chart-5: var(--chart-5);
+    --color-rating: var(--rating);
+    --color-rating-track: var(--rating-track);
 
     --color-sidebar: var(--sidebar);
     --color-sidebar-foreground: var(--sidebar-foreground);
@@ -254,6 +259,8 @@
     --chart-3: var(--color-success-700);
     --chart-4: var(--color-warning-700);
     --chart-5: var(--color-grey-500);
+    --rating: var(--color-amber-500); /* filled star, decorative only */
+    --rating-track: var(--color-grey-100); /* empty star, decorative only */
 
     /* Sidebar (feature 6 builds it) */
     --sidebar: var(--color-white);
