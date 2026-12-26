@@ -24,7 +24,7 @@ export type NavChild = { label: string; href: string };
 /**
  * A top level sidebar entry (spec 0004). A `link` is one page. A `section`
  * links to its first allowed page and shows its pages as tabs. A `group`
- * (Clinical Management, Finance, Reports, Staff Management and Settings) expands in the sidebar to list
+ * (Clinical Management, Finance, Compliance, Reports, Staff Management and Settings) expands in the sidebar to list
  * its pages.
  */
 export type NavEntry =
@@ -115,10 +115,15 @@ export const NAV_CONFIG: Record<Portal, readonly NavEntry[]> = {
             children: [],
         },
         {
-            kind: "section",
+            // Expands in the sidebar, as in the Figma frames (spec 0013).
+            kind: "group",
             label: "Compliance",
             icon: ShieldTickIcon,
-            children: [{ label: "Audit log", href: "/audit" }],
+            children: [
+                // The Figma Compliance sections (spec 0013).
+                { label: "Consent audit log", href: "/compliance/consent" },
+                { label: "NDPR audit report", href: "/compliance/ndpr" },
+            ],
         },
         {
             kind: "section",

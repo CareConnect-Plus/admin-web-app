@@ -27,6 +27,11 @@ type RadioCardFieldProps = HelperFieldProps<string | null> & {
     /** Cards per row. Default 1 (stacked). */
     columns?: 1 | 2 | 3;
     disabled?: boolean;
+    /**
+     * Draws every card's border and keeps the checked card white, as on the
+     * NDPR Export Format cards. Default: only the checked card is drawn.
+     */
+    bordered?: boolean;
 };
 
 const columnClass = {
@@ -53,6 +58,7 @@ function RadioCardField({
     options,
     columns = 1,
     disabled,
+    bordered = false,
 }: RadioCardFieldProps) {
     const error = visibleError(meta);
     const baseId = React.useId();
@@ -87,10 +93,11 @@ function RadioCardField({
                             <div
                                 key={option.value}
                                 className={cn(
-                                    // As in the Figma: only the chosen card is drawn.
-                                    "rounded-xl border border-transparent transition-colors",
-                                    "hover:border-input",
-                                    "has-data-checked:border-primary has-data-checked:bg-brand-tint",
+                                    "rounded-xl border transition-colors",
+                                    bordered
+                                        ? "border-border hover:border-input"
+                                        : // As in the Figma: only the chosen card is drawn.
+                                          "hover:border-input has-data-checked:border-primary has-data-checked:bg-brand-tint border-transparent",
                                     "outline-ring has-[[role=radio]:focus-visible]:outline-2 has-[[role=radio]:focus-visible]:outline-offset-2 has-[[role=radio]:focus-visible]:outline-solid",
                                     error &&
                                         "not-has-data-checked:border-danger",

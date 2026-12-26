@@ -165,6 +165,20 @@ describe("buildVisibleNav", () => {
         }
     });
 
+    // covers: spec 0013 (Compliance expands to the two Figma sections)
+    it("shows the Compliance group with its two pages to Compliance read", () => {
+        const nav = buildVisibleNav("TENANT", ["COMPLIANCE.read"]);
+        const compliance = nav.find(e => e.label === "Compliance");
+        expect(compliance?.kind).toBe("group");
+        expect(compliance?.href).toBe("/compliance/consent");
+        if (compliance && compliance.kind !== "link") {
+            expect(compliance.children.map(c => c.href)).toEqual([
+                "/compliance/consent",
+                "/compliance/ndpr",
+            ]);
+        }
+    });
+
     it("shows Session Management with Access Management, not System Configuration", () => {
         const nav = buildVisibleNav("TENANT", ["ACCESS_MANAGEMENT.read"]);
         const settings = nav.find(e => e.label === "Settings");

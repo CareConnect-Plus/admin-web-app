@@ -21,6 +21,11 @@ type MetricCardProps = {
     total?: number;
     /** A supporting line under the figure. */
     hint?: string;
+    /**
+     * Makes the hint a button whose click area covers the whole card, such
+     * as "Click to isolate revoked consent events".
+     */
+    onHintClick?: () => void;
     className?: string;
 };
 
@@ -41,6 +46,7 @@ function MetricCard({
     format = "number",
     total,
     hint,
+    onHintClick,
     className,
 }: MetricCardProps) {
     return (
@@ -49,6 +55,8 @@ function MetricCard({
             aria-busy={loading || undefined}
             className={cn(
                 "border-border bg-card flex flex-col gap-2 rounded-xl border p-5 shadow-sm",
+                onHintClick &&
+                    "hover:border-input has-focus-visible:outline-ring relative transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-solid",
                 className,
             )}
         >
@@ -81,7 +89,21 @@ function MetricCard({
                     formatFigure(value, format)
                 )}
             </dd>
-            {hint && <dd className="text-muted-foreground text-sm">{hint}</dd>}
+            {hint && (
+                <dd className="text-muted-foreground text-sm">
+                    {onHintClick ? (
+                        <button
+                            type="button"
+                            onClick={onHintClick}
+                            className="cursor-pointer text-left outline-none after:absolute after:inset-0 after:rounded-xl"
+                        >
+                            {hint}
+                        </button>
+                    ) : (
+                        hint
+                    )}
+                </dd>
+            )}
         </div>
     );
 }

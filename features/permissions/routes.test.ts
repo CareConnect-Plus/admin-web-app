@@ -46,11 +46,10 @@ const PAGE_ENTRIES = [...ROLE_PAGES, ...FINANCE_PAGES];
 const SECTIONS = ROUTE_PERMISSIONS.filter(r => !PAGE_ENTRIES.includes(r.path));
 
 describe("ROUTE_PERMISSIONS", () => {
-    // spec 0014 removed /analytics (Reports holds both sections under /reports).
-    it("lists the 28 planned section roots once each", () => {
+    it("lists the 29 planned section roots once each", () => {
         const paths = SECTIONS.map(r => r.path);
-        expect(paths).toHaveLength(28);
-        expect(new Set(paths).size).toBe(28);
+        expect(paths).toHaveLength(29);
+        expect(new Set(paths).size).toBe(29);
     });
 
     // covers: spec 0012 (every staff page needs Care & Staff read)
@@ -67,6 +66,26 @@ describe("ROUTE_PERMISSIONS", () => {
             );
             expect(resolveRouteAccess(path, [], "TENANT"), path).not.toBe(
                 "allow",
+            );
+        }
+    });
+
+    // covers: spec 0013 (every compliance page needs Compliance read)
+    it("opens every compliance page to Compliance read", () => {
+        const reader: typeof ALL = ["COMPLIANCE.read"];
+        for (const path of [
+            "/compliance",
+            "/compliance/consent",
+            "/compliance/ndpr",
+        ]) {
+            expect(resolveRouteAccess(path, reader, "TENANT"), path).toBe(
+                "allow",
+            );
+            expect(resolveRouteAccess(path, [], "TENANT"), path).not.toBe(
+                "allow",
+            );
+            expect(resolveRouteAccess(path, reader, "PLATFORM"), path).toBe(
+                "deny",
             );
         }
     });

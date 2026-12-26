@@ -23,6 +23,8 @@ type DateFieldProps = HelperFieldProps<string | null> & {
     minDate?: string;
     /** Latest day that can be picked, YYYY-MM-DD. */
     maxDate?: string;
+    /** Keeps the label for screen readers only, as From and To under one heading. */
+    labelHidden?: boolean;
 };
 
 /* Local calendar days, as in DateRangeField: no time zone conversion. */
@@ -52,6 +54,7 @@ function DateField({
     disabled,
     minDate,
     maxDate,
+    labelHidden,
 }: DateFieldProps) {
     const error = visibleError(meta);
     const valueId = React.useId();
@@ -78,6 +81,7 @@ function DateField({
             error={error}
             required={required}
             className={className}
+            labelHidden={labelHidden}
         >
             {({ id, ...a11y }, { labelId }) => (
                 <Popover open={open} onOpenChange={handleOpenChange}>
