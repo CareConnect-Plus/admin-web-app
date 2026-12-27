@@ -92,6 +92,22 @@ export function formatDuration(minutes: number) {
     return `${hours}h ${String(rest).padStart(2, "0")}m`;
 }
 
+/** 10:32:00 (24 hour), for a live view's last update. */
+export function formatClock(value: DateInput) {
+    return format(inZone(value), "HH:mm:ss", { locale: enGB });
+}
+
+/** A running time in seconds: 1920 gives "32m 00s", 3930 "1h 05m 30s". */
+export function formatElapsed(seconds: number) {
+    const whole = Math.max(0, Math.floor(seconds));
+    const pad = (value: number) => String(value).padStart(2, "0");
+    const hours = Math.floor(whole / 3600);
+    const minutes = Math.floor((whole % 3600) / 60);
+    const rest = `${pad(whole % 60)}s`;
+    if (hours === 0) return `${minutes}m ${rest}`;
+    return `${hours}h ${pad(minutes)}m ${rest}`;
+}
+
 /** ₦12,480.00 */
 export function formatMoney(value: number) {
     return moneyFormat.format(value);

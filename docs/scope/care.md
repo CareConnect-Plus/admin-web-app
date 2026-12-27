@@ -33,7 +33,7 @@ versions.
 
 ## Slice 6: Clinical command center
 
-### 18. Incident map & visit panel · needs a decision
+### 18. Incident map & visit panel · in-progress
 
 A live map of every active visit and Red Zone alert, with a side panel to read
 and acknowledge. Builds on 17. **Done when:** In Progress visits show as pins
@@ -46,14 +46,22 @@ acknowledgement chain; Acknowledge needs a 10 char note and is hidden for Read
 Only Viewer.
 
 - [ ] Design it (spec): `/architect incident map & visit panel`
+- Spec: [0017](../specs/0017-visits-operations-ui/index.md), assumed decision
+  (spec 0017), built to the Figma model, owes ratification.
+- [x] Build it: `/develop incident map & visit panel`
+- Code in `features/visits/` and `app/(admin)/visits/`.
 
-### 19. Visit record · needs a decision
+### 19. Visit record · in-progress
 
 The full record behind a map pin, for drilling into a visit. **Done when:** from
 the map you can open a visit showing GPS log, care notes, eMAR, supervisor
 approval status, and a biometric stream chart; everything is read only.
 
 - [ ] Design it (spec): `/architect visit record`
+- Spec: [0017](../specs/0017-visits-operations-ui/index.md), assumed decision
+  (spec 0017), built to the Figma model, owes ratification.
+- [x] Build it: `/develop visit record`
+- Code in `features/visits/` and `app/(admin)/visits/`.
 
 ### 21. Incident log management
 

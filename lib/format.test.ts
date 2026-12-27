@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
     humanizeEnum,
     formatActivityTime,
+    formatClock,
     formatDate,
     formatDateTime,
+    formatElapsed,
     formatMoney,
     formatNumber,
     formatTime,
@@ -147,5 +149,18 @@ describe("humanizeEnum", () => {
         expect(humanizeEnum("SOME_NEW_STATUS_2027")).toBe(
             "Some new status 2027",
         );
+    });
+});
+
+// covers: spec 0017 (the live visit map's clock and running time)
+describe("formatClock / formatElapsed", () => {
+    it("shows the Lagos time with seconds", () => {
+        expect(formatClock("2026-12-08T09:32:05Z")).toBe("10:32:05");
+    });
+
+    it("shows minutes and seconds, adding hours past an hour", () => {
+        expect(formatElapsed(1920)).toBe("32m 00s");
+        expect(formatElapsed(3930)).toBe("1h 05m 30s");
+        expect(formatElapsed(-5)).toBe("0m 00s");
     });
 });

@@ -308,6 +308,24 @@
             "bg": "foreground",
             "min": 4.5,
             "use": "selected filter chip in the notifications panel"
+        },
+        {
+            "fg": "map-label",
+            "bg": "map-land",
+            "min": 4.5,
+            "use": "live visit map street and place names"
+        },
+        {
+            "fg": "map-pin-in",
+            "bg": "map-land",
+            "min": 3,
+            "use": "checked in pin on the live visit map"
+        },
+        {
+            "fg": "map-pin-out",
+            "bg": "map-land",
+            "min": 3,
+            "use": "checked out pin on the live visit map"
         }
     ]
 }

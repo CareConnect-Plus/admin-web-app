@@ -1,6 +1,12 @@
-import { ComingSoonPage } from "@/features/shell/components/ComingSoonPage";
+import type { Metadata } from "next";
 
-// Placeholder until this section's feature lands (spec 0004 AC-18).
-export default function Page() {
-    return <ComingSoonPage href="/visits" />;
+import { VisitsScreen } from "@/features/visits/components/list/VisitsScreen";
+
+export const metadata: Metadata = {
+    title: "Visits",
+};
+
+/** Visits Management (spec 0017). */
+export default function VisitsPage() {
+    return <VisitsScreen />;
 }

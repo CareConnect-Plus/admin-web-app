@@ -1,5 +1,6 @@
 import {
     BarChartVIcon,
+    CalendarTickIcon,
     ChartUpIcon,
     ChatIcon,
     GraduatingCapIcon,
@@ -24,7 +25,7 @@ export type NavChild = { label: string; href: string };
 /**
  * A top level sidebar entry (spec 0004). A `link` is one page. A `section`
  * links to its first allowed page and shows its pages as tabs. A `group`
- * (Clinical Management, Finance, Compliance, Communication, Reports, Staff Management and Settings) expands in the sidebar to list
+ * (Visits & Operations, Clinical Management, Finance, Compliance, Communication, Reports, Staff Management and Settings) expands in the sidebar to list
  * its pages.
  */
 export type NavEntry =
@@ -50,8 +51,7 @@ export type VisibleNavEntry =
 
 /**
  * Both portals' sidebars, from the Figma frames (Platform `4057:30464`,
- * Tenant `4057:25970`; icons from the sidebar `4098:22921`). Visits &
- * Operations and Finance share the wallet icon, as in Figma. Adding a page means a `ROUTE_PERMISSIONS` entry in
+ * Tenant `4057:25970`; icons from the sidebar `4098:22921`). Adding a page means a `ROUTE_PERMISSIONS` entry in
  * the same change; the nav test fails otherwise.
  */
 export const NAV_CONFIG: Record<Portal, readonly NavEntry[]> = {
@@ -68,14 +68,14 @@ export const NAV_CONFIG: Record<Portal, readonly NavEntry[]> = {
             ],
         },
         {
-            kind: "section",
+            // Expands in the sidebar, as in the Figma frames (spec 0017).
+            kind: "group",
             label: "Visits & Operations",
-            icon: WalletIcon,
+            icon: CalendarTickIcon,
             children: [
+                // The Figma Visits & Operations sections (spec 0017).
                 { label: "Visits", href: "/visits" },
-                { label: "Incidents", href: "/incidents" },
-                { label: "Matching", href: "/matching" },
-                { label: "Devices", href: "/devices" },
+                { label: "Live visit map", href: "/visits/map" },
             ],
         },
         {

@@ -127,6 +127,11 @@ table below can be written with semantic classes only.
 Rule: `destructive` is for destructive buttons. `danger` is for everything else
 red. Both are danger 700.
 
+The `map-*` tokens belong to the live visit map only (spec 0017). MapLibre
+paints on a canvas, so `mapStyle.ts` reads them at runtime. `map-pin-in` (green)
+and `map-pin-out` (blue) are the two pin fills; the label beside a pin always
+says what it means.
+
 Charts (`chart-1` to `chart-5`) and the sidebar tokens are mapped to the palette
 but not designed yet. Features 31 (analytics) and 6 (app shell) settle them.
 
@@ -857,6 +862,8 @@ Use the helpers in [`lib/format.ts`](../lib/format.ts). Never format by hand.
 | Date and time           | `30 Nov 2026, 14:05`                                                | `formatDateTime`     |
 | Activity under 24 hours | `Just now`, `2 mins ago`, `3 hrs ago` (then the full date and time) | `formatActivityTime` |
 | Number                  | `12,480` (never K or M)                                             | `formatNumber`       |
+| Live clock              | `10:32:00` (24 hour)                                                | `formatClock`        |
+| Running time            | `32m 00s`, `1h 05m 30s`                                             | `formatElapsed`      |
 | Money                   | `₦12,480.00`                                                        | `formatMoney`        |
 | Dates in URLs and APIs  | `2026-11-30`                                                        | `toIsoDate`          |
 

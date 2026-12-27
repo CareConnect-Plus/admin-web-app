@@ -46,8 +46,8 @@ anything that does not fit: if you already know how to build a feature, use
 | 15  | Intake assessment review          | Slice 5    | planned     |
 | 16  | Subscription plan configuration   | Slice 5    | planned     |
 | 17  | Realtime updates & admin alerts   | Slice 6    | planned     |
-| 18  | Incident map & visit panel        | Slice 6    | planned     |
-| 19  | Visit record                      | Slice 6    | planned     |
+| 18  | Incident map & visit panel        | Slice 6    | in-progress |
+| 19  | Visit record                      | Slice 6    | in-progress |
 | 20  | Export & download pattern         | Slice 6    | planned     |
 | 21  | Incident log management           | Slice 6    | planned     |
 | 22  | eMAR audit                        | Slice 6    | planned     |

@@ -1,6 +1,6 @@
 import * as React from "react";
 import Link from "next/link";
-import { ChevronRightIcon, type LucideIcon } from "lucide-react";
+import { ChevronRightIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -8,7 +8,10 @@ export type BreadcrumbItem = {
     label: string;
     href?: string;
     /** Shows the icon in place of the label; the label stays for screen readers. */
-    icon?: LucideIcon;
+    icon?: React.ComponentType<{
+        className?: string;
+        "aria-hidden"?: "true";
+    }>;
 };
 
 function CrumbLabel({ item }: { item: BreadcrumbItem }) {

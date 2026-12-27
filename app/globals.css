@@ -47,6 +47,17 @@
     /* Figma foreground neutrals the grey scale above does not hold (spec 0004). */
     --color-graphite-400: #969696; /* Figma fg-quaternary (400), decorative only */
     --color-graphite-600: #565656; /* Figma fg-tertiary (600) */
+    --color-graphite-700: #444444; /* Figma text-tertiary (600), map labels */
+
+    /* The live visit map (spec 0017), from Figma node 4458:58933. */
+    --color-map-50: #eef0ec;
+    --color-map-100: #dde6d7;
+    --color-map-200: #d5dad3;
+    --color-map-300: #d9d1bb;
+    --color-map-cream: #fbf5df;
+    --color-map-water: #d3e1e4; /* no water in the Figma; a quiet match */
+    --color-map-green: #058b4f;
+    --color-map-blue: #155eed;
 
     --color-success-50: #ecfdf3;
     --color-success-200: #abefc6;
@@ -174,6 +185,8 @@
     --color-chart-5: var(--chart-5);
     --color-rating: var(--rating);
     --color-rating-track: var(--rating-track);
+    --color-map-pin-in: var(--map-pin-in);
+    --color-map-pin-out: var(--map-pin-out);
 
     --color-sidebar: var(--sidebar);
     --color-sidebar-foreground: var(--sidebar-foreground);
@@ -261,6 +274,21 @@
     --chart-5: var(--color-grey-500);
     --rating: var(--color-amber-500); /* filled star, decorative only */
     --rating-track: var(--color-grey-100); /* empty star, decorative only */
+
+    /*
+     * The live visit map (spec 0017). MapLibre paints on a canvas, so
+     * `features/visits/components/map/mapStyle.ts` reads these by name.
+     */
+    --map-land: var(--color-map-50);
+    --map-green: var(--color-map-100);
+    --map-water: var(--color-map-water);
+    --map-street: var(--color-white);
+    --map-street-edge: var(--color-map-200);
+    --map-road: var(--color-map-cream);
+    --map-road-edge: var(--color-map-300);
+    --map-label: var(--color-graphite-700);
+    --map-pin-in: var(--color-map-green); /* checked in */
+    --map-pin-out: var(--color-map-blue); /* checked out */
 
     /* Sidebar (feature 6 builds it) */
     --sidebar: var(--color-white);

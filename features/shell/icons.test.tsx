@@ -16,6 +16,7 @@ const TWENTY = [
     "ShieldTickIcon",
     "ChatIcon",
     "BarChartVIcon",
+    "CalendarTickIcon",
     "SettingsIcon",
     "ChartUpIcon",
     "HeadsetIcon",

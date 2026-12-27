@@ -165,6 +165,21 @@ describe("buildVisibleNav", () => {
         }
     });
 
+    // covers: spec 0017 (Visits & Operations expands to the two Figma pages)
+    it("shows the Visits & Operations group with its two pages", () => {
+        const nav = buildVisibleNav("TENANT", ["VISITS_OPERATIONS.read"]);
+        const visits = nav.find(e => e.label === "Visits & Operations");
+        expect(visits?.kind).toBe("group");
+        if (visits && visits.kind !== "link") {
+            expect(visits.children.map(c => c.href)).toEqual([
+                "/visits",
+                "/visits/map",
+            ]);
+        }
+        expect(findActiveHref("/visits/map", nav)).toBe("/visits/map");
+        expect(findActiveHref("/visits/VIS-00156", nav)).toBe("/visits");
+    });
+
     // covers: spec 0013 (Compliance expands to the two Figma sections)
     it("shows the Compliance group with its two pages to Compliance read", () => {
         const nav = buildVisibleNav("TENANT", ["COMPLIANCE.read"]);

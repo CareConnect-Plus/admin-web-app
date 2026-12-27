@@ -38,6 +38,7 @@ export const ROUTE_PERMISSIONS: readonly RoutePermission[] = [
     needs("/supervisors", "CARE_STAFF.read", TENANT),
     // The Figma Staff Management sections: staff and staff types (spec 0012).
     needs("/staff", "CARE_STAFF.read", TENANT),
+    // The Figma Visits & Operations sections: visits and the live map (spec 0017).
     needs("/visits", "VISITS_OPERATIONS.read", TENANT),
     needs("/incidents", "VISITS_OPERATIONS.read", TENANT),
     needs("/matching", "VISITS_OPERATIONS.read", TENANT),
