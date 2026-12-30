@@ -1,6 +1,20 @@
-import { ComingSoonPage } from "@/features/shell/components/ComingSoonPage";
+import type { Metadata } from "next";
+import { Suspense } from "react";
 
-// Placeholder until this section's feature lands (spec 0004 AC-18).
-export default function Page() {
-    return <ComingSoonPage href="/admins" />;
+import {
+    AdminsFallback,
+    AdminsPageScreen,
+} from "@/features/admins/components/AdminsScreen";
+
+export const metadata: Metadata = {
+    title: "Admin Management",
+};
+
+/** Platform admins, for Super Admins only (spec 0028). */
+export default function AdminsPage() {
+    return (
+        <Suspense fallback={<AdminsFallback />}>
+            <AdminsPageScreen />
+        </Suspense>
+    );
 }

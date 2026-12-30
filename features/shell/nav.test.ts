@@ -260,6 +260,19 @@ describe("buildVisibleNav", () => {
         ).toBe("deny");
     });
 
+    // covers: spec 0028 (the Figma Settings menu)
+    it("lists the five Figma pages under the platform's Settings", () => {
+        const settings = NAV_CONFIG.PLATFORM.find(e => e.label === "Settings");
+        if (!settings || settings.kind === "link") throw new Error("no group");
+        expect(settings.children.map(c => c.label)).toEqual([
+            "Roles",
+            "Admins",
+            "Sessions",
+            "System parameters",
+            "Regulatory & Compliance",
+        ]);
+    });
+
     it("shows the Platform Owner Tenant Management", () => {
         const admin = stubAdminUser("platform@careconnect.test");
         const labels = buildVisibleNav(admin.portal, admin.permissions).map(

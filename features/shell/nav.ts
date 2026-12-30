@@ -255,18 +255,17 @@ export const NAV_CONFIG: Record<Portal, readonly NavEntry[]> = {
             kind: "group",
             label: "Settings",
             icon: SettingsIcon,
+            // The five pages in the Figma menu, in its order (spec 0028).
             children: [
                 { label: "Roles", href: "/roles" },
-                { label: "Users", href: "/admins" },
+                // The Figma Admin Management section (spec 0028).
+                { label: "Admins", href: "/admins" },
                 { label: "Sessions", href: "/settings/sessions" },
                 {
                     // The Figma System Parameters section (spec 0019).
                     label: "System parameters",
                     href: "/settings/system-parameters",
                 },
-                { label: "Staff", href: "/settings/staff" },
-                { label: "Notification", href: "/settings/notifications" },
-                { label: "Organization Settings", href: "/settings" },
                 // The Figma Regulatory & Compliance settings page (spec 0018).
                 {
                     label: "Regulatory & Compliance",

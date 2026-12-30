@@ -9,6 +9,7 @@ import {
     type AssignedUser,
     type InviteCreated,
     type PendingInvite,
+    type PlatformAdmin,
 } from "./types";
 
 // covers: spec 0005 AC-4 (status unions), AC-6 (wire keys)
@@ -26,6 +27,9 @@ describe("admins domain types", () => {
         >();
         expectTypeOf<keyof InviteCreated>().toEqualTypeOf<
             keyof Schema<"InviteCreated">
+        >();
+        expectTypeOf<keyof PlatformAdmin>().toEqualTypeOf<
+            keyof Schema<"PlatformAdminRow">
         >();
         expect(true).toBe(true);
     });

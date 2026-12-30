@@ -208,7 +208,7 @@ read only; the mocks refuse what the backend refuses.
       [0009](../specs/0009-tenant-settings-access/index.md) · code in
       `features/permissions/`, `features/sessions/`, `mocks/`
 
-### 13. Admin accounts · needs a decision
+### 13. Admin accounts · in-progress · assumed decision (spec 0028)
 
 Super Admin creates admin accounts and assigns their roles. The FRD assumes this
 (no self registration) but gives it no feature of its own, so confirm the
@@ -218,6 +218,12 @@ TOTP enrolment status; unlocking a locked account works if product confirms it
 belongs here.
 
 - [ ] Design it (spec): `/architect admin accounts`
+- [ ] Build it: `/develop admin accounts`
+    - [x] Admin Management UI screens with stub data (list, filters, add,
+          detail, change role, suspend, deactivate, invitations)
+    - [ ] Connect the `/sys/admins` endpoints
+- Spec: [0028](../specs/0028-admin-management-ui/index.md), assumed decision,
+  owes ratification · code in `features/admins/`
 
 ### 34. Role editing extras · needs a decision · from spec 0007
 

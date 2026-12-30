@@ -50,3 +50,27 @@ export type InviteCreated = Domain<
 export type TenantInviteInput = Input<Schema<"TenantInviteRequest">>;
 export type PlatformInviteInput = Input<Schema<"PlatformInviteRequest">>;
 export type AssignRoleInput = Input<Schema<"AssignRequest">>;
+
+/** One row of the platform admin table (`GET /sys/admins/directory`, spec 0028). */
+export type PlatformAdmin = Domain<
+    Schema<"PlatformAdminRow">,
+    "fullName" | "email" | "roleId" | "roleName" | "lastLoginAt"
+>;
+
+export type PlatformAdminStatus = PlatformAdmin["status"];
+
+export type AdminStatusChange = Exclude<PlatformAdminStatus, "INVITED">;
+
+/**
+ * What the Figma shows about an admin beyond the table row. The contract has
+ * no admin detail endpoint, so every field here is ASSUMED (spec 0028).
+ */
+export type PlatformAdminDetail = {
+    admin: PlatformAdmin;
+    /** "ADM-00124". */
+    reference: string;
+    avatarUrl: string | null;
+    mfaEnabled: boolean;
+    activeSessions: number;
+    invitedBy: { name: string; avatarUrl: string | null } | null;
+};
