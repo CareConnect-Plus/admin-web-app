@@ -53,6 +53,12 @@ const TEMPLATE_PAGES = [
 const TENANT_PAGES = ["/tenants/new", "/tenants/edit"];
 /** Creating and editing training courses (spec 0030). */
 const TRAINING_PAGES = ["/training/courses/new", "/training/courses/edit"];
+/** Adding and editing patients and their care plans (spec 0031). */
+const PATIENT_PAGES = [
+    "/patients/new",
+    "/patients/edit",
+    "/patients/care-plan",
+];
 const PAGE_ENTRIES = [
     ...ROLE_PAGES,
     ...FINANCE_PAGES,
@@ -60,14 +66,35 @@ const PAGE_ENTRIES = [
     ...TEMPLATE_PAGES,
     ...TENANT_PAGES,
     ...TRAINING_PAGES,
+    ...PATIENT_PAGES,
 ];
 const SECTIONS = ROUTE_PERMISSIONS.filter(r => !PAGE_ENTRIES.includes(r.path));
 
 describe("ROUTE_PERMISSIONS", () => {
-    it("lists the 37 planned section roots once each", () => {
+    it("lists the 38 planned section roots once each", () => {
         const paths = SECTIONS.map(r => r.path);
-        expect(paths).toHaveLength(37);
-        expect(new Set(paths).size).toBe(37);
+        expect(paths).toHaveLength(38);
+        expect(new Set(paths).size).toBe(38);
+    });
+
+    // covers: spec 0031 AC-1, AC-12 (patients are tenant only, forms need write)
+    it("opens patients to the tenant only, and the forms to writers", () => {
+        const reader: typeof ALL = ["PATIENT_CARE.read"];
+        const writer: typeof ALL = [...reader, "PATIENT_CARE.write"];
+        for (const path of ["/patients", "/patients/pc-128"]) {
+            expect(resolveRouteAccess(path, reader, "TENANT")).toBe("allow");
+            expect(resolveRouteAccess(path, KYC, "TENANT")).toBe("deny");
+            expect(resolveRouteAccess(path, ALL, "PLATFORM")).toBe("deny");
+        }
+        for (const path of [
+            "/patients/new",
+            "/patients/edit/pc-128",
+            "/patients/care-plan/pc-128",
+        ]) {
+            expect(resolveRouteAccess(path, reader, "TENANT")).toBe("deny");
+            expect(resolveRouteAccess(path, writer, "TENANT")).toBe("allow");
+            expect(resolveRouteAccess(path, ALL, "PLATFORM")).toBe("deny");
+        }
     });
 
     // covers: spec 0016 (every support page needs Support read, tenant only)

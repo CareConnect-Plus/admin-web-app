@@ -70,26 +70,32 @@ describe("NAV_CONFIG", () => {
 
 describe("buildVisibleNav", () => {
     // covers: spec 0012 (Care & Staff read also opens Staff Management)
-    it("shows a KYC Officer Dashboard, People & Care and Staff Management", () => {
+    // and spec 0031 (People & Care is patient records, which Care & Staff does not open)
+    it("shows a KYC Officer Dashboard and Staff Management", () => {
         const nav = buildVisibleNav(
             "TENANT",
             stubAdminUser("kyc@careconnect.test").permissions,
         );
         expect(nav.map(e => e.label)).toEqual([
             "Dashboard",
-            "People & Care",
             "Staff Management",
         ]);
-        const people = nav[1];
-        expect(people.kind).toBe("section");
-        expect(people.href).toBe("/kyc");
-        if (people.kind !== "link") {
-            expect(people.children.map(c => c.label)).toEqual([
-                "KYC",
-                "Users",
-                "Supervisors",
-            ]);
-        }
+    });
+
+    // covers: spec 0031 AC-1
+    it("shows People & Care as one link, to tenant admins who can read patients", () => {
+        const people = (portal: Portal, email: string) =>
+            buildVisibleNav(portal, stubAdminUser(email).permissions).find(
+                e => e.label === "People & Care",
+            );
+        expect(people("TENANT", "anyone@careconnect.test")).toMatchObject({
+            kind: "link",
+            href: "/patients",
+        });
+        expect(people("TENANT", "finance@careconnect.test")).toBeUndefined();
+        expect(
+            buildVisibleNav("PLATFORM", ALL).map(e => e.label),
+        ).not.toContain("People & Care");
     });
 
     it("hides the Settings group from a Read Only Viewer", () => {
@@ -310,12 +316,12 @@ describe("findActiveHref", () => {
     });
 
     it("matches whole segments only", () => {
-        expect(findActiveHref("/kyc/123", nav)).toBe("/kyc");
-        expect(findActiveHref("/kycx", nav)).toBeNull();
+        expect(findActiveHref("/patients/123", nav)).toBe("/patients");
+        expect(findActiveHref("/patientsx", nav)).toBeNull();
     });
 
     it("finds the top level entry for the active page", () => {
-        expect(findActiveEntry("/kyc", nav)?.label).toBe("People & Care");
+        expect(findActiveEntry("/patients", nav)?.label).toBe("People & Care");
         expect(findActiveEntry("/settings/staff", nav)?.label).toBe("Settings");
         expect(findActiveEntry("/", nav)?.label).toBe("Dashboard");
         expect(findActiveEntry(null, nav)).toBeNull();

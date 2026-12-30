@@ -756,9 +756,9 @@ own `open` and `onOpenChange`, and you open it from your own button.
 
 They share the Figma modal: the tone icon in a tinted square, title, body, then
 two equal width buttons (Cancel left, the action right). `tone` is `danger`
-(destructive action button), `warning` or `info` (primary action button). The
-alert dialogs ignore outside clicks; `ReasonDialog` closes on an outside click
-only while idle.
+(destructive action button), or `warning`, `info` or `success` (primary action
+button; `success` is for approving). The alert dialogs ignore outside clicks;
+`ReasonDialog` closes on an outside click only while idle.
 
 ### The action contract
 

@@ -33,6 +33,13 @@ function needs(
  */
 export const ROUTE_PERMISSIONS: readonly RoutePermission[] = [
     { path: "/", access: "signed-in", portals: BOTH },
+    // The Figma People & Care section: patient records (spec 0031).
+    needs("/patients", "PATIENT_CARE.read", TENANT),
+    // Page level only (no nav item): adding and editing patients and care plans.
+    needs("/patients/new", "PATIENT_CARE.write", TENANT),
+    needs("/patients/edit", "PATIENT_CARE.write", TENANT),
+    needs("/patients/care-plan", "PATIENT_CARE.write", TENANT),
+    // Placeholders with no sidebar entry since spec 0031.
     needs("/kyc", "CARE_STAFF.read", TENANT),
     needs("/users", "CARE_STAFF.read", TENANT),
     needs("/supervisors", "CARE_STAFF.read", TENANT),

@@ -74,6 +74,7 @@ function SelectField(props: SelectFieldProps) {
         if (multiple) {
             const values = (value as string[] | null) ?? [];
             if (values.length === 0) return placeholder;
+            if (values.length === 1) return withIcon(values[0]);
             if (values.length <= 2) return values.map(labelOf).join(", ");
             return `${values.length} selected`;
         }

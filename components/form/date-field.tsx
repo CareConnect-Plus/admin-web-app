@@ -25,6 +25,10 @@ type DateFieldProps = HelperFieldProps<string | null> & {
     maxDate?: string;
     /** Keeps the label for screen readers only, as From and To under one heading. */
     labelHidden?: boolean;
+    /** Month and year menus in place of the title, for a date of birth. Needs `minDate` and `maxDate`. */
+    yearPicker?: boolean;
+    /** The month an empty field opens on: the earliest day's, or the latest day's. */
+    opensOn?: "min" | "max";
 };
 
 /* Local calendar days, as in DateRangeField: no time zone conversion. */
@@ -55,6 +59,8 @@ function DateField({
     minDate,
     maxDate,
     labelHidden,
+    yearPicker = false,
+    opensOn = yearPicker ? "max" : "min",
 }: DateFieldProps) {
     const error = visibleError(meta);
     const valueId = React.useId();
@@ -114,6 +120,7 @@ function DateField({
                     <PopoverContent align="start" className="w-auto p-1">
                         <Calendar
                             mode="single"
+                            captionLayout={yearPicker ? "dropdown" : "label"}
                             locale={enGB}
                             weekStartsOn={1}
                             selected={selected}
@@ -121,7 +128,11 @@ function DateField({
                                 void helpers.setValue(day ? toIso(day) : null);
                                 handleOpenChange(false);
                             }}
-                            defaultMonth={selected ?? min ?? new Date()}
+                            defaultMonth={
+                                selected ??
+                                (opensOn === "max" ? max : min) ??
+                                new Date()
+                            }
                             disabled={disabledDays}
                             startMonth={min}
                             endMonth={max}

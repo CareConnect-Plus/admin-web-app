@@ -1,9 +1,9 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { stubAdminUser } from "@/mocks/fixtures/stubMe";
 import { PERMISSIONS } from "@/features/permissions/types";
 import type { Permission } from "@/features/permissions/types";
+import { UsersIcon } from "@/features/shell/icons";
 import { buildVisibleNav, type VisibleNavEntry } from "@/features/shell/nav";
 
 import { SectionTabs } from "./SectionTabs";
@@ -24,19 +24,24 @@ function entry(
 
 const SUPER = PERMISSIONS;
 
+// No sidebar entry is a tabbed section since spec 0031, so this builds one.
+const SECTION: VisibleNavEntry = {
+    kind: "section",
+    label: "Care team",
+    icon: UsersIcon,
+    href: "/kyc",
+    children: [
+        { label: "KYC", href: "/kyc" },
+        { label: "Users", href: "/users" },
+        { label: "Supervisors", href: "/supervisors" },
+    ],
+};
+
 describe("SectionTabs", () => {
     it("lists each visible page of the active section as a link", () => {
-        render(
-            <SectionTabs
-                activeEntry={entry(
-                    "People & Care",
-                    stubAdminUser("kyc@careconnect.test").permissions,
-                )}
-                activeHref="/kyc"
-            />,
-        );
+        render(<SectionTabs activeEntry={SECTION} activeHref="/kyc" />);
         const tabs = screen.getByRole("navigation", {
-            name: "People & Care pages",
+            name: "Care team pages",
         });
         const links = within(tabs).getAllByRole("link");
         expect(links.map(link => link.textContent)).toEqual([
@@ -52,12 +57,7 @@ describe("SectionTabs", () => {
     });
 
     it("marks only the current page", () => {
-        render(
-            <SectionTabs
-                activeEntry={entry("People & Care", SUPER)}
-                activeHref="/users"
-            />,
-        );
+        render(<SectionTabs activeEntry={SECTION} activeHref="/users" />);
         expect(screen.getByRole("link", { name: "Users" })).toHaveAttribute(
             "aria-current",
             "page",
@@ -71,12 +71,7 @@ describe("SectionTabs", () => {
     });
 
     it("is navigation, not a tablist", () => {
-        render(
-            <SectionTabs
-                activeEntry={entry("People & Care", SUPER)}
-                activeHref="/kyc"
-            />,
-        );
+        render(<SectionTabs activeEntry={SECTION} activeHref="/kyc" />);
         expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
         expect(screen.queryByRole("tab")).not.toBeInTheDocument();
     });
@@ -102,11 +97,13 @@ describe("SectionTabs", () => {
     });
 
     it("renders nothing for a section with only one visible page", () => {
-        // Compliance has one page, the audit log.
         const { container } = render(
             <SectionTabs
-                activeEntry={entry("Compliance", ["COMPLIANCE.read"])}
-                activeHref="/audit"
+                activeEntry={{
+                    ...SECTION,
+                    children: SECTION.children.slice(0, 1),
+                }}
+                activeHref="/kyc"
             />,
         );
         expect(container).toBeEmptyDOMElement();

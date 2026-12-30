@@ -81,27 +81,25 @@ describe("(admin) layout", () => {
         const links = within(mainNav())
             .getAllByRole("link")
             .map(link => link.textContent);
-        expect(links).toEqual(["Dashboard", "People & Care"]);
+        expect(links).toEqual(["Dashboard"]);
         expect(
             within(mainNav()).queryByRole("button", { name: "Settings" }),
         ).not.toBeInTheDocument();
     });
 
-    it("marks the active section and shows its tabs", () => {
-        nav.pathname = "/users";
-        renderInLayout(KYC_OFFICER, <p>Users page</p>);
+    it("marks the active section on a page under it", () => {
+        nav.pathname = "/patients/pc-128";
+        renderInLayout(
+            stubAdminUser("anyone@careconnect.test"),
+            <p>Patient page</p>,
+        );
         expect(
             within(mainNav()).getByRole("link", { name: "People & Care" }),
         ).toHaveAttribute("aria-current", "page");
-        const tabs = screen.getByRole("navigation", {
-            name: "People & Care pages",
-        });
+        // One link, so no row of page tabs (spec 0031).
         expect(
-            within(tabs).getByRole("link", { name: "Users" }),
-        ).toHaveAttribute("aria-current", "page");
-        expect(
-            within(tabs).getByRole("link", { name: "KYC" }),
-        ).not.toHaveAttribute("aria-current");
+            screen.queryByRole("navigation", { name: "People & Care pages" }),
+        ).not.toBeInTheDocument();
     });
 
     it("opens Settings on a settings page and marks the right child", () => {

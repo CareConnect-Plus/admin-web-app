@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import {
+    CheckIcon,
     InfoIcon,
     TrashIcon,
     TriangleAlertIcon,
@@ -21,7 +22,7 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
-export type DialogTone = "danger" | "warning" | "info";
+export type DialogTone = "danger" | "warning" | "info" | "success";
 
 /** What every action dialog takes (the ConfirmDialog contract). */
 export type ActionDialogProps = {
@@ -115,6 +116,10 @@ const toneStyles: Record<DialogTone, { icon: LucideIcon; className: string }> =
             className: "bg-warning-tint text-warning",
         },
         info: { icon: InfoIcon, className: "bg-info-tint text-info" },
+        success: {
+            icon: CheckIcon,
+            className: "bg-success-tint text-success",
+        },
     };
 
 /** The confirm button's variant for a tone. */

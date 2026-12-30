@@ -14,7 +14,7 @@ import { useShellNav } from "./useShellNav";
 
 // covers: spec 0004 AC-6 (visible entries follow permissions), AC-7 (active item follows the path)
 
-// The KYC Officer fixture: People & Care only.
+// The KYC Officer fixture: Care & Staff only.
 const KYC: Permission[] = stubAdminUser("kyc@careconnect.test").permissions;
 
 function setup(pathname: string, permissions?: Permission[]) {
@@ -52,16 +52,15 @@ describe("useShellNav", () => {
 
         expect(result.current.visibleNav.map(entry => entry.label)).toEqual([
             "Dashboard",
-            "People & Care",
             "Staff Management",
         ]);
     });
 
     it("marks the section that holds the current page as active", () => {
-        const { result } = setup("/users", KYC);
+        const { result } = setup("/staff/types", KYC);
 
-        expect(result.current.activeHref).toBe("/users");
-        expect(result.current.activeEntry?.label).toBe("People & Care");
+        expect(result.current.activeHref).toBe("/staff/types");
+        expect(result.current.activeEntry?.label).toBe("Staff Management");
     });
 
     it("has no active item on a path outside the sidebar", () => {

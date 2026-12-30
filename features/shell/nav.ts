@@ -62,14 +62,11 @@ export const NAV_CONFIG: Record<Portal, readonly NavEntry[]> = {
     TENANT: [
         { kind: "link", label: "Dashboard", icon: PieChartIcon, href: "/" },
         {
-            kind: "section",
+            // One plain link, as in the Figma People & Care frames (spec 0031).
+            kind: "link",
             label: "People & Care",
             icon: UserGroupIcon,
-            children: [
-                { label: "KYC", href: "/kyc" },
-                { label: "Users", href: "/users" },
-                { label: "Supervisors", href: "/supervisors" },
-            ],
+            href: "/patients",
         },
         {
             // Expands in the sidebar, as in the Figma frames (spec 0017).

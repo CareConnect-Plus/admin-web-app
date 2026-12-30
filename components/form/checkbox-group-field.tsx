@@ -13,7 +13,7 @@ import { visibleError, type HelperFieldProps } from "./types";
 type CheckboxGroupFieldProps = HelperFieldProps<string[]> & {
     options: readonly SelectOption[];
     /** Checkboxes per row. Default 1 (stacked). */
-    columns?: 1 | 2 | 3;
+    columns?: 1 | 2 | 3 | 4;
     disabled?: boolean;
 };
 
@@ -63,6 +63,7 @@ function CheckboxGroupField({
                         "grid gap-x-6 gap-y-4 pt-1",
                         columns === 2 && "sm:grid-cols-2",
                         columns === 3 && "sm:grid-cols-3",
+                        columns === 4 && "sm:grid-cols-4",
                     )}
                 >
                     {options.map(option => (
