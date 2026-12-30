@@ -1,0 +1,57 @@
+name: CI
+
+on:
+    pull_request:
+    push:
+        branches: [develop, main]
+
+permissions:
+    contents: read
+
+# A newer push replaces the run still going for the same branch or pull request.
+concurrency:
+    group: ci-${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    test:
+        name: Tests
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        steps:
+            - uses: actions/checkout@v7
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  cache: yarn
+            - run: yarn install --frozen-lockfile
+            - run: yarn test
+
+    static:
+        name: Types and lint
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        steps:
+            - uses: actions/checkout@v7
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  cache: yarn
+            - run: yarn install --frozen-lockfile
+            # next-env.d.ts and the route types are generated, not committed.
+            - run: yarn next typegen
+            - run: yarn tsc --noEmit
+            - run: yarn lint
+
+    build:
+        name: Build
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        steps:
+            - uses: actions/checkout@v7
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  cache: yarn
+            - run: yarn install --frozen-lockfile
+            - run: yarn build
