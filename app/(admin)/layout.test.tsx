@@ -158,10 +158,11 @@ describe("(admin) layout", () => {
         const links = within(mainNav())
             .getAllByRole("link")
             .map(link => link.textContent);
-        expect(links.slice(0, 5)).toEqual([
+        expect(links.slice(0, 6)).toEqual([
             "Dashboard",
             "Tenant Management",
             "Subscriptions & Billing",
+            "Subscription Renewals",
             "Platform Monitoring",
             "Support & Escalation",
         ]);

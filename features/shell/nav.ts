@@ -1,5 +1,6 @@
 import {
     BarChartVIcon,
+    CalendarAltIcon,
     CalendarTickIcon,
     ChartUpIcon,
     ChatIcon,
@@ -192,6 +193,13 @@ export const NAV_CONFIG: Record<Portal, readonly NavEntry[]> = {
             label: "Subscriptions & Billing",
             icon: WalletIcon,
             href: "/billing",
+        },
+        {
+            // The Figma Subscription Renewals page (spec 0021).
+            kind: "link",
+            label: "Subscription Renewals",
+            icon: CalendarAltIcon,
+            href: "/renewals",
         },
         {
             kind: "link",

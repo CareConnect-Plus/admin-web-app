@@ -48,10 +48,10 @@ const PAGE_ENTRIES = [...ROLE_PAGES, ...FINANCE_PAGES, ...COMMUNICATION_PAGES];
 const SECTIONS = ROUTE_PERMISSIONS.filter(r => !PAGE_ENTRIES.includes(r.path));
 
 describe("ROUTE_PERMISSIONS", () => {
-    it("lists the 32 planned section roots once each", () => {
+    it("lists the 33 planned section roots once each", () => {
         const paths = SECTIONS.map(r => r.path);
-        expect(paths).toHaveLength(32);
-        expect(new Set(paths).size).toBe(32);
+        expect(paths).toHaveLength(33);
+        expect(new Set(paths).size).toBe(33);
     });
 
     // covers: spec 0016 (every support page needs Support read, tenant only)
@@ -509,6 +509,7 @@ describe("resolvePostSignInPath", () => {
             for (const path of [
                 "/tenants",
                 "/billing",
+                "/renewals",
                 "/monitoring",
                 "/escalations",
             ]) {

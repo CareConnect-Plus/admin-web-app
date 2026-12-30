@@ -33,8 +33,8 @@ export type DataTableProps<T> = {
     /** The rows of the current page, as returned by the list query. */
     data: readonly T[];
     getRowId: (row: T) => string;
-    /** The record's detail page. */
-    getRowHref: (row: T) => string;
+    /** The record's detail page. Leave out when rows open nothing. */
+    getRowHref?: (row: T) => string;
     /** Names a row for its checkbox ("Select Sarah Eze"). Defaults to the id. */
     getRowLabel?: (row: T) => string;
     /** The table's accessible name, such as "Sessions". */
@@ -398,14 +398,17 @@ function DataTable<T>({
                                 ) : (
                                     rows.map(row => {
                                         const selected = row.getIsSelected();
-                                        const href = getRowHref(row.original);
+                                        const href = getRowHref?.(row.original);
                                         return (
                                             <tr
                                                 key={row.id}
                                                 data-selected={
                                                     selected || undefined
                                                 }
-                                                className="border-border hover:bg-muted data-selected:bg-brand-tint relative border-t transition-colors"
+                                                className={cn(
+                                                    "border-border data-selected:bg-brand-tint relative border-t transition-colors",
+                                                    href && "hover:bg-muted",
+                                                )}
                                             >
                                                 {selectable && (
                                                     <td className="relative z-10 w-12 py-4 pr-0 pl-6 align-middle">
@@ -472,26 +475,27 @@ function Cell<T>({
 }: {
     column: DataTableColumn<T>;
     row: T;
-    href: string;
+    href?: string;
 }) {
     const primary = column.cell(row);
     const secondary = column.secondary?.(row);
 
-    const first = column.rowLink ? (
-        <Link
-            href={href}
-            className={cn(
-                "text-foreground font-medium hover:underline",
-                // The link's area covers the whole row; its focus outline is drawn on that area, inset.
-                "after:absolute after:inset-0 after:content-['']",
-                "focus-visible:after:outline-ring focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-solid",
-            )}
-        >
-            {primary}
-        </Link>
-    ) : (
-        primary
-    );
+    const first =
+        column.rowLink && href ? (
+            <Link
+                href={href}
+                className={cn(
+                    "text-foreground font-medium hover:underline",
+                    // The link's area covers the whole row; its focus outline is drawn on that area, inset.
+                    "after:absolute after:inset-0 after:content-['']",
+                    "focus-visible:after:outline-ring focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-solid",
+                )}
+            >
+                {primary}
+            </Link>
+        ) : (
+            primary
+        );
 
     if (secondary === undefined || secondary === null) return first;
 

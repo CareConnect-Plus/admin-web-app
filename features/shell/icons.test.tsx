@@ -17,6 +17,7 @@ const TWENTY = [
     "ChatIcon",
     "BarChartVIcon",
     "CalendarTickIcon",
+    "CalendarAltIcon", // spec 0021, Subscription Renewals
     "SettingsIcon",
     "ChartUpIcon",
     "HeadsetIcon",

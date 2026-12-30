@@ -46,6 +46,7 @@ describe("NAV_CONFIG", () => {
             "Dashboard",
             "Tenant Management",
             "Subscriptions & Billing",
+            "Subscription Renewals",
             "Platform Monitoring",
             "Support & Escalation",
             "Settings",
@@ -131,6 +132,7 @@ describe("buildVisibleNav", () => {
         for (const href of [
             "/tenants",
             "/billing",
+            "/renewals",
             "/monitoring",
             "/escalations",
         ]) {

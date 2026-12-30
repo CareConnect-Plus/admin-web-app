@@ -35,8 +35,7 @@ export function ExpiryAlertsPanel({
             description="Tenants approaching renewal"
             action={
                 <Can permission="SUBSCRIPTION_BILLING.read">
-                    {/* STUB: becomes Subscription Renewals once that page exists. */}
-                    <ViewAllLink href="/billing" of="subscription renewals" />
+                    <ViewAllLink href="/renewals" of="subscription renewals" />
                 </Can>
             }
         >

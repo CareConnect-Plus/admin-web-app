@@ -89,6 +89,8 @@ export const ROUTE_PERMISSIONS: readonly RoutePermission[] = [
     ),
     needs("/tenants", "TENANT_MANAGEMENT.read", PLATFORM),
     needs("/billing", "SUBSCRIPTION_BILLING.read", PLATFORM),
+    // The Figma Subscription Renewals page (spec 0021).
+    needs("/renewals", "SUBSCRIPTION_BILLING.read", PLATFORM),
     needs("/monitoring", "PLATFORM_MONITORING.read", PLATFORM),
     needs("/escalations", "SUPPORT_ESCALATION.read", PLATFORM),
 ];
