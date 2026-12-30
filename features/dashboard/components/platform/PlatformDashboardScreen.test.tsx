@@ -9,7 +9,13 @@ import { HomeScreen } from "@/features/dashboard/components/HomeScreen";
 import {
     EMPTY_PLATFORM_DASHBOARD,
     EMPTY_TENANT_OVERVIEW,
+    PLATFORM_DASHBOARD_STUB,
+    TENANT_OVERVIEW_STUB,
 } from "@/features/dashboard/stubs/platformDashboard";
+import type {
+    PlatformTenant,
+    TenantOverviewRow,
+} from "@/features/dashboard/types";
 import { TestProviders } from "@/lib/test/TestProviders";
 import { stubAdminUser } from "@/mocks/fixtures/stubMe";
 
@@ -102,5 +108,106 @@ describe("Super Admin dashboard", () => {
         expect(
             screen.queryByRole("link", { name: "Provision Tenant" }),
         ).not.toBeInTheDocument();
+    });
+});
+
+describe("tenant plan filter", () => {
+    const plansShown = () => {
+        const table = screen.getByRole("table", { name: "Tenant overview" });
+        const [, ...rows] = within(table).getAllByRole("row");
+        return rows.map(row => within(row).getAllByRole("cell")[2].textContent);
+    };
+
+    it("applies a plan from page 1, then resets to every plan", async () => {
+        const user = userEvent.setup();
+        renderAs(<HomeScreen />);
+        await user.click(screen.getByRole("button", { name: "Next" }));
+        expect(screen.getByText("Page 2 of 10")).toBeInTheDocument();
+
+        await user.click(screen.getByRole("button", { name: "Filters" }));
+        await user.click(await screen.findByRole("combobox", { name: "Plan" }));
+        await user.click(
+            await screen.findByRole("option", { name: "Starter" }),
+        );
+        // Nothing changes until Apply.
+        expect(screen.getByText("Page 2 of 10")).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Apply" }));
+
+        // 1 Figma row and 15 generated rows are on Starter: 16 in pages of 5.
+        expect(await screen.findByText("Page 1 of 4")).toBeInTheDocument();
+        expect(plansShown()).toEqual(Array(5).fill("Starter"));
+
+        // jsdom drops the spaces between the count badge's spans.
+        await user.click(
+            await screen.findByRole("button", { name: /Filters.*1\s*active/ }),
+        );
+        await user.click(await screen.findByRole("button", { name: "Reset" }));
+
+        expect(await screen.findByText("Page 1 of 10")).toBeInTheDocument();
+        expect(new Set(plansShown()).size).toBeGreaterThan(1);
+        expect(
+            await screen.findByRole("button", { name: "Filters" }),
+        ).toBeInTheDocument();
+    });
+});
+
+describe("expiry alert badge", () => {
+    function renderAlert(fields: Partial<PlatformTenant>) {
+        const tenant = {
+            ...PLATFORM_DASHBOARD_STUB.expiringSoon[0],
+            ...fields,
+        };
+        renderAs(
+            <PlatformDashboardScreen
+                dashboard={{
+                    ...PLATFORM_DASHBOARD_STUB,
+                    expiringSoon: [tenant],
+                }}
+            />,
+        );
+        return within(region("Subscription Expiry Alerts")).getByRole(
+            "listitem",
+        );
+    }
+
+    it.each([
+        [-1, "Expired", "danger"],
+        [0, "Expires today", "danger"],
+        [1, "1 day left", "danger"],
+        [7, "7 days left", "danger"],
+        [8, "8 days left", "warning"],
+    ])("reads %i days as %s in the %s tone", (daysLeft, text, tone) => {
+        const badge = within(renderAlert({ daysLeft })).getByText(text);
+        expect(badge).toHaveAttribute("data-tone", tone);
+    });
+
+    it("leaves out what the backend sends as null", () => {
+        const alert = renderAlert({
+            daysLeft: null,
+            planName: null,
+            monthlyFee: null,
+            renewalDate: null,
+        });
+        expect(alert).toHaveTextContent(/^HavenCare ServicesTen-1003$/);
+    });
+});
+
+describe("tenant table missing values", () => {
+    it("reads a missing plan, renewal and activity as not available", () => {
+        const [first] = TENANT_OVERVIEW_STUB;
+        const row: TenantOverviewRow = {
+            ...first,
+            tenant: { ...first.tenant, planName: null, renewalDate: null },
+            lastActivityAt: null,
+        };
+        renderAs(<PlatformDashboardScreen tenants={[row]} />);
+
+        const table = screen.getByRole("table", { name: "Tenant overview" });
+        const cells = within(table).getAllByRole("cell");
+        // Plan, Renewal and Last Activity.
+        for (const index of [2, 6, 7]) {
+            expect(cells[index]).toHaveTextContent("Not available");
+        }
+        expect(within(table).getAllByText("Not available")).toHaveLength(3);
     });
 });
