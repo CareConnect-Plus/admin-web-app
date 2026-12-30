@@ -33,6 +33,12 @@ export function formatDateTime(value: DateInput) {
     return `${formatDate(value)}, ${formatTime(value)}`;
 }
 
+/** 30 Nov 2026, 13:05 UTC. Only where a record must also show UTC (audit log). */
+export function formatDateTimeUtc(value: DateInput) {
+    const utc = new TZDate(new Date(value).getTime(), "UTC");
+    return `${format(utc, "d MMM yyyy, HH:mm", { locale: enGB })} UTC`;
+}
+
 /**
  * For activity: "Just now", "2 mins ago", "3 hrs ago" under 24 hours, then the
  * full date and time. Relative times are never used for anything older.

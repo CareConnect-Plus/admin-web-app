@@ -243,18 +243,25 @@ export function FilterSelect<V extends string>({
     value,
     options,
     onChange,
+    className,
 }: {
     label: string;
     value: V;
     options: readonly { value: V; label: string }[];
     onChange: (value: V) => void;
+    className?: string;
 }) {
     const labelId = React.useId();
     const labelOf = (v: unknown) =>
         options.find(option => option.value === v)?.label ?? "";
 
     return (
-        <div className="flex w-full min-w-0 flex-col gap-2 sm:w-57">
+        <div
+            className={cn(
+                "flex w-full min-w-0 flex-col gap-2 sm:w-57",
+                className,
+            )}
+        >
             <span id={labelId} className="text-foreground text-sm font-medium">
                 {label}
             </span>

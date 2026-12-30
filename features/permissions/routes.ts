@@ -56,7 +56,6 @@ export const ROUTE_PERMISSIONS: readonly RoutePermission[] = [
     needs("/fx", "FINANCE.read", TENANT),
     needs("/gateways", "FINANCE.read", TENANT),
     needs("/plans", "FINANCE.read", TENANT),
-    needs("/audit", "COMPLIANCE.read", TENANT),
     // The Figma Compliance sections: consent audit log and NDPR report (spec 0013).
     needs("/compliance", "COMPLIANCE.read", TENANT),
     // The Figma Communication sections: safeguarding logs and internal messaging (spec 0015).
@@ -92,6 +91,8 @@ export const ROUTE_PERMISSIONS: readonly RoutePermission[] = [
     // The Figma Subscription Renewals page (spec 0021).
     needs("/renewals", "SUBSCRIPTION_BILLING.read", PLATFORM),
     needs("/monitoring", "PLATFORM_MONITORING.read", PLATFORM),
+    // The platform audit log, under Platform Monitoring in the contract (spec 0020).
+    needs("/audit", "PLATFORM_MONITORING.read", PLATFORM),
     needs("/escalations", "SUPPORT_ESCALATION.read", PLATFORM),
 ];
 

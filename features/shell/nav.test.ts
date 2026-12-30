@@ -48,6 +48,7 @@ describe("NAV_CONFIG", () => {
             "Subscriptions & Billing",
             "Subscription Renewals",
             "Platform Monitoring",
+            "Audit Logs",
             "Support & Escalation",
             "Settings",
         ]);
@@ -134,6 +135,7 @@ describe("buildVisibleNav", () => {
             "/billing",
             "/renewals",
             "/monitoring",
+            "/audit",
             "/escalations",
         ]) {
             expect(hrefs).not.toContain(href);

@@ -860,6 +860,7 @@ Use the helpers in [`lib/format.ts`](../lib/format.ts). Never format by hand.
 | Date                    | `30 Nov 2026`                                                       | `formatDate`         |
 | Time                    | `14:05` (24 hour)                                                   | `formatTime`         |
 | Date and time           | `30 Nov 2026, 14:05`                                                | `formatDateTime`     |
+| Date and time in UTC    | `30 Nov 2026, 13:05 UTC` (audit log only)                           | `formatDateTimeUtc`  |
 | Activity under 24 hours | `Just now`, `2 mins ago`, `3 hrs ago` (then the full date and time) | `formatActivityTime` |
 | Number                  | `12,480` (never K or M)                                             | `formatNumber`       |
 | Live clock              | `10:32:00` (24 hour)                                                | `formatClock`        |

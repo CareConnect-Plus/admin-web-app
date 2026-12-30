@@ -7,6 +7,7 @@ import {
     GraduatingCapIcon,
     HeadsetIcon,
     HeartBeatIcon,
+    NewspaperIcon,
     PieChartIcon,
     SettingsIcon,
     ShieldTickIcon,
@@ -206,6 +207,13 @@ export const NAV_CONFIG: Record<Portal, readonly NavEntry[]> = {
             label: "Platform Monitoring",
             icon: ChartUpIcon,
             href: "/monitoring",
+        },
+        {
+            // The Figma Audit Log section (spec 0020).
+            kind: "link",
+            label: "Audit Logs",
+            icon: NewspaperIcon,
+            href: "/audit",
         },
         {
             kind: "link",

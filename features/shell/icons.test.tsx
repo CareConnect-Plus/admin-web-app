@@ -21,6 +21,7 @@ const TWENTY = [
     "SettingsIcon",
     "ChartUpIcon",
     "HeadsetIcon",
+    "NewspaperIcon", // spec 0020, Audit Logs
     "ChevronUpDownIcon",
 ] as const;
 

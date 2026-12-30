@@ -5,7 +5,7 @@ F-AD-17 to F-AD-21). Back to [index](index.md).
 
 ## Slice 8: Compliance & analytics
 
-### 29. Audit log viewer
+### 29. Audit log viewer · in-progress
 
 Super Admin's read only window into every recorded action. Reuses the table,
 export (20), and change history (16) patterns. **Done when:** only Super Admin
@@ -14,7 +14,14 @@ combine; entries show newest first and expand to who, role, what, and old and
 new values; no edit or delete control exists; PDF and CSV export work, with
 progress for large ranges; the empty state uses the FRD wording.
 
-- [ ] `/develop audit log viewer`
+- [ ] Design it (spec): `/architect audit log viewer`
+- Spec: [0020](../specs/0020-audit-log-ui/index.md), assumed decision (spec
+  0020), built to the Figma model, owes ratification.
+- [ ] Build it: `/develop audit log viewer`
+    - [x] Audit log, record and empty state screens (UI only, stubbed rows)
+    - [ ] Required date range, PDF export and export progress
+    - [ ] The real endpoints
+- Code in `features/audit/` and `app/(admin)/audit/`.
 
 ### 30. Compliance reports
 

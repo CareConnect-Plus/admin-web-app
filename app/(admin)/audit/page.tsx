@@ -1,6 +1,12 @@
-import { ComingSoonPage } from "@/features/shell/components/ComingSoonPage";
+import type { Metadata } from "next";
 
-// Placeholder until this section's feature lands (spec 0004 AC-18).
-export default function Page() {
-    return <ComingSoonPage href="/audit" />;
+import { AuditLogScreen } from "@/features/audit/components/AuditLogScreen";
+
+export const metadata: Metadata = {
+    title: "Audit Logs",
+};
+
+/** Platform Audit Log, on the platform portal (spec 0020). */
+export default function AuditLogPage() {
+    return <AuditLogScreen />;
 }

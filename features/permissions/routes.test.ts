@@ -71,6 +71,21 @@ describe("ROUTE_PERMISSIONS", () => {
         }
     });
 
+    // covers: spec 0020 (the platform audit log, never on the tenant portal)
+    it("opens the audit log to Platform Monitoring read, platform only", () => {
+        const reader: typeof ALL = ["PLATFORM_MONITORING.read"];
+        expect(resolveRouteAccess("/audit", reader, "PLATFORM")).toBe("allow");
+        expect(
+            resolveRouteAccess(
+                "/audit",
+                ["TENANT_MANAGEMENT.read"],
+                "PLATFORM",
+            ),
+        ).toBe("deny");
+        expect(resolveRouteAccess("/audit", ALL, "TENANT")).toBe("deny");
+        expect(signInPathForRoute("/audit")).toBe("/platform/sign-in");
+    });
+
     // covers: spec 0012 (every staff page needs Care & Staff read)
     it("opens every staff page to Care & Staff read", () => {
         const reader: typeof ALL = ["CARE_STAFF.read"];

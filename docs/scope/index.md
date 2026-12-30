@@ -57,7 +57,7 @@ anything that does not fit: if you already know how to build a feature, use
 | 26  | Payroll review & disbursement     | Slice 7    | planned     |
 | 27  | FX rates & margins                | Slice 7    | planned     |
 | 28  | Payment gateway management        | Slice 7    | planned     |
-| 29  | Audit log viewer                  | Slice 8    | planned     |
+| 29  | Audit log viewer                  | Slice 8    | in-progress |
 | 30  | Compliance reports                | Slice 8    | planned     |
 | 31  | Analytics dashboards              | Slice 8    | planned     |
 | 32  | Support tickets                   | Slice 9    | in-progress |
