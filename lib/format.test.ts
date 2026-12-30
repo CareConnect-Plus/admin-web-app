@@ -9,6 +9,7 @@ import {
     formatElapsed,
     formatMoney,
     formatNumber,
+    formatPrice,
     formatTime,
     isTodayInLagos,
     toIsoDate,
@@ -123,6 +124,13 @@ describe("formatNumber / formatMoney", () => {
         expect(formatMoney(12480)).toBe("₦12,480.00");
         expect(formatMoney(1234.5)).toBe("₦1,234.50");
         expect(formatMoney(0)).toBe("₦0.00");
+    });
+
+    // covers: spec 0022 (subscription prices)
+    it("shows a price's kobo only when there are any", () => {
+        expect(formatPrice(450000)).toBe("₦450,000");
+        expect(formatPrice(0)).toBe("₦0");
+        expect(formatPrice(1234.5)).toBe("₦1,234.50");
     });
 });
 

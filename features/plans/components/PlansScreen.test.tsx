@@ -8,6 +8,7 @@ import authReducer, { login } from "@/features/auth/reducer/authSlice";
 import type { AdminUser } from "@/features/auth/types";
 import { resolveRouteAccess } from "@/features/permissions/routes";
 import { EMPTY_PLANS, PLANS_STUB } from "@/features/plans/stubs/plans";
+import type { Plan } from "@/features/plans/types";
 import { buildVisibleNav } from "@/features/shell/nav";
 import { TestProviders } from "@/lib/test/TestProviders";
 import { stubAdminUser } from "@/mocks/fixtures/stubMe";
@@ -34,6 +35,14 @@ function renderScreen(
     );
     return userEvent.setup();
 }
+
+const STARTER = PLANS_STUB[2];
+const planOf = (id: string, changes: Partial<Plan> = {}): Plan => ({
+    ...STARTER,
+    id,
+    name: id,
+    ...changes,
+});
 
 const cards = () => screen.queryAllByRole("article");
 const cardNames = () => cards().map(card => card.getAttribute("aria-label"));
@@ -268,4 +277,119 @@ describe("PlansScreen", () => {
             ),
         ).toContain("Subscription Plans");
     });
+
+    it("pages four plans at a time, and a new tab starts at page 1", async () => {
+        const user = renderScreen({
+            initialPlans: ["A", "B", "C", "D", "E"].map(id => planOf(id)),
+        });
+        expect(cards()).toHaveLength(4);
+        expect(button("Previous")).toHaveAttribute("aria-disabled", "true");
+
+        await user.click(button("Next"));
+        expect(cardNames()).toEqual(["E plan"]);
+        expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
+        expect(button("Next")).toHaveAttribute("aria-disabled", "true");
+
+        await user.click(screen.getByRole("tab", { name: "Active" }));
+        expect(cards()).toHaveLength(4);
+        expect(screen.getByText("Page 1 of 2")).toBeInTheDocument();
+    });
+
+    it("falls back a page when the last card on it is archived", async () => {
+        const user = renderScreen(
+            { initialPlans: ["A", "B", "C", "D", "E"].map(id => planOf(id)) },
+            { url: "?tab=active&page=2" },
+        );
+        await user.click(button("Archive Plan, E plan"));
+        await user.click(
+            within(await screen.findByRole("alertdialog")).getByRole("button", {
+                name: "Archive plan",
+            }),
+        );
+        await waitFor(
+            () => expect(screen.getByText("Page 1 of 1")).toBeInTheDocument(),
+            { timeout: 3000 },
+        );
+        expect(cardNames()).toEqual(["A plan", "B plan", "C plan", "D plan"]);
+        // The Archive button is gone, so focus lands on the page title.
+        await waitFor(() =>
+            expect(screen.getByRole("heading", { level: 1 })).toHaveFocus(),
+        );
+    });
+
+    it("words missing limits, prices and features", () => {
+        renderScreen({
+            initialPlans: [
+                planOf("Open", {
+                    maxPatients: null,
+                    maxCarers: null,
+                    visitHoursCap: null,
+                    features: [],
+                    annualFee: null,
+                }),
+                planOf("Custom plan", {
+                    features: ["NEW_THING", "SUPPORT"],
+                    monthlyFee: null,
+                    annualFee: null,
+                }),
+            ],
+        });
+
+        const open = card("Open plan");
+        expect(open).toHaveTextContent("Max active patients: No limit");
+        expect(open).toHaveTextContent("Max active carers: No limit");
+        expect(open).toHaveTextContent("Visit duration cap: No limit");
+        expect(within(open).getByText("None")).toBeInTheDocument();
+        expect(open).toHaveTextContent("No annual price");
+
+        // The name already ends in "plan", so the word is not repeated.
+        const custom = card("Custom plan");
+        expect(custom).toHaveTextContent("No price yet");
+        expect(custom).toHaveTextContent("Set under billing rates");
+        expect(
+            within(custom)
+                .getAllByRole("listitem")
+                .slice(4)
+                .map(tag => tag.textContent),
+        ).toEqual(["Support", "New thing"]);
+    });
+
+    it.each([
+        ["archived", "ACTIVE", "No archived plans"],
+        ["active", "ARCHIVED", "No active plans"],
+    ] as const)("says so when the %s tab is empty", (tab, status, title) => {
+        renderScreen(
+            { initialPlans: [planOf("Only", { status })] },
+            { url: `?tab=${tab}` },
+        );
+        expect(cards()).toHaveLength(0);
+        expect(screen.getByText(title)).toBeInTheDocument();
+        expect(
+            screen.queryByText("No subscription plans yet"),
+        ).not.toBeInTheDocument();
+    });
+
+    it("shows a revenue the backend cannot give as not available", () => {
+        renderScreen({ monthlyRevenue: null });
+        expect(figure("Monthly recurring revenue")).toHaveTextContent(
+            "Not available",
+        );
+    });
+
+    it.each([
+        [0, "No organisation is on it."],
+        [1, "The organisation on it stays on it."],
+        [2, "The 2 organisations on it stay on it."],
+    ])(
+        "words the archive dialog for %i organisations",
+        async (assignedTenants, words) => {
+            const user = renderScreen({
+                initialPlans: [planOf("A", { assignedTenants }), planOf("B")],
+            });
+            await user.click(button("Archive Plan, A plan"));
+            expect(await screen.findByRole("alertdialog")).toHaveTextContent(
+                words,
+            );
+        },
+    );
 });
