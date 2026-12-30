@@ -1,4 +1,10 @@
-import { addDays, differenceInCalendarDays, format, parseISO } from "date-fns";
+import {
+    addDays,
+    differenceInCalendarDays,
+    format,
+    isValid,
+    parseISO,
+} from "date-fns";
 
 import { toIsoDate } from "@/lib/format";
 
@@ -61,6 +67,22 @@ export function windowForRange(
 ): DateWindow {
     if (range === "custom") return custom ?? lastDays(14, end);
     return lastDays(RANGE_DAYS[range], end);
+}
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** True for a real calendar day, so "2026-13-45" is refused. */
+const isDay = (value: string) =>
+    ISO_DAY.test(value) && isValid(parseISO(value));
+
+/** A custom range from the URL, or null when it is missing or malformed. */
+export function customWindow(
+    from: string | null,
+    to: string | null,
+): DateWindow | null {
+    if (!from || !to || !isDay(from) || !isDay(to)) return null;
+    if (from > to || to > today()) return null;
+    return { from, to };
 }
 
 /** The window an Operational & care period covers. */

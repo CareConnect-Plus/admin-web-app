@@ -136,6 +136,10 @@ The `tag-orange` and `tag-blue` tokens (each with `-tint` and `-border`) colour
 a subscription plan's feature tags only (spec 0022). They name a category and
 never mean a status.
 
+The `meter-*` tokens (`meter-success`, `meter-warning`, `meter-danger`) fill the
+Tenant Growth & Mix bars only (spec 0023). They are decoration: each bar has its
+label and count above it.
+
 Charts (`chart-1` to `chart-5`) and the sidebar tokens are mapped to the palette
 but not designed yet. Features 31 (analytics) and 6 (app shell) settle them.
 

@@ -26,9 +26,8 @@ import { CustomRangePicker } from "@/features/reports/components/satisfaction/Cu
 import { RatingTrendChart } from "@/features/reports/components/satisfaction/RatingTrendChart";
 import {
     RATING_RANGES,
-    today,
+    customWindow,
     windowForRange,
-    type DateWindow,
     type RatingRange,
 } from "@/features/reports/lib/period";
 import {
@@ -48,8 +47,6 @@ const VIEWS: { value: RatingView; label: string }[] = [
     { value: "low", label: "Low rated" },
 ];
 
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
-
 const PARAMS = {
     range: parseAsStringLiteral(RATING_RANGES.map(r => r.value)).withDefault(
         "30d",
@@ -61,13 +58,6 @@ const PARAMS = {
     ),
     view: parseAsStringLiteral(VIEWS.map(v => v.value)).withDefault("all"),
 };
-
-/** A custom range from the URL, or null when it is missing or malformed. */
-function customFrom(from: string | null, to: string | null): DateWindow | null {
-    if (!from || !to || !ISO_DAY.test(from) || !ISO_DAY.test(to)) return null;
-    if (from > to || to > today()) return null;
-    return { from, to };
-}
 
 /** "4.1" with a star, read as "4.1 out of 5 stars". */
 function RatingFigure({ value }: { value: number }) {
@@ -178,7 +168,7 @@ const COLUMNS: ReportColumn<CarerRatingRow>[] = [
 export function SatisfactionScreen() {
     const [params, setParams] = useQueryStates(PARAMS);
 
-    const custom = customFrom(params.from, params.to);
+    const custom = customWindow(params.from, params.to);
     const span = windowForRange(params.range, custom);
     const report = satisfactionReport(span); // STUB: becomes the ratings query
 

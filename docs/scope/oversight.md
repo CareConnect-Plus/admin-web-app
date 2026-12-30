@@ -34,7 +34,7 @@ failure tells you to try again or contact support.
 
 - [ ] `/develop compliance reports`
 
-### 31. Analytics dashboards · needs a decision
+### 31. Analytics dashboards · in-progress
 
 Operational, Financial, Carer Performance, Supervisor Performance, and Platform
 Health dashboards, limited by role. The FRD lists no metrics for Carer
@@ -47,6 +47,14 @@ PDF exports from any dashboard; the data unavailable state shows the last
 successful refresh.
 
 - [ ] Design it (spec): `/architect analytics dashboards`
+- Spec: [0023](../specs/0023-operational-metrics-ui/index.md), assumed decision
+  (spec 0023), covers the cross tenant Operational Metrics page only, built to
+  the Figma model, owes ratification.
+- [ ] Build it: `/develop analytics dashboards`
+    - [x] Cross tenant Operational Metrics screen (UI only, stubbed figures)
+    - [ ] The other dashboards, region filter, drill down and PDF export
+    - [ ] The real endpoints, 5 minute refresh and last refresh time
+- Code in `features/metrics/` and `app/(admin)/metrics/`.
 
 ## Slice 9: Support & configuration
 

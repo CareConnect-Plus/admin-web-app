@@ -49,6 +49,7 @@ describe("NAV_CONFIG", () => {
             "Billings",
             "Subscription Renewals",
             "Platform Monitoring",
+            "Operational Metrics",
             "Audit Logs",
             "Support & Escalation",
             "Settings",
@@ -137,6 +138,7 @@ describe("buildVisibleNav", () => {
             "/billing",
             "/renewals",
             "/monitoring",
+            "/metrics",
             "/audit",
             "/escalations",
         ]) {

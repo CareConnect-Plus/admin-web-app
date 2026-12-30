@@ -217,6 +217,13 @@ export const NAV_CONFIG: Record<Portal, readonly NavEntry[]> = {
             href: "/monitoring",
         },
         {
+            // The Figma Operational Metrics section (spec 0023).
+            kind: "link",
+            label: "Operational Metrics",
+            icon: BarChartVIcon,
+            href: "/metrics",
+        },
+        {
             // The Figma Audit Log section (spec 0020).
             kind: "link",
             label: "Audit Logs",

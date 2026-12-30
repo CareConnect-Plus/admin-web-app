@@ -48,10 +48,10 @@ const PAGE_ENTRIES = [...ROLE_PAGES, ...FINANCE_PAGES, ...COMMUNICATION_PAGES];
 const SECTIONS = ROUTE_PERMISSIONS.filter(r => !PAGE_ENTRIES.includes(r.path));
 
 describe("ROUTE_PERMISSIONS", () => {
-    it("lists the 33 planned section roots once each", () => {
+    it("lists the 34 planned section roots once each", () => {
         const paths = SECTIONS.map(r => r.path);
-        expect(paths).toHaveLength(33);
-        expect(new Set(paths).size).toBe(33);
+        expect(paths).toHaveLength(34);
+        expect(new Set(paths).size).toBe(34);
     });
 
     // covers: spec 0016 (every support page needs Support read, tenant only)
@@ -84,6 +84,23 @@ describe("ROUTE_PERMISSIONS", () => {
         ).toBe("deny");
         expect(resolveRouteAccess("/audit", ALL, "TENANT")).toBe("deny");
         expect(signInPathForRoute("/audit")).toBe("/platform/sign-in");
+    });
+
+    // covers: spec 0023 AC-1 (cross tenant metrics, never on the tenant portal)
+    it("opens operational metrics to Platform Monitoring read, platform only", () => {
+        const reader: typeof ALL = ["PLATFORM_MONITORING.read"];
+        expect(resolveRouteAccess("/metrics", reader, "PLATFORM")).toBe(
+            "allow",
+        );
+        expect(
+            resolveRouteAccess(
+                "/metrics",
+                ["TENANT_MANAGEMENT.read"],
+                "PLATFORM",
+            ),
+        ).toBe("deny");
+        expect(resolveRouteAccess("/metrics", ALL, "TENANT")).toBe("deny");
+        expect(signInPathForRoute("/metrics")).toBe("/platform/sign-in");
     });
 
     // covers: spec 0012 (every staff page needs Care & Staff read)
