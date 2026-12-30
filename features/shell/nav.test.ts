@@ -45,7 +45,8 @@ describe("NAV_CONFIG", () => {
         expect(NAV_CONFIG.PLATFORM.map(e => e.label)).toEqual([
             "Dashboard",
             "Tenant Management",
-            "Subscriptions & Billing",
+            "Subscription Plans",
+            "Billings",
             "Subscription Renewals",
             "Platform Monitoring",
             "Audit Logs",
@@ -132,6 +133,7 @@ describe("buildVisibleNav", () => {
         const hrefs = hrefsOf(buildVisibleNav("TENANT", ALL));
         for (const href of [
             "/tenants",
+            "/plans",
             "/billing",
             "/renewals",
             "/monitoring",

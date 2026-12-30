@@ -19,7 +19,7 @@ message shows when the API returns it.
 
 - [ ] `/develop intake assessment review`
 
-### 16. Subscription plan configuration · needs a decision
+### 16. Subscription plan configuration · in-progress
 
 Super Admin edits Basic, Standard, and Premium as drafts, then publishes. Sets
 the version history pattern that system configuration and the audit log reuse.
@@ -30,6 +30,14 @@ last Active plan is blocked; version history shows what changed between
 versions.
 
 - [ ] Design it (spec): `/architect subscription plan configuration`
+- Spec: [0022](../specs/0022-subscription-plans-ui/index.md), assumed decision
+  (spec 0022), built to the Figma model, owes ratification.
+- [ ] Build it: `/develop subscription plan configuration`
+    - [x] Plan list, create, edit, archive and empty state screens (UI only,
+          stubbed plans)
+    - [ ] Drafts, publishing, price changes and version history
+    - [ ] The real endpoints
+- Code in `features/plans/` and `app/(admin)/plans/`.
 
 ## Slice 6: Clinical command center
 

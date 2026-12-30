@@ -19,6 +19,8 @@ type SideSheetProps = {
     className?: string;
     /** Overrides the title's type size, such as the 20px New Message title. */
     titleClassName?: string;
+    /** Overrides the footer, such as `border-t-0` where the Figma draws no rule. */
+    footerClassName?: string;
     /** A rule under the header, as on the Figma New Message panel. */
     divided?: boolean;
 };
@@ -38,6 +40,7 @@ function SideSheet({
     children,
     className,
     titleClassName,
+    footerClassName,
     divided = false,
 }: SideSheetProps) {
     return (
@@ -86,7 +89,12 @@ function SideSheet({
                         {children}
                     </div>
                     {footer && (
-                        <div className="border-border flex flex-wrap justify-end gap-3 border-t px-6 py-4">
+                        <div
+                            className={cn(
+                                "border-border flex flex-wrap justify-end gap-3 border-t px-6 py-4",
+                                footerClassName,
+                            )}
+                        >
                             {footer}
                         </div>
                     )}

@@ -23,6 +23,7 @@
     --color-white: #ffffff;
 
     --color-brand-50: #fef5f2;
+    --color-brand-300: #fbb49a;
     --color-brand-500: #eb5e20;
     --color-brand-600: #cc400c;
     --color-brand-700: #b2370a; /* added for contrast */
@@ -58,6 +59,11 @@
     --color-map-water: #d3e1e4; /* no water in the Figma; a quiet match */
     --color-map-green: #058b4f;
     --color-map-blue: #155eed;
+
+    /* The Figma "Analytics" plan tag (spec 0022). */
+    --color-blue-50: #eff4ff;
+    --color-blue-200: #b2ccff;
+    --color-blue-700: #004eeb; /* added for contrast */
 
     --color-success-50: #ecfdf3;
     --color-success-200: #abefc6;
@@ -178,6 +184,13 @@
     --color-neutral-tint: var(--neutral-tint);
     --color-neutral-border: var(--neutral-border);
 
+    --color-tag-orange: var(--tag-orange);
+    --color-tag-orange-tint: var(--tag-orange-tint);
+    --color-tag-orange-border: var(--tag-orange-border);
+    --color-tag-blue: var(--tag-blue);
+    --color-tag-blue-tint: var(--tag-blue-tint);
+    --color-tag-blue-border: var(--tag-blue-border);
+
     --color-chart-1: var(--chart-1);
     --color-chart-2: var(--chart-2);
     --color-chart-3: var(--chart-3);
@@ -265,6 +278,14 @@
     --neutral: var(--color-grey-700);
     --neutral-tint: var(--color-grey-100);
     --neutral-border: var(--color-grey-300);
+
+    /* Category tags, such as a plan's features. Never a status. */
+    --tag-orange: var(--color-brand-700);
+    --tag-orange-tint: var(--color-brand-50);
+    --tag-orange-border: var(--color-brand-300);
+    --tag-blue: var(--color-blue-700);
+    --tag-blue-tint: var(--color-blue-50);
+    --tag-blue-border: var(--color-blue-200);
 
     /* Charts (feature 31 may refine) */
     --chart-1: var(--color-brand-600);

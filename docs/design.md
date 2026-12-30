@@ -132,6 +132,10 @@ paints on a canvas, so `mapStyle.ts` reads them at runtime. `map-pin-in` (green)
 and `map-pin-out` (blue) are the two pin fills; the label beside a pin always
 says what it means.
 
+The `tag-orange` and `tag-blue` tokens (each with `-tint` and `-border`) colour
+a subscription plan's feature tags only (spec 0022). They name a category and
+never mean a status.
+
 Charts (`chart-1` to `chart-5`) and the sidebar tokens are mapped to the palette
 but not designed yet. Features 31 (analytics) and 6 (app shell) settle them.
 
@@ -678,13 +682,13 @@ list query shape: `page`, `pageSize`, `sort` and filters in, rows plus
 
 ## Page parts
 
-| Part                        | Use                                                                                                                                             |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PageHeader`                | `title` (the page's only `h1`), `description`, `breadcrumb`, `actions`.                                                                         |
-| `Breadcrumb`                | A `nav` named "Breadcrumb"; the last item is the current page (`aria-current="page"`, not a link). `PageHeader` renders it for you.             |
-| `MetricGroup`, `MetricCard` | `label`, `value: number`, `format: "number" \| "money"`, `loading`. Cards go inside a `MetricGroup` (a description list). Never K or M.         |
-| `SectionCard`               | A titled card (`h2`) for one part of a detail or settings page, with optional `description`, `badge` (a status beside the title) and `actions`. |
-| `DetailGrid`                | Label and value pairs in 1, 2 or 3 columns (default 3). An empty value shows "Not provided" in muted text.                                      |
+| Part                        | Use                                                                                                                                                |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PageHeader`                | `title` (the page's only `h1`), `description`, `breadcrumb`, `actions`.                                                                            |
+| `Breadcrumb`                | A `nav` named "Breadcrumb"; the last item is the current page (`aria-current="page"`, not a link). `PageHeader` renders it for you.                |
+| `MetricGroup`, `MetricCard` | `label`, `value: number`, `format: "number" \| "money" \| "price"`, `loading`. Cards go inside a `MetricGroup` (a description list). Never K or M. |
+| `SectionCard`               | A titled card (`h2`) for one part of a detail or settings page, with optional `description`, `badge` (a status beside the title) and `actions`.    |
+| `DetailGrid`                | Label and value pairs in 1, 2 or 3 columns (default 3). An empty value shows "Not provided" in muted text.                                         |
 
 ## Hidden versus disabled
 
@@ -866,6 +870,7 @@ Use the helpers in [`lib/format.ts`](../lib/format.ts). Never format by hand.
 | Live clock              | `10:32:00` (24 hour)                                                | `formatClock`        |
 | Running time            | `32m 00s`, `1h 05m 30s`                                             | `formatElapsed`      |
 | Money                   | `₦12,480.00`                                                        | `formatMoney`        |
+| Subscription price      | `₦450,000` (kobo only when there are any)                           | `formatPrice`        |
 | Dates in URLs and APIs  | `2026-11-30`                                                        | `toIsoDate`          |
 
 All dates are shown in the `Africa/Lagos` time zone with the `en-GB` locale. If

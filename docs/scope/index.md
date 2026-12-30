@@ -44,7 +44,7 @@ anything that does not fit: if you already know how to build a feature, use
 | 13  | Admin accounts                    | Slice 3    | planned     |
 | 14  | Supervisor assignment & teams     | Slice 4    | planned     |
 | 15  | Intake assessment review          | Slice 5    | planned     |
-| 16  | Subscription plan configuration   | Slice 5    | planned     |
+| 16  | Subscription plan configuration   | Slice 5    | in-progress |
 | 17  | Realtime updates & admin alerts   | Slice 6    | planned     |
 | 18  | Incident map & visit panel        | Slice 6    | in-progress |
 | 19  | Visit record                      | Slice 6    | in-progress |

@@ -1,10 +1,15 @@
 import * as React from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatMoney, formatNumber, formatPercent } from "@/lib/format";
+import {
+    formatMoney,
+    formatNumber,
+    formatPercent,
+    formatPrice,
+} from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-type MetricFormat = "number" | "money" | "percent";
+type MetricFormat = "number" | "money" | "price" | "percent";
 
 type MetricCardProps = {
     label: string;
@@ -14,6 +19,7 @@ type MetricCardProps = {
     loading?: boolean;
     /**
      * "number" shows 12,480; "money" shows ₦12,480.00 (never K or M);
+     * "price" shows ₦12,480, for subscription prices;
      * "percent" takes a ratio, so 0.876 shows 87.6%.
      */
     format?: MetricFormat;
@@ -37,6 +43,7 @@ type MetricCardProps = {
 
 function formatFigure(value: number, format: MetricFormat, digits = 1) {
     if (format === "money") return formatMoney(value);
+    if (format === "price") return formatPrice(value);
     if (format === "percent") return formatPercent(value, digits);
     return formatNumber(value);
 }

@@ -523,6 +523,7 @@ describe("resolvePostSignInPath", () => {
         it("keeps a Tenant Super Admin out of every Platform section", () => {
             for (const path of [
                 "/tenants",
+                "/plans",
                 "/billing",
                 "/renewals",
                 "/monitoring",

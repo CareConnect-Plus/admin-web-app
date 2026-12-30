@@ -7,6 +7,7 @@ import {
     GraduatingCapIcon,
     HeadsetIcon,
     HeartBeatIcon,
+    MoneyIcon,
     NewspaperIcon,
     PieChartIcon,
     SettingsIcon,
@@ -190,9 +191,16 @@ export const NAV_CONFIG: Record<Portal, readonly NavEntry[]> = {
             href: "/tenants",
         },
         {
+            // The Figma Subscription Plans page (spec 0022).
             kind: "link",
-            label: "Subscriptions & Billing",
+            label: "Subscription Plans",
             icon: WalletIcon,
+            href: "/plans",
+        },
+        {
+            kind: "link",
+            label: "Billings",
+            icon: MoneyIcon,
             href: "/billing",
         },
         {

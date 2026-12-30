@@ -119,6 +119,11 @@ export function formatMoney(value: number) {
     return moneyFormat.format(value);
 }
 
+/** A subscription price: ₦450,000, with kobo only when there are any. */
+export function formatPrice(value: number) {
+    return moneyFormat.format(value).replace(/\.00$/, "");
+}
+
 /**
  * A sentence case label for an enum value: "LOGGED_OUT" gives "Logged out".
  * Never throws, so a status the backend adds later still renders as a

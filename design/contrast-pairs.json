@@ -326,6 +326,18 @@
             "bg": "map-land",
             "min": 3,
             "use": "checked out pin on the live visit map"
+        },
+        {
+            "fg": "tag-orange",
+            "bg": "tag-orange-tint",
+            "min": 4.5,
+            "use": "plan feature tag, LMS"
+        },
+        {
+            "fg": "tag-blue",
+            "bg": "tag-blue-tint",
+            "min": 4.5,
+            "use": "plan feature tag, Analytics"
         }
     ]
 }

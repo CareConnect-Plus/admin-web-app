@@ -11,6 +11,7 @@ const TWENTY = [
     "UserGroupIcon",
     "UsersIcon", // spec 0012, the Staff Management group
     "WalletIcon",
+    "MoneyIcon", // spec 0022, Billings
     "HeartBeatIcon",
     "GraduatingCapIcon",
     "ShieldTickIcon",

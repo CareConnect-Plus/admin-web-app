@@ -1,7 +1,20 @@
-import { ComingSoonPage } from "@/features/shell/components/ComingSoonPage";
+import type { Metadata } from "next";
+import { Suspense } from "react";
 
-// Placeholder until this section's feature lands (spec 0004 AC-18). Not in
-// the sidebar since the Figma Finance sections replaced it (spec 0010).
-export default function Page() {
-    return <ComingSoonPage href="/plans" title="Plans" />;
+import {
+    PlansScreen,
+    PlansScreenFallback,
+} from "@/features/plans/components/PlansScreen";
+
+export const metadata: Metadata = {
+    title: "Subscription Plans",
+};
+
+/** Subscription Plans Management, on the platform portal (spec 0022). */
+export default function PlansPage() {
+    return (
+        <Suspense fallback={<PlansScreenFallback />}>
+            <PlansScreen />
+        </Suspense>
+    );
 }
