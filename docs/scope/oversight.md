@@ -58,7 +58,7 @@ show a Reopened label.
 - [x] Build it: `/develop support tickets`
 - Code in `features/support/` and `app/(admin)/support/`.
 
-### 33. System configuration
+### 33. System configuration · in-progress
 
 Super Admin's single screen for every platform setting. Reuses the change
 history pattern from 16. **Done when:** every FRD setting shows its current
@@ -66,4 +66,11 @@ value, last modified date, and admin; out of range values show a field specific
 error and do not save; each change shows the FRD confirmation wording first;
 each field has its own history; no other role can open it.
 
-- [ ] `/develop system configuration`
+- [ ] Design it (spec): `/architect system configuration`
+- Spec: [0019](../specs/0019-system-parameters-ui/index.md), assumed decision
+  (spec 0019), built to the Figma model, owes ratification.
+- [ ] Build it: `/develop system configuration`
+    - [x] System Parameters screen (UI only, stubbed values)
+    - [ ] Last modified details, confirmation wording and field history
+    - [ ] Upper limits and the real endpoints
+- Code in `features/settings/` and `app/(admin)/settings/system-parameters/`.

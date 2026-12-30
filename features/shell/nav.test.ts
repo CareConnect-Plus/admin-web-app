@@ -236,6 +236,21 @@ describe("buildVisibleNav", () => {
         }
     });
 
+    // covers: spec 0019 (System parameters is on the platform portal only)
+    it("shows System parameters after Sessions, never to a tenant", () => {
+        const settings = buildVisibleNav("PLATFORM", ALL).find(
+            e => e.label === "Settings",
+        );
+        if (!settings || settings.kind === "link") throw new Error("no group");
+        const labels = settings.children.map(c => c.label);
+        expect(labels[labels.indexOf("Sessions") + 1]).toBe(
+            "System parameters",
+        );
+        expect(
+            resolveRouteAccess("/settings/system-parameters", ALL, "TENANT"),
+        ).toBe("deny");
+    });
+
     it("shows the Platform Owner Tenant Management", () => {
         const admin = stubAdminUser("platform@careconnect.test");
         const labels = buildVisibleNav(admin.portal, admin.permissions).map(

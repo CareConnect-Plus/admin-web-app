@@ -77,6 +77,8 @@ export const ROUTE_PERMISSIONS: readonly RoutePermission[] = [
     needs("/roles/edit", "ACCESS_MANAGEMENT.configure", BOTH),
     needs("/admins", "ACCESS_MANAGEMENT.read", BOTH),
     needs("/settings/sessions", "ACCESS_MANAGEMENT.read", BOTH),
+    // Platform wide values, so never on the tenant portal (spec 0019).
+    needs("/settings/system-parameters", "SYSTEM_CONFIGURATION.read", PLATFORM),
     // Also covers /settings/staff and /settings/notifications.
     needs("/settings", "SYSTEM_CONFIGURATION.read", BOTH),
     needs("/tenants", "TENANT_MANAGEMENT.read", PLATFORM),

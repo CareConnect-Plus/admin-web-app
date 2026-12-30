@@ -213,6 +213,11 @@ export const NAV_CONFIG: Record<Portal, readonly NavEntry[]> = {
                 { label: "Roles", href: "/roles" },
                 { label: "Users", href: "/admins" },
                 { label: "Sessions", href: "/settings/sessions" },
+                {
+                    // The Figma System Parameters section (spec 0019).
+                    label: "System parameters",
+                    href: "/settings/system-parameters",
+                },
                 { label: "Staff", href: "/settings/staff" },
                 { label: "Notification", href: "/settings/notifications" },
                 { label: "Organization Settings", href: "/settings" },

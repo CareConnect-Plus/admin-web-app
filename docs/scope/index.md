@@ -61,7 +61,7 @@ anything that does not fit: if you already know how to build a feature, use
 | 30  | Compliance reports                | Slice 8    | planned     |
 | 31  | Analytics dashboards              | Slice 8    | planned     |
 | 32  | Support tickets                   | Slice 9    | in-progress |
-| 33  | System configuration              | Slice 9    | planned     |
+| 33  | System configuration              | Slice 9    | in-progress |
 | 34  | Role editing extras               | Slice 3    | planned     |
 | 35  | Session management                | Slice 3    | in-progress |
 | 36  | Tenant settings access            | Slice 3    | in-progress |
