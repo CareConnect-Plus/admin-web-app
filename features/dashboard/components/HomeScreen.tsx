@@ -2,15 +2,15 @@
 
 import { selectPortal } from "@/features/auth/reducer/authSlice";
 import { DashboardScreen } from "@/features/dashboard/components/DashboardScreen";
-import { ComingSoonPage } from "@/features/shell/components/ComingSoonPage";
+import { PlatformDashboardScreen } from "@/features/dashboard/components/platform/PlatformDashboardScreen";
 import { useAppSelector } from "@/redux/hook";
 
 /**
- * The home page at "/". Tenant admins get the Operational Dashboard. The
- * Platform dashboard has its own endpoints and is not built yet.
+ * The home page at "/". Tenant admins get the Operational Dashboard, and
+ * Platform admins the cross tenant one (UI only until its endpoints exist).
  */
 export function HomeScreen() {
     const portal = useAppSelector(selectPortal);
-    if (portal === "PLATFORM") return <ComingSoonPage href="/" />;
+    if (portal === "PLATFORM") return <PlatformDashboardScreen />;
     return <DashboardScreen />;
 }

@@ -42,3 +42,55 @@ export type ActiveVisitRow = Domain<
     | "actualMinutes",
     { carer: VisitCarer | null }
 >;
+
+/*
+ * Platform (Super Admin) Dashboard domain types, from the `/sys/dashboard`
+ * wire schemas.
+ */
+
+export const PLATFORM_TENANT_STATUSES = [
+    "ACTIVE",
+    "INACTIVE",
+    "SUSPENDED",
+    "DEACTIVATED",
+] as const satisfies readonly Schema<"TenantRow">["status"][];
+
+export type PlatformTenantStatus = (typeof PLATFORM_TENANT_STATUSES)[number];
+
+export type TenantCounts = Domain<Schema<"TenantCards">>;
+
+/** A tenant organisation with its plan and renewal. */
+export type PlatformTenant = Domain<
+    Schema<"TenantRow">,
+    | "slug"
+    | "organizationType"
+    | "subdomain"
+    | "contactName"
+    | "contactEmail"
+    | "contactPhone"
+    | "planCode"
+    | "planName"
+    | "monthlyFee"
+    | "startDate"
+    | "renewalDate"
+    | "daysLeft"
+    | "renewalMethod"
+    | "billingCycle"
+    | "paymentStatus"
+    | "subscriptionStatus"
+    | "lastPaymentOn"
+>;
+
+/** Everything above the Tenant Overview table. */
+export type PlatformDashboard = Domain<
+    Schema<"PlatformDashboard">,
+    "onShiftPercent" | "asOf",
+    { tenants: TenantCounts; expiringSoon: PlatformTenant[] }
+>;
+
+/** One row of the Tenant Overview table. */
+export type TenantOverviewRow = Domain<
+    Schema<"OverviewRow">,
+    "lastActivityAt",
+    { tenant: PlatformTenant }
+>;

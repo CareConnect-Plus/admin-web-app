@@ -10,22 +10,27 @@ export type DonutSegment = {
     value: number;
     /** What the legend shows for the value, such as "24 (63.2%)". Defaults to the number. */
     valueText?: string;
-    /** `accent` is the share that matters (brand orange), `track` the rest (grey). */
-    tone: "accent" | "track";
+    /**
+     * `accent` (brand orange) or `teal` is the share that matters, as each
+     * Figma draws it; `track` is the rest (grey).
+     */
+    tone: "accent" | "teal" | "track";
 };
 
 /*
  * The chart tokens are not designed yet (docs/design.md, feature 31), so the
- * ring uses the brand accent and the skeleton grey, as the Figma does. The
- * ring is decoration: the legend beside it carries every value in text.
+ * ring uses the brand accent or the info teal and the skeleton grey, as the
+ * Figma does. The ring is decoration: the legend beside it carries every value in text.
  */
 const FILL: Record<DonutSegment["tone"], string> = {
     accent: "var(--brand-accent)",
+    teal: "var(--info)",
     track: "var(--skeleton)",
 };
 
 const DOT: Record<DonutSegment["tone"], string> = {
     accent: "bg-brand-accent",
+    teal: "bg-info",
     track: "bg-skeleton",
 };
 
@@ -39,13 +44,19 @@ type DonutChartProps = {
     className?: string;
 };
 
-/** A 160px ring that fills clockwise from 12 o'clock, with its legend on the right. */
+/**
+ * A 160px ring that fills clockwise from 12 o'clock, with its legend on the
+ * right. When every segment is 0 it shows an empty grey ring and no dots.
+ */
 export function DonutChart({ segments, label, className }: DonutChartProps) {
-    const data = segments.map(segment => ({
-        name: segment.label,
-        value: segment.value,
-        fill: FILL[segment.tone],
-    }));
+    const isEmpty = segments.every(segment => segment.value === 0);
+    const data = isEmpty
+        ? [{ name: "Empty", value: 1, fill: FILL.track }]
+        : segments.map(segment => ({
+              name: segment.label,
+              value: segment.value,
+              fill: FILL[segment.tone],
+          }));
 
     return (
         <div
@@ -80,17 +91,19 @@ export function DonutChart({ segments, label, className }: DonutChartProps) {
                         key={segment.label}
                         className="flex items-center justify-between gap-4"
                     >
-                        <dt className="text-muted-foreground flex items-center gap-2.5 text-base">
-                            <span
-                                aria-hidden="true"
-                                className={cn(
-                                    "size-3 shrink-0 rounded-full",
-                                    DOT[segment.tone],
-                                )}
-                            />
+                        <dt className="text-muted-foreground flex items-center gap-2.5 text-base leading-[normal]">
+                            {!isEmpty && (
+                                <span
+                                    aria-hidden="true"
+                                    className={cn(
+                                        "size-3 shrink-0 rounded-full",
+                                        DOT[segment.tone],
+                                    )}
+                                />
+                            )}
                             {segment.label}
                         </dt>
-                        <dd className="text-muted-foreground text-base font-medium tabular-nums">
+                        <dd className="text-muted-foreground text-base leading-[normal] font-medium tabular-nums">
                             {segment.valueText ?? formatNumber(segment.value)}
                         </dd>
                     </div>

@@ -13,6 +13,8 @@ type StatePanelProps = {
     /** A button or link, such as "Create role". */
     action?: React.ReactNode;
     tone?: StateTone;
+    /** `panel` is the 296px block inside a dashboard card. Default `page`. */
+    size?: "page" | "panel";
     className?: string;
 };
 
@@ -26,13 +28,17 @@ function StatePanel({
     text,
     action,
     tone = "neutral",
+    size = "page",
     className,
 }: StatePanelProps) {
+    const panel = size === "panel";
+
     return (
         <div
             data-slot="state-panel"
             className={cn(
-                "flex flex-col items-center justify-center gap-6 px-6 py-16 text-center",
+                "flex flex-col items-center justify-center px-6 text-center",
+                panel ? "min-h-74 gap-3" : "gap-6 py-16",
                 className,
             )}
         >
@@ -48,11 +54,23 @@ function StatePanel({
                 >
                     <Icon className="size-6" />
                 </span>
-                <p className="text-foreground text-base font-semibold text-balance">
+                <p
+                    className={cn(
+                        "text-foreground font-semibold text-balance",
+                        panel ? "text-lg leading-[normal]" : "text-base",
+                    )}
+                >
                     {title}
                 </p>
                 {text && (
-                    <p className="text-muted-foreground max-w-sm text-sm text-pretty">
+                    <p
+                        className={cn(
+                            "text-muted-foreground text-sm",
+                            panel
+                                ? "-mt-1 max-w-95 leading-[normal]"
+                                : "max-w-sm text-pretty",
+                        )}
+                    >
                         {text}
                     </p>
                 )}

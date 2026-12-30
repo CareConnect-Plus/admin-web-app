@@ -6,6 +6,10 @@ import type {
     ActiveVisitRow,
     CarersOnShift,
     DashboardOverview,
+    PlatformDashboard,
+    PlatformTenant,
+    TenantCounts,
+    TenantOverviewRow,
     VisitCapUsage,
     VisitCarer,
 } from "./types";
@@ -31,6 +35,22 @@ describe("dashboard domain types", () => {
         >();
         expectTypeOf<keyof Page<ActiveVisitRow>>().toEqualTypeOf<
             keyof Schema<"PageVisitRow">
+        >();
+        expect(true).toBe(true);
+    });
+
+    it("keep every wire key of the platform dashboard", () => {
+        expectTypeOf<keyof PlatformDashboard>().toEqualTypeOf<
+            keyof Schema<"PlatformDashboard">
+        >();
+        expectTypeOf<keyof TenantCounts>().toEqualTypeOf<
+            keyof Schema<"TenantCards">
+        >();
+        expectTypeOf<keyof PlatformTenant>().toEqualTypeOf<
+            keyof Schema<"TenantRow">
+        >();
+        expectTypeOf<keyof TenantOverviewRow>().toEqualTypeOf<
+            keyof Schema<"OverviewRow">
         >();
         expect(true).toBe(true);
     });

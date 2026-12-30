@@ -29,6 +29,10 @@ type MetricCardProps = {
      */
     onHintClick?: () => void;
     className?: string;
+    /** Type overrides for one line, when a Figma card is set larger than the kit. */
+    labelClassName?: string;
+    valueClassName?: string;
+    hintClassName?: string;
 };
 
 function formatFigure(value: number, format: MetricFormat, digits = 1) {
@@ -51,6 +55,9 @@ function MetricCard({
     hint,
     onHintClick,
     className,
+    labelClassName,
+    valueClassName,
+    hintClassName,
 }: MetricCardProps) {
     return (
         <div
@@ -63,10 +70,18 @@ function MetricCard({
                 className,
             )}
         >
-            <dt className="text-muted-foreground text-sm font-medium">
+            <dt
+                className={cn(
+                    "text-muted-foreground text-sm font-medium",
+                    labelClassName,
+                )}
+            >
                 {label}
             </dt>
-            <dd className="text-foreground text-metric font-bold tabular-nums">
+            {/* `text-metric` stays out of `cn`, which would read it as a colour. */}
+            <dd
+                className={`text-metric ${cn("text-foreground font-bold tabular-nums", valueClassName)}`}
+            >
                 {loading ? (
                     <>
                         <span className="sr-only">Loading</span>
@@ -93,7 +108,12 @@ function MetricCard({
                 )}
             </dd>
             {hint && (
-                <dd className="text-muted-foreground text-sm">
+                <dd
+                    className={cn(
+                        "text-muted-foreground text-sm",
+                        hintClassName,
+                    )}
+                >
                     {onHintClick ? (
                         <button
                             type="button"

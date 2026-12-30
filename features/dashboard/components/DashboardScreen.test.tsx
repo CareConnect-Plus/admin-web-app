@@ -324,12 +324,12 @@ describe("who sees the dashboard", () => {
         expect(requests).toEqual([]);
     });
 
-    it("shows a platform admin the coming soon page and calls nothing", () => {
+    it("shows a platform admin their own dashboard and calls nothing", () => {
         renderHome("platform@careconnect.test");
         expect(
             screen.getByRole("heading", { level: 1, name: "Dashboard" }),
         ).toBeInTheDocument();
-        expect(screen.getByText("This page is on the way")).toBeInTheDocument();
+        expect(region("Tenant Overview")).toBeInTheDocument();
         expect(requests).toEqual([]);
     });
 });
