@@ -1,18 +1,22 @@
 import { configureStore } from "@reduxjs/toolkit";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
+import type * as React from "react";
 import { Provider } from "react-redux";
 import { describe, expect, it } from "vitest";
 
 import authReducer, { login } from "@/features/auth/reducer/authSlice";
 import { stubAdminUser } from "@/mocks/fixtures/stubMe";
 import type { Portal } from "@/lib/api/types";
+import NotificationSettingsPage from "@/app/(admin)/settings/notifications/page";
+import OrganizationSettingsPage from "@/app/(admin)/settings/page";
+import StaffConfigurationPage from "@/app/(admin)/settings/staff/page";
 import { PERMISSIONS } from "@/features/permissions/types";
 
 import { ComingSoonPage } from "./ComingSoonPage";
 
 // covers: spec 0004 AC-18 (title from the portal's own label)
 
-function renderFor(portal: Portal, href: string) {
+function renderFor(portal: Portal, page: string | React.ReactElement) {
     const store = configureStore({ reducer: { auth: authReducer } });
     store.dispatch(
         login({
@@ -26,7 +30,7 @@ function renderFor(portal: Portal, href: string) {
     );
     render(
         <Provider store={store}>
-            <ComingSoonPage href={href} />
+            {typeof page === "string" ? <ComingSoonPage href={page} /> : page}
         </Provider>,
     );
 }
@@ -54,5 +58,20 @@ describe("ComingSoonPage", () => {
     it("says the page is on the way", () => {
         renderFor("PLATFORM", "/tenants");
         expect(screen.getByText("This page is on the way")).toBeInTheDocument();
+    });
+
+    // covers: spec 0028 (left the platform menu, still open by address)
+    it.each([
+        ["Organization Settings", <OrganizationSettingsPage key="org" />],
+        ["Staff Configuration", <StaffConfigurationPage key="staff" />],
+        ["Notification Settings", <NotificationSettingsPage key="notify" />],
+    ])("titles %s on both portals", (title, page) => {
+        for (const portal of ["PLATFORM", "TENANT"] as const) {
+            renderFor(portal, page);
+            expect(
+                screen.getByRole("heading", { level: 1, name: title }),
+            ).toBeInTheDocument();
+            cleanup();
+        }
     });
 });

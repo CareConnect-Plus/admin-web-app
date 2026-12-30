@@ -136,6 +136,48 @@ describe("AdminDetailScreen", () => {
         expect(value("Active sessions")).toHaveTextContent("None");
     });
 
+    it("deactivates an admin for good, leaving no actions", async () => {
+        const user = renderScreen(ACTIVE);
+        await chooseAction(user, "Deactivate admin");
+        const dialog = await screen.findByRole("dialog", {
+            name: "Deactivate Admin",
+        });
+        const form = within(dialog);
+        expect(form.getByText(/permanently revoke/)).toBeVisible();
+
+        await user.click(
+            form.getByRole("combobox", { name: "Reason for Deactivation" }),
+        );
+        await user.click(
+            await screen.findByRole("option", {
+                name: "Role no longer needed",
+            }),
+        );
+        await user.click(form.getByRole("button", { name: /Effective Date/ }));
+        await user.click(await screen.findByRole("button", { name: /^Today/ }));
+        await user.click(
+            form.getByRole("button", { name: "Deactivate Admin" }),
+        );
+
+        await waitFor(() => expect(dialog).not.toBeInTheDocument());
+        expect(toast).toHaveBeenCalledWith(
+            "Admin deactivated successfully",
+            expect.any(String),
+        );
+        expect(screen.getByText("Deactivated")).toBeVisible();
+        expect(value("Active sessions")).toHaveTextContent("None");
+        expect(buttons()).toEqual([]);
+    });
+
+    it("keeps the additional details to 500 characters", async () => {
+        const user = renderScreen(ACTIVE);
+        await chooseAction(user, "Suspend admin");
+        const details = await screen.findByLabelText("Additional Details");
+        await user.click(details);
+        await user.paste("a".repeat(501));
+        expect(details).toHaveValue("a".repeat(500));
+    });
+
     it("reactivates a suspended admin", async () => {
         const user = renderScreen(SUSPENDED);
         await chooseAction(user, "Reactivate admin");

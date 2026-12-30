@@ -36,6 +36,20 @@ function renderScreen({
     return userEvent.setup();
 }
 
+/** Twelve admins, Person A to Person L; only the last one is suspended. */
+const TWELVE = Array.from("ABCDEFGHIJKL", (letter, i) => {
+    const base = PLATFORM_ADMINS_STUB[0];
+    return {
+        ...base,
+        admin: {
+            ...base.admin,
+            id: `stub-page-${i + 1}`,
+            fullName: `Person ${letter}`,
+            status: i === 11 ? ("SUSPENDED" as const) : ("ACTIVE" as const),
+        },
+    };
+});
+
 const names = () =>
     within(screen.getByRole("table"))
         .getAllByRole("link")
@@ -147,6 +161,46 @@ describe("AdminsPageScreen", () => {
         expect(screen.getByRole("row", { name: /Ada Obi/ })).toHaveTextContent(
             "Pending Invitation",
         );
+    });
+
+    it("refuses a name over 120 characters", async () => {
+        const user = renderScreen();
+        await user.click(screen.getByRole("button", { name: "Add Admin" }));
+        const name = await screen.findByLabelText("Fullname");
+        const error = "Use 120 characters or fewer";
+
+        await user.click(name);
+        await user.paste("a".repeat(121));
+        await user.tab();
+        expect(await screen.findByText(error)).toBeVisible();
+
+        await user.clear(name);
+        await user.paste("a".repeat(120));
+        await waitFor(() =>
+            expect(screen.queryByText(error)).not.toBeInTheDocument(),
+        );
+        expect(name).toHaveValue("a".repeat(120));
+    });
+
+    it("shows ten admins to a page, and a tab starts from page one", async () => {
+        setPlatformAdminsStub(TWELVE);
+        const user = renderScreen();
+        expect(names()).toHaveLength(10);
+        expect(screen.getByText("Page 1 of 2")).toBeVisible();
+
+        await user.click(screen.getByRole("button", { name: "Next" }));
+        await waitFor(() => expect(names()).toEqual(["Person K", "Person L"]));
+        expect(screen.getByText("Page 2 of 2")).toBeVisible();
+
+        await user.click(screen.getByRole("tab", { name: "Suspended" }));
+        await waitFor(() => expect(names()).toEqual(["Person L"]));
+        expect(screen.getByText("Page 1 of 1")).toBeVisible();
+    });
+
+    it("moves a page that does not exist back to the last one", async () => {
+        setPlatformAdminsStub(TWELVE);
+        renderScreen({ search: "?page=9" });
+        await waitFor(() => expect(names()).toEqual(["Person K", "Person L"]));
     });
 
     it("hides Add Admin from a read only admin", () => {
