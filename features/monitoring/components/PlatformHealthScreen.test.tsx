@@ -55,15 +55,22 @@ const openForm = async (user: ReturnType<typeof userEvent.setup>) => {
 };
 
 describe("PlatformHealthScreen", () => {
+    it.each([
+        ["API uptime & Latency", "99.98%+0.01%vs. last hour"],
+        ["Avg response time", "185ms−12msvs. last hour"],
+        ["BLE device sync rate", "98.4%+0.3%vs. last hour"],
+        ["Active user sessions", "1,284+5%vs. last hour"],
+    ])("shows %s and its change since the last hour", (label, text) => {
+        renderScreen();
+
+        expect(screen.getByText(label).parentElement).toHaveTextContent(
+            `${label}${text}`,
+        );
+    });
+
     it("shows what is past its limit", () => {
         renderScreen();
 
-        expect(
-            screen.getByText("API uptime & Latency").parentElement,
-        ).toHaveTextContent("99.98%+0.01%vs. last hour");
-        expect(
-            screen.getByText("Avg response time").parentElement,
-        ).toHaveTextContent("185ms−12msvs. last hour");
         expect(
             panel("API Uptime & Response time").getByText(
                 /above the 300ms threshold/,

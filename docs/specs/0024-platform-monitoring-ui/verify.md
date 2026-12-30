@@ -32,7 +32,7 @@ as `platform@careconnect.test` (every permission). The figures are stubs._
 ## Commands
 
 - [ ] `npx vitest run features/monitoring features/permissions lib/format.test.ts`
-      → all pass → AC-1 to AC-10
+      → all pass → AC-1 to AC-11
 
 ## Acceptance-criteria coverage
 
