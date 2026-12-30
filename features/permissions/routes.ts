@@ -86,6 +86,7 @@ export const ROUTE_PERMISSIONS: readonly RoutePermission[] = [
         PLATFORM,
     ),
     needs("/tenants", "TENANT_MANAGEMENT.read", PLATFORM),
+    // Billing rates and one plan's rate, for Super Admins only (spec 0025).
     needs("/billing", "SUBSCRIPTION_BILLING.read", PLATFORM),
     // The Figma Subscription Plans page, for Super Admins only (spec 0022).
     needs("/plans", "SUBSCRIPTION_BILLING.read", PLATFORM),

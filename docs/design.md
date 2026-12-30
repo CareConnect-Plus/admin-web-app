@@ -207,13 +207,16 @@ for cards, `shadow-xl` for dialogs, popovers and toasts. The Figma's inner
 | ------------------------- | ------ |
 | Page                      | auto   |
 | Sticky table header       | `z-10` |
-| Popover, tooltip          | `z-40` |
 | Dialog overlay and dialog | `z-50` |
+| Popover, select, tooltip  | `z-50` |
 | Toast viewport            | `z-60` |
 
 **Widths**: confirm and blocking dialogs 400px (the `DialogContent` default);
 type to confirm and reason dialogs 480px (`sm:max-w-[480px]`). Popovers at most
 360px. Dialogs never exceed the viewport and scroll inside.
+
+Popovers, selects and tooltips share the dialog's layer. They mount later, so
+they open above the dialog they sit in.
 
 **Minimum width**: the portal is desktop first, supported from 1024px.
 
@@ -736,7 +739,7 @@ be deleted" is a `BlockingDialog`.
 
 `Tooltip`, `TooltipTrigger`, `TooltipContent` in `components/ui/tooltip.tsx`;
 `TooltipProvider` is mounted once in `app/layout.tsx` (300ms open delay). Dark
-fill (`tooltip`), 12/18 medium text, at most 280px wide, layer `z-40`. Tooltips
+fill (`tooltip`), 12/18 medium text, at most 280px wide, layer `z-50`. Tooltips
 add to a visible label; never put the only name of a control in one.
 
 ## Dialogs

@@ -13,7 +13,7 @@ function PopoverTrigger({ ...props }: PopoverPrimitive.Trigger.Props) {
     return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />;
 }
 
-/** At most 360px wide, layered at 40 (below dialogs). */
+/** At most 360px wide, layered at 50 (opens above the dialog it sits in). */
 function PopoverContent({
     className,
     align = "center",
@@ -33,7 +33,7 @@ function PopoverContent({
                 alignOffset={alignOffset}
                 side={side}
                 sideOffset={sideOffset}
-                className="isolate z-40"
+                className="isolate z-50"
             >
                 <PopoverPrimitive.Popup
                     data-slot="popover-content"

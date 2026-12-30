@@ -35,9 +35,14 @@ versions.
 - [ ] Build it: `/develop subscription plan configuration`
     - [x] Plan list, create, edit, archive and empty state screens (UI only,
           stubbed plans)
-    - [ ] Drafts, publishing, price changes and version history
+    - [x] Billing rate screens: price changes with an effective date, and their
+          history (UI only, stubbed rates). Spec:
+          [0025](../specs/0025-billing-rates-ui/index.md), assumed decision,
+          owes ratification.
+    - [ ] Drafts, publishing and version history for the plan itself
     - [ ] The real endpoints
-- Code in `features/plans/` and `app/(admin)/plans/`.
+- Code in `features/plans/`, `app/(admin)/plans/`, `features/billing/` and
+  `app/(admin)/billing/`.
 
 ## Slice 6: Clinical command center
 

@@ -1,6 +1,20 @@
-import { ComingSoonPage } from "@/features/shell/components/ComingSoonPage";
+import type { Metadata } from "next";
+import { Suspense } from "react";
 
-// Placeholder until this section's feature lands (spec 0004 AC-18).
-export default function Page() {
-    return <ComingSoonPage href="/billing" />;
+import {
+    BillingRatesFallback,
+    BillingRatesScreen,
+} from "@/features/billing/components/BillingRatesScreen";
+
+export const metadata: Metadata = {
+    title: "Billings",
+};
+
+/** Billing Rate Configuration, on the platform portal (spec 0025). */
+export default function BillingPage() {
+    return (
+        <Suspense fallback={<BillingRatesFallback />}>
+            <BillingRatesScreen />
+        </Suspense>
+    );
 }
