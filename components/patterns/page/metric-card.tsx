@@ -27,6 +27,8 @@ type MetricCardProps = {
     digits?: number;
     /** Shows the figure as a part of a whole, "83 / 96" (read as "83 of 96"). */
     total?: number;
+    /** A word after the figure, as in "8 courses". */
+    unit?: string;
     /** A supporting line under the figure. */
     hint?: string;
     /**
@@ -59,6 +61,7 @@ function MetricCard({
     format = "number",
     digits,
     total,
+    unit,
     hint,
     onHintClick,
     className,
@@ -111,7 +114,7 @@ function MetricCard({
                         </span>
                     </>
                 ) : (
-                    formatFigure(value, format, digits)
+                    `${formatFigure(value, format, digits)}${unit ? ` ${unit}` : ""}`
                 )}
             </dd>
             {hint && (

@@ -13,7 +13,7 @@ const TWENTY = [
     "WalletIcon",
     "MoneyIcon", // spec 0022, Billings
     "HeartBeatIcon",
-    "GraduatingCapIcon",
+    "BookOpenIcon", // spec 0030, the Training & LMS group
     "ShieldTickIcon",
     "ChatIcon",
     "MessagesIcon", // spec 0026, the platform Communications group

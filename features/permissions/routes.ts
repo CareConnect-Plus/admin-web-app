@@ -55,6 +55,11 @@ export const ROUTE_PERMISSIONS: readonly RoutePermission[] = [
     needs("/payroll", "FINANCE.read", TENANT),
     needs("/fx", "FINANCE.read", TENANT),
     needs("/gateways", "FINANCE.read", TENANT),
+    // The Figma Training & LMS sections: courses and the matrix (spec 0030).
+    needs("/training", "TRAINING_LMS.read", TENANT),
+    // Page level only (no nav item): creating and editing courses.
+    needs("/training/courses/new", "TRAINING_LMS.write", TENANT),
+    needs("/training/courses/edit", "TRAINING_LMS.write", TENANT),
     // The Figma Compliance sections: consent audit log and NDPR report (spec 0013).
     needs("/compliance", "COMPLIANCE.read", TENANT),
     // The Figma Communication sections: safeguarding logs and internal messaging (spec 0015).

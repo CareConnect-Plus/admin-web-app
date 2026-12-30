@@ -35,7 +35,7 @@ describe("NAV_CONFIG", () => {
             "Visits & Operations",
             "Clinical Management",
             "Finance",
-            "Training & Competency",
+            "Training & LMS",
             "Compliance",
             "Communication",
             "Reports",
@@ -125,10 +125,21 @@ describe("buildVisibleNav", () => {
         ).not.toContain("Settings");
     });
 
-    it("never shows Training & Competency, which has no pages yet", () => {
-        expect(buildVisibleNav("TENANT", ALL).map(e => e.label)).not.toContain(
-            "Training & Competency",
-        );
+    // covers: spec 0030 AC-1
+    it("shows Training & LMS only to tenant admins who can read it", () => {
+        const training = (portal: Portal, email: string) =>
+            buildVisibleNav(portal, stubAdminUser(email).permissions).find(
+                e => e.label === "Training & LMS",
+            );
+        const entry = training("TENANT", "anyone@careconnect.test");
+        expect(entry && hrefsOf([entry as NavEntry])).toEqual([
+            "/training/courses",
+            "/training/matrix",
+        ]);
+        expect(training("TENANT", "finance@careconnect.test")).toBeUndefined();
+        expect(
+            buildVisibleNav("PLATFORM", ALL).map(e => e.label),
+        ).not.toContain("Training & LMS");
     });
 
     it("never shows a Platform item to a Tenant Super Admin", () => {

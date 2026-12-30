@@ -41,7 +41,8 @@ function focusControl(element: HTMLElement | null | undefined) {
  * - ignores a second submit (Enter or click) while one is running;
  * - after a failed submit, or after server field errors land, moves focus to
  *   the first invalid control in page order and politely announces
- *   "N fields need attention".
+ *   "N fields need attention". A role that cannot carry aria-invalid, such as
+ *   a group around a file, marks itself with data-invalid="true" instead.
  */
 function Form<Values>({
     formik,
@@ -67,7 +68,7 @@ function Form<Values>({
 
         focusControl(
             formRef.current?.querySelector<HTMLElement>(
-                '[aria-invalid="true"]',
+                '[aria-invalid="true"], [data-invalid="true"]',
             ),
         );
 

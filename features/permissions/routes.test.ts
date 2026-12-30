@@ -51,20 +51,23 @@ const TEMPLATE_PAGES = [
 ];
 /** Provisioning and editing a tenant (spec 0029). */
 const TENANT_PAGES = ["/tenants/new", "/tenants/edit"];
+/** Creating and editing training courses (spec 0030). */
+const TRAINING_PAGES = ["/training/courses/new", "/training/courses/edit"];
 const PAGE_ENTRIES = [
     ...ROLE_PAGES,
     ...FINANCE_PAGES,
     ...COMMUNICATION_PAGES,
     ...TEMPLATE_PAGES,
     ...TENANT_PAGES,
+    ...TRAINING_PAGES,
 ];
 const SECTIONS = ROUTE_PERMISSIONS.filter(r => !PAGE_ENTRIES.includes(r.path));
 
 describe("ROUTE_PERMISSIONS", () => {
-    it("lists the 36 planned section roots once each", () => {
+    it("lists the 37 planned section roots once each", () => {
         const paths = SECTIONS.map(r => r.path);
-        expect(paths).toHaveLength(36);
-        expect(new Set(paths).size).toBe(36);
+        expect(paths).toHaveLength(37);
+        expect(new Set(paths).size).toBe(37);
     });
 
     // covers: spec 0016 (every support page needs Support read, tenant only)

@@ -1,10 +1,10 @@
 import {
     BarChartVIcon,
+    BookOpenIcon,
     CalendarAltIcon,
     CalendarTickIcon,
     ChartUpIcon,
     ChatIcon,
-    GraduatingCapIcon,
     HeadsetIcon,
     HeartBeatIcon,
     MessagesIcon,
@@ -29,7 +29,7 @@ export type NavChild = { label: string; href: string };
 /**
  * A top level sidebar entry (spec 0004). A `link` is one page. A `section`
  * links to its first allowed page and shows its pages as tabs. A `group`
- * (Visits & Operations, Clinical Management, Finance, Compliance, Communication, Communications, Reports, Staff Management and Settings) expands in the sidebar to list
+ * (Visits & Operations, Clinical Management, Finance, Training & LMS, Compliance, Communication, Communications, Reports, Staff Management and Settings) expands in the sidebar to list
  * its pages.
  */
 export type NavEntry =
@@ -113,10 +113,14 @@ export const NAV_CONFIG: Record<Portal, readonly NavEntry[]> = {
             ],
         },
         {
-            kind: "section",
-            label: "Training & Competency",
-            icon: GraduatingCapIcon,
-            children: [],
+            // Expands in the sidebar, as in the Figma frames (spec 0030).
+            kind: "group",
+            label: "Training & LMS",
+            icon: BookOpenIcon,
+            children: [
+                { label: "LMS course", href: "/training/courses" },
+                { label: "Training matrix", href: "/training/matrix" },
+            ],
         },
         {
             // Expands in the sidebar, as in the Figma frames (spec 0013).
