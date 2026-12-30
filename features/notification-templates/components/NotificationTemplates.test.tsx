@@ -1,5 +1,11 @@
 import { configureStore } from "@reduxjs/toolkit";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+    cleanup,
+    render,
+    screen,
+    waitFor,
+    within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -32,11 +38,11 @@ const READ_ONLY: AdminUser = {
     permissions: ["SYSTEM_CONFIGURATION.read"],
 };
 
-function renderIt(ui: React.ReactNode, admin = SUPER_ADMIN) {
+function renderIt(ui: React.ReactNode, admin = SUPER_ADMIN, url = "") {
     const store = configureStore({ reducer: { auth: authReducer } });
     store.dispatch(login(admin));
     render(
-        <NuqsTestingAdapter hasMemory>
+        <NuqsTestingAdapter hasMemory searchParams={url}>
             <TestProviders store={store}>{ui}</TestProviders>
         </NuqsTestingAdapter>,
     );
@@ -83,6 +89,31 @@ describe("NotificationTemplatesScreen", () => {
         expect(sheet).toHaveTextContent("Hi Bright Care team,");
         expect(sheet).toHaveTextContent("expires on 31 January 2027");
         expect(sheet).not.toHaveTextContent("{{");
+    });
+
+    it("filters by the date updated, both ends included", () => {
+        const [first, ...rest] = TEMPLATES_STUB;
+        setTemplatesStub([
+            { ...first, updatedAt: "2026-12-24T09:00:00Z" },
+            ...rest,
+        ]);
+        const range = "?updated=2026-12-23_2026-12-24";
+        renderIt(<NotificationTemplatesScreen />, SUPER_ADMIN, range);
+        expect(cards()).toEqual(["Invitation"]);
+    });
+
+    it("shows ten templates to a page", async () => {
+        setTemplatesStub(
+            Array.from({ length: 11 }, (_, i) => ({
+                ...TEMPLATES_STUB[0],
+                id: `many-${i + 1}`,
+                name: `Template ${i + 1}`,
+            })),
+        );
+        const user = renderIt(<NotificationTemplatesScreen />);
+        expect(cards()).toHaveLength(10);
+        await user.click(button("Next"));
+        await waitFor(() => expect(cards()).toEqual(["Template 11"]));
     });
 
     it("lets a reader preview but not create or edit", () => {
@@ -155,6 +186,30 @@ describe("TemplateFormScreen", () => {
             ).toBeInTheDocument();
         }
         expect(push).not.toHaveBeenCalled();
+    });
+
+    it("saves changes to the same template", async () => {
+        const user = renderIt(<EditTemplateScreen id="stub-template-expiry" />);
+        const name = screen.getByLabelText("Template Name");
+        await user.clear(name);
+        await user.type(name, "Renewal reminder");
+        await user.click(button("Save Changes"));
+        await waitFor(
+            () => expect(push).toHaveBeenCalledWith("/notification-templates"),
+            { timeout: 3000 },
+        );
+        cleanup();
+
+        renderIt(<NotificationTemplatesScreen />);
+        expect(cards()).toEqual([
+            "Invitation",
+            "Renewal reminder",
+            "Suspension",
+            "Rate change",
+        ]);
+        expect(
+            screen.getByText(`Last updated by ${SUPER_ADMIN.fullName}`),
+        ).toBeInTheDocument();
     });
 
     it("opens the edit form filled in, with nothing to save yet", () => {

@@ -1,8 +1,14 @@
 import { configureStore } from "@reduxjs/toolkit";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+    cleanup,
+    render,
+    screen,
+    waitFor,
+    within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
     ANNOUNCEMENTS_STUB,
@@ -51,7 +57,18 @@ async function pick(
     await user.click(await screen.findByRole("option", { name: option }));
 }
 
+/** Only the clock's date is fixed; the stubs' waits still run. */
+const setNow = (now: string) =>
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(now) });
+
+const sheetToClose = () =>
+    waitFor(
+        () => expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+        { timeout: 3000 },
+    );
+
 beforeEach(() => setAnnouncementsStub(ANNOUNCEMENTS_STUB));
+afterEach(() => vi.useRealTimers());
 
 describe("AnnouncementsScreen", () => {
     it("shows the figures and every announcement, linked to its detail", () => {
@@ -104,6 +121,60 @@ describe("AnnouncementsScreen", () => {
         );
         expect(titles()[0]).toBe("Hello");
         expect(figure("Sent")).toHaveTextContent(/^4$/);
+    });
+
+    it("schedules an announcement for a day and time in Lagos", async () => {
+        setNow("2026-12-30T09:00:00Z");
+        const user = renderIt(<AnnouncementsScreen />);
+        await user.click(button("Compose Announcement"));
+        await user.type(screen.getByLabelText("Announcement Title"), "Soon");
+        await user.type(screen.getByLabelText("Body Content"), "News.");
+        await pick(user, "Send Timing", "Schedule for Later");
+        await user.click(button(/Send Date/));
+        await user.click(
+            await screen.findByRole("button", { name: /31 December 2026/ }),
+        );
+        await pick(user, "Send Time (WAT)", "09:30");
+        await pick(user, "Delivery Method", "In-App");
+        await user.click(
+            screen.getByRole("radio", { name: "Specific Tenants" }),
+        );
+        await user.click(screen.getByRole("combobox", { name: "Tenants" }));
+        await user.click(
+            await screen.findByRole("option", { name: "Bright Care" }),
+        );
+        await user.keyboard("{Escape}");
+        await user.click(button("Schedule Announcement"));
+        await sheetToClose();
+
+        expect(titles()[0]).toBe("Soon");
+        expect(figure("Scheduled")).toHaveTextContent(/^3$/);
+        cleanup();
+
+        renderIt(<AnnouncementDetailScreen id="stub-announcement-107" />);
+        expect(figure("Scheduled send date")).toHaveTextContent(
+            "31 Dec 2026, 09:30",
+        );
+        expect(figure("Target audience")).toHaveTextContent(
+            "1 specific tenant",
+        );
+    });
+
+    it("shows ten announcements to a page", async () => {
+        setAnnouncementsStub(
+            Array.from({ length: 12 }, (_, i) => ({
+                ...ANNOUNCEMENTS_STUB[0],
+                id: `many-${i + 1}`,
+                title: `Notice ${i + 1}`,
+            })),
+        );
+        const user = renderIt(<AnnouncementsScreen />);
+        expect(titles()).toHaveLength(10);
+        expect(screen.getByText("Page 1 of 2")).toBeInTheDocument();
+        await user.click(button("Next"));
+        await waitFor(() =>
+            expect(titles()).toEqual(["Notice 11", "Notice 12"]),
+        );
     });
 
     it("explains every missing value, and asks when and which plans", async () => {
@@ -186,6 +257,31 @@ describe("AnnouncementDetailScreen", () => {
         expect(button("Schedule Announcement")).toHaveAttribute(
             "aria-disabled",
             "true",
+        );
+    });
+
+    it("refuses a time already past today, then saves a later one", async () => {
+        // 11:00 in Lagos, on the day announcement 106 goes out.
+        setNow("2027-01-05T10:00:00Z");
+        const user = renderIt(detail(106));
+        await user.click(button("Edit"));
+        await pick(user, "Send Time (WAT)", "10:30");
+        await user.click(button("Schedule Announcement"));
+        expect(
+            await screen.findByText("Choose a time later today"),
+        ).toBeInTheDocument();
+
+        await pick(user, "Send Time (WAT)", "15:00");
+        const title = screen.getByLabelText("Announcement Title");
+        await user.clear(title);
+        await user.type(title, "Migration moved");
+        await user.click(button("Schedule Announcement"));
+        await sheetToClose();
+        expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+            "Migration moved",
+        );
+        expect(figure("Scheduled send date")).toHaveTextContent(
+            "5 Jan 2027, 15:00",
         );
     });
 
