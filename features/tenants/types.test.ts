@@ -2,7 +2,12 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 
 import type { Schema } from "@/lib/api/types";
 
-import { TENANT_STATUSES, type TenantSummary } from "./types";
+import {
+    TENANT_STATUSES,
+    type Subscription,
+    type TenantDetail,
+    type TenantSummary,
+} from "./types";
 
 // covers: spec 0005 AC-4 (status union), AC-6 (wire keys)
 
@@ -10,6 +15,12 @@ describe("tenants domain types", () => {
     it("keep every wire key", () => {
         expectTypeOf<keyof TenantSummary>().toEqualTypeOf<
             keyof Schema<"TenantSummary">
+        >();
+        expectTypeOf<keyof TenantDetail>().toEqualTypeOf<
+            keyof Schema<"TenantDetail">
+        >();
+        expectTypeOf<keyof Subscription>().toEqualTypeOf<
+            keyof Schema<"Subscription">
         >();
         expect(true).toBe(true);
     });

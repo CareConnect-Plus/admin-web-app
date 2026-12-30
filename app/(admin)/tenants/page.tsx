@@ -1,6 +1,20 @@
-import { ComingSoonPage } from "@/features/shell/components/ComingSoonPage";
+import type { Metadata } from "next";
+import { Suspense } from "react";
 
-// Placeholder until this section's feature lands (spec 0004 AC-18).
-export default function Page() {
-    return <ComingSoonPage href="/tenants" />;
+import {
+    TenantsFallback,
+    TenantsScreen,
+} from "@/features/tenants/components/TenantsScreen";
+
+export const metadata: Metadata = {
+    title: "Tenant Management",
+};
+
+/** Every organisation on CareConnect, on the platform portal (spec 0029). */
+export default function TenantsPage() {
+    return (
+        <Suspense fallback={<TenantsFallback />}>
+            <TenantsScreen />
+        </Suspense>
+    );
 }

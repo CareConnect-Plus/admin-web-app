@@ -49,11 +49,14 @@ const TEMPLATE_PAGES = [
     "/notification-templates/new",
     "/notification-templates/edit",
 ];
+/** Provisioning and editing a tenant (spec 0029). */
+const TENANT_PAGES = ["/tenants/new", "/tenants/edit"];
 const PAGE_ENTRIES = [
     ...ROLE_PAGES,
     ...FINANCE_PAGES,
     ...COMMUNICATION_PAGES,
     ...TEMPLATE_PAGES,
+    ...TENANT_PAGES,
 ];
 const SECTIONS = ROUTE_PERMISSIONS.filter(r => !PAGE_ENTRIES.includes(r.path));
 
@@ -97,6 +100,21 @@ describe("ROUTE_PERMISSIONS", () => {
     });
 
     // covers: spec 0026 AC-1, AC-9 (platform communications, never on the tenant portal)
+    it("opens Tenant Management to the platform only, and its forms to writers", () => {
+        const reader: typeof ALL = ["TENANT_MANAGEMENT.read"];
+        const writer: typeof ALL = [...reader, "TENANT_MANAGEMENT.write"];
+        for (const path of ["/tenants", "/tenants/some-id"]) {
+            expect(resolveRouteAccess(path, reader, "PLATFORM")).toBe("allow");
+            expect(resolveRouteAccess(path, ALL, "TENANT")).toBe("deny");
+            expect(signInPathForRoute(path)).toBe("/platform/sign-in");
+        }
+        for (const path of ["/tenants/new", "/tenants/edit/some-id"]) {
+            expect(resolveRouteAccess(path, reader, "PLATFORM")).toBe("deny");
+            expect(resolveRouteAccess(path, writer, "PLATFORM")).toBe("allow");
+            expect(resolveRouteAccess(path, ALL, "TENANT")).toBe("deny");
+        }
+    });
+
     it("opens platform communications to System Configuration, platform only", () => {
         const reader: typeof ALL = ["SYSTEM_CONFIGURATION.read"];
         const writer: typeof ALL = [...reader, "SYSTEM_CONFIGURATION.write"];
