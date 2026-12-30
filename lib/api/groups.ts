@@ -6,6 +6,9 @@
  *
  * A new feature adds its group here, with both portal prefixes where the
  * backend has both.
+ *
+ * The Tenant Dashboard (`features/dashboard/api/`) is left out on purpose: it
+ * has no mock data and always calls the real backend.
  */
 
 export const API_GROUPS = {

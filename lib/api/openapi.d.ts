@@ -4,6 +4,92 @@
  */
 
 export interface paths {
+    "/api/v1/admin/tenant/training/courses/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Course detail
+         * @description Includes the assessment with its correct answers.
+         */
+        get: operations["courseDetail"];
+        /**
+         * Edit course
+         * @description Send the whole course. Keep each material's `id` so carers keep their progress.
+         */
+        put: operations["editCourse"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/staff/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Staff overview */
+        get: operations["staffOverview"];
+        /**
+         * Edit staff
+         * @description Send the whole form. Email and role cannot change (`EMAIL_LOCKED`, `ROLE_LOCKED`).
+         */
+        put: operations["editStaff"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/staff/{id}/payout-schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change payout schedule
+         * @description 409 `NO_BANK_ACCOUNT` when there is no account yet.
+         */
+        put: operations["changePayoutSchedule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/staff/types/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Staff type detail
+         * @description List its people with `GET /tenant/staff?staffTypeId=`.
+         */
+        get: operations["staffTypeDetail"];
+        /** Edit staff type */
+        put: operations["editStaffType"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/tenant/roles/{roleId}": {
         parameters: {
             query?: never;
@@ -60,6 +146,255 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/tenant/patients/{patientId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Patient overview */
+        get: operations["patient"];
+        /**
+         * Edit patient
+         * @description Send the whole form. Leave `nin` null to keep it. The email cannot change (`EMAIL_LOCKED`).
+         */
+        put: operations["update_2"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/patients/{patientId}/health-profile/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update mobility and cognition status */
+        put: operations["status"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/patients/{patientId}/health-profile/medications/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update medication
+         * @description `reason` is required. Leaving `daysOfWeek` null keeps the current days.
+         */
+        put: operations["updateMedication"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/patients/{patientId}/health-profile/conditions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update condition
+         * @description `reason` is required.
+         */
+        put: operations["updateCondition"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/patients/{patientId}/health-profile/allergies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update allergy
+         * @description `reason` is required.
+         */
+        put: operations["updateAllergy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/patients/{patientId}/care-plans/{planId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Care plan version
+         * @description `changedFields` lists what differs from `comparedWithVersion`.
+         */
+        get: operations["plan"];
+        /**
+         * Edit care plan draft
+         * @description 409 `NOT_A_DRAFT` for an approved version.
+         */
+        put: operations["updatePlan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/notification-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Notification Configuration
+         * @description Stat cards and the 8 rules, with defaults until the organisation saves its own. Filter by `category` (tabs) and `roles` (dropdown) on the client. `thresholdUnit` null means "Immediate". Saved settings do not change which notifications are sent yet.
+         */
+        get: operations["settings"];
+        /**
+         * Save changes
+         * @description Send only the rules that changed. All or nothing: one invalid rule saves none. Returns the full configuration.
+         */
+        put: operations["save"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/pay-bands/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pay band detail */
+        get: operations["payBandDetail"];
+        /**
+         * Edit pay band
+         * @description A new rate applies from `effectiveDate` to visits that finish after it. Leaving `staffTypeIds` null keeps the links.
+         */
+        put: operations["editPayBand"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/invoices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Invoice detail */
+        get: operations["invoiceDetail"];
+        /**
+         * Edit draft invoice
+         * @description 409 `NOT_A_DRAFT` once sent.
+         */
+        put: operations["editDraftInvoice"];
+        post?: never;
+        /** Delete draft invoice */
+        delete: operations["deleteDraftInvoice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/deductions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Deduction detail */
+        get: operations["deductionDetail"];
+        /** Edit deductions */
+        put: operations["editDeductions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/clinical/reviews/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Clinical review detail */
+        get: operations["review_2"];
+        /**
+         * Change review schedule
+         * @description Uses `dueOn`, `overdueAfterDays` and `notes`; the patient and cycle stay the same.
+         */
+        put: operations["updateReview"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/clinical/ews/thresholds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** EWS thresholds */
+        get: operations["thresholds"];
+        /**
+         * Save EWS thresholds
+         * @description Needs Configure on Clinical Management. Applies to these admin screens; the app's Red Zone alerts keep their own rule.
+         */
+        put: operations["saveThresholds"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/tenant/carers/{carerId}/competencies": {
         parameters: {
             query?: never;
@@ -110,6 +445,522 @@ export interface paths {
          */
         put: operations["assign_1"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/tenants/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tenant detail */
+        get: operations["tenantDetail"];
+        /**
+         * Edit tenant record
+         * @description 409 `SUBDOMAIN_IN_USE`.
+         */
+        put: operations["editTenantRecord"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/tenants/{id}/subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Subscription and renewal tabs
+         * @description `events` is the log, newest first.
+         */
+        get: operations["subscriptionAndRenewalTabs"];
+        /**
+         * Configure subscription
+         * @description Limits left null use the plan's. A feature that is off returns 403 `FEATURE_NOT_INCLUDED` in the tenant portal.
+         */
+        put: operations["configureSubscription"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/settings/regulatory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Regulatory settings */
+        get: operations["regulatorySettings"];
+        /**
+         * Save regulatory settings
+         * @description Changing the region sets residency back to PENDING unless `confirmResidency` is true.
+         */
+        put: operations["saveRegulatorySettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/settings/parameters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** System parameters */
+        get: operations["systemParameters"];
+        /**
+         * Save system parameters
+         * @description Send all of them. Takes effect within 20 seconds, also for open sessions.
+         */
+        put: operations["saveSystemParameters"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/plans/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Plan detail */
+        get: operations["planDetail"];
+        /**
+         * Edit plan
+         * @description Applies at once to every organisation on the plan.
+         */
+        put: operations["editPlan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/notification-templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Template detail */
+        get: operations["templateDetail"];
+        /** Edit notification template */
+        put: operations["editNotificationTemplate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/monitoring/thresholds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Configure monitoring thresholds
+         * @description All five are required.
+         */
+        put: operations["configureMonitoringThresholds"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/announcements/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Announcement detail */
+        get: operations["announcementDetail"];
+        /**
+         * Edit announcement
+         * @description 409 `NOT_EDITABLE` once sent or cancelled.
+         */
+        put: operations["editAnnouncement"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/training/matrix/{carerId}/reminder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send compliance reminder */
+        post: operations["sendComplianceReminder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/training/matrix/{carerId}/courses/{courseId}/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a renewal
+         * @description Clears the old attempt so the carer can take the course again. 409 `NOT_EXPIRING` otherwise.
+         */
+        post: operations["startARenewal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/training/courses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Courses
+         * @description `status` = ALL, ACTIVE, DRAFT or ARCHIVED.
+         */
+        get: operations["courses"];
+        put?: never;
+        /**
+         * Create course
+         * @description `publish` = false saves a draft. Publishing needs a material and a question (`MATERIAL_REQUIRED`, `QUESTION_REQUIRED`).
+         */
+        post: operations["createCourse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/training/courses/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish course
+         * @description Assigns it to every active carer of the required staff types, due in 30 days, and tells them.
+         */
+        post: operations["publishCourse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/training/courses/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive course
+         * @description It leaves the app library and the matrix.
+         */
+        post: operations["archiveCourse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/support/tickets/{id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start progress
+         * @description Takes the ticket when nobody has it.
+         */
+        post: operations["startProgress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/support/tickets/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve ticket
+         * @description `body` is the resolution note. It is sent to the person who opened the ticket.
+         */
+        post: operations["resolveTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/support/tickets/{id}/message": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Message requester
+         * @description Replies in the ticket's own chat in the app.
+         */
+        post: operations["messageRequester"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/support/tickets/{id}/escalate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Escalate to the platform team
+         * @description The organisation's clock pauses and the ticket appears in the Super Admin portal.
+         */
+        post: operations["escalateToThePlatformTeam"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/support/tickets/{id}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assign or reassign agent
+         * @description `agentId` comes from `GET /tenant/options/admins`.
+         */
+        post: operations["assignOrReassignAgent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Staff table
+         * @description `role` = ALL, CARER or SUPERVISOR. `status` = ALL, INVITED, PENDING_VERIFICATION, ACTIVE, SUSPENDED or DEACTIVATED. `from` / `to` filter the date added.
+         */
+        get: operations["staffTable"];
+        put?: never;
+        /**
+         * Add staff
+         * @description Emails a link to set a password. `staffTypeId`, `payBandId` and `startDate` are required. Errors: `EMAIL_IN_USE`, `STAFF_TYPE_NOT_FOUND`, `PAY_BAND_NOT_FOUND`, `PAY_BAND_NOT_ALLOWED`, `SUPERVISOR_NOT_FOUND`.
+         */
+        post: operations["addStaff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/staff/{id}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suspend staff
+         * @description `reason` is required. They can no longer sign in; `visitsToReassign` counts their upcoming visits. 409 `ACTIVE_VISIT` while they are on a visit.
+         */
+        post: operations["suspendStaff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/staff/{id}/reactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reactivate staff
+         * @description Lifts a suspension, or cancels a change that is still scheduled.
+         */
+        post: operations["reactivateStaff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/staff/{id}/invitation/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resend invitation
+         * @description The earlier link stops working.
+         */
+        post: operations["resendInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/staff/{id}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deactivate staff
+         * @description Same body as suspend. Cannot be undone.
+         */
+        post: operations["deactivateStaff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/staff/types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Staff types
+         * @description `status` = ALL, ACTIVE or ARCHIVED.
+         */
+        get: operations["staffTypes"];
+        put?: never;
+        /**
+         * Create staff type
+         * @description 409 `NAME_IN_USE`.
+         */
+        post: operations["createStaffType"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/staff/types/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive staff type
+         * @description People who have it keep it; it can no longer be chosen.
+         */
+        post: operations["archiveStaffType"];
         delete?: never;
         options?: never;
         head?: never;
@@ -204,6 +1055,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/tenant/safeguarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Safeguarding log
+         * @description `status` = ALL, OPEN, UNDER_REVIEW or RESOLVED. `sourceType` = ALL, INCIDENT, VISIT or MESSAGE.
+         */
+        get: operations["flags"];
+        put?: never;
+        /**
+         * Raise a safeguarding flag
+         * @description From an incident, a visit, or a message in one of your own conversations. 409 `ALREADY_FLAGGED`.
+         */
+        post: operations["raise"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/safeguarding/{id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark flag as under review
+         * @description `note` is required.
+         */
+        post: operations["reviewFlag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/safeguarding/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve flag
+         * @description `note` is required. 409 `ALREADY_RESOLVED`.
+         */
+        post: operations["resolveFlag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/tenant/roles": {
         parameters: {
             query?: never;
@@ -252,6 +1167,462 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/tenant/patients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Patients table
+         * @description `status` = ALL, AWAITING_ASSESSMENT, CARE_PLAN_REQUIRED, CARE_ACTIVE or INACTIVE_CARE. `search` matches name, patient code, email or phone. `from` / `to` filter the registration date.
+         */
+        get: operations["list_4"];
+        put?: never;
+        /**
+         * Add patient
+         * @description Creates the account and emails a link to set a password. The patient then signs in to the CareConnect app. Errors: `EMAIL_IN_USE`, `INVALID_NIN`, `INVALID_PHONE`, `SUPERVISOR_NOT_FOUND`.
+         */
+        post: operations["create_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/patients/{patientId}/updates/{updateId}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review patient update
+         * @description USE_PATIENT applies the change; KEEP_CLINICAL leaves the record as it is. The patient sees the note when their change is not used.
+         */
+        post: operations["review"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/patients/{patientId}/health-profile/medications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add medication
+         * @description `times` is required unless the frequency is "As needed" (`TIMES_REQUIRED`). `daysOfWeek` is required for frequencies such as "Twice weekly" (`DAYS_REQUIRED`). Doses appear in eMAR within the hour.
+         */
+        post: operations["addMedication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/patients/{patientId}/health-profile/medications/{id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop medication
+         * @description Future doses are removed; past doses stay.
+         */
+        post: operations["stopMedication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/patients/{patientId}/health-profile/conditions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add condition */
+        post: operations["addCondition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/patients/{patientId}/health-profile/conditions/{id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove condition
+         * @description Kept in `history`.
+         */
+        post: operations["removeCondition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/patients/{patientId}/health-profile/allergies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add allergy */
+        post: operations["addAllergy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/patients/{patientId}/health-profile/allergies/{id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove allergy
+         * @description Kept in `history`.
+         */
+        post: operations["removeAllergy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/patients/{patientId}/family": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Family members
+         * @description `status` = ALL (without revoked), REGISTERED, PENDING or REVOKED.
+         */
+        get: operations["family"];
+        put?: never;
+        /**
+         * Add family member
+         * @description Emails an invitation valid for 7 days. The patient approves the access in the app; until then `consentStatus` is PENDING. At most 2 per patient (`FAMILY_LIMIT_REACHED`).
+         */
+        post: operations["invite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/patients/{patientId}/discharge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discharge patient
+         * @description Cancels upcoming visits, ends the care plan and medications, and removes family access. Cannot be undone. 409 `ACTIVE_VISIT` while a visit is in progress.
+         */
+        post: operations["discharge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/patients/{patientId}/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Biometric devices */
+        get: operations["devices"];
+        put?: never;
+        /**
+         * Link device
+         * @description 409 `CONSENT_REQUIRED` without an active device consent, `DEVICE_IN_USE` when another patient has it.
+         */
+        post: operations["link"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/patients/{patientId}/consents/{code}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record consent withdrawal
+         * @description `code` from the consents list. Withdrawing DEVICE_DATA_INTEGRATION also unlinks the patient's devices. 409 `CANNOT_WITHDRAW` when it is required or not active.
+         */
+        post: operations["withdraw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/patients/{patientId}/care-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Care plan versions
+         * @description Newest first. The one with status ACTIVE is in force; there is at most one DRAFT.
+         */
+        get: operations["versions"];
+        put?: never;
+        /**
+         * Create care plan draft
+         * @description Also used to edit an approved plan: it starts the next version. 409 `ASSESSMENT_REQUIRED` or `DRAFT_EXISTS`.
+         */
+        post: operations["createPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/patients/{patientId}/care-plans/{planId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve care plan
+         * @description Puts the draft in force, replaces the previous plan and shows it to the patient and carers. Its medications are added to the patient's medications.
+         */
+        post: operations["approvePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/patients/{patientId}/assessment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Assessment tab
+         * @description `assessment` is null while AWAITING_ASSESSMENT.
+         */
+        get: operations["assessment"];
+        put?: never;
+        /**
+         * Record assessment
+         * @description Saving again adds a newer assessment; the newest one is shown.
+         */
+        post: operations["saveAssessment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/patients/{patientId}/assessment/reminder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send assessment reminder
+         * @description Notifies the assigned supervisor. 409 `NO_SUPERVISOR` or `ALREADY_ASSESSED`.
+         */
+        post: operations["remind"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/notifications/{notificationId}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark one as read
+         * @description Safe to repeat. Returns the new unread count.
+         */
+        post: operations["read"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark all as read
+         * @description Returns the new unread count (0).
+         */
+        post: operations["readAll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Conversations
+         * @description `tab` = ALL, UNREAD or ARCHIVED. A new message brings an archived thread back.
+         */
+        get: operations["conversations"];
+        put?: never;
+        /**
+         * New message
+         * @description Continues the existing chat when there is one.
+         */
+        post: operations["newMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/messages/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open conversation
+         * @description Marks it read. For older messages, send `before` = the `sentAt` of the oldest one you have.
+         */
+        get: operations["openConversation"];
+        put?: never;
+        /**
+         * Send message
+         * @description Text up to 4,000 characters.
+         */
+        post: operations["sendMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/messages/{id}/unarchive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unarchive conversation */
+        post: operations["unarchiveConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/messages/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive conversation
+         * @description Only for this admin.
+         */
+        post: operations["archiveConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/tenant/kyc/{carerId}/adjudicate": {
         parameters: {
             query?: never;
@@ -268,6 +1639,555 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/tenant/finance/settlements/{visitId}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve dispute
+         * @description For a hold or a dispute the carer raised. `note` is required and is sent to the carer.
+         */
+        post: operations["resolveDispute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/settlements/{visitId}/recalculate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry settlement with a pay band
+         * @description Recalculates a pending earning and gives the carer this pay band.
+         */
+        post: operations["retrySettlementWithAPayBand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/settlements/{visitId}/dispute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Flag for dispute
+         * @description Pauses the payout for this visit. 409 `NOT_PENDING` or `ALREADY_IN_PAYOUT`.
+         */
+        post: operations["flagForDispute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/payouts/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record payout result
+         * @description PROCESSED after the money was sent. FAILED returns the visits to the next run. The carer is told.
+         */
+        post: operations["recordPayoutResult"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/payouts/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run payouts
+         * @description Creates one PENDING payout per carer with a bank account. Carers without one are in `skipped`.
+         */
+        post: operations["runPayouts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/pay-bands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pay bands
+         * @description `status` = ALL, ACTIVE or ARCHIVED.
+         */
+        get: operations["payBands"];
+        put?: never;
+        /**
+         * Create pay band
+         * @description 409 `NAME_IN_USE`.
+         */
+        post: operations["createPayBand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/pay-bands/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive pay band
+         * @description Staff on it keep the rate; it can no longer be chosen.
+         */
+        post: operations["archivePayBand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/mandates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mandates
+         * @description `status` = ALL, PENDING, ACTIVE or CANCELLED.
+         */
+        get: operations["mandates"];
+        put?: never;
+        /**
+         * Register mandate
+         * @description Starts as PENDING. 409 `MANDATE_EXISTS` when the patient has one.
+         */
+        post: operations["registerMandate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/mandates/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel mandate
+         * @description `reason` is required.
+         */
+        post: operations["cancelMandate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/mandates/{id}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Activate mandate
+         * @description After the bank has approved it.
+         */
+        post: operations["activateMandate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/mandates/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run collection
+         * @description Opens a PENDING collection for each mandate that is due. 409 `NOTHING_DUE`.
+         */
+        post: operations["runCollection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Invoices
+         * @description `status` = ALL, DRAFT, SENT, OVERDUE or PAID.
+         */
+        get: operations["invoices"];
+        put?: never;
+        /**
+         * Create invoice
+         * @description `send` = false saves a draft, true sends it. 409 `NO_FAMILY_MEMBER` when billing a family member and none is registered.
+         */
+        post: operations["createInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/invoices/{id}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send invoice
+         * @description It appears in the recipient's app, where they can pay it.
+         */
+        post: operations["sendInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/deductions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Deductions
+         * @description `status` = ALL, ACTIVE, SCHEDULED or ARCHIVED.
+         */
+        get: operations["deductions"];
+        put?: never;
+        /**
+         * Create deductions
+         * @description At most 100% in total (`PERCENT_TOO_HIGH`). Saved for the records: carer pay still uses the platform fee and tax.
+         */
+        post: operations["createDeductions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/deductions/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive deductions */
+        post: operations["archiveDeductions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/deductions/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview deductions
+         * @description Each percent is taken from what is left after the one before.
+         */
+        post: operations["previewDeductions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/collections/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry collection
+         * @description Only a FAILED collection.
+         */
+        post: operations["retryCollection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/collections/{id}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record collection result */
+        post: operations["recordCollectionResult"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/collections/{id}/invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Convert collection to invoice
+         * @description Sends the patient an invoice for the amount. Due in 7 days unless `dueDate` is given.
+         */
+        post: operations["convertCollectionToInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/compliance/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Report generation log */
+        get: operations["reportGenerationLog"];
+        put?: never;
+        /**
+         * Generate NDPR report
+         * @description Then download it with its `id`. The period can be at most 2 years.
+         */
+        post: operations["generateNdprReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/clinical/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Clinical reviews
+         * @description `status` = ALL, UPCOMING (includes DUE_SOON), DUE_SOON, OVERDUE or COMPLETED. `cycle` = ALL, TWO_WEEK, MONTHLY, QUARTERLY or ANNUALLY.
+         */
+        get: operations["reviews"];
+        put?: never;
+        /**
+         * Schedule clinical review
+         * @description 409 `ALREADY_SCHEDULED` when the patient has an open review with the same cycle.
+         */
+        post: operations["schedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/clinical/reviews/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete clinical review
+         * @description `note` is required. The next review is scheduled one cycle from today.
+         */
+        post: operations["complete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/clinical/incidents/{id}/sign-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign off incident
+         * @description Needs Configure on Clinical Management. `note` is required and is sent to the carer. 409 `ALREADY_RESOLVED`.
+         */
+        post: operations["signOff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/clinical/incidents/{id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark incident as under review */
+        post: operations["startReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/clinical/emar/{doseId}/interaction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Acknowledge interaction
+         * @description APPROVED unblocks the dose for the carer; WITHHOLD stops it. `note` is required and is sent to the carer.
+         */
+        post: operations["interaction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/clinical/emar/{doseId}/follow-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record follow-up on a missed dose */
+        post: operations["followUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/clinical/biometrics/{patientId}/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link device
+         * @description 409 `CONSENT_REQUIRED` or `DEVICE_IN_USE`.
+         */
+        post: operations["link_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/tenant/certificates/{certificateId}/review": {
         parameters: {
             query?: never;
@@ -277,7 +2197,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["review"];
+        post: operations["review_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -293,7 +2213,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["approvePlan"];
+        post: operations["approvePlan_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -392,6 +2312,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/sys/tenants/{id}/renewal/payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record subscription payment
+         * @description Moves the renewal date on by one billing cycle.
+         */
+        post: operations["recordSubscriptionPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/tenants/{id}/renewal/extend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Extend renewal
+         * @description 409 `RENEWAL_NOT_SET` until the subscription is configured.
+         */
+        post: operations["extendRenewal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/tenants/{id}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deactivate tenant
+         * @description Cannot be undone here. Data is kept; nothing is deleted.
+         */
+        post: operations["deactivateTenant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/sys/tenants/provision": {
         parameters: {
             query?: never;
@@ -402,6 +2382,244 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["provisionTenant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/support/tickets/{id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start L3 progress */
+        post: operations["startLProgress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/support/tickets/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve L3 ticket
+         * @description Resolves the organisation's ticket too and sends the note to the person who asked.
+         */
+        post: operations["resolveLTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/support/tickets/{id}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Assign or reassign engineer */
+        post: operations["assignOrReassignEngineer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Plans
+         * @description `status` = ALL, ACTIVE or ARCHIVED.
+         */
+        get: operations["plans"];
+        put?: never;
+        /**
+         * Create plan
+         * @description The price is set under billing rates.
+         */
+        post: operations["createPlan_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/plans/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore plan */
+        post: operations["restorePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/plans/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive plan
+         * @description Organisations on it stay on it.
+         */
+        post: operations["archivePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/notification-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Notification templates
+         * @description `type` = ALL, INVITATION, SUBSCRIPTION_EXPIRY, SUSPENSION or RATE_CHANGE. The newest one of a type is used; without one, that email is not sent.
+         */
+        get: operations["notificationTemplates"];
+        put?: never;
+        /**
+         * Create notification template
+         * @description Merge fields: `{{organization_name}}` and `{{renewal_date}}`. 400 `UNKNOWN_MERGE_FIELD` for any other.
+         */
+        post: operations["createNotificationTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/billing-rates/{planId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Billing rate detail */
+        get: operations["billingRateDetail"];
+        put?: never;
+        /**
+         * Configure billing rate
+         * @description A future `effectiveDate` schedules it. 409 `ALREADY_SCHEDULED` when another date is waiting.
+         */
+        post: operations["configureBillingRate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/announcements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Announcements
+         * @description `status` = ALL, DRAFT, SCHEDULED, SENT or CANCELLED.
+         */
+        get: operations["announcements"];
+        put?: never;
+        /**
+         * Compose announcement
+         * @description `action` = DRAFT, SEND or SCHEDULE. It goes to every active admin of the chosen organisations.
+         */
+        post: operations["composeAnnouncement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/announcements/{id}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send announcement now */
+        post: operations["sendAnnouncementNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/announcements/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel announcement */
+        post: operations["cancelAnnouncement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/admins/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suspend, reactivate or deactivate admin
+         * @description Signs them out at once. 409 `CANNOT_CHANGE_SELF` or `LAST_SUPER_ADMIN`.
+         */
+        post: operations["suspendReactivateOrDeactivateAdmin"];
         delete?: never;
         options?: never;
         head?: never;
@@ -709,7 +2927,7 @@ export interface paths {
          * Activate or deactivate a role
          * @description Body: `{"status": "ACTIVE" | "INACTIVE"}`. An inactive role cannot be assigned, and admins holding it lose its permissions until it is reactivated.
          */
-        patch: operations["status"];
+        patch: operations["status_1"];
         trace?: never;
     };
     "/api/v1/admin/tenant/roles/{roleId}/status": {
@@ -729,7 +2947,376 @@ export interface paths {
          * Activate or deactivate a role
          * @description Body: `{"status": "ACTIVE" | "INACTIVE"}`. An inactive role cannot be assigned, and admins holding it lose its permissions until it is reactivated.
          */
-        patch: operations["status_1"];
+        patch: operations["status_2"];
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/clinical/devices/{deviceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Device detail */
+        get: operations["device"];
+        put?: never;
+        post?: never;
+        /** Unlink device */
+        delete: operations["unlink_1"];
+        options?: never;
+        head?: never;
+        /** Set device inactivity limit */
+        patch: operations["inactivity"];
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Visits table
+         * @description `status` = ALL (default) or any visit status. `search` matches patient name, patient code, visit reference or carer name. `from` / `to` are inclusive dates. Newest first, except UPCOMING, which is soonest first. `actualMinutes` is null until check-out. `page` is 0-based, `size` defaults to 10 (max 100).
+         */
+        get: operations["visits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/visits/{visitId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Visit detail
+         * @description `emarStatus` = NOT_REQUIRED (no medication due), NOT_STARTED, PENDING or COMPLETED. `checkIn` / `checkOut` are null until they happen; their coordinates can be null when GPS was unavailable. `rating` is null until the patient rates the visit.
+         */
+        get: operations["visit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/visits/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Visit stat cards
+         * @description Counts over every visit recorded.
+         */
+        get: operations["summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/visits/live-map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live Visit Map
+         * @description Cards, area list, pins and the side panel in one call; poll every `refreshSeconds`. Includes visits with a carer on site and today's checked-out visits. `area` takes a value from `areas`; the cards follow the filter. `locationSource` = CHECK_IN, CHECK_OUT, PATIENT_ADDRESS (show "GPS unavailable") or UNAVAILABLE (no pin). The position is where the carer checked in or out, not a moving GPS feed. `livenessStatus` = VERIFIED, PENDING, NEEDS_ATTENTION (checked in over 5 minutes ago without passing the check) or NOT_RECORDED.
+         */
+        get: operations["liveMap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/training/matrix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compliance matrix
+         * @description `status` = ALL, COMPLIANT, OVERDUE, EXPIRING or IN_PROGRESS.
+         */
+        get: operations["complianceMatrix"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/training/matrix/{carerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Carer training record */
+        get: operations["carerTrainingRecord"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/training/matrix/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Matrix cards */
+        get: operations["matrixCards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/training/matrix/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export matrix */
+        get: operations["exportMatrix"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/training/courses/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Course cards */
+        get: operations["courseCards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/support/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tickets
+         * @description `status` = ALL, OPEN, IN_PROGRESS, ESCALATED or RESOLVED. `level` = ALL, L2 or L3.
+         */
+        get: operations["tickets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/support/tickets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ticket detail */
+        get: operations["ticketDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/support/tickets/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Support cards */
+        get: operations["supportCards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/staff/{id}/wallet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Wallets and payouts tab
+         * @description Carers only. `bank` is null until the carer adds an account in the app.
+         */
+        get: operations["walletsAndPayoutsTab"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/staff/{id}/competencies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Competencies tab
+         * @description EXPIRING_SOON means within 30 days.
+         */
+        get: operations["competenciesTab"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/staff/{id}/certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Certificates tab
+         * @description Review with `POST /tenant/certificates/{id}/review`.
+         */
+        get: operations["certificatesTab"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/staff/{id}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Profile audit log */
+        get: operations["profileAuditLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/staff/types/{id}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Staff type activity */
+        get: operations["staffTypeActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/staff/types/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Staff type cards */
+        get: operations["staffTypeCards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/staff/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Staff cards */
+        get: operations["staffCards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/admin/tenant/sessions/{sessionId}": {
@@ -783,7 +3370,7 @@ export interface paths {
          * Stat cards
          * @description Active sessions, unique users with an active session, and sessions terminated by an admin today (UTC). Also the platform default idle timeout.
          */
-        get: operations["summary"];
+        get: operations["summary_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -803,7 +3390,7 @@ export interface paths {
          * Stat cards
          * @description Active sessions, unique users with an active session, and sessions terminated by an admin today (UTC). Also the platform default idle timeout.
          */
-        get: operations["summary_1"];
+        get: operations["summary_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -844,6 +3431,43 @@ export interface paths {
          * @description One page of sessions, active first, then by last activity. `status`: ACTIVE (default), ENDED (anything not active), ALL, or one of LOGGED_OUT, EXPIRED, TERMINATED, REVOKED. `search` matches email, session id, IP or device. `page` is 0-based, `size` defaults to 10.
          */
         get: operations["list_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/safeguarding/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Safeguarding flag detail */
+        get: operations["flag"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/safeguarding/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Safeguarding cards
+         * @description `overdue` is the number unresolved for more than 48 hours.
+         */
+        get: operations["flagSummary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -903,7 +3527,7 @@ export interface paths {
          * Stat cards
          * @description Total roles, admins holding a role, active roles.
          */
-        get: operations["summary_2"];
+        get: operations["summary_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -923,7 +3547,7 @@ export interface paths {
          * Stat cards
          * @description Total roles, admins holding a role, active roles.
          */
-        get: operations["summary_3"];
+        get: operations["summary_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -972,6 +3596,385 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/tenant/reports/satisfaction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Satisfaction cards and trend
+         * @description `previousAverage` covers the same number of days just before. Low = 1 or 2 stars.
+         */
+        get: operations["satisfactionCardsAndTrend"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/reports/satisfaction/visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rated visits */
+        get: operations["ratedVisits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/reports/satisfaction/carers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Carer rating overview */
+        get: operations["carerRatingOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/reports/care/{report}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Operational report rows
+         * @description `report` = visits, carers, outcomes, missed-visits or incidents.
+         */
+        get: operations["operationalReportRows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/reports/care/{report}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Operational report cards
+         * @description `report` = visits, carers, outcomes, missed-visits or incidents. The fields depend on the report; see the handoff document.
+         */
+        get: operations["operationalReportCards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/reports/care/{report}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export operational report
+         * @description `report` = visits, carers, outcomes, missed-visits or incidents.
+         */
+        get: operations["exportOperationalReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/patients/{patientId}/visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Visit history tab
+         * @description Same rows as the visits table. `status` = ALL, COMPLETED, MISSED or any visit status.
+         */
+        get: operations["visits_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/patients/{patientId}/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Patient updates
+         * @description `status` = ALL, PENDING_REVIEW, APPROVED, REJECTED or CANCELLED.
+         */
+        get: operations["updates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/patients/{patientId}/health-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Health profile tab
+         * @description `authoredBy` = CLINICIAN or PATIENT. `pendingUpdates` are changes the patient sent from the app that need a decision.
+         */
+        get: operations["profile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/patients/{patientId}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export patient record
+         * @description A CSV file with the overview, health profile, care plan versions, family, consents and activity.
+         */
+        get: operations["export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/patients/{patientId}/emar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * eMAR tab
+         * @description Same rows as Clinical Management → eMAR.
+         */
+        get: operations["emar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/patients/{patientId}/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consents tab */
+        get: operations["consents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/patients/{patientId}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Patient activity log */
+        get: operations["activity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/patients/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Patient cards */
+        get: operations["summary_5"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/organization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Organisation and plan
+         * @description Hide the menu items whose feature is not in `features`; those routes return 403 `FEATURE_NOT_INCLUDED`. A null limit means no limit.
+         */
+        get: operations["organisationAndPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/options/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dropdown options
+         * @description `kind` = patients, carers, supervisors, admins, staff-types or pay-bands. At most 200, active ones only.
+         */
+        get: operations["dropdownOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Notifications panel
+         * @description Newest first; group by day on `createdAt`. `tab` = ALL (default), ALERTS, VISITS, EARNINGS, SHIFTS, SYSTEM. `page` is 0-based, `size` defaults to 20 (max 100).
+         */
+        get: operations["list_5"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/notifications/unread-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Unread count for the bell */
+        get: operations["unread"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/messages/recipients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find a recipient
+         * @description `role` = ALL, CARER, SUPERVISOR, PATIENT or ADMIN. At most 50.
+         */
+        get: operations["findARecipient"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/messages/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tab counts */
+        get: operations["tabCounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/tenant/kyc/{carerId}": {
         parameters: {
             query?: never;
@@ -1004,6 +4007,473 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/tenant/finance/settlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Earnings settlement table
+         * @description One row per completed visit. `status` = ALL, PENDING, SETTLED, FAILED or DISPUTED. FAILED means it does not qualify for pay; see `failureReason`.
+         */
+        get: operations["earningsSettlementTable"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/settlements/{visitId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Settlement detail
+         * @description `dispute` is null unless the status is DISPUTED.
+         */
+        get: operations["settlementDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/settlements/{visitId}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview calculation
+         * @description What the visit would pay with this pay band. Saves nothing.
+         */
+        get: operations["previewCalculation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/settlements/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Earnings settlement cards
+         * @description Defaults to this month so far.
+         */
+        get: operations["earningsSettlementCards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/settlements/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export earnings
+         * @description CSV with the same filters, up to 10,000 rows.
+         */
+        get: operations["exportEarnings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/reports/{report}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export financial report
+         * @description `report` = revenue, earnings or collections. CSV.
+         */
+        get: operations["exportFinancialReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/reports/revenue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Revenue summary report
+         * @description Invoices sent in the period. Defaults to this month so far.
+         */
+        get: operations["revenueSummaryReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/reports/earnings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Earnings payout report */
+        get: operations["earningsPayoutReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/reports/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Collection performance report */
+        get: operations["collectionPerformanceReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/payouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Payouts
+         * @description `status` = ALL, PENDING, PROCESSED or FAILED.
+         */
+        get: operations["payouts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/payouts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Payout detail */
+        get: operations["payoutDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/payouts/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Payout cards */
+        get: operations["payoutCards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/pay-bands/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pay band cards */
+        get: operations["payBandCards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/mandates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mandate detail */
+        get: operations["mandateDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/mandates/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Direct debit cards
+         * @description Amounts default to this month so far.
+         */
+        get: operations["directDebitCards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/mandates/eligible": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mandates due for collection
+         * @description For the Run Collection window.
+         */
+        get: operations["mandatesDueForCollection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/invoices/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Invoice cards */
+        get: operations["invoiceCards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/finance/deductions/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Deduction cards */
+        get: operations["deductionCards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dashboard cards and charts
+         * @description Everything above the Active Visits Monitor. "Scheduled vs Actual" is `actualVisitsToday` / `scheduledVisitsToday`. `visitCap.cap`, `remaining` and `utilisationPercent` are null when no monthly cap is set for the plan.
+         */
+        get: operations["dashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/dashboard/active-visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Active Visits Monitor
+         * @description One page of visits with a carer on site now. Same rows as the visits table. `page` is 0-based, `size` defaults to 10 (max 100).
+         */
+        get: operations["activeVisits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/compliance/reports/{id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download NDPR report
+         * @description CSV or PDF file, built from the current records.
+         */
+        get: operations["downloadNdprReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/compliance/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consent audit log
+         * @description `event` = ALL, GRANTED or WITHDRAWN. `method` = ALL, DIGITAL or IN_PERSON.
+         */
+        get: operations["consentAuditLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/compliance/consents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consent record */
+        get: operations["consentRecord"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/compliance/consents/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consent log cards */
+        get: operations["consentLogCards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/compliance/consents/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export consent log */
+        get: operations["exportConsentLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/tenant/command/incident-map": {
         parameters: {
             query?: never;
@@ -1012,7 +4482,7 @@ export interface paths {
             cookie?: never;
         };
         /** @description Sample data only. The numbers are fixed and not connected to real visits yet. */
-        get: operations["getTenantLiveIncidentMap"];
+        get: operations["incidentMap"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1029,7 +4499,221 @@ export interface paths {
             cookie?: never;
         };
         /** @description Sample data only. The numbers are fixed and not connected to real visits yet. */
-        get: operations["getTenantClinicalKPIs"];
+        get: operations["clinicalKpis"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/clinical/reviews/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Clinical review cards
+         * @description `upcoming` is due within 7 days.
+         */
+        get: operations["reviewSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/clinical/incidents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Incident log
+         * @description `status` = ALL, OPEN, UNDER_REVIEW or RESOLVED. `severity` = ALL, LOW, MEDIUM, HIGH or CRITICAL. `category` = FALL, INJURY, MEDICATION_ERROR, SAFEGUARDING, EQUIPMENT_FAILURE, BEHAVIOUR, RED_ZONE or OTHER.
+         */
+        get: operations["incidents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/clinical/incidents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Incident detail */
+        get: operations["incident"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/clinical/incidents/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Incident cards
+         * @description `overdue` is the number unresolved for more than 48 hours.
+         */
+        get: operations["incidentSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/clinical/ews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * EWS / NEWS2 table
+         * @description `status` = ALL, WITHIN_THRESHOLD, THRESHOLD_BREACH or DATA_GAP. A breach is the threshold score, or 3 points on one parameter.
+         */
+        get: operations["ewsList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/clinical/ews/{patientId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * EWS patient detail
+         * @description Last 60 readings within 90 days, newest first, each with its NEWS2 parts.
+         */
+        get: operations["ewsPatient"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/clinical/ews/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * EWS cards
+         * @description `thresholds.signedOff` is false until thresholds are saved once: show the "pending sign-off" banner.
+         */
+        get: operations["ewsSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/clinical/emar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * eMAR table
+         * @description `status` = ALL, PENDING, ADMINISTERED, MISSED or BLOCKED. `from` / `to` filter the scheduled date.
+         */
+        get: operations["emarList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/clinical/emar/{doseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dose detail
+         * @description `interaction` is null when no warning was raised.
+         */
+        get: operations["dose"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/clinical/emar/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** eMAR cards */
+        get: operations["emarSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/clinical/biometrics/{patientId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Biometrics for a patient
+         * @description Consent status and linked devices, including unlinked ones.
+         */
+        get: operations["biometrics"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1110,6 +4794,433 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/sys/tenants/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tenant cards */
+        get: operations["tenantCards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/tenants/directory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tenant table
+         * @description `plan` is a plan code. INACTIVE = no admin has signed in yet.
+         */
+        get: operations["tenantTable"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/support/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * L3 tickets
+         * @description `status` = ALL, OPEN, IN_PROGRESS or RESOLVED.
+         */
+        get: operations["lTickets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/support/tickets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** L3 ticket detail */
+        get: operations["lTicketDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/support/tickets/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** L3 support cards */
+        get: operations["lSupportCards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/renewals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Subscription renewals
+         * @description `tab` = ALL, ACTIVE, PENDING, OVERDUE or EXPIRING_SOON. Soonest first.
+         */
+        get: operations["subscriptionRenewals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/renewals/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Renewal cards */
+        get: operations["renewalCards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/plans/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Plan cards */
+        get: operations["planCards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/notification-templates/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview notification template
+         * @description Filled in with example values.
+         */
+        get: operations["previewNotificationTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/monitoring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Platform health
+         * @description Measured by this service since it last started (`measuredSince`), at most 24 hours.
+         */
+        get: operations["platformHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Operational metrics
+         * @description Each metric is compared with the same number of days before. At most 2 years.
+         */
+        get: operations["operationalMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/metrics/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export operational metrics */
+        get: operations["exportOperationalMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dashboard cards
+         * @description Counts are at most a minute old. `refreshMinutes` is the interval from System parameters.
+         */
+        get: operations["dashboardCards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/dashboard/tenants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tenant overview table
+         * @description `status` = ALL, ACTIVE, INACTIVE, SUSPENDED or DEACTIVATED.
+         */
+        get: operations["tenantOverviewTable"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/billing-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Billing rates
+         * @description `status` = ACTIVE (default), SCHEDULED, SUPERSEDED or ALL. `from` and `to` filter the effective date.
+         */
+        get: operations["billingRates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/billing-rates/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Billing rate cards */
+        get: operations["billingRateCards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/audit-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Audit log
+         * @description Every change made in the Super Admin portal, newest first.
+         */
+        get: operations["auditLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/audit-logs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Audit record
+         * @description `changes` lists each field before and after.
+         */
+        get: operations["auditRecord"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/audit-logs/filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Audit log filter values */
+        get: operations["auditLogFilterValues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/audit-logs/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export audit log */
+        get: operations["exportAuditLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/announcements/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Announcement cards */
+        get: operations["announcementCards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/admins/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Platform admin cards */
+        get: operations["platformAdminCards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/admins/directory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Platform admin table
+         * @description `status` = ALL, ACTIVE, INVITED, SUSPENDED or DEACTIVATED. Invite with `POST /sys/admins/invites`.
+         */
+        get: operations["platformAdminTable"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/auth/me": {
         parameters: {
             query?: never;
@@ -1125,6 +5236,60 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/staff/{id}/invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cancel invitation */
+        delete: operations["cancelInvitation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/patients/{patientId}/family/{memberId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke family access
+         * @description Also cancels a pending invitation.
+         */
+        delete: operations["revoke"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenant/patients/{patientId}/devices/{deviceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Unlink device */
+        delete: operations["unlink"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1146,10 +5311,362 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/sys/billing-rates/{planId}/scheduled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cancel scheduled rate */
+        delete: operations["cancelScheduledRate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        CourseInput: {
+            name: string;
+            /** @description Optional. */
+            description?: string;
+            /**
+             * Format: int32
+             * @description Optional. Months before it must be taken again. Null = never.
+             */
+            validityMonths?: number;
+            /** @description Optional. Staff types that must take it. */
+            staffTypeIds?: string[];
+            /** @description Optional. */
+            materials?: components["schemas"]["Material"][];
+            /**
+             * Format: int32
+             * @description Optional. 1 to 100. Defaults to 80.
+             */
+            passMark?: number;
+            /**
+             * Format: int32
+             * @description Optional. 1 to 10. Defaults to 3.
+             */
+            maxAttempts?: number;
+            /** @description Optional. */
+            questions?: components["schemas"]["Question"][];
+            /** @description Optional. true publishes it; false saves a draft. */
+            publish?: boolean;
+        };
+        Material: {
+            /**
+             * Format: uuid
+             * @description Optional. Send it back when editing, so carers keep their progress.
+             */
+            id?: string;
+            title: string;
+            /** @enum {string} */
+            type: "VIDEO" | "TEXT";
+            /**
+             * Format: int32
+             * @description Optional.
+             */
+            minutes?: number;
+            /** @description Optional. https link. For VIDEO. */
+            videoUrl?: string;
+            /** @description Optional. The reading text. For TEXT. */
+            body?: string;
+        };
+        Question: {
+            /**
+             * Format: uuid
+             * @description Optional.
+             */
+            id?: string;
+            prompt: string;
+            options: string[];
+            /**
+             * Format: int32
+             * @description 0 is the first option.
+             */
+            correctIndex: number;
+        };
+        Activity: {
+            /** Format: uuid */
+            id: string;
+            event: string;
+            /** @description Can be null or missing. */
+            note?: string | null;
+            /** @description Can be null or missing. */
+            actorName?: string | null;
+            /** Format: date-time */
+            at: string;
+        };
+        CourseDetail: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Can be null or missing. */
+            description?: string | null;
+            contentTypes: string[];
+            staffTypes: components["schemas"]["TrainingTypeRef"][];
+            /** Format: int32 */
+            passMark: number;
+            /** Format: int32 */
+            maxAttempts: number;
+            status: string;
+            /**
+             * Format: int32
+             * @description Can be null or missing.
+             */
+            validityMonths?: number | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            assignedCarers: number;
+            /** Format: int64 */
+            completedCarers: number;
+            /** @description Can be null or missing. */
+            completionRate?: number | null;
+            materials: components["schemas"]["Material"][];
+            questions: components["schemas"]["Question"][];
+            history: components["schemas"]["Activity"][];
+        };
+        TrainingTypeRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        StaffInput: {
+            fullName: string;
+            /** @description Cannot change after the staff member is added. */
+            email: string;
+            /** @enum {string} */
+            role: "CARER" | "SUPERVISOR";
+            /** Format: uuid */
+            staffTypeId: string;
+            /** Format: uuid */
+            payBandId: string;
+            /**
+             * Format: uuid
+             * @description Optional. Carers only.
+             */
+            supervisorId?: string;
+            /** Format: date */
+            startDate: string;
+        };
+        StaffDetail: {
+            staff?: components["schemas"]["StaffRow"];
+            /** @description Can be null or missing. */
+            phone?: string | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            dateOfBirth?: string | null;
+            /** @description Can be null or missing. */
+            gender?: string | null;
+            /** @description Can be null or missing. */
+            address?: string | null;
+            /** @description Can be null or missing. */
+            ninMasked?: string | null;
+            /** @description Can be null or missing. */
+            bvnMasked?: string | null;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            supervisorId?: string | null;
+            /** @description Can be null or missing. */
+            supervisorName?: string | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            startDate?: string | null;
+            statusChange?: components["schemas"]["StatusChange"];
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            inviteExpiresAt?: string | null;
+            /**
+             * Format: int64
+             * @description Upcoming visits still assigned to a carer who cannot work.
+             */
+            visitsToReassign: number;
+        };
+        StaffRow: {
+            /** Format: uuid */
+            id: string;
+            /** @description Can be null or missing. */
+            fullName?: string | null;
+            /** @description Can be null or missing. */
+            email?: string | null;
+            /** @description Can be null or missing. */
+            avatarUrl?: string | null;
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            role?: "CARER" | "SUPERVISOR" | null;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            staffTypeId?: string | null;
+            /** @description Can be null or missing. */
+            staffTypeName?: string | null;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            payBandId?: string | null;
+            /** @description Can be null or missing. */
+            payBandName?: string | null;
+            /** @description Can be null or missing. */
+            hourlyRate?: number | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            addedAt?: string | null;
+            /** @enum {string} */
+            status: "INVITED" | "PENDING_VERIFICATION" | "ACTIVE" | "SUSPENDED" | "DEACTIVATED";
+        };
+        StatusChange: {
+            /** @enum {string} */
+            status: "SUSPENDED" | "DEACTIVATED";
+            /** @description Can be null or missing. */
+            reason?: string | null;
+            /** @description Can be null or missing. */
+            details?: string | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            effectiveOn?: string | null;
+            /** @description True when the date has not come yet. */
+            scheduled: boolean;
+        };
+        FrequencyInput: {
+            /**
+             * @description Optional.
+             * @enum {string}
+             */
+            frequency?: "DAILY" | "WEEKLY" | "MONTHLY";
+        };
+        Bank: {
+            /** @description Can be null or missing. */
+            bankName?: string | null;
+            /** @description Can be null or missing. */
+            accountMasked?: string | null;
+            /** @description Can be null or missing. */
+            accountName?: string | null;
+            status: string;
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            payoutFrequency?: "DAILY" | "WEEKLY" | "MONTHLY" | null;
+        };
+        Payout: {
+            /** Format: uuid */
+            id: string;
+            reference: string;
+            /** @description Can be null or missing. */
+            amount?: number | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            periodStart?: string | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            periodEnd?: string | null;
+            status: string;
+            /** @description Can be null or missing. */
+            failureReason?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            initiatedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            processedAt?: string | null;
+        };
+        Wallet: {
+            /** @description Can be null or missing. */
+            currency?: string | null;
+            /** @description Can be null or missing. */
+            totalEarned?: number | null;
+            /** @description Can be null or missing. */
+            available?: number | null;
+            /** @description Can be null or missing. */
+            pending?: number | null;
+            /** @description Can be null or missing. */
+            paidOut?: number | null;
+            /** @description Can be null or missing. */
+            onHold?: number | null;
+            bank?: components["schemas"]["Bank"];
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            nextPayoutOn?: string | null;
+            payouts: components["schemas"]["Payout"][];
+        };
+        StaffTypeInput: {
+            name: string;
+            /** @description Optional. */
+            description?: string;
+            /** @description Optional. */
+            payBandIds?: string[];
+            /**
+             * @description Optional.
+             * @example [
+             *       "Basic Care Training",
+             *       "First Aid Certification"
+             *     ]
+             */
+            competencies?: string[];
+        };
+        BandRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Can be null or missing. */
+            hourlyRate?: number | null;
+        };
+        StaffType: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Can be null or missing. */
+            description?: string | null;
+            competencies: string[];
+            /** @enum {string} */
+            status: "ACTIVE" | "ARCHIVED";
+            /** @description Can be null or missing. */
+            createdByName?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            updatedAt?: string | null;
+            /** Format: int64 */
+            carersAssigned: number;
+            payBands: components["schemas"]["BandRef"][];
+        };
         PermissionInput: {
             /**
              * @description Tenant Admin roles use DASHBOARD to SUPPORT; Super Admin roles use TENANT_MANAGEMENT to SUPPORT_ESCALATION.
@@ -1259,6 +5776,805 @@ export interface components {
             adminsAssigned: components["schemas"]["AdminsAssigned"];
             permissions: components["schemas"]["ModulePermission"][];
         };
+        PatientInput: {
+            /** @example Ada */
+            firstName: string;
+            /** @example Obi */
+            lastName: string;
+            /**
+             * Format: date
+             * @example 1950-04-12
+             */
+            dateOfBirth: string;
+            /** @enum {string} */
+            gender: "FEMALE" | "MALE";
+            /** @example ada.obi@example.com */
+            email: string;
+            /** @description Optional. */
+            address?: string;
+            /**
+             * @description Optional.
+             * @example +2348012345678
+             */
+            phone?: string;
+            /** @description Optional. 11 digits. Only the last 4 are kept. */
+            nin?: string;
+            emergencyContactName: string;
+            emergencyContactRelationship: string;
+            /** @description Optional. */
+            emergencyContactPhone?: string;
+            /**
+             * Format: uuid
+             * @description Optional.
+             */
+            supervisorId?: string;
+            /** @description Optional. */
+            intakeNotes?: string;
+        };
+        PatientDetail: {
+            /** Format: uuid */
+            id: string;
+            /** @description Can be null or missing. */
+            patientCode?: string | null;
+            /** @description Can be null or missing. */
+            fullName?: string | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            dateOfBirth?: string | null;
+            /**
+             * Format: int32
+             * @description Can be null or missing.
+             */
+            age?: number | null;
+            /** @description Can be null or missing. */
+            gender?: string | null;
+            /** @description Can be null or missing. */
+            email?: string | null;
+            /** @description Can be null or missing. */
+            phone?: string | null;
+            /** @description Can be null or missing. */
+            address?: string | null;
+            /** @description Can be null or missing. */
+            ninMasked?: string | null;
+            /** @description Can be null or missing. */
+            avatarUrl?: string | null;
+            /** @description Can be null or missing. */
+            accountStatus?: string | null;
+            /** @description Can be null or missing. */
+            careStatus?: string | null;
+            /** @description Can be null or missing. */
+            emergencyContactName?: string | null;
+            /** @description Can be null or missing. */
+            emergencyContactRelationship?: string | null;
+            /** @description Can be null or missing. */
+            emergencyContactPhone?: string | null;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            supervisorId?: string | null;
+            /** @description Can be null or missing. */
+            supervisorName?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            supervisorNotifiedAt?: string | null;
+            /** @description Can be null or missing. */
+            intakeNotes?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            registeredAt?: string | null;
+            /** @description Can be null or missing. */
+            registeredByName?: string | null;
+            /** @description Can be null or missing. */
+            registeredByRole?: string | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            assessedOn?: string | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            dischargeDate?: string | null;
+            /** @description Can be null or missing. */
+            dischargeReason?: string | null;
+            /** @description Can be null or missing. */
+            dischargeSummary?: string | null;
+            /** @description Can be null or missing. */
+            dischargedByName?: string | null;
+        };
+        PatientStatusInput: {
+            mobilityStatus: string;
+            cognitionStatus: string;
+            reason: string;
+        };
+        Allergy: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Can be null or missing. */
+            reaction?: string | null;
+            /** @description Can be null or missing. */
+            severity?: string | null;
+            /** @description Can be null or missing. */
+            notes?: string | null;
+            /** @description Can be null or missing. */
+            authoredBy?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            updatedAt?: string | null;
+        };
+        ChangeRequest: {
+            /** Format: uuid */
+            id: string;
+            /** @description Can be null or missing. */
+            section?: string | null;
+            /** @description Can be null or missing. */
+            action?: string | null;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            targetId?: string | null;
+            /** @description Can be null or missing. */
+            summary?: string | null;
+            /** @description Can be null or missing. */
+            proposed?: {
+                [key: string]: Record<string, never>;
+            } | null;
+            status: string;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            submittedAt?: string | null;
+            /** @description Can be null or missing. */
+            reviewedBy?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            reviewedAt?: string | null;
+            /** @description Can be null or missing. */
+            reviewNote?: string | null;
+        };
+        Condition: {
+            /**
+             * Format: uuid
+             * @description Null for a condition the patient chose in the app.
+             */
+            id: string;
+            name: string;
+            /** @description Can be null or missing. */
+            notes?: string | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            diagnosedOn?: string | null;
+            /** @description Can be null or missing. */
+            authoredBy?: string | null;
+            /** @description Can be null or missing. */
+            addedByName?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            updatedAt?: string | null;
+        };
+        HealthProfile: {
+            conditions: components["schemas"]["Condition"][];
+            medications: components["schemas"]["Medication"][];
+            allergies: components["schemas"]["Allergy"][];
+            status: components["schemas"]["StatusView"];
+            pendingUpdates: components["schemas"]["ChangeRequest"][];
+            history: components["schemas"]["Activity"][];
+        };
+        Medication: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Can be null or missing. */
+            dosage?: string | null;
+            /** @description Can be null or missing. */
+            route?: string | null;
+            /** @description Can be null or missing. */
+            frequency?: string | null;
+            /** @description Can be null or missing. */
+            doseTimes?: string | null;
+            /** @description Can be null or missing. */
+            daysOfWeek?: string | null;
+            /** @description Can be null or missing. */
+            instructions?: string | null;
+            status: string;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            startDate?: string | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            endDate?: string | null;
+            /** @description Can be null or missing. */
+            authoredBy?: string | null;
+        };
+        StatusView: {
+            /** @description Can be null or missing. */
+            mobilityStatus?: string | null;
+            /** @description Can be null or missing. */
+            cognitionStatus?: string | null;
+            /** @description Can be null or missing. */
+            reason?: string | null;
+            /** @description Can be null or missing. What the patient said in the app. */
+            patientReportedMobility?: string | null;
+        };
+        MedicationInput: {
+            name: string;
+            dosage: string;
+            /** @description Optional. */
+            route?: string;
+            frequency: string;
+            /** @description Optional. */
+            times?: string[];
+            /** @description Optional. MON to SUN. Needed for frequencies such as "Twice weekly". When editing, null keeps the current days and [] clears them. */
+            daysOfWeek?: string[];
+            /** @description Optional. */
+            instructions?: string;
+            /**
+             * Format: date
+             * @description Optional.
+             */
+            startDate?: string;
+            /**
+             * Format: date
+             * @description Optional.
+             */
+            endDate?: string;
+            /** @description Optional. Required when updating. */
+            reason?: string;
+        };
+        ConditionInput: {
+            name: string;
+            /** @description Optional. */
+            notes?: string;
+            /**
+             * Format: date
+             * @description Optional.
+             */
+            diagnosedOn?: string;
+            /** @description Optional. Required when updating. */
+            reason?: string;
+        };
+        AllergyInput: {
+            name: string;
+            /** @description Optional. */
+            reaction?: string;
+            /** @enum {string} */
+            severity: "MILD" | "MODERATE" | "SEVERE";
+            /** @description Optional. */
+            notes?: string;
+            /** @description Optional. Required when updating. */
+            reason?: string;
+        };
+        CarePlanInput: {
+            needsSummary: string;
+            /** @description Optional. */
+            personalCare?: string[];
+            /** @description Optional. */
+            personalCareNote?: string;
+            /** @enum {string} */
+            mobilitySupport: "INDEPENDENT" | "REQUIRES_ASSISTANCE" | "FULL_MOBILITY_SUPPORT" | "OTHER";
+            /** @description Optional. */
+            mobilityNotes?: string;
+            /** @description Optional. */
+            dietaryRequirements?: string;
+            routine: components["schemas"]["Routine"];
+            /** @description Optional. */
+            medications?: components["schemas"]["PlanMedication"][];
+        };
+        PlanMedication: {
+            /** @description Optional. */
+            name?: string;
+            /** @description Optional. */
+            dosage?: string;
+            /** @description Optional. */
+            route?: string;
+            /**
+             * @description Optional.
+             * @example Twice daily
+             */
+            frequency?: string;
+            /**
+             * @description Optional. HH:mm
+             * @example [
+             *       "08:00",
+             *       "20:00"
+             *     ]
+             */
+            times?: string[];
+            /** @description Optional. MON to SUN. Needed for frequencies such as "Twice weekly". */
+            daysOfWeek?: string[];
+            /** @description Optional. */
+            instructions?: string;
+        };
+        Routine: {
+            /**
+             * @description Optional.
+             * @example Weekly
+             */
+            frequency?: string;
+            /** @description Optional. MON to SUN */
+            days?: string[];
+            /**
+             * Format: int32
+             * @description Optional.
+             * @example 120
+             */
+            durationMinutes?: number;
+            /**
+             * @description Optional.
+             * @example 09:00
+             */
+            startTime?: string;
+            /**
+             * @description Optional.
+             * @example 11:00
+             */
+            endTime?: string;
+            /** @description Optional. */
+            carerIds?: string[];
+            /**
+             * Format: uuid
+             * @description Optional.
+             */
+            supervisorId?: string;
+        };
+        CarePlanDetail: {
+            version?: components["schemas"]["CarePlanVersion"];
+            plan?: components["schemas"]["CarePlanInput"];
+            carers: components["schemas"]["NamedUser"][];
+            /** @description Can be null or missing. */
+            supervisorName?: string | null;
+            /**
+             * Format: int32
+             * @description Can be null or missing.
+             */
+            comparedWithVersion?: number | null;
+            /** @description Fields that differ from the version before. */
+            changedFields: string[];
+        };
+        CarePlanVersion: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            version: number;
+            /** @enum {string} */
+            status: "DRAFT" | "ACTIVE" | "SUPERSEDED" | "ENDED";
+            /** @description Can be null or missing. */
+            createdByName?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            updatedAt?: string | null;
+            /** @description Can be null or missing. */
+            approvedByName?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            approvedAt?: string | null;
+        };
+        NamedUser: {
+            /** Format: uuid */
+            id: string;
+            /** @description Can be null or missing. */
+            fullName?: string | null;
+        };
+        /** @description Only the rules that changed. Fields left out keep their value. */
+        RuleInput: {
+            /** @description Optional. */
+            key?: string;
+            /** @description Optional. */
+            enabled?: boolean;
+            /**
+             * Format: int32
+             * @description Optional.
+             */
+            threshold?: number;
+            /** @description Optional. */
+            inApp?: boolean;
+            /** @description Optional. */
+            email?: boolean;
+            /** @description Optional. */
+            roles?: string[];
+        };
+        SettingsInput: {
+            /** @description Optional. Only the rules that changed. Fields left out keep their value. */
+            rules?: components["schemas"]["RuleInput"][];
+        };
+        Rule: {
+            /** @description Can be null or missing. */
+            key?: string | null;
+            /** @description Can be null or missing. */
+            category?: string | null;
+            name: string;
+            /** @description Can be null or missing. */
+            description?: string | null;
+            enabled: boolean;
+            /**
+             * Format: int32
+             * @description Can be null or missing.
+             */
+            threshold?: number | null;
+            /** @description Can be null or missing. */
+            thresholdUnit?: string | null;
+            /**
+             * Format: int32
+             * @description Can be null or missing.
+             */
+            thresholdMin?: number | null;
+            /**
+             * Format: int32
+             * @description Can be null or missing.
+             */
+            thresholdMax?: number | null;
+            inApp: boolean;
+            email: boolean;
+            roles: string[];
+        };
+        Settings: {
+            summary?: components["schemas"]["SettingsSummary"];
+            availableRoles: string[];
+            rules: components["schemas"]["Rule"][];
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            updatedAt?: string | null;
+            /** @description Can be null or missing. */
+            updatedBy?: string | null;
+        };
+        SettingsSummary: {
+            /** Format: int64 */
+            activeRules: number;
+            /** Format: int64 */
+            totalRules: number;
+            /** Format: int64 */
+            multiChannelRules: number;
+            /** Format: int64 */
+            rolesCovered: number;
+            /** Format: int64 */
+            totalRoles: number;
+        };
+        PayBandInput: {
+            name: string;
+            hourlyRate: number;
+            /** @description Optional. */
+            staffTypeIds?: string[];
+            /**
+             * Format: date
+             * @description Optional. When the rate starts. Today or later; defaults to today.
+             */
+            effectiveDate?: string;
+        };
+        PayBand: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Can be null or missing. */
+            hourlyRate?: number | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            effectiveDate?: string | null;
+            /** @enum {string} */
+            status: "ACTIVE" | "ARCHIVED";
+            /** @description Can be null or missing. */
+            createdByName?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            updatedAt?: string | null;
+            /** Format: int64 */
+            staffAssigned: number;
+            staffTypes: components["schemas"]["StaffTypeRef"][];
+        };
+        PayBandDetail: {
+            payBand?: components["schemas"]["PayBand"];
+            rateHistory: components["schemas"]["StaffRate"][];
+            /** @description Can be null or missing. How pay is worked out, for display. */
+            earningsPolicy?: string | null;
+        };
+        StaffRate: {
+            /** @description Can be null or missing. */
+            hourlyRate?: number | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            effectiveDate?: string | null;
+            /** @description Can be null or missing. */
+            changedByName?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            changedAt?: string | null;
+            current: boolean;
+        };
+        StaffTypeRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        InvoiceInput: {
+            /** Format: uuid */
+            patientId: string;
+            /** Format: date */
+            periodStart: string;
+            /** Format: date */
+            periodEnd: string;
+            /** Format: date */
+            dueDate: string;
+            /** @enum {string} */
+            recipient: "PATIENT" | "FAMILY";
+            /**
+             * Format: uuid
+             * @description Optional. The family member's id from the patient's Family tab. For FAMILY only; can be left out when there is one.
+             */
+            familyMemberId?: string;
+            services: components["schemas"]["ServiceLine"][];
+            /** @description Optional. false saves a draft; true sends it now. */
+            send?: boolean;
+        };
+        ServiceLine: {
+            /**
+             * @description Optional.
+             * @example Personal care
+             */
+            type?: string;
+            /**
+             * @description Optional.
+             * @example 8
+             */
+            quantity?: number;
+            /**
+             * @description Optional.
+             * @example 6000
+             */
+            unitRate?: number;
+        };
+        InvoiceDetail: {
+            invoice?: components["schemas"]["InvoiceRow"];
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            recipient?: "PATIENT" | "FAMILY" | null;
+            /** @description Can be null or missing. */
+            recipientName?: string | null;
+            /** @description Can be null or missing. */
+            contactEmail?: string | null;
+            /** @description Can be null or missing. */
+            createdByName?: string | null;
+            items: components["schemas"]["InvoiceItem"][];
+            history: components["schemas"]["Activity"][];
+        };
+        InvoiceItem: {
+            /** @description Can be null or missing. */
+            description?: string | null;
+            /** @description Can be null or missing. */
+            quantity?: number | null;
+            /** @description Can be null or missing. */
+            unitPrice?: number | null;
+            /** @description Can be null or missing. */
+            amount?: number | null;
+        };
+        InvoiceRow: {
+            /** Format: uuid */
+            id: string;
+            reference: string;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            patientId?: string | null;
+            /** @description Can be null or missing. */
+            patientName?: string | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            periodStart?: string | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            periodEnd?: string | null;
+            /** @description Can be null or missing. */
+            total?: number | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            dueDate?: string | null;
+            /** @enum {string} */
+            status: "DRAFT" | "SENT" | "OVERDUE" | "PAID";
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            paidAt?: string | null;
+        };
+        DeductionInput: {
+            /** Format: uuid */
+            staffTypeId: string;
+            /** Format: date */
+            effectiveDate: string;
+            /** @description Applied from top to bottom, each on what is left. */
+            entries: components["schemas"]["Entry"][];
+        };
+        /** @description Applied from top to bottom, each on what is left. */
+        Entry: {
+            /**
+             * @description Optional.
+             * @example Pension
+             */
+            name?: string;
+            /**
+             * @description Optional.
+             * @example 8
+             */
+            percent?: number;
+        };
+        DeductionDetail: {
+            deduction?: components["schemas"]["DeductionSet"];
+            history: components["schemas"]["Activity"][];
+        };
+        DeductionSet: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            staffTypeId?: string | null;
+            /** @description Can be null or missing. */
+            staffTypeName?: string | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            effectiveDate?: string | null;
+            entries: components["schemas"]["Entry"][];
+            /** @enum {string} */
+            status: "ACTIVE" | "SCHEDULED" | "ARCHIVED";
+            /** @description Can be null or missing. */
+            modifiedByName?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            updatedAt?: string | null;
+        };
+        ClinicalReviewInput: {
+            /** Format: uuid */
+            patientId: string;
+            /** @enum {string} */
+            cycle: "TWO_WEEK" | "MONTHLY" | "QUARTERLY" | "ANNUALLY";
+            /**
+             * Format: date
+             * @description First due date. Defaults to one cycle from today.
+             */
+            dueOn: string;
+            /**
+             * Format: int32
+             * @description Optional. Days past the due date before it counts as overdue.
+             * @example 3
+             */
+            overdueAfterDays?: number;
+            /** @description Optional. */
+            notes?: string;
+        };
+        Review: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            patientId?: string | null;
+            /** @description Can be null or missing. */
+            patientName?: string | null;
+            /** @description Can be null or missing. */
+            patientCode?: string | null;
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            cycle?: "TWO_WEEK" | "MONTHLY" | "QUARTERLY" | "ANNUALLY" | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            dueOn?: string | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            lastReviewOn?: string | null;
+            /** Format: int32 */
+            overdueAfterDays: number;
+            /** @description Can be null or missing. */
+            notes?: string | null;
+            /** @enum {string} */
+            status: "UPCOMING" | "DUE_SOON" | "OVERDUE" | "COMPLETED";
+            /** @description Can be null or missing. */
+            reviewNote?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            completedAt?: string | null;
+            /** @description Can be null or missing. */
+            completedByName?: string | null;
+            /** @description Can be null or missing. */
+            scheduledByName?: string | null;
+        };
+        ReviewDetail: {
+            review?: components["schemas"]["Review"];
+            history: components["schemas"]["Activity"][];
+        };
+        ThresholdInput: {
+            /**
+             * Format: int32
+             * @description 1 to 20
+             * @example 5
+             */
+            breachScore: number;
+            /**
+             * Format: int32
+             * @description 1 to 168
+             * @example 24
+             */
+            dataGapHours: number;
+        };
+        ClinicalThresholds: {
+            /** Format: int32 */
+            breachScore: number;
+            /** Format: int32 */
+            dataGapHours: number;
+            signedOff: boolean;
+            /** @description Can be null or missing. */
+            updatedBy?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            updatedAt?: string | null;
+        };
         CompetencyBody: {
             code: string;
             title: string;
@@ -1293,6 +6609,727 @@ export interface components {
             avatarUrl?: string | null;
             /** Format: date-time */
             assignedAt: string;
+        };
+        TenantInput: {
+            name: string;
+            /**
+             * @description Optional.
+             * @enum {string}
+             */
+            organizationType?: "DOMICILIARY_CARE" | "NURSING" | "SPECIALIST";
+            /** @description Optional. */
+            subdomain?: string;
+            contactName: string;
+            contactEmail: string;
+            /** @description Optional. */
+            contactPhone?: string;
+        };
+        TenantDetail: {
+            tenant?: components["schemas"]["TenantRow"];
+            /** @description Can be null or missing. */
+            provisionedByName?: string | null;
+            usage?: components["schemas"]["Usage"];
+            /** @description Can be null or missing. */
+            statusReason?: string | null;
+            /** @description Can be null or missing. */
+            statusDetails?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            statusChangedAt?: string | null;
+        };
+        TenantRow: {
+            /** Format: uuid */
+            id: string;
+            reference: string;
+            name: string;
+            /** @description Can be null or missing. */
+            slug?: string | null;
+            /** @description Can be null or missing. */
+            organizationType?: string | null;
+            /** @description Can be null or missing. */
+            subdomain?: string | null;
+            /** @description Can be null or missing. */
+            contactName?: string | null;
+            /** @description Can be null or missing. */
+            contactEmail?: string | null;
+            /** @description Can be null or missing. */
+            contactPhone?: string | null;
+            /** @description Can be null or missing. */
+            planCode?: string | null;
+            /** @description Can be null or missing. */
+            planName?: string | null;
+            /** @description Can be null or missing. */
+            monthlyFee?: number | null;
+            /** @enum {string} */
+            status: "ACTIVE" | "INACTIVE" | "SUSPENDED" | "DEACTIVATED";
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            startDate?: string | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            renewalDate?: string | null;
+            /**
+             * Format: int32
+             * @description Can be null or missing. Negative once the date has passed.
+             */
+            daysLeft?: number | null;
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            renewalMethod?: "AUTO" | "MANUAL" | null;
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            billingCycle?: "MONTHLY" | "ANNUAL" | null;
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            paymentStatus?: "PAID" | "PENDING" | "OVERDUE" | "NOT_SET" | null;
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            subscriptionStatus?: "ACTIVE" | "EXPIRING_SOON" | "GRACE_PERIOD" | "EXPIRED" | "SUSPENDED" | "DEACTIVATED" | "NOT_SET" | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            lastPaymentOn?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        Usage: {
+            /** Format: int64 */
+            activePatients: number;
+            /**
+             * Format: int32
+             * @description Can be null or missing.
+             */
+            maxPatients?: number | null;
+            /** Format: int64 */
+            activeCarers: number;
+            /**
+             * Format: int32
+             * @description Can be null or missing.
+             */
+            maxCarers?: number | null;
+            /** Format: int64 */
+            visitsToday: number;
+            /** Format: int64 */
+            visitsYesterday: number;
+        };
+        SubscriptionInput: {
+            planCode: string;
+            /**
+             * Format: int32
+             * @description Optional. Null uses the plan's value.
+             */
+            visitHoursCap?: number;
+            /**
+             * Format: int32
+             * @description Optional.
+             */
+            maxPatients?: number;
+            /**
+             * Format: int32
+             * @description Optional.
+             */
+            maxCarers?: number;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            renewalDate: string;
+            /**
+             * @description Optional.
+             * @enum {string}
+             */
+            renewalMethod?: "AUTO" | "MANUAL";
+            /**
+             * @description Optional.
+             * @enum {string}
+             */
+            billingCycle?: "MONTHLY" | "ANNUAL";
+            /** @description Optional. Features of the plan switched off for this organisation. */
+            disabledFeatures?: string[];
+        };
+        Event: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            at: string;
+            event: string;
+            /** @description Can be null or missing. */
+            description?: string | null;
+            /** @description Can be null or missing. */
+            initiatedBy?: string | null;
+        };
+        Feature: {
+            /** @description Can be null or missing. */
+            key?: string | null;
+            planIncludes: boolean;
+            tenantEnabled: boolean;
+            /** @description True when both are true. */
+            available: boolean;
+        };
+        Subscription: {
+            tenant?: components["schemas"]["TenantRow"];
+            /**
+             * Format: int32
+             * @description Can be null or missing.
+             */
+            visitHoursCap?: number | null;
+            /**
+             * Format: int32
+             * @description Can be null or missing.
+             */
+            maxPatients?: number | null;
+            /**
+             * Format: int32
+             * @description Can be null or missing.
+             */
+            maxCarers?: number | null;
+            features: components["schemas"]["Feature"][];
+            /** Format: int32 */
+            gracePeriodDays: number;
+            /** @description Can be null or missing. */
+            updatedBy?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            updatedAt?: string | null;
+            events: components["schemas"]["Event"][];
+        };
+        RegulatoryInput: {
+            hostingRegion: string;
+            /** @enum {string} */
+            withdrawalHandling: "IMMEDIATE_ANONYMIZATION" | "SCHEDULED_DELETION";
+            /**
+             * Format: int32
+             * @description Optional.
+             */
+            coolingOffDays?: number;
+            /** Format: int32 */
+            patientRetentionYears: number;
+            /** Format: int32 */
+            visitRetentionYears: number;
+            /** Format: int32 */
+            auditRetentionYears: number;
+            /** Format: int32 */
+            financialRetentionYears: number;
+            /**
+             * @description Optional.
+             * @enum {string}
+             */
+            auditExportFormat?: "CSV" | "PDF";
+            /** @description Optional. The checkbox: I confirm the data is hosted in this region. */
+            confirmResidency?: boolean;
+        };
+        Regulatory: {
+            /** @description Can be null or missing. */
+            hostingRegion?: string | null;
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            residencyStatus?: "PENDING" | "CONFIRMED" | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            residencyVerifiedAt?: string | null;
+            /** @description Can be null or missing. */
+            residencyVerifiedBy?: string | null;
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            withdrawalHandling?: "IMMEDIATE_ANONYMIZATION" | "SCHEDULED_DELETION" | null;
+            /**
+             * Format: int32
+             * @description Can be null or missing. Days before deletion, for SCHEDULED_DELETION.
+             */
+            coolingOffDays?: number | null;
+            /** Format: int32 */
+            patientRetentionYears: number;
+            /** Format: int32 */
+            visitRetentionYears: number;
+            /** Format: int32 */
+            auditRetentionYears: number;
+            /** Format: int32 */
+            financialRetentionYears: number;
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            auditExportFormat?: "CSV" | "PDF" | null;
+        };
+        Parameters: {
+            /**
+             * Format: int32
+             * @description Optional. Minutes without activity, 5 to 720.
+             */
+            superAdminTimeoutMinutes?: number;
+            /**
+             * Format: int32
+             * @description Optional.
+             */
+            tenantAdminTimeoutMinutes?: number;
+            /**
+             * Format: int32
+             * @description Optional. 1 to 720.
+             */
+            superAdminInviteHours?: number;
+            /**
+             * Format: int32
+             * @description Optional. 1 to 30.
+             */
+            tenantInviteDays?: number;
+            /**
+             * Format: int32
+             * @description Optional. 0 to 90.
+             */
+            gracePeriodDays?: number;
+            /**
+             * Format: int32
+             * @description Optional. 1 to 720.
+             */
+            bleInactivityHours?: number;
+            /**
+             * Format: int32
+             * @description Optional. 1 to 60.
+             */
+            dashboardRefreshMinutes?: number;
+            /**
+             * Format: int32
+             * @description Optional. 1 to 720.
+             */
+            l1EscalationHours?: number;
+            /**
+             * Format: int32
+             * @description Optional.
+             */
+            l2EscalationHours?: number;
+            /**
+             * Format: int32
+             * @description Optional.
+             */
+            l3EscalationHours?: number;
+        };
+        ParametersView: {
+            values?: components["schemas"]["Parameters"];
+            /** Format: int64 */
+            activeSuperAdminSessions: number;
+            /** Format: int64 */
+            activeTenantAdminSessions: number;
+        };
+        PlanInput: {
+            name: string;
+            /**
+             * Format: int32
+             * @description Optional. Hours. Null means no limit.
+             */
+            visitHoursCap?: number;
+            /**
+             * Format: int32
+             * @description Optional.
+             */
+            maxCarers?: number;
+            /**
+             * Format: int32
+             * @description Optional.
+             */
+            maxPatients?: number;
+            features: string[];
+        };
+        Plan: {
+            /** Format: uuid */
+            id: string;
+            /** @description Can be null or missing. Use this as the plan's key when provisioning or configuring. */
+            code?: string | null;
+            name: string;
+            /**
+             * Format: int32
+             * @description Can be null or missing.
+             */
+            visitHoursCap?: number | null;
+            /**
+             * Format: int32
+             * @description Can be null or missing.
+             */
+            maxCarers?: number | null;
+            /**
+             * Format: int32
+             * @description Can be null or missing.
+             */
+            maxPatients?: number | null;
+            features: string[];
+            /** @enum {string} */
+            status: "ACTIVE" | "ARCHIVED";
+            /** @description Can be null or missing. Null until a billing rate is in effect. */
+            monthlyFee?: number | null;
+            /** @description Can be null or missing. */
+            annualFee?: number | null;
+            /** Format: int64 */
+            assignedTenants: number;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            updatedAt?: string | null;
+        };
+        TemplateInput: {
+            type: string;
+            name: string;
+            subject: string;
+            /** @example Hello {{organization_name}}, your plan renews on {{renewal_date}}. */
+            body: string;
+        };
+        Template: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            type: "INVITATION" | "SUBSCRIPTION_EXPIRY" | "SUSPENSION" | "RATE_CHANGE";
+            name: string;
+            /** @description Can be null or missing. */
+            subject?: string | null;
+            /** @description Can be null or missing. */
+            body?: string | null;
+            /** @description Can be null or missing. */
+            updatedByName?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            updatedAt?: string | null;
+        };
+        MonitoringThresholds: {
+            /** Format: int32 */
+            maxResponseMs: number;
+            /** Format: double */
+            minUptimePercent: number;
+            /** Format: int32 */
+            maxFailedJobs: number;
+            /** Format: double */
+            maxErrorRatePercent: number;
+            /** Format: double */
+            minBleSyncPercent: number;
+        };
+        AnnouncementInput: {
+            title: string;
+            body: string;
+            delivery: string;
+            audience: string;
+            /** @description Optional. Plan codes for PLANS, organisation ids for TENANTS. */
+            audienceIds?: string[];
+            /**
+             * @description Optional.
+             * @enum {string}
+             */
+            action?: "DRAFT" | "SEND" | "SCHEDULE";
+            /**
+             * Format: date-time
+             * @description Optional. For SCHEDULE.
+             */
+            scheduledFor?: string;
+        };
+        Announcement: {
+            /** Format: uuid */
+            id: string;
+            reference: string;
+            title: string;
+            /** @description Can be null or missing. */
+            body?: string | null;
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            delivery?: "IN_APP" | "EMAIL" | "BOTH" | null;
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            audience?: "ALL" | "PLANS" | "TENANTS" | null;
+            audienceIds: string[];
+            /**
+             * @description Can be null or missing.
+             * @example All tenants
+             */
+            audienceLabel?: string | null;
+            /** @enum {string} */
+            status: "DRAFT" | "SCHEDULED" | "SENT" | "CANCELLED";
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            scheduledFor?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            sentAt?: string | null;
+            /**
+             * Format: int32
+             * @description Can be null or missing.
+             */
+            organisationsReached?: number | null;
+            /**
+             * Format: int32
+             * @description Can be null or missing.
+             */
+            adminsReached?: number | null;
+            /** @description Can be null or missing. */
+            createdByName?: string | null;
+            /** @description Can be null or missing. */
+            createdByRole?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ReminderInput: {
+            /** @enum {array} */
+            channels: "EMAIL" | "IN_APP";
+            message: string;
+        };
+        MatrixDetail: {
+            carer?: components["schemas"]["MatrixRow"];
+            courses: components["schemas"]["Transcript"][];
+            history: components["schemas"]["Activity"][];
+        };
+        MatrixRow: {
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            carerId?: string | null;
+            /** @description Can be null or missing. */
+            carerName?: string | null;
+            /** @description Can be null or missing. */
+            avatarUrl?: string | null;
+            /** @description Can be null or missing. */
+            staffTypeName?: string | null;
+            /** Format: int64 */
+            required: number;
+            /** Format: int64 */
+            completed: number;
+            /** Format: int64 */
+            overdue: number;
+            /** Format: int64 */
+            expiring: number;
+            /** @description Can be null or missing. */
+            compliancePercent?: number | null;
+            /** @enum {string} */
+            status: "COMPLIANT" | "OVERDUE" | "EXPIRING" | "IN_PROGRESS";
+        };
+        Transcript: {
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            courseId?: string | null;
+            /** @description Can be null or missing. */
+            courseName?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            completedAt?: string | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            expiresOn?: string | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            dueOn?: string | null;
+            /** @enum {string} */
+            status: "COMPLETED" | "EXPIRING" | "EXPIRED" | "OVERDUE" | "IN_PROGRESS" | "NOT_STARTED";
+        };
+        SupportTicketDetail: {
+            ticket?: components["schemas"]["SupportTicketRow"];
+            /** @description Can be null or missing. */
+            description?: string | null;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            conversationId?: string | null;
+            /** @description Can be null or missing. */
+            resolution?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            startedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            escalatedAt?: string | null;
+            /** @description Can be null or missing. */
+            escalationReason?: string | null;
+            /** @description Can be null or missing. */
+            escalationSummary?: string | null;
+            history: components["schemas"]["Activity"][];
+        };
+        SupportTicketRow: {
+            /** Format: uuid */
+            id: string;
+            reference: string;
+            /** @description Can be null or missing. */
+            issueType?: string | null;
+            /** @description Can be null or missing. */
+            subject?: string | null;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            raisedById?: string | null;
+            /** @description Can be null or missing. */
+            raisedByName?: string | null;
+            /** @description Can be null or missing. */
+            raisedByRole?: string | null;
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            level?: "L2" | "L3" | null;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            agentId?: string | null;
+            /** @description Can be null or missing. */
+            agentName?: string | null;
+            /** @enum {string} */
+            status: "OPEN" | "IN_PROGRESS" | "ESCALATED" | "RESOLVED";
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            slaDueAt?: string | null;
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            slaStatus?: "ON_TRACK" | "AT_RISK" | "BREACHED" | "PAUSED" | "MET" | "MISSED" | null;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            resolvedAt?: string | null;
+        };
+        MessageInput: {
+            body: string;
+        };
+        Chat: {
+            conversation?: components["schemas"]["Conversation"];
+            /** @description Newest first. */
+            messages: components["schemas"]["ChatMessage"][];
+            hasMore: boolean;
+        };
+        /** @description Newest first. */
+        ChatMessage: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            senderId?: string | null;
+            /** @description Can be null or missing. */
+            senderName?: string | null;
+            mine: boolean;
+            /** @enum {string} */
+            type: "TEXT" | "VOICE";
+            /** @description Can be null or missing. */
+            body?: string | null;
+            /** @description Can be null or missing. */
+            attachmentName?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            sentAt?: string | null;
+            read: boolean;
+        };
+        Conversation: {
+            /** Format: uuid */
+            id: string;
+            type: string;
+            title: string;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            participantId?: string | null;
+            /** @description Can be null or missing. */
+            participantName?: string | null;
+            /** @description Can be null or missing. */
+            participantRole?: string | null;
+            /** @description Can be null or missing. */
+            participantAvatarUrl?: string | null;
+            /** @description Can be null or missing. */
+            lastMessage?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            lastMessageAt?: string | null;
+            /** Format: int64 */
+            unreadCount: number;
+            archived: boolean;
+        };
+        EscalateInput: {
+            /** @enum {string} */
+            reason: "CONFIRMED_BUG" | "APPROVED_ENHANCEMENT";
+            summary: string;
+        };
+        SupportAssignInput: {
+            /**
+             * Format: uuid
+             * @description An active admin of the organisation.
+             */
+            agentId: string;
+            /** @description Optional. */
+            note?: string;
+        };
+        StaffCreated: {
+            staff?: components["schemas"]["StaffDetail"];
+            emailSent: boolean;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            inviteExpiresAt?: string | null;
+            /** @description Can be null or missing. Only on dev. */
+            devInviteLink?: string | null;
+        };
+        StaffStatusInput: {
+            reason: string;
+            /** @description Optional. */
+            details?: string;
+            /**
+             * Format: date
+             * @description Optional. Today or a later date. Defaults to today.
+             */
+            effectiveOn?: string;
+            /** @description Optional. Email the staff member. Defaults to true. */
+            notifyStaff?: boolean;
         };
         ShiftOffer: {
             /** Format: uuid */
@@ -1378,11 +7415,965 @@ export interface components {
             message: string;
             session: components["schemas"]["SessionDetail"];
         };
+        FlagInput: {
+            /** @enum {string} */
+            sourceType: "INCIDENT" | "VISIT" | "MESSAGE";
+            /**
+             * Format: uuid
+             * @description The incident, visit or message id.
+             */
+            sourceId: string;
+            concern: string;
+        };
+        FlagDetail: {
+            flag?: components["schemas"]["FlagRow"];
+            history: components["schemas"]["Activity"][];
+        };
+        FlagRow: {
+            /** Format: uuid */
+            id: string;
+            reference: string;
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            sourceType?: "INCIDENT" | "VISIT" | "MESSAGE" | null;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            sourceId?: string | null;
+            /** @description Can be null or missing. */
+            sourceRef?: string | null;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            patientId?: string | null;
+            /** @description Can be null or missing. */
+            patientName?: string | null;
+            /** @description Can be null or missing. */
+            patientCode?: string | null;
+            /** @description Can be null or missing. */
+            raisedByName?: string | null;
+            /** @description Can be null or missing. */
+            concern?: string | null;
+            /** @enum {string} */
+            status: "OPEN" | "UNDER_REVIEW" | "RESOLVED";
+            /** Format: date-time */
+            createdAt: string;
+            overdue: boolean;
+            /** Format: int64 */
+            daysOverdue: number;
+            /** @description Can be null or missing. */
+            reviewNote?: string | null;
+            /** @description Can be null or missing. */
+            resolvedByName?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            resolvedAt?: string | null;
+        };
+        ClinicalNoteInput: {
+            /** @description Optional. */
+            note?: string;
+        };
+        PatientCreated: {
+            patient?: components["schemas"]["PatientDetail"];
+            emailSent: boolean;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            inviteExpiresAt?: string | null;
+            /** @description Can be null or missing. Only on dev. */
+            devInviteLink?: string | null;
+        };
+        PatientReviewInput: {
+            /** @enum {string} */
+            decision: "USE_PATIENT" | "KEEP_CLINICAL";
+            note: string;
+        };
+        PatientReasonInput: {
+            /** @description Optional. */
+            reason?: string;
+        };
+        FamilyInput: {
+            fullName: string;
+            email: string;
+            /** @enum {string} */
+            relationship: "SPOUSE" | "PARENT" | "SON" | "DAUGHTER" | "BROTHER" | "SISTER" | "GRANDCHILD" | "FRIEND" | "OTHER";
+        };
+        FamilyMember: {
+            /** Format: uuid */
+            id: string;
+            /** @description Can be null or missing. */
+            fullName?: string | null;
+            /** @description Can be null or missing. */
+            email?: string | null;
+            /** @description Can be null or missing. */
+            phone?: string | null;
+            /** @description Can be null or missing. */
+            relationship?: string | null;
+            /** @description Can be null or missing. */
+            accessLevel?: string | null;
+            /** @enum {string} */
+            status: "PENDING" | "REGISTERED" | "REVOKED";
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            consentStatus?: "CAPTURED" | "PENDING" | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            invitedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            inviteExpiresAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            acceptedAt?: string | null;
+        };
+        DischargeInput: {
+            /** @enum {string} */
+            reason: "CARE_NO_LONGER_REQUIRED" | "PATIENT_OR_FAMILY_REQUEST" | "TRANSFER_TO_ANOTHER_PROVIDER" | "PATIENT_DECEASED" | "OTHER";
+            /**
+             * Format: date
+             * @description Optional.
+             */
+            dischargeDate?: string;
+            summary: string;
+        };
+        DeviceInput: {
+            /** @enum {string} */
+            deviceType: "BLOOD_PRESSURE_MONITOR" | "GLUCOSE_METER" | "PULSE_OXIMETER" | "THERMOMETER" | "WEIGHT_SCALE";
+            /** @example BPM-0231 */
+            deviceRef: string;
+            /**
+             * Format: int32
+             * @description Optional. Hours without a reading before the device counts as inactive. 1 to 720.
+             * @example 24
+             */
+            inactivityHours?: number;
+        };
+        Device: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            patientId?: string | null;
+            /** @description Can be null or missing. */
+            patientName?: string | null;
+            /** @description Can be null or missing. */
+            deviceType?: string | null;
+            /** @description Can be null or missing. */
+            deviceRef?: string | null;
+            /** @description Can be null or missing. */
+            label?: string | null;
+            /** @description Can be null or missing. */
+            manufacturer?: string | null;
+            /** @description Can be null or missing. */
+            model?: string | null;
+            /** @enum {string} */
+            status: "ACTIVE" | "UNPAIRED";
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            connectionStatus?: "CONNECTED" | "INACTIVE" | "NEVER_CONNECTED" | "UNLINKED" | null;
+            /**
+             * Format: int32
+             * @description Can be null or missing.
+             */
+            batteryPercent?: number | null;
+            /** Format: int32 */
+            inactivityHours: number;
+            /** @description Can be null or missing. */
+            linkedByName?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            linkedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            lastSeenAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            unlinkedAt?: string | null;
+            /** @description Can be null or missing. */
+            lastReading?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            lastReadingAt?: string | null;
+            /** Format: int64 */
+            alerts: number;
+        };
+        WithdrawInput: {
+            reason: string;
+            /** @description Who asked: the patient or a relative. */
+            requestedBy: string;
+            relationship: string;
+            /**
+             * @description Optional.
+             * @enum {string}
+             */
+            method?: "DIGITAL" | "IN_PERSON";
+        };
+        Consent: {
+            /** @description Can be null or missing. */
+            code?: string | null;
+            title: string;
+            /** @description Can be null or missing. */
+            version?: string | null;
+            /** @description Can be null or missing. */
+            description?: string | null;
+            required: boolean;
+            /** @enum {string} */
+            status: "ACTIVE" | "WITHDRAWN" | "PENDING_REVIEW" | "NOT_CAPTURED";
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            grantedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            withdrawnAt?: string | null;
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            downstreamState?: "RUNNING" | "SUSPENDED" | null;
+            canWithdraw: boolean;
+        };
+        ConsentEvent: {
+            /** Format: uuid */
+            id: string;
+            reference: string;
+            /** @description Can be null or missing. */
+            code?: string | null;
+            title: string;
+            event: string;
+            /** @description Can be null or missing. */
+            method?: string | null;
+            /** @description Can be null or missing. */
+            requestedBy?: string | null;
+            /** @description Can be null or missing. */
+            relationship?: string | null;
+            /** @description Can be null or missing. */
+            reason?: string | null;
+            /** @description Can be null or missing. */
+            processedBy?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        Consents: {
+            consents: components["schemas"]["Consent"][];
+            history: components["schemas"]["ConsentEvent"][];
+        };
+        AssessmentInput: {
+            /**
+             * Format: date
+             * @description Optional.
+             */
+            assessedOn?: string;
+            physical: components["schemas"]["Physical"];
+            social?: components["schemas"]["Social"];
+            medicationReview?: components["schemas"]["MedicationReview"];
+            cognitive?: components["schemas"]["Cognitive"];
+        };
+        Cognitive: {
+            /** @description Optional. */
+            orientation?: string;
+            /** @description Optional. */
+            memory?: string;
+            /** @description Optional. */
+            communication?: string;
+        };
+        MedicationReview: {
+            /** @description Optional. */
+            currentMedications?: string;
+            /** @description Optional. */
+            allergies?: string;
+        };
+        Physical: {
+            /** @description Optional. */
+            mobility?: string;
+            /** @description Optional. */
+            personalCareNeeds?: string;
+            /** @description Optional. */
+            continence?: string;
+            /** @description Optional. */
+            observations?: string;
+        };
+        Social: {
+            /** @description Optional. */
+            livingEnvironment?: string;
+            /** @description Optional. */
+            livingArrangement?: string;
+            /** @description Optional. */
+            homeAccessibility?: string;
+            /** @description Optional. */
+            familySupport?: string;
+            /** @description Optional. */
+            safeguardingConcerns?: string;
+        };
+        AssessmentRow: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            assessedOn?: string | null;
+            /** @description Can be null or missing. */
+            assessedByName?: string | null;
+            data?: components["schemas"]["AssessmentInput"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AssessmentView: {
+            /** @enum {string} */
+            status: "AWAITING_ASSESSMENT" | "COMPLETED";
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            supervisorId?: string | null;
+            /** @description Can be null or missing. */
+            supervisorName?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            supervisorNotifiedAt?: string | null;
+            assessment?: components["schemas"]["AssessmentRow"];
+        };
+        Unread: {
+            /** Format: int64 */
+            unread: number;
+        };
+        NewConversation: {
+            /** Format: uuid */
+            recipientId: string;
+            body: string;
+        };
+        Counts: {
+            /** Format: int64 */
+            all: number;
+            /** Format: int64 */
+            unread: number;
+            /** Format: int64 */
+            archived: number;
+        };
         Decision: {
             /** @enum {string} */
             decision: "APPROVE" | "REJECT";
             /** @description Optional. Required when decision is REJECT (at least 5 characters). */
             reason?: string;
+        };
+        ResolveInput: {
+            /**
+             * @description RELEASE makes the visit payable; REJECT leaves it unpaid.
+             * @enum {string}
+             */
+            decision: "RELEASE" | "REJECT";
+            note: string;
+        };
+        Deduction: {
+            name: string;
+            /** @description Can be null or missing. */
+            amount?: number | null;
+        };
+        Dispute: {
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            source?: "ADMIN_HOLD" | "CARER_DISPUTE" | null;
+            reference: string;
+            /** @description Can be null or missing. */
+            reason?: string | null;
+            /** @description Can be null or missing. */
+            details?: string | null;
+            /** @description Can be null or missing. */
+            raisedByName?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            raisedAt?: string | null;
+            /** @description Can be null or missing. */
+            amountOnHold?: number | null;
+        };
+        EarningDetail: {
+            earning?: components["schemas"]["EarningRow"];
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            payoutId?: string | null;
+            /** @description Can be null or missing. */
+            payoutReference?: string | null;
+            /** @description Can be null or missing. */
+            payoutStatus?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            settledAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            visitClosedAt?: string | null;
+            pinCaptured: boolean;
+            dispute?: components["schemas"]["Dispute"];
+            history: components["schemas"]["Activity"][];
+        };
+        EarningRow: {
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            visitId?: string | null;
+            /** @description Can be null or missing. */
+            visitRef?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            earnedAt?: string | null;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            carerId?: string | null;
+            /** @description Can be null or missing. */
+            carerName?: string | null;
+            /** @description Can be null or missing. */
+            staffTypeName?: string | null;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            patientId?: string | null;
+            /** @description Can be null or missing. */
+            patientName?: string | null;
+            /** Format: int32 */
+            actualMinutes: number;
+            /** Format: int32 */
+            capMinutes: number;
+            /** Format: int32 */
+            payableMinutes: number;
+            capped: boolean;
+            /** @description Can be null or missing. */
+            hourlyRate?: number | null;
+            /** @description Can be null or missing. */
+            gross?: number | null;
+            deductions: components["schemas"]["Deduction"][];
+            /** @description Can be null or missing. */
+            totalDeductions?: number | null;
+            /** @description Can be null or missing. */
+            net?: number | null;
+            /** @enum {string} */
+            status: "PENDING" | "SETTLED" | "FAILED" | "DISPUTED";
+            /**
+             * @description Can be null or missing. Only when status is FAILED.
+             * @enum {string|null}
+             */
+            failureReason?: "PATIENT_NOT_CONFIRMED" | "NOT_STARTED" | "NO_CARE_TIME" | "REJECTED_BY_ADMIN" | null;
+            /** @description The carer has no pay band, so the default rate was used. */
+            payBandMissing: boolean;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            payBandId?: string | null;
+            /** @description Can be null or missing. */
+            payBandName?: string | null;
+        };
+        RecalculateInput: {
+            /**
+             * Format: uuid
+             * @description Optional. Also becomes the carer's pay band.
+             */
+            payBandId?: string;
+            note: string;
+        };
+        HoldInput: {
+            reason: string;
+        };
+        PayoutStatusInput: {
+            /** @enum {string} */
+            status: "PROCESSED" | "FAILED";
+            /** @description Optional. Required for FAILED. The carer sees it. */
+            failureReason?: string;
+        };
+        PayoutDetail: {
+            payout?: components["schemas"]["PayoutRow"];
+            visits: components["schemas"]["EarningRow"][];
+            history: components["schemas"]["Activity"][];
+        };
+        PayoutRow: {
+            /** Format: uuid */
+            id: string;
+            reference: string;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            carerId?: string | null;
+            /** @description Can be null or missing. */
+            carerName?: string | null;
+            /** @description Can be null or missing. */
+            amount?: number | null;
+            /** @enum {string} */
+            status: "PENDING" | "PROCESSED" | "FAILED";
+            /** @description Can be null or missing. */
+            frequency?: string | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            periodStart?: string | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            periodEnd?: string | null;
+            /** @description Can be null or missing. */
+            bankName?: string | null;
+            /** @description Can be null or missing. */
+            accountMasked?: string | null;
+            /** @description Can be null or missing. */
+            failureReason?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            initiatedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            processedAt?: string | null;
+        };
+        RunInput: {
+            /**
+             * Format: date
+             * @description Optional. Pay visits finished up to this day. Defaults to yesterday.
+             */
+            periodEnd?: string;
+        };
+        RunResult: {
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            periodEnd?: string | null;
+            created: components["schemas"]["PayoutRow"][];
+            /** @description Can be null or missing. */
+            total?: number | null;
+            skipped: components["schemas"]["Skipped"][];
+        };
+        Skipped: {
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            carerId?: string | null;
+            /** @description Can be null or missing. */
+            carerName?: string | null;
+            /** @description Can be null or missing. */
+            amount?: number | null;
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            reason?: "NO_BANK_ACCOUNT" | null;
+        };
+        MandateInput: {
+            /** Format: uuid */
+            patientId: string;
+            amount: number;
+            /** @enum {string} */
+            frequency: "WEEKLY" | "MONTHLY";
+            bankName: string;
+            accountName: string;
+            /** @description 10 digits. Only the last 4 are kept. */
+            accountNumber: string;
+            /** Format: date */
+            firstDebitOn: string;
+        };
+        Collection: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            periodStart?: string | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            periodEnd?: string | null;
+            /** @description Can be null or missing. */
+            amount?: number | null;
+            /** @enum {string} */
+            status: "PENDING" | "SUCCESSFUL" | "FAILED" | "MOVED_TO_INVOICE";
+            /** Format: int32 */
+            attempts: number;
+            /** @description Can be null or missing. */
+            failureReason?: string | null;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            invoiceId?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            attemptedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            completedAt?: string | null;
+        };
+        MandateDetail: {
+            mandate?: components["schemas"]["MandateRow"];
+            collections: components["schemas"]["Collection"][];
+            history: components["schemas"]["Activity"][];
+        };
+        MandateRow: {
+            /** Format: uuid */
+            id: string;
+            reference: string;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            patientId?: string | null;
+            /** @description Can be null or missing. */
+            patientName?: string | null;
+            /** @description Can be null or missing. */
+            amount?: number | null;
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            frequency?: "WEEKLY" | "MONTHLY" | null;
+            /** @description Can be null or missing. */
+            bankName?: string | null;
+            /** @description Can be null or missing. */
+            accountName?: string | null;
+            /** @description Can be null or missing. */
+            accountMasked?: string | null;
+            /** @enum {string} */
+            status: "PENDING" | "ACTIVE" | "CANCELLED";
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            nextDebitOn?: string | null;
+            /** @description Can be null or missing. */
+            cancelReason?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            cancelledAt?: string | null;
+            /** @description Can be null or missing. */
+            registeredByName?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            lastCollectionOn?: string | null;
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            lastCollectionStatus?: "PENDING" | "SUCCESSFUL" | "FAILED" | "MOVED_TO_INVOICE" | null;
+        };
+        FinanceReasonInput: {
+            /** @description Optional. */
+            reason?: string;
+        };
+        CollectionRun: {
+            /** Format: int32 */
+            created: number;
+            /** @description Can be null or missing. */
+            total?: number | null;
+        };
+        PreviewInput: {
+            /**
+             * @description Optional.
+             * @example 10000
+             */
+            gross?: number;
+            /** @description Optional. */
+            entries?: components["schemas"]["Entry"][];
+        };
+        FinancePreview: {
+            /** @description Can be null or missing. */
+            gross?: number | null;
+            lines: components["schemas"]["PreviewLine"][];
+            /** @description Can be null or missing. */
+            totalDeductions?: number | null;
+            /** @description Can be null or missing. */
+            net?: number | null;
+        };
+        PreviewLine: {
+            name: string;
+            /** @description Can be null or missing. */
+            percent?: number | null;
+            /** @description Can be null or missing. */
+            amount?: number | null;
+            /** @description Can be null or missing. */
+            remaining?: number | null;
+        };
+        OutcomeInput: {
+            /** @enum {string} */
+            status: "SUCCESSFUL" | "FAILED";
+            /**
+             * @description Optional. Required for FAILED.
+             * @example Insufficient funds (code 51)
+             */
+            failureReason?: string;
+        };
+        ReportInput: {
+            /** @enum {array} */
+            scopes: "CONSENT_EVENTS" | "DATA_ACCESS_LOG" | "INCIDENT_LOG";
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** @enum {string} */
+            format: "CSV" | "PDF";
+        };
+        ReportRun: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            generatedAt?: string | null;
+            /** @description Can be null or missing. */
+            generatedByName?: string | null;
+            scopes: string[];
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            periodStart?: string | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            periodEnd?: string | null;
+            /** @description Can be null or missing. */
+            format?: string | null;
+        };
+        Attachment: {
+            /** Format: uuid */
+            id: string;
+            /** @description Can be null or missing. */
+            fileName?: string | null;
+            /** @description Can be null or missing. */
+            contentType?: string | null;
+            /** Format: int64 */
+            sizeBytes: number;
+        };
+        IncidentDetail: {
+            incident?: components["schemas"]["IncidentRow"];
+            /** @description Can be null or missing. */
+            description?: string | null;
+            /** @description Can be null or missing. */
+            actionTaken?: string | null;
+            /**
+             * Format: int32
+             * @description Can be null or missing.
+             */
+            news2Score?: number | null;
+            attachments: components["schemas"]["Attachment"][];
+            /** @description Can be null or missing. */
+            signOffNote?: string | null;
+            /** @description Can be null or missing. */
+            signedOffByName?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            signedOffAt?: string | null;
+            /** @description Can be null or missing. Null when not flagged for safeguarding. */
+            safeguardingRef?: string | null;
+            history: components["schemas"]["Activity"][];
+        };
+        IncidentRow: {
+            /** Format: uuid */
+            id: string;
+            reference: string;
+            /** @description Can be null or missing. */
+            severity?: string | null;
+            /** @description Can be null or missing. */
+            category?: string | null;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            patientId?: string | null;
+            /** @description Can be null or missing. */
+            patientName?: string | null;
+            /** @description Can be null or missing. */
+            patientCode?: string | null;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            visitId?: string | null;
+            /** @description Can be null or missing. */
+            visitRef?: string | null;
+            /** @description Can be null or missing. */
+            reportedByName?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            occurredAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            reportedAt?: string | null;
+            /** @enum {string} */
+            status: "OPEN" | "UNDER_REVIEW" | "RESOLVED";
+            escalated: boolean;
+            overdue: boolean;
+        };
+        InteractionInput: {
+            /**
+             * @description APPROVED lets the carer give the dose.
+             * @enum {string}
+             */
+            decision: "APPROVED" | "WITHHOLD";
+            note: string;
+        };
+        DoseDetail: {
+            dose?: components["schemas"]["DoseRow"];
+            /** @description Can be null or missing. */
+            instructions?: string | null;
+            /** @description Can be null or missing. */
+            frequency?: string | null;
+            /** @description Can be null or missing. */
+            verificationMethod?: string | null;
+            /** @description Can be null or missing. */
+            barcodeIssue?: string | null;
+            interaction?: components["schemas"]["Interaction"];
+            /** Format: int64 */
+            missedLast7Days: number;
+            /** Format: int64 */
+            consecutiveMissed: number;
+            history: components["schemas"]["Activity"][];
+        };
+        DoseRow: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            medicationId?: string | null;
+            /** @description Can be null or missing. */
+            medication?: string | null;
+            /** @description Can be null or missing. */
+            dosage?: string | null;
+            /** @description Can be null or missing. */
+            route?: string | null;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            patientId?: string | null;
+            /** @description Can be null or missing. */
+            patientName?: string | null;
+            /** @description Can be null or missing. */
+            patientCode?: string | null;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            visitId?: string | null;
+            /** @description Can be null or missing. */
+            visitRef?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            scheduledAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            recordedAt?: string | null;
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            barcodeStatus?: "VERIFIED" | "NOT_VERIFIED" | "PENDING" | null;
+            /** @description Can be null or missing. */
+            carerName?: string | null;
+            /** @enum {string} */
+            status: "PENDING" | "ADMINISTERED" | "MISSED" | "BLOCKED";
+            /** @description Can be null or missing. */
+            reason?: string | null;
+        };
+        Interaction: {
+            /** Format: uuid */
+            id: string;
+            /** @description Can be null or missing. */
+            warnings?: string | null;
+            /** @description Can be null or missing. */
+            carerNote?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            flaggedAt?: string | null;
+            /** @enum {string} */
+            status: "PENDING" | "APPROVED" | "WITHHOLD";
+            /** @description Can be null or missing. */
+            reviewNote?: string | null;
+            /** @description Can be null or missing. */
+            reviewedBy?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            reviewedAt?: string | null;
         };
         CertificateReview: {
             /** @enum {string} */
@@ -1439,14 +8430,24 @@ export interface components {
             /** @description Can be null or missing. */
             devInviteLink?: string | null;
         };
+        TenantStatusInput: {
+            /**
+             * @description Optional.
+             * @example Voluntary
+             */
+            type?: string;
+            /** @description Optional. */
+            reason?: string;
+            /** @description Optional. */
+            details?: string;
+        };
         TenantSummary: {
             /** Format: uuid */
             id: string;
             name: string;
             slug: string;
             schemaName: string;
-            /** @enum {string} */
-            subscriptionTier: "BASIC" | "STANDARD" | "PREMIUM";
+            subscriptionTier: string;
             /** @enum {string} */
             status: "ACTIVE" | "SUSPENDED";
             adminEmail: string;
@@ -1460,11 +8461,24 @@ export interface components {
         TenantAdminPasswordRequest: {
             newPassword: string;
         };
+        PaymentInput: {
+            /**
+             * Format: date
+             * @description Optional.
+             */
+            paidOn?: string;
+            /** @description Optional. */
+            note?: string;
+        };
+        ExtendInput: {
+            /** Format: date */
+            renewalDate: string;
+            reason: string;
+        };
         SystemTenantProvisioningRequest: {
             organizationName: string;
             organizationSlug: string;
-            /** @enum {string} */
-            subscriptionTier: "BASIC" | "STANDARD" | "PREMIUM";
+            subscriptionTier: string;
             adminFullName: string;
             adminEmail: string;
             /** @description Optional. Leave it out to email the admin an invitation to set their own. */
@@ -1473,6 +8487,168 @@ export interface components {
             payoutBankCode?: string;
             /** @description Optional. */
             payoutAccountNumber?: string;
+            /** @description Optional. */
+            organizationType?: string;
+            /** @description Optional. */
+            subdomain?: string;
+            /** @description Optional. */
+            adminPhone?: string;
+        };
+        PlatformSupportTicketDetail: {
+            ticket?: components["schemas"]["PlatformSupportTicketRow"];
+            /** @description Can be null or missing. */
+            description?: string | null;
+            /** @description Can be null or missing. */
+            summary?: string | null;
+            /** @description Can be null or missing. */
+            escalatedByName?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            startedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            resolvedAt?: string | null;
+            /** @description Can be null or missing. */
+            resolution?: string | null;
+            history: components["schemas"]["Activity"][];
+        };
+        PlatformSupportTicketRow: {
+            /** Format: uuid */
+            id: string;
+            reference: string;
+            /** @description Can be null or missing. */
+            tenantSlug?: string | null;
+            /** @description Can be null or missing. */
+            tenantName?: string | null;
+            /** @description Can be null or missing. */
+            subject?: string | null;
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            escalationType?: "CONFIRMED_BUG" | "APPROVED_ENHANCEMENT" | null;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            engineerId?: string | null;
+            /** @description Can be null or missing. */
+            engineerName?: string | null;
+            /** @enum {string} */
+            status: "OPEN" | "IN_PROGRESS" | "RESOLVED";
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            slaDueAt?: string | null;
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            slaStatus?: "ON_TRACK" | "AT_RISK" | "BREACHED" | "MET" | "MISSED" | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            escalatedAt?: string | null;
+        };
+        PlatformSupportNoteInput: {
+            note: string;
+        };
+        PlatformSupportAssignInput: {
+            /**
+             * Format: uuid
+             * @description An active platform admin.
+             */
+            engineerId: string;
+            /** @description Optional. */
+            note?: string;
+        };
+        RateInput: {
+            monthlyFee: number;
+            annualFee: number;
+            /** @description Optional. */
+            overagePerPatient?: number;
+            /** @description Optional. */
+            overagePerCarer?: number;
+            /**
+             * Format: date
+             * @description Optional. Today or later.
+             */
+            effectiveDate?: string;
+        };
+        PlanRate: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            planId?: string | null;
+            /** @description Can be null or missing. */
+            planName?: string | null;
+            /** @description Can be null or missing. */
+            monthlyFee?: number | null;
+            /** @description Can be null or missing. */
+            annualFee?: number | null;
+            /** @description Can be null or missing. */
+            overagePerPatient?: number | null;
+            /** @description Can be null or missing. */
+            overagePerCarer?: number | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            effectiveDate?: string | null;
+            /** @enum {string} */
+            status: "ACTIVE" | "SCHEDULED" | "SUPERSEDED";
+            /** @description Can be null or missing. */
+            updatedByName?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            updatedAt?: string | null;
+        };
+        RateDetail: {
+            plan?: components["schemas"]["Plan"];
+            current?: components["schemas"]["PlanRate"];
+            scheduled?: components["schemas"]["PlanRate"];
+            history: components["schemas"]["PlanRate"][];
+        };
+        AdminStatusInput: {
+            /** @enum {string} */
+            status: "ACTIVE" | "SUSPENDED" | "DEACTIVATED";
+            /** @description Optional. */
+            reason?: string;
+        };
+        PlatformAdminRow: {
+            /** Format: uuid */
+            id: string;
+            /** @description Can be null or missing. */
+            fullName?: string | null;
+            /** @description Can be null or missing. */
+            email?: string | null;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            roleId?: string | null;
+            /** @description Can be null or missing. */
+            roleName?: string | null;
+            /** @enum {string} */
+            status: "ACTIVE" | "INVITED" | "SUSPENDED" | "DEACTIVATED";
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            lastLoginAt?: string | null;
+            /** Format: date-time */
+            createdAt: string;
         };
         PlatformInviteRequest: {
             email: string;
@@ -1564,7 +8740,7 @@ export interface components {
         };
         AuthResult: {
             /** @enum {string} */
-            status: "MFA_REQUIRED" | "AUTHENTICATED";
+            status: "MFA_REQUIRED" | "AUTHENTICATED" | "PASSWORD_SET";
             challenge?: components["schemas"]["Challenge"];
             session?: components["schemas"]["Tokens"];
         };
@@ -1631,6 +8807,443 @@ export interface components {
             /** @enum {string} */
             status: "ACTIVE" | "INACTIVE";
         };
+        InactivityInput: {
+            /**
+             * Format: int32
+             * @description Optional.
+             */
+            inactivityHours?: number;
+        };
+        DeviceDetail: {
+            device?: components["schemas"]["Device"];
+            /** @description Can be null or missing. */
+            consentStatus?: string | null;
+            history: components["schemas"]["Activity"][];
+        };
+        PageVisitRow: {
+            items: components["schemas"]["VisitRow"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        TenantOperationsPerson: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Can be null or missing. */
+            avatarUrl?: string | null;
+        };
+        VisitRow: {
+            /** Format: uuid */
+            id: string;
+            /** @description Can be null or missing. */
+            visitRef?: string | null;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            patientId?: string | null;
+            /** @description Can be null or missing. */
+            patientName?: string | null;
+            /** @description Can be null or missing. */
+            patientCode?: string | null;
+            /** @description Can be null or missing. */
+            serviceType?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            scheduledStart?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            scheduledEnd?: string | null;
+            /** Format: int64 */
+            scheduledMinutes: number;
+            /**
+             * Format: int64
+             * @description Can be null or missing.
+             */
+            actualMinutes?: number | null;
+            carer?: components["schemas"]["TenantOperationsPerson"];
+            status: string;
+        };
+        GpsPoint: {
+            /** Format: date-time */
+            at: string;
+            /** @description Can be null or missing. */
+            latitude?: number | null;
+            /** @description Can be null or missing. */
+            longitude?: number | null;
+        };
+        Rating: {
+            /** Format: int32 */
+            score: number;
+            /** @description Can be null or missing. */
+            feedback?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            ratedAt?: string | null;
+        };
+        VisitDetail: {
+            /** Format: uuid */
+            id: string;
+            /** @description Can be null or missing. */
+            visitRef?: string | null;
+            status: string;
+            /** @description Can be null or missing. */
+            serviceType?: string | null;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            patientId?: string | null;
+            /** @description Can be null or missing. */
+            patientName?: string | null;
+            /** @description Can be null or missing. */
+            patientCode?: string | null;
+            carer?: components["schemas"]["TenantOperationsPerson"];
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            visitDate?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            scheduledStart?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            scheduledEnd?: string | null;
+            /** Format: int64 */
+            scheduledMinutes: number;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            actualStart?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            actualEnd?: string | null;
+            /**
+             * Format: int64
+             * @description Can be null or missing.
+             */
+            actualMinutes?: number | null;
+            checkedIn: boolean;
+            checkIn?: components["schemas"]["GpsPoint"];
+            checkOut?: components["schemas"]["GpsPoint"];
+            /** @description Can be null or missing. */
+            emarStatus?: string | null;
+            biometricReadingsRecorded: boolean;
+            incidentFlagged: boolean;
+            patientPinCaptured: boolean;
+            /** @description Can be null or missing. */
+            visitNote?: string | null;
+            rating?: components["schemas"]["Rating"];
+            /** @description Can be null or missing. */
+            cancelReason?: string | null;
+        };
+        VisitSummary: {
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            completed: number;
+            /** Format: int64 */
+            upcoming: number;
+            /** Format: int64 */
+            missed: number;
+            /** Format: int64 */
+            active: number;
+            /** Format: int64 */
+            overdue: number;
+            /** Format: int64 */
+            cancelled: number;
+        };
+        LiveMap: {
+            summary?: components["schemas"]["MapSummary"];
+            areas: string[];
+            visits: components["schemas"]["MapPin"][];
+            /** Format: int32 */
+            refreshSeconds: number;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            updatedAt?: string | null;
+        };
+        MapPin: {
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            visitId?: string | null;
+            /** @description Can be null or missing. */
+            visitRef?: string | null;
+            /** @description Can be null or missing. */
+            visitStatus?: string | null;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            patientId?: string | null;
+            /** @description Can be null or missing. */
+            patientName?: string | null;
+            carer?: components["schemas"]["TenantOperationsPerson"];
+            /** @description Can be null or missing. */
+            carerPhone?: string | null;
+            /** @description Can be null or missing. */
+            address?: string | null;
+            /** @description Can be null or missing. */
+            area?: string | null;
+            /** @description Can be null or missing. */
+            latitude?: number | null;
+            /** @description Can be null or missing. */
+            longitude?: number | null;
+            /** @description Can be null or missing. */
+            locationSource?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            locationAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            startedAt?: string | null;
+            /**
+             * Format: int64
+             * @description Can be null or missing.
+             */
+            elapsedSeconds?: number | null;
+            /** @description Can be null or missing. */
+            livenessStatus?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            livenessAt?: string | null;
+        };
+        MapSummary: {
+            /** Format: int64 */
+            activeVisits: number;
+            /** Format: int64 */
+            checkedIn: number;
+            /** Format: int64 */
+            checkedOut: number;
+            /** Format: int64 */
+            livenessConcerns: number;
+        };
+        PageMatrixRow: {
+            items: components["schemas"]["MatrixRow"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        MatrixSummary: {
+            /** @description Can be null or missing. */
+            overallCompliance?: number | null;
+            /** Format: int64 */
+            overdue: number;
+            /** Format: int64 */
+            expiringSoon: number;
+            /** Format: int64 */
+            requiredCourses: number;
+        };
+        CourseRow: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Can be null or missing. */
+            description?: string | null;
+            contentTypes: string[];
+            staffTypes: components["schemas"]["TrainingTypeRef"][];
+            /** Format: int32 */
+            passMark: number;
+            /** @enum {string} */
+            status: "DRAFT" | "ACTIVE" | "ARCHIVED";
+            /**
+             * Format: int32
+             * @description Can be null or missing.
+             */
+            validityMonths?: number | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        PageCourseRow: {
+            items: components["schemas"]["CourseRow"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        CourseSummary: {
+            /** Format: int64 */
+            total: number;
+            /**
+             * Format: int64
+             * @description Published and required by a staff type.
+             */
+            activeInMatrix: number;
+            /** Format: int64 */
+            draft: number;
+            /** Format: int64 */
+            archived: number;
+        };
+        PageSupportTicketRow: {
+            items: components["schemas"]["SupportTicketRow"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        SupportSummary: {
+            /** Format: int64 */
+            openL2: number;
+            /** Format: int64 */
+            unassignedL2: number;
+            /** Format: int64 */
+            slaBreached: number;
+            /** Format: int64 */
+            slaAtRisk: number;
+            /** Format: int64 */
+            escalatedL3: number;
+            /** Format: int64 */
+            resolvedByPlatform: number;
+            /** Format: int64 */
+            resolved: number;
+        };
+        PageStaffRow: {
+            items: components["schemas"]["StaffRow"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        Competency: {
+            /** Format: uuid */
+            id: string;
+            /** @description Can be null or missing. */
+            code?: string | null;
+            title: string;
+            /** @description Can be null or missing. */
+            description?: string | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            achievedAt?: string | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            expiresAt?: string | null;
+            /** @description Can be null or missing. */
+            details?: string | null;
+            /** @enum {string} */
+            status: "ACTIVE" | "EXPIRING_SOON" | "EXPIRED";
+            /** @description Required by the staff type. */
+            required: boolean;
+        };
+        Certificate: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** @description Can be null or missing. */
+            issuingBody?: string | null;
+            type: string;
+            /** @description Can be null or missing. */
+            certificateNumber?: string | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            issuedOn?: string | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            expiresOn?: string | null;
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            reviewStatus?: "PENDING_REVIEW" | "APPROVED" | "REJECTED" | null;
+            expired: boolean;
+            /** @description Can be null or missing. */
+            fileName?: string | null;
+            /** @description Can be null or missing. */
+            contentType?: string | null;
+            /**
+             * Format: int64
+             * @description Can be null or missing.
+             */
+            sizeBytes?: number | null;
+        };
+        PageStaffType: {
+            items: components["schemas"]["StaffType"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        StaffTypeSummary: {
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            active: number;
+            /** Format: int64 */
+            carersAssigned: number;
+        };
+        StaffSummary: {
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            active: number;
+            /** Format: int64 */
+            pendingVerification: number;
+            /** Format: int64 */
+            invited: number;
+            /** Format: int64 */
+            suspended: number;
+            /** Format: int64 */
+            deactivated: number;
+        };
         SessionSummary: {
             /** Format: int32 */
             activeSessions: number;
@@ -1691,6 +9304,32 @@ export interface components {
             /** @description True for the caller's own session */
             current: boolean;
         };
+        PageFlagRow: {
+            items: components["schemas"]["FlagRow"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        LogSummary: {
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            open: number;
+            /** Format: int64 */
+            underReview: number;
+            /** Format: int64 */
+            resolved: number;
+            /**
+             * Format: int64
+             * @description Unresolved for more than 48 hours: the warning banner.
+             */
+            overdue: number;
+        };
         RoleSummary: {
             /** Format: int32 */
             totalRoles: number;
@@ -1728,6 +9367,922 @@ export interface components {
             /** Format: date-time */
             lastModifiedAt: string;
             lastModifiedBy: components["schemas"]["ModifiedBy"];
+        };
+        ReportTrendPoint: {
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            date?: string | null;
+            /** @description Can be null or missing. */
+            averageRating?: number | null;
+            /** Format: int64 */
+            ratedVisits: number;
+        };
+        Satisfaction: {
+            summary?: components["schemas"]["SatisfactionSummary"];
+            trend: components["schemas"]["ReportTrendPoint"][];
+        };
+        SatisfactionSummary: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** @description Can be null or missing. */
+            averageRating?: number | null;
+            /** @description Can be null or missing. */
+            previousAverage?: number | null;
+            /** Format: int64 */
+            ratedVisits: number;
+            /** Format: int64 */
+            unratedVisits: number;
+            /** Format: int64 */
+            lowRatedVisits: number;
+        };
+        PageRatedVisit: {
+            items: components["schemas"]["RatedVisit"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        RatedVisit: {
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            visitId?: string | null;
+            /** @description Can be null or missing. */
+            visitRef?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            scheduledStart?: string | null;
+            /** @description Can be null or missing. */
+            patientName?: string | null;
+            /** @description Can be null or missing. */
+            carerName?: string | null;
+            /** Format: int32 */
+            rating: number;
+            /** @description Can be null or missing. */
+            feedback?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            ratedAt?: string | null;
+        };
+        CarerRating: {
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            carerId?: string | null;
+            /** @description Can be null or missing. */
+            carerName?: string | null;
+            /** @description Can be null or missing. */
+            staffTypeName?: string | null;
+            /** @description Can be null or missing. */
+            averageRating?: number | null;
+            /** Format: int64 */
+            ratedVisits: number;
+            /** Format: int64 */
+            lowRatedVisits: number;
+        };
+        PageCarerRating: {
+            items: components["schemas"]["CarerRating"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        PageObject: {
+            items: Record<string, never>[];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        PagePatientRow: {
+            items: components["schemas"]["PatientRow"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        PatientRow: {
+            /** Format: uuid */
+            id: string;
+            /** @description Can be null or missing. */
+            patientCode?: string | null;
+            /** @description Can be null or missing. */
+            fullName?: string | null;
+            /**
+             * Format: int32
+             * @description Can be null or missing.
+             */
+            age?: number | null;
+            /** @description Can be null or missing. */
+            phone?: string | null;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            supervisorId?: string | null;
+            /** @description Can be null or missing. */
+            supervisorName?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            registeredAt?: string | null;
+            /** @description Can be null or missing. */
+            avatarUrl?: string | null;
+            /** @description Can be null or missing. */
+            accountStatus?: string | null;
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            careStatus?: "AWAITING_ASSESSMENT" | "CARE_PLAN_REQUIRED" | "CARE_ACTIVE" | "INACTIVE_CARE" | null;
+        };
+        PageDoseRow: {
+            items: components["schemas"]["DoseRow"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        PatientSummary: {
+            /** Format: int64 */
+            totalPatients: number;
+            /** Format: int64 */
+            awaitingAssessment: number;
+            /** Format: int64 */
+            carePlanRequired: number;
+            /** Format: int64 */
+            activeCare: number;
+            /** Format: int64 */
+            inactiveCare: number;
+        };
+        Allowed: {
+            name: string;
+            /** @description Can be null or missing. */
+            planCode?: string | null;
+            /** @description Can be null or missing. */
+            planName?: string | null;
+            features: string[];
+            /**
+             * Format: int32
+             * @description Can be null or missing.
+             */
+            visitHoursCap?: number | null;
+            /**
+             * Format: int32
+             * @description Can be null or missing.
+             */
+            maxPatients?: number | null;
+            /**
+             * Format: int32
+             * @description Can be null or missing.
+             */
+            maxCarers?: number | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            renewalDate?: string | null;
+        };
+        Option: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Can be null or missing. */
+            detail?: string | null;
+        };
+        Notification: {
+            /** Format: uuid */
+            id: string;
+            /** @description Can be null or missing. */
+            tab?: string | null;
+            type: string;
+            title: string;
+            /** @description Can be null or missing. */
+            body?: string | null;
+            urgent: boolean;
+            read: boolean;
+            /** @description Can be null or missing. */
+            targetType?: string | null;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            targetId?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        PageNotification: {
+            items: components["schemas"]["Notification"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        PageConversation: {
+            items: components["schemas"]["Conversation"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        Recipient: {
+            /** Format: uuid */
+            id: string;
+            /** @description Can be null or missing. */
+            fullName?: string | null;
+            /** @description Can be null or missing. */
+            email?: string | null;
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            role?: "CARER" | "SUPERVISOR" | "PATIENT" | "ADMIN" | null;
+            /** @description Can be null or missing. */
+            avatarUrl?: string | null;
+        };
+        PageEarningRow: {
+            items: components["schemas"]["EarningRow"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        Calculation: {
+            /** Format: int32 */
+            payableMinutes: number;
+            /** @description Can be null or missing. */
+            hourlyRate?: number | null;
+            /** @description Can be null or missing. */
+            gross?: number | null;
+            deductions: components["schemas"]["Deduction"][];
+            /** @description Can be null or missing. */
+            totalDeductions?: number | null;
+            /** @description Can be null or missing. */
+            net?: number | null;
+        };
+        EarningsSummary: {
+            /** @description Can be null or missing. */
+            grossEarnings?: number | null;
+            /** @description Can be null or missing. */
+            totalDeductions?: number | null;
+            /** @description Can be null or missing. */
+            netCredited?: number | null;
+            /** @description Can be null or missing. */
+            onHold?: number | null;
+            /** Format: int64 */
+            visits: number;
+        };
+        /** @description first = invoiced, second = collected, per month. */
+        FinancePoint: {
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            date?: string | null;
+            /** @description Can be null or missing. */
+            first?: number | null;
+            /** @description Can be null or missing. */
+            second?: number | null;
+        };
+        RevenueReport: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** @description Can be null or missing. */
+            invoiced?: number | null;
+            /** @description Can be null or missing. */
+            collected?: number | null;
+            /** @description Can be null or missing. */
+            outstanding?: number | null;
+            /** @description first = invoiced, second = collected, per month. */
+            chart: components["schemas"]["FinancePoint"][];
+            rows: components["schemas"]["RevenueRow"][];
+        };
+        RevenueRow: {
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            patientId?: string | null;
+            /** @description Can be null or missing. */
+            patientName?: string | null;
+            /** Format: int64 */
+            invoices: number;
+            /** @description Can be null or missing. */
+            invoiced?: number | null;
+            /** @description Can be null or missing. */
+            collected?: number | null;
+            /** @description Can be null or missing. */
+            pending?: number | null;
+            /** @description Can be null or missing. */
+            realizationPercent?: number | null;
+            /** @enum {string} */
+            status: "PAID" | "PARTLY_PAID" | "UNPAID";
+        };
+        EarningsReport: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** @description Can be null or missing. */
+            gross?: number | null;
+            /** @description Can be null or missing. */
+            deductions?: number | null;
+            /** @description Can be null or missing. */
+            net?: number | null;
+            /** @description first = gross, second = net, per month. */
+            chart: components["schemas"]["FinancePoint"][];
+            rows: components["schemas"]["EarningsRow"][];
+        };
+        EarningsRow: {
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            carerId?: string | null;
+            /** @description Can be null or missing. */
+            carerName?: string | null;
+            /** Format: int64 */
+            visits: number;
+            /** Format: int64 */
+            billableMinutes: number;
+            /** @description Can be null or missing. */
+            gross?: number | null;
+            /** @description Can be null or missing. */
+            deductions?: number | null;
+            /** @description Can be null or missing. */
+            net?: number | null;
+            /** @description Can be null or missing. */
+            paidOut?: number | null;
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            payoutStatus?: "PAID" | "PARTLY_PAID" | "UNPAID" | null;
+        };
+        CollectionReport: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: int64 */
+            attempts: number;
+            /** Format: int64 */
+            successful: number;
+            /** Format: int64 */
+            failed: number;
+            /** Format: int64 */
+            pending: number;
+            /** @description Can be null or missing. */
+            successfulVolume?: number | null;
+            /** @description Can be null or missing. */
+            successRate?: number | null;
+            failureReasons: components["schemas"]["ReasonCount"][];
+            rows: components["schemas"]["CollectionRow"][];
+        };
+        CollectionRow: {
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            mandateId?: string | null;
+            reference: string;
+            /** @description Can be null or missing. */
+            patientName?: string | null;
+            /** Format: int64 */
+            attempts: number;
+            /** Format: int64 */
+            successful: number;
+            /** Format: int64 */
+            failed: number;
+            /** @description Can be null or missing. */
+            lastFailureReason?: string | null;
+            /** @description Can be null or missing. */
+            successRate?: number | null;
+        };
+        ReasonCount: {
+            /** @description Can be null or missing. */
+            reason?: string | null;
+            /** Format: int64 */
+            count: number;
+        };
+        PagePayoutRow: {
+            items: components["schemas"]["PayoutRow"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        PayoutSummary: {
+            /** @description Can be null or missing. Earned and not in a payout yet. */
+            walletBalance?: number | null;
+            /** @description Can be null or missing. */
+            pending?: number | null;
+            /** @description Can be null or missing. */
+            paid?: number | null;
+            /** @description Can be null or missing. */
+            deductions?: number | null;
+            /** @description Can be null or missing. */
+            onHold?: number | null;
+        };
+        PagePayBand: {
+            items: components["schemas"]["PayBand"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        PayBandSummary: {
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            active: number;
+            /** Format: int64 */
+            staffTypesCovered: number;
+        };
+        PageMandateRow: {
+            items: components["schemas"]["MandateRow"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        MandateSummary: {
+            /** Format: int64 */
+            activeMandates: number;
+            /** @description Can be null or missing. */
+            collected?: number | null;
+            /** @description Can be null or missing. */
+            failed?: number | null;
+        };
+        Eligible: {
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            mandateId?: string | null;
+            reference: string;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            patientId?: string | null;
+            /** @description Can be null or missing. */
+            patientName?: string | null;
+            /** @description Can be null or missing. */
+            amount?: number | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            dueOn?: string | null;
+        };
+        EligibleList: {
+            mandates: components["schemas"]["Eligible"][];
+            /** @description Can be null or missing. */
+            total?: number | null;
+        };
+        PageInvoiceRow: {
+            items: components["schemas"]["InvoiceRow"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        InvoiceSummary: {
+            /** @description Can be null or missing. */
+            outstanding?: number | null;
+            /** @description Can be null or missing. */
+            overdue?: number | null;
+            /** @description Can be null or missing. */
+            paid?: number | null;
+            /** Format: int64 */
+            sentCount: number;
+            /** Format: int64 */
+            overdueCount: number;
+            /** Format: int64 */
+            paidCount: number;
+            /** Format: int64 */
+            draftCount: number;
+        };
+        PageDeductionSet: {
+            items: components["schemas"]["DeductionSet"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        DeductionSummary: {
+            /** Format: int64 */
+            staffTypesCovered: number;
+            /** Format: int64 */
+            active: number;
+            /** Format: int64 */
+            scheduled: number;
+            /** Format: int64 */
+            archived: number;
+        };
+        CarersOnShift: {
+            /** Format: int64 */
+            activeStaff: number;
+            /** Format: int64 */
+            onShift: number;
+            /** Format: int64 */
+            offShift: number;
+        };
+        Dashboard: {
+            /** Format: int64 */
+            activeVisits: number;
+            /** Format: int64 */
+            visitsCompletedToday: number;
+            /** Format: int64 */
+            actualVisitsToday: number;
+            /** Format: int64 */
+            scheduledVisitsToday: number;
+            /** Format: int64 */
+            incidentsRaisedToday: number;
+            /** Format: int64 */
+            patientsNotVisitedToday: number;
+            visitCap?: components["schemas"]["VisitCapUsage"];
+            carers?: components["schemas"]["CarersOnShift"];
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            generatedAt?: string | null;
+        };
+        VisitCapUsage: {
+            /** @description Can be null or missing. */
+            planTier?: string | null;
+            /** Format: int64 */
+            used: number;
+            /**
+             * Format: int32
+             * @description Can be null or missing.
+             */
+            cap?: number | null;
+            /**
+             * Format: int64
+             * @description Can be null or missing.
+             */
+            remaining?: number | null;
+            /** @description Can be null or missing. */
+            utilisationPercent?: number | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            cycleStart?: string | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            cycleEnd?: string | null;
+        };
+        PageReportRun: {
+            items: components["schemas"]["ReportRun"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        ConsentRow: {
+            /** Format: uuid */
+            id: string;
+            reference: string;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            patientId?: string | null;
+            /** @description Can be null or missing. */
+            patientName?: string | null;
+            /** @description Can be null or missing. */
+            patientCode?: string | null;
+            /** Format: date-time */
+            at: string;
+            /** @description Can be null or missing. */
+            code?: string | null;
+            /** @description Can be null or missing. */
+            category?: string | null;
+            /** @enum {string} */
+            event: "GRANTED" | "WITHDRAWN";
+            /** @description Can be null or missing. */
+            by?: string | null;
+            /** @description Can be null or missing. */
+            relationship?: string | null;
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            method?: "DIGITAL" | "IN_PERSON" | null;
+            /**
+             * @description The consent's status now.
+             * @enum {string}
+             */
+            status: "ACTIVE" | "WITHDRAWN" | "PENDING_REVIEW";
+        };
+        PageConsentRow: {
+            items: components["schemas"]["ConsentRow"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        ConsentRecord: {
+            event: components["schemas"]["ConsentRow"];
+            /** @description Can be null or missing. */
+            version?: string | null;
+            /** @description Can be null or missing. */
+            reason?: string | null;
+            /** @description Can be null or missing. */
+            processedBy?: string | null;
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            careStatus?: "CARE_ACTIVE" | "DISCHARGED" | null;
+            /**
+             * Format: int32
+             * @example 7
+             */
+            retentionYearsAfterDischarge: number;
+        };
+        ConsentSummary: {
+            /** Format: int64 */
+            totalEvents: number;
+            /** Format: int64 */
+            activeGrants: number;
+            /** Format: int64 */
+            withdrawals: number;
+        };
+        IncidentMap: {
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            timestamp?: string | null;
+            /** Format: int64 */
+            activeCarersOnGround: number;
+            /** Format: int64 */
+            openVisits: number;
+            /** @description Can be null or missing. */
+            geofenceComplianceRate?: number | null;
+            liveAlerts: components["schemas"]["OpenAlert"][];
+        };
+        OpenAlert: {
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            incidentId?: string | null;
+            /** @description Can be null or missing. */
+            incidentRef?: string | null;
+            /** @description Can be null or missing. */
+            patientName?: string | null;
+            /** @description Can be null or missing. */
+            carerName?: string | null;
+            /** @description Can be null or missing. */
+            category?: string | null;
+            /** @description Can be null or missing. */
+            severity?: string | null;
+            /**
+             * Format: int32
+             * @description Can be null or missing.
+             */
+            ewsScore?: number | null;
+            status: string;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            raisedAt?: string | null;
+        };
+        ClinicalKpis: {
+            /** @description Can be null or missing. */
+            carerSopAdherence?: number | null;
+            /** @description Can be null or missing. */
+            avgAlertResponseMinutes?: number | null;
+            /** Format: int64 */
+            completedVisitsToday: number;
+        };
+        PageReview: {
+            items: components["schemas"]["Review"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        ReviewSummary: {
+            /** Format: int64 */
+            totalScheduled: number;
+            /** Format: int64 */
+            upcoming: number;
+            /** Format: int64 */
+            overdue: number;
+            /** Format: int64 */
+            completedThisMonth: number;
+        };
+        PageIncidentRow: {
+            items: components["schemas"]["IncidentRow"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        EwsRow: {
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            patientId?: string | null;
+            /** @description Can be null or missing. */
+            patientName?: string | null;
+            /** @description Can be null or missing. */
+            patientCode?: string | null;
+            /**
+             * Format: int32
+             * @description Can be null or missing.
+             */
+            latestScore?: number | null;
+            /** @description Up to 3 scores, oldest first. */
+            trend: number[];
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            readAt?: string | null;
+            /** @enum {string} */
+            status: "WITHIN_THRESHOLD" | "THRESHOLD_BREACH" | "DATA_GAP";
+        };
+        PageEwsRow: {
+            items: components["schemas"]["EwsRow"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        EwsComponent: {
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            parameter?: "RESPIRATORY_RATE" | "SPO2" | "TEMPERATURE" | "BLOOD_PRESSURE" | "HEART_RATE" | "CONSCIOUSNESS" | "SUPPLEMENTAL_OXYGEN" | null;
+            /** @description Can be null or missing. */
+            value?: string | null;
+            /**
+             * Format: int32
+             * @description Can be null or missing.
+             */
+            points?: number | null;
+        };
+        EwsDetail: {
+            patient?: components["schemas"]["EwsRow"];
+            latest?: components["schemas"]["EwsReading"];
+            history: components["schemas"]["EwsReading"][];
+        };
+        EwsReading: {
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            readAt?: string | null;
+            /** Format: int32 */
+            score: number;
+            /**
+             * Format: int32
+             * @description Of 7. A score from fewer readings can be too low.
+             */
+            parametersScored: number;
+            breach: boolean;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            visitId?: string | null;
+            /** @description Can be null or missing. */
+            visitRef?: string | null;
+            /** @description Can be null or missing. */
+            submittedBy?: string | null;
+            components: components["schemas"]["EwsComponent"][];
+        };
+        EwsSummary: {
+            /** Format: int64 */
+            upToDate: number;
+            /** Format: int64 */
+            dataGaps: number;
+            /** Format: int64 */
+            breaches: number;
+            /** Format: int64 */
+            monitored: number;
+            thresholds?: components["schemas"]["ClinicalThresholds"];
+        };
+        EmarSummary: {
+            /** Format: int64 */
+            scheduledToday: number;
+            /** Format: int64 */
+            administeredToday: number;
+            /** Format: int64 */
+            missedToday: number;
+            /** Format: int64 */
+            pendingInteractions: number;
+        };
+        Biometrics: {
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            patientId?: string | null;
+            /**
+             * @description Can be null or missing.
+             * @enum {string|null}
+             */
+            consentStatus?: "ACTIVE" | "WITHDRAWN" | "PENDING_REVIEW" | "NOT_CAPTURED" | null;
+            devices: components["schemas"]["Device"][];
         };
         PendingInvite: {
             /** Format: uuid */
@@ -1780,6 +10335,369 @@ export interface components {
              * @description Can be null or missing.
              */
             createdAt?: string | null;
+        };
+        TenantCards: {
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            active: number;
+            /**
+             * Format: int64
+             * @description No admin of the organisation has signed in yet.
+             */
+            inactive: number;
+            /** Format: int64 */
+            suspended: number;
+            /** Format: int64 */
+            deactivated: number;
+        };
+        PageTenantRow: {
+            items: components["schemas"]["TenantRow"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        PagePlatformSupportTicketRow: {
+            items: components["schemas"]["PlatformSupportTicketRow"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        PlatformSupportCards: {
+            /**
+             * Format: int64
+             * @description Open and in progress.
+             */
+            unresolved: number;
+            /** Format: int64 */
+            slaBreached: number;
+            /**
+             * Format: int64
+             * @description Due within 4 hours.
+             */
+            atRisk: number;
+            /** Format: int64 */
+            resolved: number;
+        };
+        RenewalCards: {
+            /** Format: int64 */
+            active: number;
+            /** Format: int64 */
+            expiringSoon: number;
+            /** Format: int64 */
+            gracePeriod: number;
+            /** Format: int64 */
+            expiredOrSuspended: number;
+            /** Format: int64 */
+            notSet: number;
+        };
+        PlanCards: {
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            active: number;
+            /** @description Can be null or missing. Current monthly fees of the plans active organisations are on. */
+            monthlyRecurringRevenue?: number | null;
+        };
+        TemplatePreview: {
+            /** @description Can be null or missing. */
+            subject?: string | null;
+            /** @description Can be null or missing. */
+            body?: string | null;
+        };
+        Ble: {
+            /** Format: int64 */
+            devices: number;
+            /** Format: int64 */
+            inSync: number;
+            /** @description Can be null or missing. */
+            syncPercent?: number | null;
+        };
+        Breach: {
+            /** @description Can be null or missing. */
+            metric?: string | null;
+            /** @description Can be null or missing. */
+            value?: number | null;
+            /** @description Can be null or missing. */
+            threshold?: number | null;
+        };
+        Health: {
+            /** @description False until thresholds are saved. */
+            configured: boolean;
+            thresholds?: components["schemas"]["MonitoringThresholds"];
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            measuredSince?: string | null;
+            /** Format: int64 */
+            requests: number;
+            /** @description Can be null or missing. */
+            averageResponseMs?: number | null;
+            /** @description Can be null or missing. */
+            errorRatePercent?: number | null;
+            /** @description Can be null or missing. Share of requests answered without a server error. */
+            successPercent?: number | null;
+            /** Format: int64 */
+            activeAdminSessions: number;
+            bleSync?: components["schemas"]["Ble"];
+            database?: components["schemas"]["Pool"];
+            /** @description One point per 5 minutes, last 24 hours. */
+            series: components["schemas"]["MonitoringPoint"][];
+            breaches: components["schemas"]["Breach"][];
+        };
+        /** @description One point per 5 minutes, last 24 hours. */
+        MonitoringPoint: {
+            /** Format: date-time */
+            at: string;
+            /** Format: int64 */
+            requests: number;
+            /** @description Can be null or missing. */
+            averageResponseMs?: number | null;
+            /** @description Can be null or missing. */
+            errorRatePercent?: number | null;
+        };
+        Pool: {
+            /** @enum {string} */
+            status: "HEALTHY" | "BUSY";
+            /** Format: int32 */
+            active: number;
+            /** Format: int32 */
+            idle: number;
+            /** Format: int32 */
+            max: number;
+            /** Format: int32 */
+            waiting: number;
+        };
+        /** @description Active organisations that have used each feature. */
+        Adoption: {
+            /** @description Can be null or missing. */
+            planCode?: string | null;
+            /** Format: int64 */
+            tenants: number;
+            /** Format: int64 */
+            emar: number;
+            /** Format: int64 */
+            iot: number;
+            /** Format: int64 */
+            lms: number;
+        };
+        /** @description App users whose last sign-in was in the period. Only the latest sign-in is stored, so there is no earlier value to compare. */
+        Metric: {
+            /** @description Can be null or missing. */
+            value?: number | null;
+            /** @description Can be null or missing. */
+            previous?: number | null;
+            /** @description Can be null or missing. Null when there was nothing before. */
+            changePercent?: number | null;
+        };
+        Metrics: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            activePatients?: components["schemas"]["Metric"];
+            activeCarers?: components["schemas"]["Metric"];
+            visitsCompleted?: components["schemas"]["Metric"];
+            newTenants?: components["schemas"]["Metric"];
+            averageVisitsPerTenant?: components["schemas"]["Metric"];
+            activeUsers?: components["schemas"]["Metric"];
+            trend: components["schemas"]["PlatformTrendPoint"][];
+            tenantMix?: components["schemas"]["Mix"];
+            /** @description Active organisations that have used each feature. */
+            adoption: components["schemas"]["Adoption"][];
+        };
+        Mix: {
+            /** Format: int64 */
+            active: number;
+            /** Format: int64 */
+            newlyAdded: number;
+            /** Format: int64 */
+            suspended: number;
+            /** Format: int64 */
+            deactivated: number;
+        };
+        PlatformTrendPoint: {
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            date?: string | null;
+            /** Format: int64 */
+            visits: number;
+        };
+        PlatformDashboard: {
+            tenants?: components["schemas"]["TenantCards"];
+            /** Format: int64 */
+            patientsWithoutVisitToday: number;
+            /** Format: int64 */
+            activePatients: number;
+            /** Format: int64 */
+            carersOnShift: number;
+            /** Format: int64 */
+            carersOffShift: number;
+            /** @description Can be null or missing. */
+            onShiftPercent?: number | null;
+            expiringSoon: components["schemas"]["TenantRow"][];
+            /** Format: int32 */
+            refreshMinutes: number;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            asOf?: string | null;
+        };
+        OverviewRow: {
+            tenant?: components["schemas"]["TenantRow"];
+            /** Format: int64 */
+            patients: number;
+            /** Format: int64 */
+            carers: number;
+            /** Format: int64 */
+            visitsToday: number;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            lastActivityAt?: string | null;
+        };
+        PageOverviewRow: {
+            items: components["schemas"]["OverviewRow"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        PagePlanRate: {
+            items: components["schemas"]["PlanRate"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        RateCards: {
+            /** Format: int64 */
+            configuredPlans: number;
+            /** Format: int64 */
+            scheduledChanges: number;
+            /** Format: int64 */
+            affectedTenants: number;
+        };
+        AuditRow: {
+            /** Format: uuid */
+            id: string;
+            reference: string;
+            /** Format: date-time */
+            at: string;
+            event: string;
+            /** @description Can be null or missing. */
+            entity?: string | null;
+            /** @description Can be null or missing. */
+            entityId?: string | null;
+            /** @description Can be null or missing. */
+            entityName?: string | null;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            actorId?: string | null;
+            /** @description Can be null or missing. */
+            actorName?: string | null;
+            /** @description Can be null or missing. */
+            actorRole?: string | null;
+            /** @description Can be null or missing. */
+            ipAddress?: string | null;
+        };
+        PageAuditRow: {
+            items: components["schemas"]["AuditRow"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        AuditDetail: {
+            event: components["schemas"]["AuditRow"];
+            /** @description Can be null or missing. */
+            sessionId?: string | null;
+            /** @description Can be null or missing. */
+            userAgent?: string | null;
+            /** @description Can be null or missing. */
+            note?: string | null;
+            changes: components["schemas"]["Change"][];
+        };
+        Change: {
+            /** @description Can be null or missing. */
+            field?: string | null;
+            /** @description Can be null or missing. */
+            before?: string | null;
+            /** @description Can be null or missing. */
+            after?: string | null;
+            changed: boolean;
+        };
+        Filters: {
+            events: string[];
+            entities: string[];
+            actors: string[];
+        };
+        PageAnnouncement: {
+            items: components["schemas"]["Announcement"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        AnnouncementCards: {
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            sent: number;
+            /** Format: int64 */
+            scheduled: number;
+        };
+        AdminCards: {
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            active: number;
+            /** Format: int64 */
+            pending: number;
+        };
+        PagePlatformAdminRow: {
+            items: components["schemas"]["PlatformAdminRow"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
         };
         AssignedRole: {
             /** Format: uuid */
@@ -2007,8 +10925,7 @@ export interface components {
             schemaName: string;
             /** @enum {string} */
             status: "ACTIVE";
-            /** @enum {string} */
-            subscriptionTier: "BASIC" | "STANDARD" | "PREMIUM";
+            subscriptionTier: string;
             adminEmail: string;
             /** @enum {string} */
             adminStatus: "ACTIVE" | "INVITED";
@@ -2041,6 +10958,176 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    courseDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CourseDetail"];
+                };
+            };
+        };
+    };
+    editCourse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CourseInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CourseDetail"];
+                };
+            };
+        };
+    };
+    staffOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StaffDetail"];
+                };
+            };
+        };
+    };
+    editStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StaffDetail"];
+                };
+            };
+        };
+    };
+    changePayoutSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FrequencyInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Wallet"];
+                };
+            };
+        };
+    };
+    staffTypeDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StaffType"];
+                };
+            };
+        };
+    };
+    editStaffType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffTypeInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StaffType"];
+                };
+            };
+        };
+    };
     detail_2: {
         parameters: {
             query?: never;
@@ -2451,6 +11538,527 @@ export interface operations {
             };
         };
     };
+    patient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PatientDetail"];
+                };
+            };
+        };
+    };
+    update_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatientInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PatientDetail"];
+                };
+            };
+        };
+    };
+    status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatientStatusInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HealthProfile"];
+                };
+            };
+        };
+    };
+    updateMedication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MedicationInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HealthProfile"];
+                };
+            };
+        };
+    };
+    updateCondition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConditionInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HealthProfile"];
+                };
+            };
+        };
+    };
+    updateAllergy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AllergyInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HealthProfile"];
+                };
+            };
+        };
+    };
+    plan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CarePlanDetail"];
+                };
+            };
+        };
+    };
+    updatePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CarePlanInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CarePlanDetail"];
+                };
+            };
+        };
+    };
+    settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Settings"];
+                };
+            };
+        };
+    };
+    save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Settings"];
+                };
+            };
+            /**
+             * @description - `NO_RULES`
+             *     - `INVALID_RULE`
+             *     - `INVALID_THRESHOLD`
+             *     - `INVALID_ROLE`
+             *     - `CHANNEL_REQUIRED`: an enabled rule needs In-App or Email
+             *     - `ROLE_REQUIRED`: an enabled rule needs a role
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    payBandDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PayBandDetail"];
+                };
+            };
+        };
+    };
+    editPayBand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayBandInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PayBandDetail"];
+                };
+            };
+        };
+    };
+    invoiceDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InvoiceDetail"];
+                };
+            };
+        };
+    };
+    editDraftInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoiceInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InvoiceDetail"];
+                };
+            };
+        };
+    };
+    deleteDraftInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deductionDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeductionDetail"];
+                };
+            };
+        };
+    };
+    editDeductions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeductionInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeductionDetail"];
+                };
+            };
+        };
+    };
+    review_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReviewDetail"];
+                };
+            };
+        };
+    };
+    updateReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClinicalReviewInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReviewDetail"];
+                };
+            };
+        };
+    };
+    thresholds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClinicalThresholds"];
+                };
+            };
+        };
+    };
+    saveThresholds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThresholdInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClinicalThresholds"];
+                };
+            };
+        };
+    };
     setCompetency: {
         parameters: {
             query?: never;
@@ -2633,6 +12241,848 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    tenantDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TenantDetail"];
+                };
+            };
+        };
+    };
+    editTenantRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TenantInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TenantDetail"];
+                };
+            };
+        };
+    };
+    subscriptionAndRenewalTabs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Subscription"];
+                };
+            };
+        };
+    };
+    configureSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubscriptionInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Subscription"];
+                };
+            };
+        };
+    };
+    regulatorySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Regulatory"];
+                };
+            };
+        };
+    };
+    saveRegulatorySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegulatoryInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Regulatory"];
+                };
+            };
+        };
+    };
+    systemParameters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ParametersView"];
+                };
+            };
+        };
+    };
+    saveSystemParameters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Parameters"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ParametersView"];
+                };
+            };
+        };
+    };
+    planDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Plan"];
+                };
+            };
+        };
+    };
+    editPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Plan"];
+                };
+            };
+        };
+    };
+    templateDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Template"];
+                };
+            };
+        };
+    };
+    editNotificationTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Template"];
+                };
+            };
+        };
+    };
+    configureMonitoringThresholds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonitoringThresholds"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MonitoringThresholds"];
+                };
+            };
+        };
+    };
+    announcementDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Announcement"];
+                };
+            };
+        };
+    };
+    editAnnouncement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnouncementInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Announcement"];
+                };
+            };
+        };
+    };
+    sendComplianceReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                carerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MatrixDetail"];
+                };
+            };
+        };
+    };
+    startARenewal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                carerId: string;
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MatrixDetail"];
+                };
+            };
+        };
+    };
+    courses: {
+        parameters: {
+            query?: {
+                status?: string;
+                search?: string;
+                staffTypeId?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageCourseRow"];
+                };
+            };
+        };
+    };
+    createCourse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CourseInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CourseDetail"];
+                };
+            };
+        };
+    };
+    publishCourse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CourseDetail"];
+                };
+            };
+        };
+    };
+    archiveCourse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CourseDetail"];
+                };
+            };
+        };
+    };
+    startProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SupportTicketDetail"];
+                };
+            };
+        };
+    };
+    resolveTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SupportTicketDetail"];
+                };
+            };
+        };
+    };
+    messageRequester: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Chat"];
+                };
+            };
+        };
+    };
+    escalateToThePlatformTeam: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EscalateInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SupportTicketDetail"];
+                };
+            };
+        };
+    };
+    assignOrReassignAgent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportAssignInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SupportTicketDetail"];
+                };
+            };
+        };
+    };
+    staffTable: {
+        parameters: {
+            query?: {
+                role?: string;
+                status?: string;
+                search?: string;
+                staffTypeId?: string;
+                payBandId?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageStaffRow"];
+                };
+            };
+        };
+    };
+    addStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StaffCreated"];
+                };
+            };
+        };
+    };
+    suspendStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffStatusInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StaffDetail"];
+                };
+            };
+        };
+    };
+    reactivateStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StaffDetail"];
+                };
+            };
+        };
+    };
+    resendInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StaffCreated"];
+                };
+            };
+        };
+    };
+    deactivateStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffStatusInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StaffDetail"];
+                };
+            };
+        };
+    };
+    staffTypes: {
+        parameters: {
+            query?: {
+                status?: string;
+                search?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageStaffType"];
+                };
+            };
+        };
+    };
+    createStaffType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffTypeInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StaffType"];
+                };
+            };
+        };
+    };
+    archiveStaffType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StaffType"];
                 };
             };
         };
@@ -2855,6 +13305,110 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    flags: {
+        parameters: {
+            query?: {
+                status?: string;
+                sourceType?: string;
+                search?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageFlagRow"];
+                };
+            };
+        };
+    };
+    raise: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FlagInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FlagDetail"];
+                };
+            };
+        };
+    };
+    reviewFlag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClinicalNoteInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FlagDetail"];
+                };
+            };
+        };
+    };
+    resolveFlag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClinicalNoteInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FlagDetail"];
                 };
             };
         };
@@ -3117,6 +13671,731 @@ export interface operations {
             };
         };
     };
+    list_4: {
+        parameters: {
+            query?: {
+                status?: string;
+                search?: string;
+                supervisorId?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PagePatientRow"];
+                };
+            };
+        };
+    };
+    create_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatientInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PatientCreated"];
+                };
+            };
+        };
+    };
+    review: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+                updateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatientReviewInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HealthProfile"];
+                };
+            };
+        };
+    };
+    addMedication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MedicationInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HealthProfile"];
+                };
+            };
+        };
+    };
+    stopMedication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatientReasonInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HealthProfile"];
+                };
+            };
+        };
+    };
+    addCondition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConditionInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HealthProfile"];
+                };
+            };
+        };
+    };
+    removeCondition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatientReasonInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HealthProfile"];
+                };
+            };
+        };
+    };
+    addAllergy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AllergyInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HealthProfile"];
+                };
+            };
+        };
+    };
+    removeAllergy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatientReasonInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HealthProfile"];
+                };
+            };
+        };
+    };
+    family: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FamilyMember"][];
+                };
+            };
+        };
+    };
+    invite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FamilyInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FamilyMember"][];
+                };
+            };
+        };
+    };
+    discharge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DischargeInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PatientDetail"];
+                };
+            };
+        };
+    };
+    devices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Device"][];
+                };
+            };
+        };
+    };
+    link: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Device"];
+                };
+            };
+        };
+    };
+    withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithdrawInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Consents"];
+                };
+            };
+        };
+    };
+    versions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CarePlanVersion"][];
+                };
+            };
+        };
+    };
+    createPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CarePlanInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CarePlanDetail"];
+                };
+            };
+        };
+    };
+    approvePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CarePlanDetail"];
+                };
+            };
+        };
+    };
+    assessment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AssessmentView"];
+                };
+            };
+        };
+    };
+    saveAssessment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssessmentInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AssessmentView"];
+                };
+            };
+        };
+    };
+    remind: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AssessmentView"];
+                };
+            };
+        };
+    };
+    read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notificationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Unread"];
+                };
+            };
+            /** @description `NOTIFICATION_NOT_FOUND` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    readAll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Unread"];
+                };
+            };
+        };
+    };
+    conversations: {
+        parameters: {
+            query?: {
+                tab?: string;
+                search?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageConversation"];
+                };
+            };
+        };
+    };
+    newMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewConversation"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Chat"];
+                };
+            };
+        };
+    };
+    openConversation: {
+        parameters: {
+            query?: {
+                before?: string;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Chat"];
+                };
+            };
+        };
+    };
+    sendMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Chat"];
+                };
+            };
+        };
+    };
+    unarchiveConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Counts"];
+                };
+            };
+        };
+    };
+    archiveConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Counts"];
+                };
+            };
+        };
+    };
     adjudicate: {
         parameters: {
             query?: never;
@@ -3143,7 +14422,817 @@ export interface operations {
             };
         };
     };
-    review: {
+    resolveDispute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                visitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EarningDetail"];
+                };
+            };
+        };
+    };
+    retrySettlementWithAPayBand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                visitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecalculateInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EarningDetail"];
+                };
+            };
+        };
+    };
+    flagForDispute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                visitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HoldInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EarningDetail"];
+                };
+            };
+        };
+    };
+    recordPayoutResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayoutStatusInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PayoutDetail"];
+                };
+            };
+        };
+    };
+    runPayouts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RunInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RunResult"];
+                };
+            };
+        };
+    };
+    payBands: {
+        parameters: {
+            query?: {
+                status?: string;
+                search?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PagePayBand"];
+                };
+            };
+        };
+    };
+    createPayBand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayBandInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PayBandDetail"];
+                };
+            };
+        };
+    };
+    archivePayBand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PayBandDetail"];
+                };
+            };
+        };
+    };
+    mandates: {
+        parameters: {
+            query?: {
+                status?: string;
+                search?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageMandateRow"];
+                };
+            };
+        };
+    };
+    registerMandate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MandateInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MandateDetail"];
+                };
+            };
+        };
+    };
+    cancelMandate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinanceReasonInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MandateDetail"];
+                };
+            };
+        };
+    };
+    activateMandate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MandateDetail"];
+                };
+            };
+        };
+    };
+    runCollection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CollectionRun"];
+                };
+            };
+        };
+    };
+    invoices: {
+        parameters: {
+            query?: {
+                status?: string;
+                search?: string;
+                patientId?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageInvoiceRow"];
+                };
+            };
+        };
+    };
+    createInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoiceInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InvoiceDetail"];
+                };
+            };
+        };
+    };
+    sendInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InvoiceDetail"];
+                };
+            };
+        };
+    };
+    deductions: {
+        parameters: {
+            query?: {
+                status?: string;
+                search?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageDeductionSet"];
+                };
+            };
+        };
+    };
+    createDeductions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeductionInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeductionDetail"];
+                };
+            };
+        };
+    };
+    archiveDeductions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeductionDetail"];
+                };
+            };
+        };
+    };
+    previewDeductions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FinancePreview"];
+                };
+            };
+        };
+    };
+    retryCollection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MandateDetail"];
+                };
+            };
+        };
+    };
+    recordCollectionResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutcomeInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MandateDetail"];
+                };
+            };
+        };
+    };
+    convertCollectionToInvoice: {
+        parameters: {
+            query?: {
+                dueDate?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MandateDetail"];
+                };
+            };
+        };
+    };
+    reportGenerationLog: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageReportRun"];
+                };
+            };
+        };
+    };
+    generateNdprReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReportRun"];
+                };
+            };
+        };
+    };
+    reviews: {
+        parameters: {
+            query?: {
+                status?: string;
+                cycle?: string;
+                search?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageReview"];
+                };
+            };
+        };
+    };
+    schedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClinicalReviewInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReviewDetail"];
+                };
+            };
+        };
+    };
+    complete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClinicalNoteInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReviewDetail"];
+                };
+            };
+        };
+    };
+    signOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClinicalNoteInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["IncidentDetail"];
+                };
+            };
+        };
+    };
+    startReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ClinicalNoteInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["IncidentDetail"];
+                };
+            };
+        };
+    };
+    interaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InteractionInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DoseDetail"];
+                };
+            };
+        };
+    };
+    followUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClinicalNoteInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DoseDetail"];
+                };
+            };
+        };
+    };
+    link_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Device"];
+                };
+            };
+        };
+    };
+    review_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -3169,7 +15258,7 @@ export interface operations {
             };
         };
     };
-    approvePlan: {
+    approvePlan_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -3390,7 +15479,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TenantStatusInput"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -3451,6 +15544,84 @@ export interface operations {
             };
         };
     };
+    recordSubscriptionPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PaymentInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Subscription"];
+                };
+            };
+        };
+    };
+    extendRenewal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtendInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Subscription"];
+                };
+            };
+        };
+    };
+    deactivateTenant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TenantStatusInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TenantDetail"];
+                };
+            };
+        };
+    };
     provisionTenant: {
         parameters: {
             query?: never;
@@ -3471,6 +15642,383 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TenantProvisioned"];
+                };
+            };
+        };
+    };
+    startLProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlatformSupportTicketDetail"];
+                };
+            };
+        };
+    };
+    resolveLTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlatformSupportNoteInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlatformSupportTicketDetail"];
+                };
+            };
+        };
+    };
+    assignOrReassignEngineer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlatformSupportAssignInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlatformSupportTicketDetail"];
+                };
+            };
+        };
+    };
+    plans: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Plan"][];
+                };
+            };
+        };
+    };
+    createPlan_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Plan"];
+                };
+            };
+        };
+    };
+    restorePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Plan"];
+                };
+            };
+        };
+    };
+    archivePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Plan"];
+                };
+            };
+        };
+    };
+    notificationTemplates: {
+        parameters: {
+            query?: {
+                type?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Template"][];
+                };
+            };
+        };
+    };
+    createNotificationTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Template"];
+                };
+            };
+        };
+    };
+    billingRateDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RateDetail"];
+                };
+            };
+        };
+    };
+    configureBillingRate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RateInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RateDetail"];
+                };
+            };
+        };
+    };
+    announcements: {
+        parameters: {
+            query?: {
+                status?: string;
+                search?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageAnnouncement"];
+                };
+            };
+        };
+    };
+    composeAnnouncement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnouncementInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Announcement"];
+                };
+            };
+        };
+    };
+    sendAnnouncementNow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Announcement"];
+                };
+            };
+        };
+    };
+    cancelAnnouncement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Announcement"];
+                };
+            };
+        };
+    };
+    suspendReactivateOrDeactivateAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminStatusInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlatformAdminRow"];
                 };
             };
         };
@@ -4291,7 +16839,7 @@ export interface operations {
             };
         };
     };
-    status: {
+    status_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -4368,7 +16916,7 @@ export interface operations {
             };
         };
     };
-    status_1: {
+    status_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -4441,6 +16989,522 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    device: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeviceDetail"];
+                };
+            };
+        };
+    };
+    unlink_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Device"];
+                };
+            };
+        };
+    };
+    inactivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InactivityInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeviceDetail"];
+                };
+            };
+        };
+    };
+    visits: {
+        parameters: {
+            query?: {
+                status?: string;
+                search?: string;
+                from?: string;
+                to?: string;
+                patientId?: string;
+                carerId?: string;
+                serviceType?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageVisitRow"];
+                };
+            };
+            /**
+             * @description - `INVALID_STATUS`
+             *     - `INVALID_DATE_RANGE`
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    visit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                visitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VisitDetail"];
+                };
+            };
+            /** @description `VISIT_NOT_FOUND` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VisitSummary"];
+                };
+            };
+        };
+    };
+    liveMap: {
+        parameters: {
+            query?: {
+                area?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LiveMap"];
+                };
+            };
+        };
+    };
+    complianceMatrix: {
+        parameters: {
+            query?: {
+                status?: string;
+                search?: string;
+                staffTypeId?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageMatrixRow"];
+                };
+            };
+        };
+    };
+    carerTrainingRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                carerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MatrixDetail"];
+                };
+            };
+        };
+    };
+    matrixCards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MatrixSummary"];
+                };
+            };
+        };
+    };
+    exportMatrix: {
+        parameters: {
+            query?: {
+                status?: string;
+                search?: string;
+                staffTypeId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    courseCards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CourseSummary"];
+                };
+            };
+        };
+    };
+    tickets: {
+        parameters: {
+            query?: {
+                status?: string;
+                level?: string;
+                search?: string;
+                agentId?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageSupportTicketRow"];
+                };
+            };
+        };
+    };
+    ticketDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SupportTicketDetail"];
+                };
+            };
+        };
+    };
+    supportCards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SupportSummary"];
+                };
+            };
+        };
+    };
+    walletsAndPayoutsTab: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Wallet"];
+                };
+            };
+        };
+    };
+    competenciesTab: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Competency"][];
+                };
+            };
+        };
+    };
+    certificatesTab: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Certificate"][];
+                };
+            };
+        };
+    };
+    profileAuditLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Activity"][];
+                };
+            };
+        };
+    };
+    staffTypeActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Activity"][];
+                };
+            };
+        };
+    };
+    staffTypeCards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StaffTypeSummary"];
+                };
+            };
+        };
+    };
+    staffCards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StaffSummary"];
                 };
             };
         };
@@ -4543,7 +17607,7 @@ export interface operations {
             };
         };
     };
-    summary: {
+    summary_1: {
         parameters: {
             query?: {
                 /** @description Super Admin only: PLATFORM (default) or ALL */
@@ -4593,7 +17657,7 @@ export interface operations {
             };
         };
     };
-    summary_1: {
+    summary_2: {
         parameters: {
             query?: {
                 /** @description Super Admin only: PLATFORM (default) or ALL */
@@ -4751,6 +17815,48 @@ export interface operations {
             };
         };
     };
+    flag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FlagDetail"];
+                };
+            };
+        };
+    };
+    flagSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LogSummary"];
+                };
+            };
+        };
+    };
     users: {
         parameters: {
             query?: never;
@@ -4861,7 +17967,7 @@ export interface operations {
             };
         };
     };
-    summary_2: {
+    summary_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -4905,7 +18011,7 @@ export interface operations {
             };
         };
     };
-    summary_3: {
+    summary_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -5037,6 +18143,487 @@ export interface operations {
             };
         };
     };
+    satisfactionCardsAndTrend: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                carerId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Satisfaction"];
+                };
+            };
+        };
+    };
+    ratedVisits: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                carerId?: string;
+                lowOnly?: boolean;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageRatedVisit"];
+                };
+            };
+        };
+    };
+    carerRatingOverview: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                lowOnly?: boolean;
+                search?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageCarerRating"];
+                };
+            };
+        };
+    };
+    operationalReportRows: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                search?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                report: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageObject"];
+                };
+            };
+        };
+    };
+    operationalReportCards: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path: {
+                report: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": Record<string, never>;
+                };
+            };
+        };
+    };
+    exportOperationalReport: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path: {
+                report: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    visits_1: {
+        parameters: {
+            query?: {
+                status?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageVisitRow"];
+                };
+            };
+        };
+    };
+    updates: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ChangeRequest"][];
+                };
+            };
+        };
+    };
+    profile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HealthProfile"];
+                };
+            };
+        };
+    };
+    export: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    emar: {
+        parameters: {
+            query?: {
+                status?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageDoseRow"];
+                };
+            };
+        };
+    };
+    consents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Consents"];
+                };
+            };
+        };
+    };
+    activity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Activity"][];
+                };
+            };
+        };
+    };
+    summary_5: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PatientSummary"];
+                };
+            };
+        };
+    };
+    organisationAndPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Allowed"];
+                };
+            };
+        };
+    };
+    dropdownOptions: {
+        parameters: {
+            query?: {
+                search?: string;
+            };
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Option"][];
+                };
+            };
+        };
+    };
+    list_5: {
+        parameters: {
+            query?: {
+                tab?: string;
+                unreadOnly?: boolean;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageNotification"];
+                };
+            };
+            /** @description `INVALID_TAB` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    unread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Unread"];
+                };
+            };
+        };
+    };
+    findARecipient: {
+        parameters: {
+            query?: {
+                search?: string;
+                role?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Recipient"][];
+                };
+            };
+        };
+    };
+    tabCounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Counts"];
+                };
+            };
+        };
+    };
     carer: {
         parameters: {
             query?: never;
@@ -5079,12 +18666,18 @@ export interface operations {
             };
         };
     };
-    getTenantLiveIncidentMap: {
+    earningsSettlementTable: {
         parameters: {
-            query?: never;
-            header: {
-                "X-Tenant-ID": string;
+            query?: {
+                status?: string;
+                search?: string;
+                carerId?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
             };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -5096,19 +18689,64 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": {
-                        [key: string]: Record<string, never>;
-                    };
+                    "*/*": components["schemas"]["PageEarningRow"];
                 };
             };
         };
     };
-    getTenantClinicalKPIs: {
+    settlementDetail: {
         parameters: {
             query?: never;
-            header: {
-                "X-Tenant-ID": string;
+            header?: never;
+            path: {
+                visitId: string;
             };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EarningDetail"];
+                };
+            };
+        };
+    };
+    previewCalculation: {
+        parameters: {
+            query?: {
+                payBandId?: string;
+            };
+            header?: never;
+            path: {
+                visitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Calculation"];
+                };
+            };
+        };
+    };
+    earningsSettlementCards: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -5120,9 +18758,778 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": {
-                        [key: string]: Record<string, never>;
-                    };
+                    "*/*": components["schemas"]["EarningsSummary"];
+                };
+            };
+        };
+    };
+    exportEarnings: {
+        parameters: {
+            query?: {
+                status?: string;
+                search?: string;
+                carerId?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    exportFinancialReport: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                patientId?: string;
+            };
+            header?: never;
+            path: {
+                report: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    revenueSummaryReport: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                patientId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RevenueReport"];
+                };
+            };
+        };
+    };
+    earningsPayoutReport: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                patientId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EarningsReport"];
+                };
+            };
+        };
+    };
+    collectionPerformanceReport: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                patientId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CollectionReport"];
+                };
+            };
+        };
+    };
+    payouts: {
+        parameters: {
+            query?: {
+                status?: string;
+                search?: string;
+                carerId?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PagePayoutRow"];
+                };
+            };
+        };
+    };
+    payoutDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PayoutDetail"];
+                };
+            };
+        };
+    };
+    payoutCards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PayoutSummary"];
+                };
+            };
+        };
+    };
+    payBandCards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PayBandSummary"];
+                };
+            };
+        };
+    };
+    mandateDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MandateDetail"];
+                };
+            };
+        };
+    };
+    directDebitCards: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MandateSummary"];
+                };
+            };
+        };
+    };
+    mandatesDueForCollection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EligibleList"];
+                };
+            };
+        };
+    };
+    invoiceCards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InvoiceSummary"];
+                };
+            };
+        };
+    };
+    deductionCards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeductionSummary"];
+                };
+            };
+        };
+    };
+    dashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Dashboard"];
+                };
+            };
+        };
+    };
+    activeVisits: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageVisitRow"];
+                };
+            };
+        };
+    };
+    downloadNdprReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    consentAuditLog: {
+        parameters: {
+            query?: {
+                event?: string;
+                code?: string;
+                method?: string;
+                search?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageConsentRow"];
+                };
+            };
+        };
+    };
+    consentRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ConsentRecord"];
+                };
+            };
+        };
+    };
+    consentLogCards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ConsentSummary"];
+                };
+            };
+        };
+    };
+    exportConsentLog: {
+        parameters: {
+            query?: {
+                event?: string;
+                code?: string;
+                method?: string;
+                search?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    incidentMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["IncidentMap"];
+                };
+            };
+        };
+    };
+    clinicalKpis: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClinicalKpis"];
+                };
+            };
+        };
+    };
+    reviewSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReviewSummary"];
+                };
+            };
+        };
+    };
+    incidents: {
+        parameters: {
+            query?: {
+                status?: string;
+                severity?: string;
+                category?: string;
+                search?: string;
+                patientId?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageIncidentRow"];
+                };
+            };
+        };
+    };
+    incident: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["IncidentDetail"];
+                };
+            };
+        };
+    };
+    incidentSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LogSummary"];
+                };
+            };
+        };
+    };
+    ewsList: {
+        parameters: {
+            query?: {
+                status?: string;
+                search?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageEwsRow"];
+                };
+            };
+        };
+    };
+    ewsPatient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EwsDetail"];
+                };
+            };
+        };
+    };
+    ewsSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EwsSummary"];
+                };
+            };
+        };
+    };
+    emarList: {
+        parameters: {
+            query?: {
+                status?: string;
+                search?: string;
+                patientId?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageDoseRow"];
+                };
+            };
+        };
+    };
+    dose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DoseDetail"];
+                };
+            };
+        };
+    };
+    emarSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EmarSummary"];
+                };
+            };
+        };
+    };
+    biometrics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Biometrics"];
                 };
             };
         };
@@ -5257,6 +19664,528 @@ export interface operations {
             };
         };
     };
+    tenantCards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TenantCards"];
+                };
+            };
+        };
+    };
+    tenantTable: {
+        parameters: {
+            query?: {
+                status?: string;
+                plan?: string;
+                search?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageTenantRow"];
+                };
+            };
+        };
+    };
+    lTickets: {
+        parameters: {
+            query?: {
+                status?: string;
+                search?: string;
+                engineerId?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PagePlatformSupportTicketRow"];
+                };
+            };
+        };
+    };
+    lTicketDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlatformSupportTicketDetail"];
+                };
+            };
+        };
+    };
+    lSupportCards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlatformSupportCards"];
+                };
+            };
+        };
+    };
+    subscriptionRenewals: {
+        parameters: {
+            query?: {
+                tab?: string;
+                search?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageTenantRow"];
+                };
+            };
+        };
+    };
+    renewalCards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RenewalCards"];
+                };
+            };
+        };
+    };
+    planCards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlanCards"];
+                };
+            };
+        };
+    };
+    previewNotificationTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TemplatePreview"];
+                };
+            };
+        };
+    };
+    platformHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    operationalMetrics: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Metrics"];
+                };
+            };
+        };
+    };
+    exportOperationalMetrics: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    dashboardCards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlatformDashboard"];
+                };
+            };
+        };
+    };
+    tenantOverviewTable: {
+        parameters: {
+            query?: {
+                status?: string;
+                plan?: string;
+                search?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageOverviewRow"];
+                };
+            };
+        };
+    };
+    billingRates: {
+        parameters: {
+            query?: {
+                status?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PagePlanRate"];
+                };
+            };
+        };
+    };
+    billingRateCards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RateCards"];
+                };
+            };
+        };
+    };
+    auditLog: {
+        parameters: {
+            query?: {
+                event?: string;
+                entity?: string;
+                search?: string;
+                actorId?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageAuditRow"];
+                };
+            };
+        };
+    };
+    auditRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AuditDetail"];
+                };
+            };
+        };
+    };
+    auditLogFilterValues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Filters"];
+                };
+            };
+        };
+    };
+    exportAuditLog: {
+        parameters: {
+            query?: {
+                event?: string;
+                entity?: string;
+                search?: string;
+                actorId?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    announcementCards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AnnouncementCards"];
+                };
+            };
+        };
+    };
+    platformAdminCards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AdminCards"];
+                };
+            };
+        };
+    };
+    platformAdminTable: {
+        parameters: {
+            query?: {
+                status?: string;
+                search?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PagePlatformAdminRow"];
+                };
+            };
+        };
+    };
     me: {
         parameters: {
             query?: never;
@@ -5289,6 +20218,72 @@ export interface operations {
             };
         };
     };
+    cancelInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FamilyMember"][];
+                };
+            };
+        };
+    };
+    unlink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Device"];
+                };
+            };
+        };
+    };
     removeCompetency: {
         parameters: {
             query?: never;
@@ -5307,6 +20302,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    cancelScheduledRate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RateDetail"];
+                };
             };
         };
     };

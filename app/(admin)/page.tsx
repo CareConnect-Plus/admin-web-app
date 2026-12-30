@@ -1,5 +1,5 @@
-import { DashboardScreen } from "@/features/dashboard/components/DashboardScreen";
+import { HomeScreen } from "@/features/dashboard/components/HomeScreen";
 
 export default function Home() {
-    return <DashboardScreen />;
+    return <HomeScreen />;
 }
