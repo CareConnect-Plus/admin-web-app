@@ -38,7 +38,27 @@ describe("PageHeader", () => {
         expect(
             screen.getByRole("heading", { level: 1, name: "Roles" }),
         ).toBeInTheDocument();
+        expect(screen.getByRole("heading", { level: 1 })).not.toHaveAttribute(
+            "tabindex",
+        );
     });
+
+    it.each([undefined, <span key="addon">Active</span>])(
+        "lets a dialog send focus to the h1 through titleRef",
+        titleAddon => {
+            const titleRef = React.createRef<HTMLHeadingElement>();
+            render(
+                <PageHeader
+                    title="Roles"
+                    titleAddon={titleAddon}
+                    titleRef={titleRef}
+                />,
+            );
+
+            titleRef.current?.focus();
+            expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+        },
+    );
 });
 
 describe("Breadcrumb", () => {

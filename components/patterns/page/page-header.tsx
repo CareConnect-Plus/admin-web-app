@@ -15,7 +15,8 @@ type PageHeaderProps = {
     actions?: React.ReactNode;
     /**
      * The h1, for dialogs whose trigger unmounts: pass it as `returnFocusTo`
-     * so focus lands on the page title rather than the document.
+     * so focus lands on the page title rather than the document. Passing it
+     * makes the h1 focusable from code, never by Tab.
      */
     titleRef?: React.Ref<HTMLHeadingElement>;
     className?: string;
@@ -42,6 +43,7 @@ function PageHeader({
                         <div className="flex flex-wrap items-center gap-2">
                             <h1
                                 ref={titleRef}
+                                tabIndex={titleRef ? -1 : undefined}
                                 className="text-foreground text-2xl font-semibold break-words"
                             >
                                 {title}
@@ -51,6 +53,7 @@ function PageHeader({
                     ) : (
                         <h1
                             ref={titleRef}
+                            tabIndex={titleRef ? -1 : undefined}
                             className="text-foreground text-2xl font-semibold break-words"
                         >
                             {title}
