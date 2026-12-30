@@ -308,7 +308,7 @@ own getters.
 | `SubmitButton`    | `formik`, `loading` (the controller's `isLoading`). Never greyed out for invalid values, so autofill and screen reader users can always press it and hear what is wrong. While the submit runs it shows the spinner, sets `aria-busy` and ignores clicks and Enter, and keeps focus.                                                                 |
 | `TextField`       | `prefix` and `suffix` addons (text or an icon) sit inside the input box. `type="password"` adds a Show password / Hide password toggle.                                                                                                                                                                                                              |
 | `TextareaField`   | Multi line text. `maxLength` counts characters (an emoji is one) and cuts longer input, paste included. `showCounter` adds "12 / 500" at the right of the hint row.                                                                                                                                                                                  |
-| `CheckboxField`   | Label beside the box. Takes `getFieldProps({ name, type: "checkbox" })`; no helpers.                                                                                                                                                                                                                                                                 |
+| `CheckboxField`   | Label beside the box. Takes `getFieldProps({ name, type: "checkbox" })`; no helpers. `bordered` draws it as a card that toggles as a whole.                                                                                                                                                                                                          |
 | `SelectField`     | `options: { value, label, disabled? }[]`. Value is the option's `value` (null or `""` for none). `multiple` holds a `string[]` instead, for filters. Takes `helpers`; touched when the popup closes.                                                                                                                                                 |
 | `ComboboxField`   | Searchable. Static: `options`, filtered by label as you type. Async: `loadOptions(query, signal)`, run 300ms after typing stops, once the query has 2 or more characters; older requests are aborted. The selected label stays while options change. In an edit form with an async value, pass `selectedOption` so its label shows. Takes `helpers`. |
 | `RadioGroupField` | `options` as in `SelectField`; value is the chosen `value` or null. One tab stop, arrow keys move and select. `orientation="horizontal"` for two or three short options. Takes `helpers`; touched when focus leaves the group.                                                                                                                       |
@@ -678,13 +678,13 @@ list query shape: `page`, `pageSize`, `sort` and filters in, rows plus
 
 ## Page parts
 
-| Part                        | Use                                                                                                                                     |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `PageHeader`                | `title` (the page's only `h1`), `description`, `breadcrumb`, `actions`.                                                                 |
-| `Breadcrumb`                | A `nav` named "Breadcrumb"; the last item is the current page (`aria-current="page"`, not a link). `PageHeader` renders it for you.     |
-| `MetricGroup`, `MetricCard` | `label`, `value: number`, `format: "number" \| "money"`, `loading`. Cards go inside a `MetricGroup` (a description list). Never K or M. |
-| `SectionCard`               | A titled card (`h2`) for one part of a detail or settings page, with optional `description` and `actions`.                              |
-| `DetailGrid`                | Label and value pairs in 1, 2 or 3 columns (default 3). An empty value shows "Not provided" in muted text.                              |
+| Part                        | Use                                                                                                                                             |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PageHeader`                | `title` (the page's only `h1`), `description`, `breadcrumb`, `actions`.                                                                         |
+| `Breadcrumb`                | A `nav` named "Breadcrumb"; the last item is the current page (`aria-current="page"`, not a link). `PageHeader` renders it for you.             |
+| `MetricGroup`, `MetricCard` | `label`, `value: number`, `format: "number" \| "money"`, `loading`. Cards go inside a `MetricGroup` (a description list). Never K or M.         |
+| `SectionCard`               | A titled card (`h2`) for one part of a detail or settings page, with optional `description`, `badge` (a status beside the title) and `actions`. |
+| `DetailGrid`                | Label and value pairs in 1, 2 or 3 columns (default 3). An empty value shows "Not provided" in muted text.                                      |
 
 ## Hidden versus disabled
 

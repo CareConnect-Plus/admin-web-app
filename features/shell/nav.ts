@@ -221,6 +221,11 @@ export const NAV_CONFIG: Record<Portal, readonly NavEntry[]> = {
                 { label: "Staff", href: "/settings/staff" },
                 { label: "Notification", href: "/settings/notifications" },
                 { label: "Organization Settings", href: "/settings" },
+                // The Figma Regulatory & Compliance settings page (spec 0018).
+                {
+                    label: "Regulatory & Compliance",
+                    href: "/settings/regulatory-compliance",
+                },
             ],
         },
     ],

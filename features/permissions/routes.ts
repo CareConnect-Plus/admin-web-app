@@ -81,6 +81,12 @@ export const ROUTE_PERMISSIONS: readonly RoutePermission[] = [
     needs("/settings/system-parameters", "SYSTEM_CONFIGURATION.read", PLATFORM),
     // Also covers /settings/staff and /settings/notifications.
     needs("/settings", "SYSTEM_CONFIGURATION.read", BOTH),
+    // Platform defaults that tenants inherit, so platform only (spec 0018).
+    needs(
+        "/settings/regulatory-compliance",
+        "SYSTEM_CONFIGURATION.read",
+        PLATFORM,
+    ),
     needs("/tenants", "TENANT_MANAGEMENT.read", PLATFORM),
     needs("/billing", "SUBSCRIPTION_BILLING.read", PLATFORM),
     needs("/monitoring", "PLATFORM_MONITORING.read", PLATFORM),

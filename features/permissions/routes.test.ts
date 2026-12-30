@@ -48,10 +48,10 @@ const PAGE_ENTRIES = [...ROLE_PAGES, ...FINANCE_PAGES, ...COMMUNICATION_PAGES];
 const SECTIONS = ROUTE_PERMISSIONS.filter(r => !PAGE_ENTRIES.includes(r.path));
 
 describe("ROUTE_PERMISSIONS", () => {
-    it("lists the 31 planned section roots once each", () => {
+    it("lists the 32 planned section roots once each", () => {
         const paths = SECTIONS.map(r => r.path);
-        expect(paths).toHaveLength(31);
-        expect(new Set(paths).size).toBe(31);
+        expect(paths).toHaveLength(32);
+        expect(new Set(paths).size).toBe(32);
     });
 
     // covers: spec 0016 (every support page needs Support read, tenant only)

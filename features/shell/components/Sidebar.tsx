@@ -23,7 +23,8 @@ type SidebarProps = {
 const itemClass = (active: boolean, indented = false) =>
     cn(
         "focus-ring-inset relative flex w-full items-center gap-2 py-2 pr-6 text-left text-base leading-[21px] transition-colors",
-        indented ? "pl-[52px]" : "pl-6",
+        // Less right padding, so "Regulatory & Compliance" fits as in the Figma.
+        indented ? "pr-2 pl-[52px]" : "pl-6",
         active
             ? "bg-sidebar-accent text-sidebar-accent-foreground after:bg-brand-accent font-semibold after:absolute after:inset-y-0 after:right-0 after:w-[5px]"
             : "text-sidebar-item hover:bg-accent font-medium",

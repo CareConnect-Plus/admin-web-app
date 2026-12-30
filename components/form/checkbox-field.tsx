@@ -12,6 +12,8 @@ type CheckboxFieldProps = Omit<BaseFieldProps<boolean>, "field"> & {
     /** formik.getFieldProps({ name, type: "checkbox" }) */
     field: BaseFieldProps<boolean>["field"];
     disabled?: boolean;
+    /** Draws a card around the box and its label; the whole card toggles. */
+    bordered?: boolean;
 };
 
 /**
@@ -27,6 +29,7 @@ function CheckboxField({
     hint,
     required,
     disabled,
+    bordered = false,
     className,
 }: CheckboxFieldProps) {
     const id = React.useId();
@@ -42,12 +45,24 @@ function CheckboxField({
             data-slot="field"
             className={cn("flex flex-col gap-1.5", className)}
         >
-            <label className="text-foreground has-data-disabled:text-muted-foreground flex w-fit items-center gap-2 text-sm has-data-disabled:cursor-not-allowed">
+            <label
+                className={cn(
+                    "text-foreground has-data-disabled:text-muted-foreground flex gap-2 text-sm has-data-disabled:cursor-not-allowed",
+                    bordered
+                        ? "border-border hover:border-input outline-ring has-data-disabled:bg-muted has-data-disabled:hover:border-border cursor-pointer items-start rounded-xl border p-4 font-medium transition-colors has-[[role=checkbox]:focus-visible]:outline-2 has-[[role=checkbox]:focus-visible]:outline-offset-2 has-[[role=checkbox]:focus-visible]:outline-solid"
+                        : "w-fit items-center",
+                    bordered && error && "border-danger",
+                )}
+            >
                 <Checkbox
                     id={id}
                     name={field.name}
                     checked={Boolean(field.checked)}
                     disabled={disabled}
+                    // The card draws the outline.
+                    className={cn(
+                        bordered && "mt-0.5 focus-visible:outline-none",
+                    )}
                     aria-describedby={describedBy}
                     aria-invalid={error ? true : undefined}
                     aria-required={required ? true : undefined}
