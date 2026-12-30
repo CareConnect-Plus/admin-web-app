@@ -1,6 +1,7 @@
 import { configureStore } from "@reduxjs/toolkit";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import Link from "next/link";
 import { describe, expect, it, vi } from "vitest";
 
 import authReducer, { login } from "@/features/auth/reducer/authSlice";
@@ -12,9 +13,8 @@ import { SystemParametersScreen } from "./SystemParametersScreen";
 
 // covers: spec 0019, Figma 4604:119799 (no changes) and 4604:119874 (changed)
 
-vi.mock("next/navigation", () => ({
-    useRouter: () => ({ push: vi.fn() }),
-}));
+const push = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 
 vi.mock("@/lib/notify", () => ({ notify: { success: vi.fn() } }));
 
@@ -23,6 +23,8 @@ function renderAs(email = "platform@careconnect.test") {
     store.dispatch(login(stubAdminUser(email)));
     render(
         <TestProviders store={store}>
+            {/* Stands in for a sidebar link. */}
+            <Link href="/roles">Roles</Link>
             <SystemParametersScreen />
         </TestProviders>,
     );
@@ -93,15 +95,68 @@ describe("SystemParametersScreen", () => {
         },
     );
 
-    it("keeps the escalation tiers in order, L1 < L2 < L3", async () => {
-        renderAs();
-        await retype("L2 Escalation Threshold", "24");
-        await userEvent.click(save());
+    it.each([
+        // Raising a tier to the one above it leaves the upper tier too short.
+        { raised: "L1", to: "8", short: "L2" },
+        { raised: "L2", to: "24", short: "L3" },
+    ])(
+        "does not save when $short is not longer than $raised",
+        async ({ raised, to, short }) => {
+            renderAs();
+            await retype(`${raised} Escalation Threshold`, to);
+            await userEvent.click(save());
 
-        expect(
-            await screen.findByText("Enter more hours than the L2 threshold"),
-        ).toBeInTheDocument();
-        expect(box("L3 Escalation Threshold")).toHaveFocus();
+            expect(
+                await screen.findByText(
+                    `Enter more hours than the ${raised} threshold`,
+                ),
+            ).toBeInTheDocument();
+            expect(box(`${short} Escalation Threshold`)).toHaveFocus();
+        },
+    );
+
+    // A blur would show the error, which pushes the button away mid click.
+    it.each(["Save Changes", "Cancel"])(
+        "keeps the field focused while the mouse is down on %s",
+        async name => {
+            const user = userEvent.setup();
+            renderAs();
+            const field = box("Tenant Invite Expiry");
+            await user.clear(field);
+
+            await user.pointer({
+                keys: "[MouseLeft>]",
+                target: screen.getByRole("button", { name }),
+            });
+
+            expect(field).toHaveFocus();
+            expect(field).not.toHaveAttribute("aria-invalid");
+        },
+    );
+
+    it("asks before leaving with unsaved changes", async () => {
+        const user = userEvent.setup();
+        push.mockClear();
+        renderAs();
+        await retype("Tenant Invite Expiry", "30");
+
+        await user.click(screen.getByRole("link", { name: "Roles" }));
+        let dialog = await screen.findByRole("alertdialog", {
+            name: "Discard changes?",
+        });
+        await user.click(
+            within(dialog).getByRole("button", { name: "Cancel" }),
+        );
+        await waitFor(() => expect(dialog).not.toBeInTheDocument());
+        expect(push).not.toHaveBeenCalled();
+        expect(box("Tenant Invite Expiry")).toHaveValue("30");
+
+        await user.click(screen.getByRole("link", { name: "Roles" }));
+        dialog = await screen.findByRole("alertdialog");
+        await user.click(
+            within(dialog).getByRole("button", { name: "Discard" }),
+        );
+        await waitFor(() => expect(push).toHaveBeenCalledWith("/roles"));
     });
 
     it("shows a reader the values with no controls", () => {
