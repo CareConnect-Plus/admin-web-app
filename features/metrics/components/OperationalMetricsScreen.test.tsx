@@ -121,6 +121,70 @@ describe("OperationalMetricsScreen", () => {
         ).toBeInTheDocument();
     });
 
+    it("shows today's figures and wording for Daily", async () => {
+        const user = userEvent.setup();
+        renderScreen();
+        await user.click(screen.getByRole("button", { name: "Daily" }));
+
+        await screen.findByText("Platform DAU");
+        expect(screen.getAllByText("vs yesterday")).toHaveLength(6);
+        expect(
+            screen.getByText("Daily completed care visits (30 Dec 2026)"),
+        ).toBeInTheDocument();
+        expect(card("Total visits completed")).toHaveTextContent("1,450");
+        // The header row and today's bar.
+        expect(
+            panel("Visits Completed Trend").getAllByRole("row"),
+        ).toHaveLength(2);
+    });
+
+    it("updates the figures when new custom dates are picked", async () => {
+        const user = userEvent.setup();
+        renderScreen("?range=custom&from=2026-12-01&to=2026-12-30");
+        await user.click(
+            screen.getByRole("button", { name: /^Custom date range/ }),
+        );
+        await user.click(
+            await screen.findByRole("button", {
+                name: /27.*December|December 27/,
+            }),
+        );
+        await user.click(
+            screen.getByRole("button", { name: /28.*December|December 28/ }),
+        );
+
+        expect(
+            await screen.findByText(
+                "Completed care visits (27 Dec 2026 to 28 Dec 2026)",
+            ),
+        ).toBeInTheDocument();
+        // 1,519 visits on the 27th and 1,656 on the 28th.
+        expect(card("Total visits completed")).toHaveTextContent("3,175");
+    });
+
+    it("opens a saved link on its custom range", () => {
+        renderScreen("?range=custom&from=2026-12-01&to=2026-12-10");
+
+        expect(screen.getByRole("button", { name: "Custom" })).toHaveAttribute(
+            "aria-pressed",
+            "true",
+        );
+        expect(
+            screen.getByRole("button", {
+                name: "Custom date range, 1 Dec 2026 to 10 Dec 2026. Change",
+            }),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText(
+                "Completed care visits (1 Dec 2026 to 10 Dec 2026)",
+            ),
+        ).toBeInTheDocument();
+        // The header row and one bar a day.
+        expect(
+            panel("Visits Completed Trend").getAllByRole("row"),
+        ).toHaveLength(11);
+    });
+
     it("ignores a broken custom range in the URL", () => {
         renderScreen("?range=custom&from=2026-13-45&to=2026-12-30");
         expect(
