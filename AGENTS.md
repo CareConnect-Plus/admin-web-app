@@ -6,7 +6,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 ## Stack
 
-The app is a Next.js 16.2.12 admin dashboard using React 19.2.4, TypeScript strict mode, Tailwind CSS 4, and shadcn/ui components built on Base UI. Redux Toolkit manages client state and TanStack React Query manages server data. The package manager is Yarn 1.
+The app is a Next.js 16.4.6 admin dashboard using React 19.2.4, TypeScript strict mode, Tailwind CSS 4, and shadcn/ui components built on Base UI. Redux Toolkit manages client state and TanStack React Query manages server data. The package manager is Yarn 1.
 
 ## Build approach
 
