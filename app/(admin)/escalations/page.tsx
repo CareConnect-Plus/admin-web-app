@@ -1,6 +1,20 @@
-import { ComingSoonPage } from "@/features/shell/components/ComingSoonPage";
+import type { Metadata } from "next";
+import { Suspense } from "react";
 
-// Placeholder until this section's feature lands (spec 0004 AC-18).
-export default function Page() {
-    return <ComingSoonPage href="/escalations" />;
+import {
+    EscalatedTicketsFallback,
+    EscalatedTicketsScreen,
+} from "@/features/escalations/components/EscalatedTicketsScreen";
+
+export const metadata: Metadata = {
+    title: "Support",
+};
+
+/** Escalated (L3) support tickets, on the platform portal (spec 0027). */
+export default function EscalationsPage() {
+    return (
+        <Suspense fallback={<EscalatedTicketsFallback />}>
+            <EscalatedTicketsScreen />
+        </Suspense>
+    );
 }

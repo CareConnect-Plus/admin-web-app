@@ -167,7 +167,7 @@ describe("(admin) layout", () => {
             "Platform Monitoring",
             "Operational Metrics",
             "Audit Logs",
-            "Support & Escalation",
+            "Support",
         ]);
         expect(links).not.toContain("People & Care");
     });

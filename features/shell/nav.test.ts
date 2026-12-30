@@ -52,7 +52,7 @@ describe("NAV_CONFIG", () => {
             "Operational Metrics",
             "Audit Logs",
             "Communications",
-            "Support & Escalation",
+            "Support",
             "Settings",
         ]);
     });

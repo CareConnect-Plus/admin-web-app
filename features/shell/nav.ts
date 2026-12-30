@@ -245,8 +245,9 @@ export const NAV_CONFIG: Record<Portal, readonly NavEntry[]> = {
             ],
         },
         {
+            // The Figma Support section: tickets tenants escalated to L3 (spec 0027).
             kind: "link",
-            label: "Support & Escalation",
+            label: "Support",
             icon: HeadsetIcon,
             href: "/escalations",
         },

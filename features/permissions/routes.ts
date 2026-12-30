@@ -112,6 +112,8 @@ export const ROUTE_PERMISSIONS: readonly RoutePermission[] = [
         "SYSTEM_CONFIGURATION.write",
         PLATFORM,
     ),
+    // Tickets tenants escalated to L3, for Super Admins only (spec 0027). Not the
+    // tenant portal's /support.
     needs("/escalations", "SUPPORT_ESCALATION.read", PLATFORM),
 ];
 

@@ -75,8 +75,13 @@ show a Reopened label.
 - [ ] Design it (spec): `/architect support tickets`
 - Spec: [0016](../specs/0016-support-tickets-ui/index.md), assumed decision
   (spec 0016), built to the Figma model, owes ratification.
+- Spec: [0027](../specs/0027-escalated-support-ui/index.md), assumed decision,
+  the platform team's queue of escalated (L3) tickets, owes ratification.
 - [x] Build it: `/develop support tickets`
-- Code in `features/support/` and `app/(admin)/support/`.
+    - [x] Tenant support tickets (UI only, stubbed values)
+    - [x] Platform escalated tickets, Super Admin only (UI only, stubbed values)
+- Code in `features/support/`, `app/(admin)/support/`, `features/escalations/`
+  and `app/(admin)/escalations/`.
 
 ### 33. System configuration · in-progress
 
