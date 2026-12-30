@@ -12,7 +12,7 @@ export default defineConfig({
         environment: "jsdom",
         setupFiles: ["./vitest.setup.ts"],
         include: ["**/*.test.{ts,tsx}"],
-        exclude: ["node_modules/**", ".next/**"],
+        exclude: ["**/node_modules/**", ".next/**", ".claude/**"],
         css: false,
         // Spec 0006 AC-22: a test base URL, every group mocked
         // (NEXT_PUBLIC_API_REAL stays unset), and no mock latency.
