@@ -184,7 +184,63 @@ describe("BillingRatesScreen", () => {
         ).toEqual(["Enterprise", "Professional", "Legacy"]);
     });
 
-    it("hides Configure without write access, filled or empty", () => {
+    // covers: AC-2
+    it("pages ten plans at a time, and a filter falls back to page 1", async () => {
+        const [first] = RATES_STUB;
+        setRatesStub(
+            Array.from({ length: 11 }, (_, i) => {
+                const plan = { ...first.plan, id: `p${i}`, name: `Plan ${i}` };
+                const current = {
+                    ...first.current!,
+                    id: `r${i}`,
+                    planId: plan.id,
+                    planName: plan.name,
+                    effectiveDate: i === 10 ? "2026-06-01" : "2026-01-01",
+                };
+                return { plan, current, scheduled: null, history: [current] };
+            }),
+        );
+        const user = renderScreen({
+            url: "?effective=2026-01-01_2026-12-31",
+        });
+        expect(planNames()).toHaveLength(10);
+        await user.click(screen.getByRole("button", { name: "Next" }));
+        expect(planNames()).toEqual(["Plan 10"]);
+        expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
+
+        await user.click(
+            screen.getByRole("button", { name: "Clear Effective Date Range" }),
+        );
+        expect(planNames()).toHaveLength(10);
+        expect(screen.getByText("Page 1 of 2")).toBeInTheDocument();
+    });
+
+    it("returns to the last real page when the URL asks for a later one", async () => {
+        renderScreen({ url: "?page=9" });
+        await waitFor(() => expect(planNames()).toHaveLength(4));
+        expect(screen.getByText("Page 1 of 1")).toBeInTheDocument();
+    });
+
+    it("says a value the backend left out is not available", () => {
+        const [first] = RATES_STUB;
+        setRatesStub([
+            {
+                ...first,
+                current: {
+                    ...first.current!,
+                    overagePerPatient: null,
+                    overagePerCarer: 0,
+                    updatedByName: null,
+                },
+            },
+        ]);
+        renderScreen();
+        const row = screen.getByRole("row", { name: /Enterprise/ });
+        expect(within(row).getAllByText("Not available")).toHaveLength(2);
+        expect(row).toHaveTextContent("₦0");
+    });
+
+    it("hides Configure without write access", () => {
         renderScreen({ admin: READ_ONLY });
         expect(planNames()).toHaveLength(4);
         expect(configureButtons()).toHaveLength(0);

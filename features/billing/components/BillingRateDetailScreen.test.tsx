@@ -218,6 +218,49 @@ describe("BillingRateDetailScreen", () => {
         expect(button("Configure Rate")).toBeInTheDocument();
     });
 
+    // covers: AC-7
+    it("keeps the waiting change when the question is dismissed", async () => {
+        const user = renderScreen(PROFESSIONAL);
+        await user.click(button("Cancel Scheduled Rate"));
+        await user.click(
+            within(await screen.findByRole("alertdialog")).getByRole("button", {
+                name: "Cancel",
+            }),
+        );
+        await waitFor(() =>
+            expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+        );
+        expect(history()).toHaveLength(5);
+        expect(button("Cancel Scheduled Rate")).toBeInTheDocument();
+    });
+
+    it("warns that cancelling a first rate leaves the plan without one", async () => {
+        const waiting = RATES_STUB[1];
+        setRatesStub([
+            { ...waiting, current: null, history: [waiting.scheduled!] },
+        ]);
+        const user = renderScreen(PROFESSIONAL);
+        expect(
+            screen.getByText(
+                "This plan's first rate has not taken effect yet.",
+            ),
+        ).toBeInTheDocument();
+        await user.click(button("Cancel Scheduled Rate"));
+        const dialog = await screen.findByRole("alertdialog");
+        expect(dialog).toHaveTextContent("The plan will have no billing rate.");
+        await user.click(
+            within(dialog).getByRole("button", { name: "Cancel Rate Change" }),
+        );
+        expect(
+            await screen.findByText(
+                "No rate versions yet",
+                {},
+                { timeout: 3000 },
+            ),
+        ).toBeInTheDocument();
+        expect(button("Configure Rate")).toBeInTheDocument();
+    });
+
     it("hides the actions without write access", () => {
         renderScreen(PROFESSIONAL, {
             ...SUPER_ADMIN,
