@@ -59,6 +59,17 @@ describe("Super Admin dashboard", () => {
         expect(screen.getByText("Page 1 of 10")).toBeInTheDocument();
     });
 
+    // covers: spec 0021
+    it("opens Subscription Renewals from the expiry alerts", () => {
+        renderAs(<HomeScreen />);
+        expect(
+            screen.getByRole("link", {
+                // jsdom drops the space before the hidden words.
+                name: /^View all\s*subscription renewals$/,
+            }),
+        ).toHaveAttribute("href", "/renewals");
+    });
+
     it("filters the tenants by tab and turns the page", async () => {
         const user = userEvent.setup();
         renderAs(<HomeScreen />);

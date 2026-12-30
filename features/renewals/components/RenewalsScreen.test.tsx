@@ -10,7 +10,9 @@ import {
     EMPTY_RENEWALS,
     RENEWALS_STUB,
 } from "@/features/renewals/stubs/renewals";
+import { resolveRouteAccess } from "@/features/permissions/routes";
 import type { RenewalRow } from "@/features/renewals/types";
+import { buildVisibleNav } from "@/features/shell/nav";
 import { TestProviders } from "@/lib/test/TestProviders";
 import { stubAdminUser } from "@/mocks/fixtures/stubMe";
 
@@ -142,6 +144,22 @@ describe("RenewalsScreen", () => {
         expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
     });
 
+    it("returns to page 1 when the tab changes", async () => {
+        const user = userEvent.setup();
+        // Seven active rows, so page 2 exists on both tabs.
+        const renewals = Array.from({ length: 7 }, (_, n) => ({
+            ...RENEWALS_STUB[0],
+            id: `row-${n}`,
+            name: `Tenant ${n + 1}`,
+        }));
+        renderScreen({ renewals }, "?page=2");
+        expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
+
+        await user.click(screen.getByRole("tab", { name: "Active" }));
+        expect(screen.getByText("Page 1 of 2")).toBeInTheDocument();
+        expect(rowsShown()).toHaveLength(5);
+    });
+
     it("reads missing values as not available or not set", () => {
         const row: RenewalRow = {
             ...RENEWALS_STUB[0],
@@ -167,5 +185,73 @@ describe("RenewalsScreen", () => {
         expect(figure("Active subscriptions")).toHaveTextContent("0");
         expect(screen.queryByRole("table")).not.toBeInTheDocument();
         expect(screen.getByText("Page 1 of 1")).toBeInTheDocument();
+    });
+});
+
+describe("renewal status badges", () => {
+    const badgeIn = (row: Partial<RenewalRow>, column: number) => {
+        renderScreen({ renewals: [{ ...RENEWALS_STUB[0], ...row }] });
+        const cell = within(rowsShown()[0]).getAllByRole("cell")[column];
+        return cell.querySelector("[data-slot=badge]");
+    };
+
+    it.each([
+        ["PAID", "Paid", "success"],
+        ["PENDING", "Pending", "warning"],
+        ["OVERDUE", "Overdue", "danger"],
+        ["NOT_SET", "Not set", "neutral"],
+    ] as const)("shows payment %s as %s in %s", (value, text, tone) => {
+        const badge = badgeIn({ paymentStatus: value }, 4);
+        expect(badge).toHaveTextContent(text);
+        expect(badge).toHaveAttribute("data-tone", tone);
+    });
+
+    it.each([
+        ["ACTIVE", "Active", "success"],
+        ["EXPIRING_SOON", "Expiring soon", "warning"],
+        ["GRACE_PERIOD", "Grace period", "warning"],
+        ["EXPIRED", "Expired", "danger"],
+        ["SUSPENDED", "Suspended", "danger"],
+        ["DEACTIVATED", "Deactivated", "neutral"],
+        ["NOT_SET", "Not set", "neutral"],
+    ] as const)("shows subscription %s as %s in %s", (value, text, tone) => {
+        const badge = badgeIn({ subscriptionStatus: value }, 5);
+        expect(badge).toHaveTextContent(text);
+        expect(badge).toHaveAttribute("data-tone", tone);
+    });
+});
+
+// covers: spec 0021 AC-1
+describe("renewals access", () => {
+    const navLabels = (permissions: Parameters<typeof buildVisibleNav>[1]) =>
+        buildVisibleNav("PLATFORM", permissions).map(entry => entry.label);
+
+    it("opens to a platform admin with Subscription & Billing read", () => {
+        const reader = ["SUBSCRIPTION_BILLING.read"] as const;
+        expect(resolveRouteAccess("/renewals", reader, "PLATFORM")).toBe(
+            "allow",
+        );
+        expect(navLabels(reader)).toContain("Subscription Renewals");
+    });
+
+    it("refuses and hides from a platform admin without it", () => {
+        const { portal, permissions } = stubAdminUser(
+            "viewer@careconnect.test",
+        );
+        expect(portal).toBe("PLATFORM");
+        expect(resolveRouteAccess("/renewals", permissions, portal)).toBe(
+            "deny",
+        );
+        expect(navLabels(permissions)).not.toContain("Subscription Renewals");
+    });
+
+    it("refuses a tenant admin, whatever they hold", () => {
+        expect(
+            resolveRouteAccess(
+                "/renewals",
+                ["SUBSCRIPTION_BILLING.read"],
+                "TENANT",
+            ),
+        ).toBe("deny");
     });
 });
