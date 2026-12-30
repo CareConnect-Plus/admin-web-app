@@ -1,5 +1,5 @@
 import { configureStore } from "@reduxjs/toolkit";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -81,6 +81,29 @@ describe("TenantsScreen", () => {
         await user.click(screen.getByRole("tab", { name: "Deactivated" }));
 
         expect(names()).toEqual(["Bright Care"]);
+    });
+
+    it("applies the plan picked in Filters, and resets it", async () => {
+        const user = renderScreen();
+        await user.click(screen.getByRole("button", { name: /Filters/ }));
+        await user.click(await screen.findByLabelText("Subscription plan"));
+        await user.click(
+            await screen.findByRole("option", { name: "Starter" }),
+        );
+        await user.click(screen.getByRole("button", { name: "Apply" }));
+
+        await waitFor(() => expect(names()[0]).toBe("HavenCare Services"));
+        const [, ...rows] = within(screen.getByRole("table")).getAllByRole(
+            "row",
+        );
+        expect(rows).toHaveLength(5);
+        for (const row of rows) expect(row).toHaveTextContent("Starter");
+
+        await user.click(screen.getByRole("button", { name: /Filters/ }));
+        await user.click(await screen.findByRole("button", { name: "Reset" }));
+        await waitFor(() =>
+            expect(names()[0]).toBe("Lagos HomeCare Specialists"),
+        );
     });
 
     it("lists tenants nobody has signed in to under Inactive", async () => {

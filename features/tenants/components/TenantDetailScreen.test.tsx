@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import authReducer, { login } from "@/features/auth/reducer/authSlice";
 import { setTenantsStub, TENANTS_STUB } from "@/features/tenants/stubs/tenants";
+import type { TenantRecord } from "@/features/tenants/types";
 import { notify } from "@/lib/notify";
 import { TestProviders } from "@/lib/test/TestProviders";
 import { stubAdminUser } from "@/mocks/fixtures/stubMe";
@@ -65,6 +66,33 @@ async function pick(user: UserEvent, label: string, option: string) {
     await user.click(await screen.findByRole("option", { name: option }));
 }
 
+/** Picks a day in the month the calendar opens on. */
+async function pickDay(user: UserEvent, label: string, day: RegExp) {
+    await user.click(screen.getByLabelText(label));
+    await user.click(await screen.findByRole("button", { name: day }));
+}
+
+/** Changes the active tenant. Its dates are far off, so the real day never matters. */
+function changeActive(
+    dates: { startDate?: string; renewalDate?: string },
+    events?: TenantRecord["subscription"]["events"],
+) {
+    setTenantsStub(
+        TENANTS_STUB.map(record =>
+            record.tenant.id === ACTIVE
+                ? {
+                      ...record,
+                      tenant: { ...record.tenant, ...dates },
+                      subscription: {
+                          ...record.subscription,
+                          events: events ?? record.subscription.events,
+                      },
+                  }
+                : record,
+        ),
+    );
+}
+
 const success = vi.spyOn(notify, "success");
 const toast = (heading: string) =>
     waitFor(() =>
@@ -101,6 +129,13 @@ describe("the tabs", () => {
         );
     });
 
+    it("shows a fall in visits since yesterday", () => {
+        renderScreen("stub-Ten-1004");
+
+        expect(value("Visits today")).toHaveTextContent("82");
+        expect(screen.getByText("−8.9%")).toBeVisible();
+    });
+
     it("shows which features the plan and the tenant have", () => {
         renderScreen(SUSPENDED, { tab: "subscription" });
 
@@ -124,6 +159,31 @@ describe("the tabs", () => {
         expect(events[1]).toHaveTextContent("Subscription Renewed");
         // Configuration changes belong to the Subscription tab.
         expect(screen.queryByText("Enabled IoT Integration")).toBeNull();
+    });
+});
+
+describe("the renewal events", () => {
+    it("pages after five", async () => {
+        const [first] = TENANTS_STUB[0].subscription.events;
+        changeActive(
+            {},
+            Array.from({ length: 6 }, (_, n) => ({
+                ...first,
+                id: `event-${n + 1}`,
+                event: `Event ${n + 1}`,
+            })),
+        );
+        const user = renderScreen(ACTIVE, { tab: "renewal" });
+        const events = region("Renewal & Expiry Events");
+
+        expect(events.getByText("Page 1 of 2")).toBeVisible();
+        expect(events.getByText("Event 5")).toBeVisible();
+        expect(events.queryByText("Event 6")).toBeNull();
+
+        await user.click(events.getByRole("button", { name: "Next" }));
+        expect(events.getByText("Page 2 of 2")).toBeVisible();
+        expect(events.getByText("Event 6")).toBeVisible();
+        expect(events.queryByText("Event 5")).toBeNull();
     });
 });
 
@@ -227,6 +287,72 @@ describe("the actions", () => {
         expect(
             dialog.getByRole("button", { name: "Extend Renewal" }),
         ).toHaveAccessibleDescription("Choose the new renewal date first");
+    });
+});
+
+describe("subscription dates", () => {
+    it("extends a renewal to a later day and records it", async () => {
+        changeActive({ renewalDate: "2099-03-10" });
+        const user = renderScreen(ACTIVE, { tab: "renewal" });
+        const dialog = within(await choose(user, "Extend renewal"));
+
+        await user.click(dialog.getByLabelText("New Renewal Date"));
+        // The current day cannot be picked, the next one can.
+        expect(
+            await screen.findByRole("button", { name: /\b10(th)? March 2099/ }),
+        ).toBeDisabled();
+        expect(
+            screen.getByRole("button", { name: /\b11(th)? March 2099/ }),
+        ).toBeEnabled();
+        await user.click(
+            screen.getByRole("button", { name: /\b20(th)? March 2099/ }),
+        );
+        await pick(user, "Reason for Extension", "Service credit");
+        await user.click(
+            dialog.getByRole("button", { name: "Extend Renewal" }),
+        );
+
+        await toast("Renewal extended successfully");
+        await waitFor(() =>
+            expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+        );
+        expect(value("Next payment date")).toHaveTextContent("20 Mar 2099");
+        const newest = region("Renewal & Expiry Events").getAllByRole("row")[1];
+        expect(newest).toHaveTextContent("Subscription Extended");
+        expect(newest).toHaveTextContent(
+            "Renewal date extended to 20 Mar 2099.",
+        );
+    });
+
+    it("refuses a renewal on or before the start, then saves a later one", async () => {
+        changeActive({ startDate: "2099-03-05", renewalDate: "2099-03-20" });
+        const user = renderScreen(ACTIVE, { tab: "subscription" });
+        const sheet = within(await choose(user, "Subscription configuration"));
+        const save = () =>
+            sheet.getByRole("button", { name: "Save Configuration" });
+
+        await pickDay(user, "Renewal Date", /\b5(th)? March 2099/);
+        await user.click(save());
+        expect(
+            await sheet.findByText("Choose a date after the start date"),
+        ).toBeVisible();
+        expect(success).not.toHaveBeenCalled();
+
+        await pickDay(user, "Start Date", /\b9(th)? March 2099/);
+        await pickDay(user, "Renewal Date", /\b25(th)? March 2099/);
+        await user.click(save());
+
+        await toast("Subscription configuration saved");
+        await waitFor(() =>
+            expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+        );
+        expect(value("Start date")).toHaveTextContent("9 Mar 2099");
+        expect(value("Renewal date")).toHaveTextContent("25 Mar 2099");
+        expect(
+            region("Subscription configuration log").getAllByRole(
+                "listitem",
+            )[0],
+        ).toHaveTextContent("Updated subscription dates");
     });
 });
 
