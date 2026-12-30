@@ -1,11 +1,12 @@
 import { configureStore } from "@reduxjs/toolkit";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw/http";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import authReducer, { login } from "@/features/auth/reducer/authSlice";
+import { DASHBOARD_REFETCH_MS } from "@/features/dashboard/api/dashboardQueries";
 import type {
     ActiveVisitRow,
     DashboardOverview,
@@ -96,6 +97,7 @@ beforeEach(() => {
 
 afterEach(() => {
     server.events.removeAllListeners();
+    vi.useRealTimers();
 });
 
 function renderHome(email = "admin@tenant.com", search = "") {
@@ -253,6 +255,57 @@ describe("active visits table", () => {
         answer({ ...overview, activeVisits: 0 }, []);
         renderHome();
         expect(await screen.findByText("No active visits")).toBeInTheDocument();
+    });
+});
+
+describe("while the page stays open", () => {
+    /** Lets the polling timer fire without waiting for it. */
+    async function passOneRefresh() {
+        await act(() => vi.advanceTimersByTimeAsync(DASHBOARD_REFETCH_MS));
+    }
+
+    beforeEach(() => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+    });
+
+    it("refreshes the figures and the visits every 30 seconds", async () => {
+        expect(DASHBOARD_REFETCH_MS).toBe(30_000);
+        answer();
+        renderHome();
+        await screen.findByText("Patient 1");
+        await screen.findByText("14 Active Visits");
+
+        answer({ ...overview, activeVisits: 1 }, [visit(99)]);
+        await passOneRefresh();
+
+        expect(await screen.findByText("Patient 99")).toBeInTheDocument();
+        expect(await screen.findByText("1 Active Visit")).toBeInTheDocument();
+        expect(screen.queryByText("Patient 1")).not.toBeInTheDocument();
+    });
+
+    it("replaces everything with access denied when the server starts answering 403", async () => {
+        answer();
+        renderHome();
+        await screen.findByText("Patient 1");
+        await screen.findByText("14 Active Visits");
+
+        const denied = () =>
+            HttpResponse.json(
+                { error: "PERMISSION_DENIED", message: "Not allowed." },
+                { status: 403 },
+            );
+        server.use(
+            http.get(OVERVIEW_URL, denied),
+            http.get(VISITS_URL, denied),
+        );
+        await passOneRefresh();
+
+        expect(
+            await screen.findByText("You don't have access to this."),
+        ).toBeInTheDocument();
+        expect(screen.queryByText("Patient 1")).not.toBeInTheDocument();
+        // The figures must go too: the admin may no longer read them.
+        expect(screen.queryByText("1,200")).not.toBeInTheDocument();
     });
 });
 

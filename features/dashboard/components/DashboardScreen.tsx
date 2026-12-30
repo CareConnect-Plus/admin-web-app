@@ -25,6 +25,7 @@ import type {
     VisitCapUsage,
 } from "@/features/dashboard/types";
 import { useCan } from "@/features/permissions/hooks/useCan";
+import { isAccessDenied } from "@/lib/api/errors";
 import { formatDate, formatNumber, formatPercent } from "@/lib/format";
 import { useAppSelector } from "@/redux/hook";
 
@@ -45,19 +46,25 @@ export function DashboardScreen() {
                 title="Operational Dashboard"
                 description="Real time care delivery oversight across active visits, shift coverage, incidents, and subscription visit capacity."
             />
-            {canRead ? (
-                <DashboardBody />
-            ) : (
-                <div className={PANEL}>
-                    <AccessDeniedState />
-                </div>
-            )}
+            {canRead ? <DashboardBody /> : <NoAccess />}
+        </div>
+    );
+}
+
+function NoAccess() {
+    return (
+        <div className={PANEL}>
+            <AccessDeniedState />
         </div>
     );
 }
 
 function DashboardBody() {
     const query = useQuery(dashboardQueries.overview());
+
+    // Access can be taken away while the page is open. Both endpoints need the
+    // same permission, so one refusal removes the figures and the visits.
+    if (query.isError && isAccessDenied(query.error)) return <NoAccess />;
 
     return (
         <>
