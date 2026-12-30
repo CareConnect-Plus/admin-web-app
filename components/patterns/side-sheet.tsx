@@ -23,6 +23,8 @@ type SideSheetProps = {
     footerClassName?: string;
     /** A rule under the header, as on the Figma New Message panel. */
     divided?: boolean;
+    /** Takes focus on close when the control that opened the sheet is gone. */
+    returnFocusTo?: React.RefObject<HTMLElement | null>;
 };
 
 /**
@@ -42,12 +44,27 @@ function SideSheet({
     titleClassName,
     footerClassName,
     divided = false,
+    returnFocusTo,
 }: SideSheetProps) {
+    const openerRef = React.useRef<Element | null>(null);
+
+    // Runs before focus moves into the sheet, so this is what opened it.
+    React.useLayoutEffect(() => {
+        if (open) openerRef.current = document.activeElement;
+    }, [open]);
+
+    const finalFocus = () => {
+        const opener = openerRef.current;
+        if (opener?.isConnected && opener !== document.body) return true;
+        return returnFocusTo?.current ?? true;
+    };
+
     return (
         <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
             <DialogPrimitive.Portal>
                 <DialogPrimitive.Backdrop className="bg-overlay/70 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 fixed inset-0 z-50 duration-150" />
                 <DialogPrimitive.Popup
+                    finalFocus={returnFocusTo && finalFocus}
                     className={cn(
                         "bg-card data-open:animate-in data-open:slide-in-from-right data-closed:animate-out data-closed:slide-out-to-right fixed inset-y-0 right-0 z-50 flex w-[768px] max-w-full flex-col overflow-hidden rounded-l-2xl shadow-xl duration-200 outline-none",
                         className,

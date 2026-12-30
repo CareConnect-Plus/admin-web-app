@@ -51,6 +51,7 @@ describe("NAV_CONFIG", () => {
             "Platform Monitoring",
             "Operational Metrics",
             "Audit Logs",
+            "Communications",
             "Support & Escalation",
             "Settings",
         ]);

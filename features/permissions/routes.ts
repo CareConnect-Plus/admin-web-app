@@ -97,6 +97,21 @@ export const ROUTE_PERMISSIONS: readonly RoutePermission[] = [
     needs("/metrics", "PLATFORM_MONITORING.read", PLATFORM),
     // The platform audit log, under Platform Monitoring in the contract (spec 0020).
     needs("/audit", "PLATFORM_MONITORING.read", PLATFORM),
+    // The Figma platform Communications section, apart from the tenant
+    // `/communication` (spec 0026).
+    needs("/announcements", "SYSTEM_CONFIGURATION.read", PLATFORM),
+    needs("/notification-templates", "SYSTEM_CONFIGURATION.read", PLATFORM),
+    // Page level only (no nav item): creating and editing templates.
+    needs(
+        "/notification-templates/new",
+        "SYSTEM_CONFIGURATION.write",
+        PLATFORM,
+    ),
+    needs(
+        "/notification-templates/edit",
+        "SYSTEM_CONFIGURATION.write",
+        PLATFORM,
+    ),
     needs("/escalations", "SUPPORT_ESCALATION.read", PLATFORM),
 ];
 

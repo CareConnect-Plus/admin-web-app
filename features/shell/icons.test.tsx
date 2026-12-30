@@ -16,6 +16,7 @@ const TWENTY = [
     "GraduatingCapIcon",
     "ShieldTickIcon",
     "ChatIcon",
+    "MessagesIcon", // spec 0026, the platform Communications group
     "BarChartVIcon",
     "CalendarTickIcon",
     "CalendarAltIcon", // spec 0021, Subscription Renewals

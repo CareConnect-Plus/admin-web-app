@@ -7,6 +7,7 @@ import {
     GraduatingCapIcon,
     HeadsetIcon,
     HeartBeatIcon,
+    MessagesIcon,
     MoneyIcon,
     NewspaperIcon,
     PieChartIcon,
@@ -28,7 +29,7 @@ export type NavChild = { label: string; href: string };
 /**
  * A top level sidebar entry (spec 0004). A `link` is one page. A `section`
  * links to its first allowed page and shows its pages as tabs. A `group`
- * (Visits & Operations, Clinical Management, Finance, Compliance, Communication, Reports, Staff Management and Settings) expands in the sidebar to list
+ * (Visits & Operations, Clinical Management, Finance, Compliance, Communication, Communications, Reports, Staff Management and Settings) expands in the sidebar to list
  * its pages.
  */
 export type NavEntry =
@@ -229,6 +230,19 @@ export const NAV_CONFIG: Record<Portal, readonly NavEntry[]> = {
             label: "Audit Logs",
             icon: NewspaperIcon,
             href: "/audit",
+        },
+        {
+            // The Figma Communications section, not the tenant one (spec 0026).
+            kind: "group",
+            label: "Communications",
+            icon: MessagesIcon,
+            children: [
+                {
+                    label: "Notifications templates",
+                    href: "/notification-templates",
+                },
+                { label: "Announcements", href: "/announcements" },
+            ],
         },
         {
             kind: "link",

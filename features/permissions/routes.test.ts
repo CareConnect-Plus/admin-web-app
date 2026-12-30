@@ -44,14 +44,24 @@ const FINANCE_PAGES = [
 ];
 /** Safeguarding also opens to Clinical Management read (spec 0015). */
 const COMMUNICATION_PAGES = ["/communication/safeguarding"];
-const PAGE_ENTRIES = [...ROLE_PAGES, ...FINANCE_PAGES, ...COMMUNICATION_PAGES];
+/** Creating and editing notification templates (spec 0026). */
+const TEMPLATE_PAGES = [
+    "/notification-templates/new",
+    "/notification-templates/edit",
+];
+const PAGE_ENTRIES = [
+    ...ROLE_PAGES,
+    ...FINANCE_PAGES,
+    ...COMMUNICATION_PAGES,
+    ...TEMPLATE_PAGES,
+];
 const SECTIONS = ROUTE_PERMISSIONS.filter(r => !PAGE_ENTRIES.includes(r.path));
 
 describe("ROUTE_PERMISSIONS", () => {
-    it("lists the 34 planned section roots once each", () => {
+    it("lists the 36 planned section roots once each", () => {
         const paths = SECTIONS.map(r => r.path);
-        expect(paths).toHaveLength(34);
-        expect(new Set(paths).size).toBe(34);
+        expect(paths).toHaveLength(36);
+        expect(new Set(paths).size).toBe(36);
     });
 
     // covers: spec 0016 (every support page needs Support read, tenant only)
@@ -84,6 +94,32 @@ describe("ROUTE_PERMISSIONS", () => {
         ).toBe("deny");
         expect(resolveRouteAccess("/audit", ALL, "TENANT")).toBe("deny");
         expect(signInPathForRoute("/audit")).toBe("/platform/sign-in");
+    });
+
+    // covers: spec 0026 AC-1, AC-9 (platform communications, never on the tenant portal)
+    it("opens platform communications to System Configuration, platform only", () => {
+        const reader: typeof ALL = ["SYSTEM_CONFIGURATION.read"];
+        const writer: typeof ALL = [...reader, "SYSTEM_CONFIGURATION.write"];
+        for (const path of [
+            "/announcements",
+            "/announcements/some-id",
+            "/notification-templates",
+        ]) {
+            expect(resolveRouteAccess(path, reader, "PLATFORM")).toBe("allow");
+            expect(
+                resolveRouteAccess(path, ["COMMUNICATION.read"], "PLATFORM"),
+            ).toBe("deny");
+            expect(resolveRouteAccess(path, ALL, "TENANT")).toBe("deny");
+            expect(signInPathForRoute(path)).toBe("/platform/sign-in");
+        }
+        for (const path of [
+            "/notification-templates/new",
+            "/notification-templates/edit/some-id",
+        ]) {
+            expect(resolveRouteAccess(path, reader, "PLATFORM")).toBe("deny");
+            expect(resolveRouteAccess(path, writer, "PLATFORM")).toBe("allow");
+            expect(resolveRouteAccess(path, ALL, "TENANT")).toBe("deny");
+        }
     });
 
     // covers: spec 0023 AC-1 (cross tenant metrics, never on the tenant portal)
