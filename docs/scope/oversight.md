@@ -50,11 +50,16 @@ successful refresh.
 - Spec: [0023](../specs/0023-operational-metrics-ui/index.md), assumed decision
   (spec 0023), covers the cross tenant Operational Metrics page only, built to
   the Figma model, owes ratification.
+- Spec: [0024](../specs/0024-platform-monitoring-ui/index.md), assumed decision
+  (spec 0024), covers the Platform Health page only, built to the Figma model,
+  owes ratification.
 - [ ] Build it: `/develop analytics dashboards`
     - [x] Cross tenant Operational Metrics screen (UI only, stubbed figures)
+    - [x] Platform Health screen and thresholds (UI only, stubbed figures)
     - [ ] The other dashboards, region filter, drill down and PDF export
     - [ ] The real endpoints, 5 minute refresh and last refresh time
-- Code in `features/metrics/` and `app/(admin)/metrics/`.
+- Code in `features/metrics/`, `features/monitoring/`, `app/(admin)/metrics/`
+  and `app/(admin)/monitoring/`.
 
 ## Slice 9: Support & configuration
 

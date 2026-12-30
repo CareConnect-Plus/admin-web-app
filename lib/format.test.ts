@@ -7,6 +7,7 @@ import {
     formatDate,
     formatDateTime,
     formatElapsed,
+    formatHour,
     formatMoney,
     formatNumber,
     formatPrice,
@@ -24,6 +25,12 @@ describe("formatDate / formatTime / formatDateTime", () => {
 
     it("shows 24 hour Lagos time, one hour ahead of UTC", () => {
         expect(formatTime("2026-11-30T13:05:00Z")).toBe("14:05");
+    });
+
+    it("shows a chart's hour in Lagos, with minutes only off the hour", () => {
+        expect(formatHour("2026-11-30T23:00:00Z")).toBe("12AM");
+        expect(formatHour("2026-11-30T11:00:00Z")).toBe("12PM");
+        expect(formatHour("2026-11-30T05:30:00Z")).toBe("6:30AM");
     });
 
     it("joins date and time with a comma", () => {

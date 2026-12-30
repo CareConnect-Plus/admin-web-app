@@ -137,8 +137,9 @@ a subscription plan's feature tags only (spec 0022). They name a category and
 never mean a status.
 
 The `meter-*` tokens (`meter-success`, `meter-warning`, `meter-danger`) fill the
-Tenant Growth & Mix bars only (spec 0023). They are decoration: each bar has its
-label and count above it.
+Tenant Growth & Mix bars (spec 0023) and the Platform Health meters, chart line
+and bars past a limit (spec 0024). They are decoration: a label, figure or
+hidden table beside each carries its value.
 
 Charts (`chart-1` to `chart-5`) and the sidebar tokens are mapped to the palette
 but not designed yet. Features 31 (analytics) and 6 (app shell) settle them.
@@ -867,6 +868,7 @@ Use the helpers in [`lib/format.ts`](../lib/format.ts). Never format by hand.
 | ----------------------- | ------------------------------------------------------------------- | -------------------- |
 | Date                    | `30 Nov 2026`                                                       | `formatDate`         |
 | Time                    | `14:05` (24 hour)                                                   | `formatTime`         |
+| Hour on a chart's axis  | `6AM` (chart axes only)                                             | `formatHour`         |
 | Date and time           | `30 Nov 2026, 14:05`                                                | `formatDateTime`     |
 | Date and time in UTC    | `30 Nov 2026, 13:05 UTC` (audit log only)                           | `formatDateTimeUtc`  |
 | Activity under 24 hours | `Just now`, `2 mins ago`, `3 hrs ago` (then the full date and time) | `formatActivityTime` |

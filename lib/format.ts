@@ -28,6 +28,14 @@ export function formatTime(value: DateInput) {
     return format(inZone(value), "HH:mm", { locale: enGB });
 }
 
+/** 6AM, or 6:30AM off the hour. Only for a chart's time axis. */
+export function formatHour(value: DateInput) {
+    const time = inZone(value);
+    return format(time, time.getMinutes() === 0 ? "haaa" : "h:mmaaa", {
+        locale: enGB,
+    }).toUpperCase();
+}
+
 /** 30 Nov 2026, 14:05 */
 export function formatDateTime(value: DateInput) {
     return `${formatDate(value)}, ${formatTime(value)}`;

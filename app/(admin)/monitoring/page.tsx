@@ -1,6 +1,12 @@
-import { ComingSoonPage } from "@/features/shell/components/ComingSoonPage";
+import type { Metadata } from "next";
 
-// Placeholder until this section's feature lands (spec 0004 AC-18).
-export default function Page() {
-    return <ComingSoonPage href="/monitoring" />;
+import { PlatformHealthScreen } from "@/features/monitoring/components/PlatformHealthScreen";
+
+export const metadata: Metadata = {
+    title: "Platform Monitoring",
+};
+
+/** Platform Health, on the platform portal (spec 0024). */
+export default function PlatformMonitoringPage() {
+    return <PlatformHealthScreen />;
 }
