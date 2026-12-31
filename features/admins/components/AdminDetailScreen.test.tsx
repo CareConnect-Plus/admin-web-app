@@ -1,5 +1,11 @@
 import { configureStore } from "@reduxjs/toolkit";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+    cleanup,
+    render,
+    screen,
+    waitFor,
+    within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -252,6 +258,90 @@ describe("AdminDetailScreen", () => {
         await waitFor(() =>
             expect(value("Role")).toHaveTextContent("Clinical Manager"),
         );
+    });
+
+    it.each([
+        {
+            menu: "Suspend admin",
+            title: "Suspend Admin",
+            reasonLabel: "Reason for Suspension",
+            reason: "Security concern",
+            toastTitle: "Admin suspended successfully",
+            status: "Suspended",
+            left: ["Edit", "More actions"],
+        },
+        {
+            menu: "Deactivate admin",
+            title: "Deactivate Admin",
+            reasonLabel: "Reason for Deactivation",
+            reason: "Role no longer needed",
+            toastTitle: "Admin deactivated successfully",
+            status: "Deactivated",
+            left: [],
+        },
+    ])(
+        "lets a tenant admin choose $menu, leaving the platform's admin alone",
+        async ({
+            menu,
+            title,
+            reasonLabel,
+            reason,
+            toastTitle,
+            status,
+            left,
+        }) => {
+            const user = renderScreen("stub-tenant-adm-00124", TENANT_ADMIN);
+            await chooseAction(user, menu);
+            const dialog = await screen.findByRole("dialog", { name: title });
+            const form = within(dialog);
+            await user.click(form.getByRole("combobox", { name: reasonLabel }));
+            await user.click(
+                await screen.findByRole("option", { name: reason }),
+            );
+            await user.click(
+                form.getByRole("button", { name: /Effective Date/ }),
+            );
+            await user.click(
+                await screen.findByRole("button", { name: /^Today/ }),
+            );
+            await user.click(form.getByRole("button", { name: title }));
+
+            await waitFor(() => expect(dialog).not.toBeInTheDocument());
+            expect(toast).toHaveBeenCalledWith(toastTitle, expect.any(String));
+            expect(screen.getByText(status)).toBeVisible();
+            expect(value("Active sessions")).toHaveTextContent("None");
+            expect(buttons()).toEqual(left);
+
+            // The platform's own ADM-00124 is still active.
+            cleanup();
+            renderScreen(ACTIVE);
+            expect(screen.getByText("Active")).toBeVisible();
+        },
+    );
+
+    it("lets a tenant admin cancel an invitation, leaving the platform's alone", async () => {
+        const user = renderScreen("stub-tenant-adm-00122", TENANT_ADMIN);
+        await user.click(button("Cancel Invitation"));
+        const dialog = await screen.findByRole("alertdialog");
+        await user.click(
+            within(dialog).getByRole("button", { name: "Cancel Invitation" }),
+        );
+        await waitFor(() => expect(push).toHaveBeenCalledWith("/admins"));
+        expect(toast).toHaveBeenCalledWith(
+            "Invitation cancelled",
+            expect.any(String),
+        );
+
+        // Gone from the tenant's list, but not from the platform's.
+        cleanup();
+        const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+        expect(() =>
+            renderScreen("stub-tenant-adm-00122", TENANT_ADMIN),
+        ).toThrow("NOT_FOUND");
+        quiet.mockRestore();
+        cleanup();
+        renderScreen(PENDING);
+        expect(screen.getByText("Pending Invitation")).toBeVisible();
     });
 
     it("shows the not found page for an unknown admin, or another portal's", () => {
