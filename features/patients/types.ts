@@ -1,4 +1,4 @@
-import type { BarcodeStatus, EmarStatus } from "@/features/clinical/stubs/emar";
+import type { EmarStatus } from "@/features/clinical/stubs/emar";
 import type {
     ConsentMethod,
     ConsentType,
@@ -15,7 +15,9 @@ export type Gender = "FEMALE" | "MALE";
 
 export type Person = { name: string; role: string; avatarUrl: string | null };
 
-/** What the Add and Edit Patient forms save. */
+export type ProofOfAddress = { name: string; sizeBytes: number };
+
+/** What the Add and Edit Patient forms save on the patient. */
 export type PatientInput = {
     firstName: string;
     lastName: string;
@@ -25,10 +27,35 @@ export type PatientInput = {
     email: string;
     phone: string;
     address: string;
+    /** A utility bill from the last 3 months. */
+    proofOfAddress: ProofOfAddress | null;
     nin: string;
     contact: { name: string; relationship: string; phone: string };
     supervisor: Person;
     intakeNotes: string;
+    canWalk: boolean;
+    /** Empty when the patient can walk. */
+    mobilityAids: string[];
+    medicalInfo: string;
+};
+
+export type IntakeAllergy = {
+    id: string;
+    name: string;
+    reaction: string;
+    notes: string;
+};
+export type IntakeMedication = {
+    id: string;
+    name: string;
+    dosage: string;
+    frequency: string;
+};
+/** The part of the patient form that is kept on the health profile. */
+export type IntakeHealth = {
+    conditions: string[];
+    allergies: IntakeAllergy[];
+    medications: IntakeMedication[];
 };
 
 export type Assessment = {
@@ -42,6 +69,7 @@ export type Assessment = {
     safeguarding: string;
     medications: { name: string; detail: string }[];
     allergies: { name: string; detail: string }[];
+    medicationNotes: string;
     orientation: string;
     memory: string;
     communication: string;
@@ -73,11 +101,20 @@ export type PlanMedication = {
     instructions: string;
 };
 
+export type CareTask =
+    | "MEDICATION"
+    | "BIOMETRICS"
+    | "MOBILITY"
+    | "PERSONAL_CARE"
+    | "COMPANIONSHIP"
+    | "MEALS";
+
 /** What the care plan form saves. */
 export type CarePlanInput = {
     summary: string;
     personalCare: CareNeed[];
     personalCareNotes: string;
+    tasks: CareTask[];
     mobility: MobilitySupport;
     mobilityNotes: string;
     dietary: string;
@@ -106,7 +143,6 @@ type Authored = { id: string; author: Author; recordedAt: string };
 
 export type Diagnosis = Authored & {
     name: string;
-    diagnosedOn: string | null;
     notes: string;
 };
 export type Medication = Authored & {
@@ -121,7 +157,8 @@ export type Medication = Authored & {
 export type Allergy = Authored & {
     name: string;
     reaction: string;
-    severity: Severity;
+    /** Null until a clinician sets it: the patient form does not ask. */
+    severity: Severity | null;
     notes: string;
 };
 export type MobilityLevel = "INDEPENDENT" | "SOME" | "FULL" | "BED_BOUND";
@@ -170,16 +207,36 @@ export type PatientVisit = {
     status: "COMPLETED" | "MISSED";
 };
 
+/** One medication on the eMAR, with how today's dose went. */
 export type PatientDose = {
     id: string;
     medication: string;
-    visitRef: string;
-    /** YYYY-MM-DD */
-    date: string;
-    givenAt: string | null;
-    barcode: BarcodeStatus;
-    carer: Person | null;
+    dosage: string;
+    route: Route;
+    frequency: DoseFrequency;
+    /** HH:mm, one for each dose of the day. */
+    times: string[];
+    updatedBy: Person;
     status: EmarStatus;
+};
+
+/** Care the patient, or a family member for them, asked for in the app. */
+export type CareRequest = {
+    status: "PENDING" | "APPROVED" | "DECLINED";
+    careType: string;
+    needs: string[];
+    frequency: VisitFrequency;
+    days: Weekday[];
+    /** HH:mm */
+    startTime: string;
+    endTime: string;
+    submittedAt: string;
+    /** "Uche Okonkwo (Self)" */
+    submittedBy: string;
+    decidedAt: string | null;
+    decidedBy: Person | null;
+    /** Why it was declined. */
+    reason: string | null;
 };
 
 export type FamilyMember = {
@@ -223,6 +280,8 @@ export type Patient = PatientInput & {
     health: HealthProfile;
     visits: PatientVisit[];
     doses: PatientDose[];
+    /** Null when the patient was registered without asking for care. */
+    careRequest: CareRequest | null;
     family: FamilyMember[];
     /** Newest first. The latest event of a type is its current state. */
     consents: PatientConsentEvent[];

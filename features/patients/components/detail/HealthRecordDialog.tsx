@@ -2,7 +2,6 @@
 
 import * as React from "react";
 
-import { DateField } from "@/components/form/date-field";
 import { SelectField } from "@/components/form/select-field";
 import { TextField } from "@/components/form/text-field";
 import { TextareaField } from "@/components/form/textarea-field";
@@ -17,10 +16,10 @@ import {
     recordForm,
     TEXT_MAX,
     useHealthRecordController,
+    type RecordForm,
     type RecordKind,
     type RecordValues,
 } from "@/features/patients/hooks/useHealthRecordController";
-import { toIsoDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export type RecordTarget = {
@@ -31,36 +30,58 @@ export type RecordTarget = {
 };
 
 /**
- * Add or update a diagnosis, medication or allergy, or update mobility or
- * cognition (Figma nodes 4458:51787 to 4458:52101).
+ * Add or update a medication or allergy, or update mobility or cognition
+ * (Figma nodes 4676:103209 to 4676:103420).
  */
 export function HealthRecordDialog({
     target,
-    open,
-    onOpenChange,
     onSave,
-    returnFocusTo,
-}: {
+    ...dialog
+}: DialogProps & {
     target: RecordTarget | null;
-    open: boolean;
-    onOpenChange: (open: boolean) => void;
     onSave: (target: RecordTarget, values: RecordValues) => Promise<void>;
-    returnFocusTo?: React.RefObject<HTMLElement | null>;
 }) {
     if (!target) return null;
-    const form = recordForm(target.kind, target.id === null);
+    return (
+        <RecordDialog
+            {...dialog}
+            form={recordForm(target.kind, target.id === null)}
+            values={target.values}
+            onSave={values => onSave(target, values)}
+        />
+    );
+}
+
+type DialogProps = {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    returnFocusTo?: React.RefObject<HTMLElement | null>;
+};
+
+/** One record's fields in a dialog. It closes once `onSave` is done. */
+export function RecordDialog({
+    form,
+    values,
+    onSave,
+    onOpenChange,
+    ...dialog
+}: DialogProps & {
+    form: RecordForm;
+    values?: RecordValues;
+    onSave: (values: RecordValues) => void | Promise<void>;
+}) {
     return (
         <FormDialog
-            open={open}
+            {...dialog}
             onOpenChange={onOpenChange}
             title={form.title}
             description={form.text}
-            returnFocusTo={returnFocusTo}
         >
             <RecordFields
-                target={target}
-                onSave={async values => {
-                    await onSave(target, values);
+                form={form}
+                initial={values}
+                onSave={async next => {
+                    await onSave(next);
                     onOpenChange(false);
                 }}
             />
@@ -69,16 +90,17 @@ export function HealthRecordDialog({
 }
 
 function RecordFields({
-    target,
+    form: { fields, submit },
+    initial,
     onSave,
 }: {
-    target: RecordTarget;
+    form: RecordForm;
+    initial?: RecordValues;
     onSave: (values: RecordValues) => Promise<void>;
 }) {
-    const { fields, submit } = recordForm(target.kind, target.id === null);
     const { formik, filled } = useHealthRecordController({
         fields,
-        initial: target.values,
+        initial,
         onSave,
     });
 
@@ -118,23 +140,11 @@ function RecordFields({
                             maxLength={TEXT_MAX}
                         />
                     );
-                const picker = {
-                    ...shared,
-                    meta: formik.getFieldMeta(name),
-                    helpers: formik.getFieldHelpers(name),
-                };
-                return type === "date" ? (
-                    <DateField
-                        key={name}
-                        {...picker}
-                        minDate="1900-01-01"
-                        maxDate={toIsoDate(new Date())}
-                        yearPicker
-                    />
-                ) : (
+                return (
                     <SelectField
                         key={name}
-                        {...picker}
+                        {...shared}
+                        helpers={formik.getFieldHelpers(name)}
                         options={options ?? []}
                     />
                 );

@@ -6,39 +6,39 @@ import * as Yup from "yup";
 import {
     COGNITION_LEVEL,
     MOBILITY_LEVEL,
-    SEVERITY,
+    optionsOf,
+    SEVERITY_LEVEL,
     styleOptions,
 } from "@/features/patients/patientLabels";
 
 export const TEXT_MAX = 100; // ASSUMED: no contract yet
 export const NOTE_MAX = 1000; // ASSUMED:
 
-export type RecordKind =
-    "diagnosis" | "medication" | "allergy" | "mobility" | "cognition";
+export type RecordKind = "medication" | "allergy" | "mobility" | "cognition";
 
 export type RecordField = {
     name: string;
     label: string;
     placeholder: string;
-    type: "text" | "textarea" | "date" | "select";
+    type: "text" | "textarea" | "select";
     /** The message when it is empty. Left out for an optional field. */
     required?: string;
     options?: { value: string; label: string }[];
 };
 export type RecordValues = Record<string, string>;
-type RecordForm = {
+export type RecordForm = {
     title: string;
     text: string;
     submit: string;
     fields: RecordField[];
 };
 
-const NOTES: RecordField = {
+const notes = (placeholder: string): RecordField => ({
     name: "notes",
     label: "Additional Notes (Optional)",
-    placeholder: "Enter any additional information",
+    placeholder,
     type: "textarea",
-};
+});
 const REASON: RecordField = {
     name: "reason",
     label: "Reason for Update",
@@ -46,21 +46,6 @@ const REASON: RecordField = {
     type: "textarea",
     required: "Enter the reason for this update",
 };
-const DIAGNOSIS: RecordField[] = [
-    {
-        name: "name",
-        label: "Diagnosis Name",
-        placeholder: "e.g., Hypertension",
-        type: "text",
-        required: "Enter the diagnosis name",
-    },
-    {
-        name: "diagnosedOn",
-        label: "Diagnosis Date (Optional)",
-        placeholder: "Select diagnosis date",
-        type: "date",
-    },
-];
 const MEDICATION: RecordField[] = [
     {
         name: "name",
@@ -105,36 +90,22 @@ const ALLERGY: RecordField[] = [
         placeholder: "Select reaction severity",
         type: "select",
         required: "Choose the severity",
-        options: styleOptions(SEVERITY),
+        options: optionsOf(SEVERITY_LEVEL),
     },
 ];
 
 /** The words and fields of each health profile dialog, to add and to update. */
 const FORMS: Record<RecordKind, { add?: RecordForm; edit: RecordForm }> = {
-    diagnosis: {
-        add: {
-            title: "Add New Diagnosis",
-            text: "Enter the patient's diagnosis and any relevant clinical details.",
-            submit: "Save Diagnosis",
-            fields: [...DIAGNOSIS, NOTES],
-        },
-        edit: {
-            title: "Update Diagnosis",
-            text: "Update the patient's diagnosis and any relevant clinical details.",
-            submit: "Save Changes",
-            fields: [...DIAGNOSIS, REASON],
-        },
-    },
     medication: {
         add: {
             title: "Add New Medication",
             text: "Enter the medication details to update the patient's health profile.",
             submit: "Save Medication",
-            fields: [...MEDICATION, NOTES],
+            fields: [...MEDICATION, notes("Optional medication notes")],
         },
         edit: {
             title: "Update Medication",
-            text: "Update the medication details in the patient's health profile.",
+            text: "Update the patient's medication and relevant clinical details.",
             submit: "Save Changes",
             fields: [...MEDICATION, REASON],
         },
@@ -144,11 +115,11 @@ const FORMS: Record<RecordKind, { add?: RecordForm; edit: RecordForm }> = {
             title: "Add New Allergy",
             text: "Enter the patient's allergy details and any known reactions.",
             submit: "Save Allergy",
-            fields: [...ALLERGY, NOTES],
+            fields: [...ALLERGY, notes("Add any relevant allergy information")],
         },
         edit: {
             title: "Update Allergy",
-            text: "Update the patient's allergy details and any known reactions.",
+            text: "Update the patient's allergy information and any known reactions.",
             submit: "Save Changes",
             fields: [...ALLERGY, REASON],
         },
@@ -188,6 +159,25 @@ const FORMS: Record<RecordKind, { add?: RecordForm; edit: RecordForm }> = {
                 REASON,
             ],
         },
+    },
+};
+
+/** The shorter dialogs on the patient form (Figma nodes 4676:103576 and 103596). */
+export const INTAKE_FORMS: Record<"allergy" | "medication", RecordForm> = {
+    allergy: {
+        title: "Allergy Information",
+        text: "Record any known allergies and the reactions they cause.",
+        submit: "Save Allergy",
+        fields: [
+            ...ALLERGY.filter(field => field.name !== "severity"),
+            notes("Add any relevant allergy information"),
+        ],
+    },
+    medication: {
+        title: "Medication List",
+        text: "List anything the patient takes regularly, including over-the-counter and supplements.",
+        submit: "Save Medication",
+        fields: MEDICATION,
     },
 };
 

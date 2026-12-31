@@ -8,6 +8,7 @@ during /develop
 How an organisation registers patients, plans their care, keeps their health
 profile and discharges them. No scope row and no spec covers it. The Figma
 section (`HlaydYbHqVVzmZTPkusjmm`, node `4458:48013`) draws the screens. The
+updated section (same file, node `4676:99356`) replaces it from 2026-12-31. The
 patient endpoints do not exist yet, so the data and the rules behind each action
 are not settled.
 
@@ -51,6 +52,30 @@ are not settled.
   form, another patient's name on the consent history, mobility checkboxes on
   one frame and radios on the next, and metric counts that do not match the
   rows.
+- The patient form also asks for conditions, whether the patient can walk, any
+  mobility aids, allergies, a medication list, other medical information and a
+  proof of address. The medication list and the medical information may stay
+  empty. "No known medical conditions" cannot be chosen with another condition.
+- Health answers on the patient form save to the health profile as clinician
+  authored. Records that did not change keep their author and date. An allergy
+  added there shows "Severity not recorded" until someone sets it.
+- The walking answer, the mobility aids, the medical information and the proof
+  of address show only on the edit form. No detail screen draws them.
+- The proof of address is not really uploaded until the API exists.
+- Choosing any personal care need suggests the same six care tasks. Each can be
+  unticked. Clearing every need clears the tasks. The version sheet shows the
+  tasks too, though the Figma leaves them out.
+- A medication on a care plan is picked from a fixed list. A saved row can be
+  edited. The Clear and Cancel edit buttons are not drawn in the Figma.
+- The Care request tab shows only when the patient has a request. Approving asks
+  for no confirmation. Declining needs a reason. Neither changes the patient's
+  status, and a care plan still needs the assessment first. The view after a
+  decision is not drawn, so it is assumed.
+- Editing one condition on the health profile opens the whole set.
+- The eMAR is one table of today's medications, with no tabs or filters.
+- Also taken as slips in the updated Figma: Home Address drawn twice, mobility
+  text on the conditions dialog, "do you require", the discharge placeholder on
+  the decline dialog, and draft shown as a warning.
 - Sizes and spacing follow the Figma. Colours, badge tones, dates and 24 hour
   times follow `docs/design.md`.
 
@@ -60,8 +85,12 @@ are not settled.
 - `features/shell/nav.ts` (the People & Care link)
 - `features/permissions/routes.ts` (the `/patients` entries)
 - `components/form/` (four checkbox columns, an avatar on a one item multi
-  select, month and year pickers on the date field) and
+  select, month and year pickers on the date field, the pills field) and
   `components/patterns/dialogs` (a success tone)
+- `features/training/components/courses/UploadField.tsx` and
+  `features/training/hooks/useCourseFormController.ts` (the upload field, shared
+  with the proof of address)
+- `design/contrast-pairs.json` (the chosen pill)
 
 ## Requirements
 
@@ -73,20 +102,26 @@ Seeds only, to be replaced when `/architect` designs the feature:
   status tabs and filters kept in the URL.
 - AC-3: Adding or editing a patient checks every field, saves and confirms with
   a toast. A new patient is Awaiting Assessment.
-- AC-4: A patient page shows eight tabs, and the open tab is kept in the URL.
-- AC-5: A care plan can be created, edited, approved and versioned, and an older
-  version opens in a side sheet.
+- AC-4: A patient page shows eight tabs, plus Care request when the patient has
+  one, and the open tab is kept in the URL.
+- AC-5: A care plan, with its care tasks, can be created, edited, approved and
+  versioned, and an older version opens in a side sheet.
 - AC-6: Diagnoses, medications, allergies, mobility, cognition and devices can
   be changed from the health profile.
 - AC-7: A conflicting patient submission shows a banner and is settled in the
   review sheet.
-- AC-8: Visit history and eMAR list their records with tabs and filters.
+- AC-8: Visit history lists its records with tabs and filters. eMAR lists each
+  medication with its dose, times, who last updated it and today's status.
 - AC-9: A family member can be invited and their access revoked.
 - AC-10: A granted consent can be withdrawn with a reason.
 - AC-11: A patient can be discharged in two steps, and not during a visit.
 - AC-12: Without `PATIENT_CARE.write`, no action shows.
 - AC-13: With no rows, the Figma empty states show.
 - AC-14: An unknown patient shows the not found page.
+- AC-15: Health answers on the patient form are checked, saved to the health
+  profile, and shown again when the patient is edited.
+- AC-16: A pending care request can be approved, or declined with a reason, and
+  the decision then shows on the tab.
 
 ## Ratify
 

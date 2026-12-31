@@ -187,9 +187,9 @@ export function FamilyTab({ patient }: { patient: Patient }) {
                 open={revoking.open}
                 onOpenChange={revoking.setOpen}
                 tone="danger"
-                title="Revoke access?"
-                description={`${revoking.item?.name ?? "This person"} will no longer see this patient's care updates in the Patient and Family App. You can invite them again later.`}
-                confirmLabel="Revoke access"
+                title="Revoke family member access?"
+                description="Are you sure you want to revoke this family member's access to the patient's profile? They will no longer be able to view the patient's information or access care updates through the app."
+                confirmLabel="Revoke Access"
                 onConfirm={revoke}
                 returnFocusTo={topRef}
             />

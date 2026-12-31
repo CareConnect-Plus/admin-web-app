@@ -177,16 +177,19 @@ export function ToneBadge({ style }: { style: StatusStyle }) {
     );
 }
 
+export function AuthorBadge({ author }: { author: Author }) {
+    return (
+        <Badge tone="neutral" className="h-5 border-transparent font-semibold">
+            {AUTHORS[author]}
+        </Badge>
+    );
+}
+
 /** Who wrote a health record, and when. */
 export function Provenance({ author, at }: { author: Author; at: string }) {
     return (
         <span className="flex items-center gap-4">
-            <Badge
-                tone="neutral"
-                className="h-5 border-transparent font-semibold"
-            >
-                {AUTHORS[author]}
-            </Badge>
+            <AuthorBadge author={author} />
             <span className="text-muted-foreground text-sm leading-[normal]">
                 {formatDate(at)}
             </span>
@@ -194,15 +197,20 @@ export function Provenance({ author, at }: { author: Author; at: string }) {
     );
 }
 
-/** The 32px round grey pencil and bin buttons on a record. */
+/** The orange outlined button on the care plan and care request frames. */
+export const OUTLINE = "border-primary text-primary font-semibold";
+
+/** The 32px round pencil and bin buttons on a record; 28px and white on a grey row. */
 export function RoundButton({
     label,
     danger,
+    small,
     onClick,
     children,
 }: {
     label: string;
     danger?: boolean;
+    small?: boolean;
     onClick: () => void;
     children: React.ReactNode;
 }) {
@@ -213,7 +221,8 @@ export function RoundButton({
             aria-label={label}
             onClick={onClick}
             className={cn(
-                "bg-muted hover:bg-pressed size-8 rounded-full",
+                "hover:bg-pressed rounded-full",
+                small ? "bg-card size-7" : "bg-muted size-8",
                 danger && "text-danger",
             )}
         >

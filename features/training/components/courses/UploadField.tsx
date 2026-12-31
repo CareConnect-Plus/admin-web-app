@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { CircleCheckIcon, Trash2Icon } from "lucide-react";
+import { CircleCheckIcon, CircleXIcon, Trash2Icon } from "lucide-react";
 
 import { FieldShell } from "@/components/form/field-shell";
 import { visibleError, type HelperFieldProps } from "@/components/form/types";
@@ -18,6 +18,11 @@ type UploadFieldProps = HelperFieldProps<Upload | null> & {
     maxMegabytes: number;
     /** Draws the film strip icon instead of a type tag. */
     video?: boolean;
+    /**
+     * Draws the tall area with these words, which stays above the file's row so
+     * another file can replace it. `above` sits between the label and the area.
+     */
+    area?: { title: string; text: string; above?: React.ReactNode };
 };
 
 const extensionOf = (name: string) =>
@@ -42,6 +47,7 @@ export function UploadField({
     formats,
     maxMegabytes,
     video = false,
+    area,
 }: UploadFieldProps) {
     const [refused, setRefused] = React.useState<string | null>(null);
     const [dragging, setDragging] = React.useState(false);
@@ -122,18 +128,19 @@ export function UploadField({
                     "aria-invalid": invalid,
                 },
                 { labelId },
-            ) =>
-                file ? (
+            ) => {
+                const row = file && (
                     <div
                         ref={rowRef}
-                        id={id}
+                        id={area ? undefined : id}
                         role="group"
                         tabIndex={-1}
                         aria-labelledby={labelId}
                         aria-describedby={describedBy}
                         data-invalid={invalid}
                         className={cn(
-                            "border-border bg-muted focus-ring relative flex items-start gap-3 rounded-xl border p-4",
+                            "border-border focus-ring relative flex items-start gap-3 rounded-xl border p-4",
+                            area ? "bg-card p-2.5" : "bg-muted",
                             (failed || error) &&
                                 "border-danger outline-danger outline-1 -outline-offset-2",
                         )}
@@ -165,7 +172,13 @@ export function UploadField({
                                                     className="text-success size-4"
                                                 />
                                             )}
-                                            {`${file.progress}%`}
+                                            {area && status === "done" ? (
+                                                <span className="text-success">
+                                                    Complete
+                                                </span>
+                                            ) : (
+                                                `${file.progress}%`
+                                            )}
                                         </span>
                                     </>
                                 )}
@@ -199,12 +212,22 @@ export function UploadField({
                             size="icon-sm"
                             aria-label={`Remove ${file.name}`}
                             onClick={remove}
-                            className="text-muted-foreground absolute top-1.5 right-1.5 size-7"
+                            className={cn(
+                                "absolute right-1.5 size-7",
+                                area
+                                    ? "text-danger bottom-1.5"
+                                    : "text-muted-foreground top-1.5",
+                            )}
                         >
-                            <Trash2Icon aria-hidden="true" />
+                            {area ? (
+                                <CircleXIcon aria-hidden="true" />
+                            ) : (
+                                <Trash2Icon aria-hidden="true" />
+                            )}
                         </Button>
                     </div>
-                ) : (
+                );
+                const dropArea = (
                     <div
                         onDragOver={event => {
                             event.preventDefault();
@@ -217,24 +240,43 @@ export function UploadField({
                             choose(event.dataTransfer.files[0]);
                         }}
                         className={cn(
-                            "border-neutral-border bg-muted outline-ring relative flex h-22.75 items-center gap-2.5 rounded-md border border-dashed p-4 transition-colors",
+                            "border-neutral-border outline-ring relative flex items-center gap-2.5 rounded-md border border-dashed transition-colors",
+                            area
+                                ? "bg-card h-43.25 flex-col justify-center p-8 text-center"
+                                : "bg-muted h-22.75 p-4",
                             "hover:border-input has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-solid",
                             dragging && "border-primary bg-brand-tint",
                             error && "border-danger",
                         )}
                     >
-                        <span className="bg-card text-subtle-foreground flex size-8 shrink-0 items-center justify-center rounded-full">
-                            <CloudUploadSolidIcon className="size-4" />
+                        <span
+                            className={cn(
+                                "bg-card text-subtle-foreground flex shrink-0 items-center justify-center rounded-full",
+                                area ? "size-16" : "size-8",
+                            )}
+                        >
+                            <CloudUploadSolidIcon
+                                className={area ? "size-8" : "size-4"}
+                            />
                         </span>
                         <span
                             aria-hidden="true"
                             className="flex min-w-0 flex-col gap-1 leading-[normal]"
                         >
-                            <span className="text-primary-hover text-sm leading-[normal] font-semibold">
-                                Click or drag files here
+                            <span
+                                className={cn(
+                                    "text-sm leading-[normal] font-semibold",
+                                    area
+                                        ? "text-foreground"
+                                        : "text-primary-hover",
+                                )}
+                            >
+                                {area ? area.title : "Click or drag files here"}
                             </span>
                             <span className="text-muted-foreground text-xs leading-[normal]">
-                                {`Supported formats: ${listOf(formats)} · Max file size: ${maxMegabytes}MB`}
+                                {area
+                                    ? area.text
+                                    : `Supported formats: ${listOf(formats)} · Max file size: ${maxMegabytes}MB`}
                             </span>
                         </span>
                         {/* Covers the area, so a click anywhere opens the picker. */}
@@ -247,13 +289,25 @@ export function UploadField({
                             aria-describedby={describedBy}
                             aria-invalid={invalid}
                             accept={formats.map(f => `.${f}`).join(",")}
-                            onChange={event => choose(event.target.files?.[0])}
+                            onChange={event => {
+                                choose(event.target.files?.[0]);
+                                // So the same file can be picked again.
+                                event.target.value = "";
+                            }}
                             onBlur={() => void helpers.setTouched(true)}
                             className="absolute inset-0 cursor-pointer opacity-0"
                         />
                     </div>
-                )
-            }
+                );
+                if (!area) return row ?? dropArea;
+                return (
+                    <div className="flex flex-col gap-4">
+                        {area.above}
+                        {dropArea}
+                        {row}
+                    </div>
+                );
+            }}
         </FieldShell>
     );
 }

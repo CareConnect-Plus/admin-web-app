@@ -16,6 +16,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EditIcon, MoreIcon } from "@/features/admins/icons";
 import { AssessmentTab } from "@/features/patients/components/detail/AssessmentTab";
+import { CareRequestTab } from "@/features/patients/components/detail/CareRequestTab";
 import { CarePlanTab } from "@/features/patients/components/detail/CarePlanTab";
 import { ConsentsTab } from "@/features/patients/components/detail/ConsentsTab";
 import { DischargeFlow } from "@/features/patients/components/detail/DischargeFlow";
@@ -41,6 +42,7 @@ const TABS = [
     { value: "care-plan", label: "Care plan", Panel: CarePlanTab },
     { value: "health", label: "Health profile", Panel: HealthTab },
     { value: "visits", label: "Visit history", Panel: VisitsTab },
+    { value: "care-request", label: "Care request", Panel: CareRequestTab },
     { value: "emar", label: "eMAR", Panel: DosesTab },
     { value: "family", label: "Family members", Panel: FamilyTab },
     { value: "consents", label: "Consents", Panel: ConsentsTab },
@@ -50,7 +52,7 @@ const tabParam = parseAsStringLiteral(TABS.map(tab => tab.value)).withDefault(
     "overview",
 );
 
-/** One patient's record (spec 0031): eight tabs, Edit, export and discharge. UI only. */
+/** One patient's record (spec 0031): its tabs, Edit, export and discharge. UI only. */
 export function PatientDetailScreen({ patientId }: { patientId: string }) {
     const patient = usePatientsStub().find(p => p.id === patientId); // STUB: becomes the patient detail query
     if (!patient) notFound();
@@ -62,7 +64,12 @@ export function PatientDetailScreen({ patientId }: { patientId: string }) {
 }
 
 function PatientDetail({ patient }: { patient: Patient }) {
-    const [tab, setTab] = useQueryState("tab", tabParam);
+    const [wanted, setTab] = useQueryState("tab", tabParam);
+    // Only a patient who asked for care has a care request to show.
+    const tabs = TABS.filter(
+        item => item.value !== "care-request" || patient.careRequest,
+    );
+    const tab = tabs.some(item => item.value === wanted) ? wanted : "overview";
     const [discharging, setDischarging] = React.useState(false);
     const titleRef = React.useRef<HTMLHeadingElement>(null);
 
@@ -131,13 +138,13 @@ function PatientDetail({ patient }: { patient: Patient }) {
                 className="gap-6"
             >
                 <TabsList variant="pill" aria-label="Patient record sections">
-                    {TABS.map(item => (
+                    {tabs.map(item => (
                         <TabsTrigger key={item.value} value={item.value}>
                             {item.label}
                         </TabsTrigger>
                     ))}
                 </TabsList>
-                {TABS.map(({ value, Panel }) => (
+                {tabs.map(({ value, Panel }) => (
                     <TabsContent key={value} value={value}>
                         <Panel patient={patient} />
                     </TabsContent>

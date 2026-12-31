@@ -1,4 +1,4 @@
-# Verify: People & Care UI · spec 0031 · updated 2026-12-30
+# Verify: People & Care UI · spec 0031 · updated 2026-12-31
 
 _Steps derived from spec 0031 acceptance criteria. `/check verify` runs these;
 `/test` locks the durable ones. On a mock server, sign in at `/sign-in` as
@@ -33,8 +33,22 @@ reload resets them._
 - [ ] Update mobility and cognition, then link and remove a device → AC-6
 - [ ] Press Review conflict, choose a decision, add a note and confirm → the
       banner goes, and the allergy severity follows the choice → AC-7
-- [ ] On Visit history and eMAR use the status tabs and the carer filter → the
-      rows follow → AC-8
+- [ ] On Visit history use the status tabs and the carer filter → the rows
+      follow → AC-8
+- [ ] Open Uche Okonkwo's eMAR → four medications with today's status, matching
+      Figma `4676:101718` → AC-8
+- [ ] On Add Patient choose two conditions, answer No to walking and pick an
+      aid, add an allergy and a medication, upload a bill and save → the Health
+      profile tab shows the conditions, the allergy as "Severity not recorded"
+      and the medication → AC-15
+- [ ] Edit that patient → the same health answers are filled in → AC-15
+- [ ] On a new care plan tick Bathing → six care tasks appear ticked. Untick
+      Bathing → they go → AC-5
+- [ ] Open Oluwole Adeyemi's Care request tab and approve → a toast, and the
+      decision shows → AC-16
+- [ ] Open Ngozi Nwosu's Care request tab and decline with a reason → a toast,
+      and the reason shows → AC-16
+- [ ] Open Uche Okonkwo → no Care request tab → AC-4
 - [ ] Invite a family member, then revoke their access → a toast each time, and
       the row appears then goes → AC-9
 - [ ] Withdraw the device consent with a reason → it shows Withdrawn, with a new
@@ -43,7 +57,7 @@ reload resets them._
       the discharge details show, and Edit is gone → AC-11
 - [ ] Try to discharge Oluwole Adeyemi → Active Visit Detected → AC-11
 - [ ] Open Oluwole Adeyemi's Assessment tab and Ngozi Nwosu's Care plan tab →
-      the empty states match Figma `4458:48839` and `4458:51026` → AC-13
+      the empty states match Figma `4458:48839` and `4676:102378` → AC-13
 - [ ] Open `/patients/nope` → the not found page → AC-14
 - [ ] Open the actions menu and press Export patient record → a CSV downloads
 - [ ] With the keyboard only, open and close a dialog → focus moves in, stays
@@ -54,7 +68,7 @@ reload resets them._
 ## Commands
 
 - [ ] `npx vitest run features/patients features/permissions features/shell` →
-      all pass → AC-1 to AC-14
+      all pass → AC-1 to AC-16
 - [ ] `npx tsc --noEmit` and `yarn build` → no errors
 
 ## Acceptance-criteria coverage
@@ -63,4 +77,5 @@ reload resets them._
   AC-4 tabs step · AC-5 care plan steps · AC-6 health profile steps · AC-7
   conflict step · AC-8 visit history and eMAR step · AC-9 family step · AC-10
   consent step · AC-11 discharge steps · AC-12 read only step · AC-13 empty
-  states step · AC-14 not found step
+  states step · AC-14 not found step · AC-15 patient form health steps · AC-16
+  care request steps

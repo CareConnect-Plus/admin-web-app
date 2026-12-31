@@ -15,6 +15,7 @@ import {
     PERSON_SELECT,
     personOptions,
 } from "@/features/patients/components/form/FormBits";
+import { HealthProfileCard } from "@/features/patients/components/form/HealthProfileCard";
 import {
     FILL_FIRST,
     NO_CHANGES,
@@ -32,6 +33,7 @@ import {
     NOTES_MAX,
     usePatientFormController,
 } from "@/features/patients/hooks/usePatientFormController";
+import { applyIntake } from "@/features/patients/intakeHealth";
 import {
     GENDERS,
     optionsOf,
@@ -44,7 +46,12 @@ import {
     usePatientsStub,
 } from "@/features/patients/stubs/patients";
 import { SUPERVISORS } from "@/features/patients/stubs/people";
-import type { Patient, PatientInput } from "@/features/patients/types";
+import type {
+    IntakeHealth,
+    Patient,
+    PatientInput,
+} from "@/features/patients/types";
+import { UploadField } from "@/features/training/components/courses/UploadField";
 import {
     DETAIL_HEADER,
     GROUP_CLASS,
@@ -63,7 +70,30 @@ const DATE_CLASS =
 const GENDER_CLASS =
     "gap-1 [&>label]:leading-4.5 [&_[role=radiogroup]]:gap-4 [&_[role=radiogroup]>div]:border-border [&_[role=radiogroup]>div:has([data-checked])]:border-primary [&_[role=radiogroup]>div:has([data-checked])]:bg-card [&_[role=radiogroup]_label]:h-12 [&_[role=radiogroup]_label]:flex-row-reverse [&_[role=radiogroup]_label]:items-center [&_[role=radiogroup]_label]:py-0 [&_[role=radio]]:mt-0 [&_[role=radio]]:size-4.5";
 
-/** Edit Patient (Figma node 4458:48286). */
+const PROOF_FORMATS = ["png", "jpeg", "jpg", "pdf"];
+
+/** What counts as proof of address, above the upload area. */
+function AcceptedDocuments() {
+    return (
+        <div className="border-input text-foreground flex flex-col gap-2 rounded-md border p-2 text-xs leading-[normal]">
+            <span className="text-sm leading-[normal] font-medium">
+                Accepted Documents
+            </span>
+            <ul className="list-disc pl-4.5">
+                <li>Electricity bill</li>
+                <li>Water bill</li>
+                <li>Waste management bill</li>
+            </ul>
+            <span>
+                NB: Document must be issued within the last 3 months, your full
+                name and residential address should be visible and the document
+                must be clear and readable.
+            </span>
+        </div>
+    );
+}
+
+/** Edit Patient (Figma node 4676:99817). */
 export function EditPatientScreen({ patientId }: { patientId: string }) {
     const patient = usePatientsStub().find(p => p.id === patientId); // STUB: becomes the patient detail query
     // A discharged record is read only, so there is nothing to edit.
@@ -72,7 +102,7 @@ export function EditPatientScreen({ patientId }: { patientId: string }) {
 }
 
 /**
- * Add New Patient (spec 0031, Figma nodes 4458:48195 to 4458:48466), or Edit
+ * Add New Patient (spec 0031, Figma nodes 4676:99510 and 4676:99639), or Edit
  * Patient when `patient` is given. UI only.
  */
 export function PatientFormScreen({
@@ -84,13 +114,22 @@ export function PatientFormScreen({
     const actor = useActor();
     const back = patient ? patientPath(patient.id) : PATIENTS_PATH;
 
-    const save = async (input: PatientInput) => {
+    const save = async (input: PatientInput, health: IntakeHealth) => {
         const name = `${input.firstName} ${input.lastName}`;
         if (patient) {
-            await changePatientStub(patient.id, p => ({ ...p, ...input })); // STUB: becomes the edit patient mutation
+            await changePatientStub(patient.id, p => ({
+                ...p,
+                ...input,
+                health: applyIntake(
+                    p.health,
+                    health,
+                    actor,
+                    new Date().toISOString(),
+                ),
+            })); // STUB: becomes the edit patient mutation
             notify.success("Patient record updated", `${name} is up to date.`);
         } else {
-            await createPatientStub(input, actor); // STUB: becomes the register patient mutation
+            await createPatientStub(input, health, actor); // STUB: becomes the register patient mutation
             notify.success(
                 "Patient added successfully",
                 `${name} has been registered. ${input.supervisor.name} has been asked to complete the assessment.`,
@@ -170,6 +209,7 @@ export function PatientFormScreen({
                                 {...pick("gender")}
                             />
                         </FormCard>
+                        <HealthProfileCard formik={formik} />
                         <FormCard title="Emergency Contact">
                             <TextField
                                 label="Contact Name"
@@ -200,26 +240,15 @@ export function PatientFormScreen({
                     </div>
                     <div className="flex min-w-0 flex-col gap-5">
                         <FormCard title="Contact & Identity">
-                            <div className="grid grid-cols-2 items-start gap-6">
-                                {" "}
-                                <TextField
-                                    label="Email Address"
-                                    type="email"
-                                    placeholder="Enter email address"
-                                    autoComplete="off"
-                                    maxLength={EMAIL_MAX}
-                                    className={INPUT_CLASS}
-                                    {...text("email")}
-                                />
-                                <TextField
-                                    label="Home Address"
-                                    placeholder="Enter home address"
-                                    autoComplete="off"
-                                    maxLength={ADDRESS_MAX}
-                                    className={INPUT_CLASS}
-                                    {...text("address")}
-                                />
-                            </div>{" "}
+                            <TextField
+                                label="Email Address"
+                                type="email"
+                                placeholder="Enter email address"
+                                autoComplete="off"
+                                maxLength={EMAIL_MAX}
+                                className={INPUT_CLASS}
+                                {...text("email")}
+                            />
                             <TextField
                                 label="Phone Number"
                                 type="tel"
@@ -238,6 +267,27 @@ export function PatientFormScreen({
                                 maxLength={14}
                                 className={INPUT_CLASS}
                                 {...text("nin")}
+                            />
+                        </FormCard>
+                        <FormCard title="Address Information" className="gap-4">
+                            <TextField
+                                label="Home Address"
+                                placeholder="Enter home address"
+                                autoComplete="off"
+                                maxLength={ADDRESS_MAX}
+                                className={INPUT_CLASS}
+                                {...text("address")}
+                            />
+                            <UploadField
+                                label="Proof of Address"
+                                formats={PROOF_FORMATS}
+                                maxMegabytes={100}
+                                area={{
+                                    title: "Upload utility bill",
+                                    text: "Choose a file from your device in PNG, JPEG or PDF format (max. 100MB).",
+                                    above: <AcceptedDocuments />,
+                                }}
+                                {...pick("proofOfAddress")}
                             />
                         </FormCard>
                         <FormCard title="Care Assignment">

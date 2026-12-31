@@ -40,21 +40,27 @@ export type CourseFormValues = {
 const uses = (context: Yup.TestContext, type: ContentType) =>
     (context.parent as CourseFormValues).contentTypes.includes(type);
 
+/** Why an upload cannot be saved yet, or null when it is finished. */
+export function uploadProblem(
+    upload: Upload | null | undefined,
+    missing: string,
+) {
+    if (!upload) return missing;
+    if (upload.status === "uploading") return "Wait for the upload to finish";
+    if (upload.status === "failed")
+        return "The upload failed. Try again or remove the file";
+    return null;
+}
+
 /** A file is needed, and finished, only when its content type is chosen. */
 const upload = (type: ContentType, missing: string) =>
     Yup.mixed<Upload>()
         .nullable()
         .test("upload", missing, (value, context) => {
-            if (!uses(context, type) || value?.status === "done") return true;
-            if (value?.status === "uploading")
-                return context.createError({
-                    message: "Wait for the upload to finish",
-                });
-            if (value?.status === "failed")
-                return context.createError({
-                    message: "The upload failed. Try again or remove the file",
-                });
-            return false;
+            const problem = uses(context, type)
+                ? uploadProblem(value, missing)
+                : null;
+            return !problem || context.createError({ message: problem });
         });
 
 /** Text needed only when the course has an assessment. */

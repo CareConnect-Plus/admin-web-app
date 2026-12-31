@@ -5,6 +5,8 @@ import type {
     Author,
     CareNeed,
     CarePlan,
+    CareRequest,
+    CareTask,
     CognitionLevel,
     ConsentState,
     DoseFrequency,
@@ -46,10 +48,25 @@ export const CONSENT_STATE: Record<ConsentState, StatusStyle> = {
     WITHDRAWN: { label: "Withdrawn", tone: "danger" },
     PENDING: { label: "Pending", tone: "warning" },
 };
+export const REQUEST_STATUS: Record<CareRequest["status"], StatusStyle> = {
+    PENDING: { label: "Awaiting assessment", tone: "warning" },
+    APPROVED: { label: "Approved", tone: "success" }, // ASSUMED: not drawn
+    DECLINED: { label: "Declined", tone: "danger" }, // ASSUMED: not drawn
+};
 export const SEVERITY: Record<Severity, StatusStyle> = {
     HIGH: { label: "High severity", tone: "danger" },
     MODERATE: { label: "Moderate severity", tone: "warning" },
     LOW: { label: "Low severity", tone: "info" },
+};
+export const severityStyle = (severity: Severity | null): StatusStyle =>
+    severity
+        ? SEVERITY[severity]
+        : { label: "Severity not recorded", tone: "neutral" };
+/** The short words the allergy form's select uses. */
+export const SEVERITY_LEVEL: Record<Severity, string> = {
+    HIGH: "High",
+    MODERATE: "Moderate",
+    LOW: "Low",
 };
 export const MOBILITY_LEVEL: Record<MobilityLevel, StatusStyle> = {
     INDEPENDENT: { label: "Independent", tone: "success" },
@@ -112,6 +129,26 @@ export const CARE_NEEDS: Record<CareNeed, string> = {
     TOILETING: "Toileting",
     OTHER: "Other",
 };
+export const MANDATORY_TASKS = {
+    MEDICATION: "Medication support",
+    BIOMETRICS: "Check biometrics",
+    MOBILITY: "Mobility support",
+    PERSONAL_CARE: "Personal care support",
+} as const;
+export const OPTIONAL_TASKS = {
+    COMPANIONSHIP: "Offer companionship",
+    MEALS: "Meal assistance",
+} as const;
+/** ASSUMED: the Figma suggests the same tasks whatever needs are chosen. */
+export const SUGGESTED_TASKS = [
+    ...Object.keys(MANDATORY_TASKS),
+    ...Object.keys(OPTIONAL_TASKS),
+] as CareTask[];
+/** The plan's tasks that are in `labels`, as "A, B and C". */
+export const taskNames = (
+    tasks: readonly CareTask[],
+    labels: Partial<Record<CareTask, string>>,
+) => listText(tasks.flatMap(task => labels[task] ?? []));
 export const MOBILITY_SUPPORT: Record<MobilitySupport, string> = {
     INDEPENDENT: "Independent",
     ASSISTANCE: "Requires assistance",
@@ -157,6 +194,38 @@ export const RELATIONSHIPS = [
     "Friend",
     "Other",
 ]; // ASSUMED: the Figma lists the first of these only
+export const NO_CONDITIONS = "No known medical conditions";
+export const CONDITIONS = [
+    "Diabetes",
+    "Hypertension",
+    "Asthma",
+    "Parkinson's Disease",
+    "Heart Disease",
+    "Arthritis",
+    "Stroke",
+    "Epilepsy",
+    "Kidney Disease",
+    NO_CONDITIONS,
+    "Cancer",
+    "Chronic Obstructive Pulmonary Disease (COPD)",
+    "Dementia",
+    "Other",
+];
+/** "No known" and a named condition cannot both hold, so the newer one wins. */
+export const soleCondition = (next: string[], before: readonly string[]) => {
+    if (!next.includes(NO_CONDITIONS) || next.length === 1) return next;
+    return before.includes(NO_CONDITIONS)
+        ? next.filter(name => name !== NO_CONDITIONS)
+        : [NO_CONDITIONS];
+};
+export const MOBILITY_AIDS = [
+    "Walking stick",
+    "Crutches",
+    "Walker / Walking frame",
+    "Wheelchair",
+    "Assistance from another person",
+    "Other",
+];
 export const DISCHARGE_REASONS = [
     "Care no longer required",
     "Patient or family request",
@@ -180,6 +249,12 @@ export const styleOptions = <Key extends string>(
     }));
 export const textOptions = (values: readonly string[]) =>
     values.map(value => ({ value, label: value }));
+
+/** ["A", "B", "C"] as "A, B and C". */
+export const listText = (items: readonly string[]) =>
+    items.length < 2
+        ? items.join("")
+        : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 
 export const fullName = (p: Pick<Patient, "firstName" | "lastName">) =>
     `${p.firstName} ${p.lastName}`;
@@ -239,6 +314,7 @@ export function planChanges(next: CarePlan, before: CarePlan): string[] {
         ],
         [next.summary, next.personalCare, next.personalCareNotes, next.dietary],
     );
+    differs("Care tasks", before.tasks, next.tasks);
     differs(
         "Mobility support",
         [before.mobility, before.mobilityNotes],

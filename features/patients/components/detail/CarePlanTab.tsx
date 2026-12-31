@@ -14,6 +14,7 @@ import { EmptyCard } from "@/features/patients/components/detail/EmptyCard";
 import {
     DetailColumns,
     EmptyNote,
+    OUTLINE,
     PatientAction,
     PATIENTS_PATH,
     PersonLine,
@@ -23,10 +24,13 @@ import {
 import {
     CARE_NEEDS,
     DOSE_FREQUENCY,
+    MANDATORY_TASKS,
     MOBILITY_SUPPORT,
+    OPTIONAL_TASKS,
     PLAN_STATUS,
     planChanges,
     ROUTES,
+    taskNames,
     VISIT_DURATION,
     VISIT_FREQUENCY,
     visitDays,
@@ -42,9 +46,6 @@ import { formatDateTime } from "@/lib/format";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 
-/** The orange outlined button on the care plan frames. */
-const OUTLINE = "border-primary text-primary font-semibold";
-
 const planPath = (patient: Patient) =>
     `${PATIENTS_PATH}/care-plan/${patient.id}`;
 
@@ -55,7 +56,7 @@ const wide = (label: string, value: React.ReactNode): Detail => ({
 });
 
 /** Care plan: none, a draft, approved, or a new draft over an approved one
- * (Figma nodes 4458:51026, 49056, 49907, 49209, 49360 and 49529). */
+ * (Figma nodes 4676:102378, 100450, 100600, 100748, 100914 and 101278). */
 export function CarePlanTab({ patient }: { patient: Patient }) {
     const [plan] = patient.carePlans;
     return plan ? (
@@ -109,7 +110,7 @@ function NoPlan({ patient }: { patient: Patient }) {
     );
 }
 
-/** Care needs, visit routine and medication, on the tab and in the sheet. */
+/** Care needs, tasks, visit routine and medication, on the tab and in the sheet. */
 function PlanCards({ plan, divided }: { plan: CarePlan; divided?: boolean }) {
     // The side sheet draws a rule under each title.
     const body = divided ? "border-border border-t pt-5" : undefined;
@@ -137,6 +138,24 @@ function PlanCards({ plan, divided }: { plan: CarePlan; divided?: boolean }) {
                                 plan.mobilityNotes,
                             ),
                             wide("Dietary requirements", plan.dietary),
+                        ]}
+                    />
+                </div>
+            </DetailCard>
+            <DetailCard title={divided ? "Care Tasks" : "Care tasks"}>
+                <div className={body}>
+                    <Details
+                        columns={2}
+                        items={[
+                            wide(
+                                "Mandatory",
+                                taskNames(plan.tasks, MANDATORY_TASKS) ||
+                                    "None",
+                            ),
+                            wide(
+                                "Optional",
+                                taskNames(plan.tasks, OPTIONAL_TASKS) || "None",
+                            ),
                         ]}
                     />
                 </div>

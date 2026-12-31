@@ -14,6 +14,12 @@
             "use": "text on row hover, button hover"
         },
         {
+            "fg": "primary-hover",
+            "bg": "muted",
+            "min": 4.5,
+            "use": "the chosen pill in a pills field"
+        },
+        {
             "fg": "foreground",
             "bg": "brand-tint",
             "min": 4.5,

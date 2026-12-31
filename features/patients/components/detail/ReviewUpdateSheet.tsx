@@ -16,7 +16,7 @@ import {
     useReviewUpdateController,
     type ReviewDecision,
 } from "@/features/patients/hooks/useReviewUpdateController";
-import { fullName, SEVERITY } from "@/features/patients/patientLabels";
+import { fullName, severityStyle } from "@/features/patients/patientLabels";
 import type {
     Allergy,
     AllergyConflict,
@@ -137,12 +137,12 @@ export function ReviewUpdateSheet({
                             {
                                 value: "KEEP",
                                 label: "Keep clinical information",
-                                description: `Retain “${SEVERITY[allergy.severity].label}” and mark the patient submission as reviewed.`,
+                                description: `Retain “${severityStyle(allergy.severity).label}” and mark the patient submission as reviewed.`,
                             },
                             {
                                 value: "USE_PATIENT",
                                 label: "Use patient information after verification",
-                                description: `Update the severity to “${SEVERITY[conflict.severity].label}”. It will be recorded as clinician-authored under your name.`,
+                                description: `Update the severity to “${severityStyle(conflict.severity).label}”. It will be recorded as clinician-authored under your name.`,
                             },
                         ]}
                         className="[&_[role=radiogroup]>div:has([data-checked])]:border-primary gap-4 [&_[role=radio]]:mt-0.5 [&_[role=radio]]:size-4.5 [&_[role=radiogroup]]:gap-5 [&_[role=radiogroup]>div]:rounded-md [&_label_span_span:first-child]:text-base [&_label_span_span:first-child]:leading-[normal] [&>label]:text-base [&>label]:leading-[normal]"
@@ -178,7 +178,7 @@ function Version({
     source: string;
     sourceClassName: string;
     name: string;
-    severity: Severity;
+    severity: Severity | null;
     reaction: string;
     by: string;
     at: string;
@@ -205,7 +205,7 @@ function Version({
                     <span className="text-foreground text-base leading-[normal] font-semibold">
                         {name}
                     </span>
-                    <ToneBadge style={SEVERITY[severity]} />
+                    <ToneBadge style={severityStyle(severity)} />
                 </div>
                 <span className="text-foreground leading-[normal]">
                     {`Reported reaction: ${reaction}`}

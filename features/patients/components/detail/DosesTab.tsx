@@ -3,102 +3,75 @@
 import { PillIcon } from "lucide-react";
 
 import type { DataTableColumn } from "@/components/patterns/data-table";
+import { EMAR_STATUS } from "@/features/clinical/components/clinicalStatus";
 import {
-    BARCODE_LABEL,
-    EMAR_STATUS,
-} from "@/features/clinical/components/clinicalStatus";
-import {
-    NotYet,
     PersonCell,
     StatusBadge,
 } from "@/features/finance/components/FinanceBits";
 import { RecordsTable } from "@/features/patients/components/detail/RecordsTable";
+import { DOSE_FREQUENCY, ROUTES } from "@/features/patients/patientLabels";
 import type { Patient, PatientDose } from "@/features/patients/types";
-import { formatDate, formatTime } from "@/lib/format";
 
 const COLUMNS: DataTableColumn<PatientDose>[] = [
     {
         id: "medication",
         header: "Medication Name",
-        cell: dose => (
-            <span className="whitespace-nowrap">{dose.medication}</span>
-        ),
-        className: "w-full",
+        cell: dose => dose.medication,
     },
     {
-        id: "visit",
-        header: "Visit ID",
+        id: "dose",
+        header: "Dose / Route",
         cell: dose => (
-            <span className="whitespace-nowrap">{dose.visitRef}</span>
-        ),
-    },
-    {
-        id: "date",
-        header: "Date",
-        cell: dose => (
-            <span className="whitespace-nowrap">{formatDate(dose.date)}</span>
+            <span className="whitespace-nowrap">
+                {`${dose.dosage} (${ROUTES[dose.route]})`}
+            </span>
         ),
     },
     {
-        id: "time",
-        header: "Timestamp",
-        cell: dose =>
-            dose.givenAt ? (
-                formatTime(dose.givenAt)
-            ) : (
-                <NotYet label="Not administered" />
-            ),
+        id: "frequency",
+        header: "Frequency / Time",
+        cell: dose => (
+            <span className="whitespace-nowrap">
+                {`${DOSE_FREQUENCY[dose.frequency]} · ${dose.times.join(" & ")}`}
+            </span>
+        ),
     },
     {
-        id: "barcode",
-        header: "Barcode Scan",
-        cell: dose =>
-            dose.barcode === "NONE" ? (
-                <NotYet label={BARCODE_LABEL.NONE} />
-            ) : (
-                <span className="whitespace-nowrap">
-                    {BARCODE_LABEL[dose.barcode]}
-                </span>
-            ),
-    },
-    {
-        id: "carer",
-        header: "Carer",
-        cell: ({ carer }) =>
-            carer ? (
-                <PersonCell name={carer.name} avatarUrl={carer.avatarUrl} />
-            ) : (
-                <NotYet label="No carer recorded" />
-            ),
+        id: "updatedBy",
+        header: "Last Updated By",
+        cell: ({ updatedBy }) => (
+            <PersonCell
+                name={updatedBy.name}
+                detail={updatedBy.role}
+                avatarUrl={updatedBy.avatarUrl}
+            />
+        ),
     },
     {
         id: "status",
-        header: "Status",
+        header: "Today's Status",
         cell: dose => <StatusBadge status={dose.status} styles={EMAR_STATUS} />,
+        className: "whitespace-nowrap",
     },
 ];
 
-/** eMAR (Figma node 4458:50376). */
+/** eMAR: each medication and today's doses (Figma node 4676:101718). */
 export function DosesTab({ patient }: { patient: Patient }) {
     return (
         <RecordsTable
             prefix="emar"
             label="Medication records"
-            tabs={[
-                { value: "all", label: "All" },
-                { value: "administered", label: "Administered" },
-                { value: "missed", label: "Missed" },
-                { value: "blocked", label: "Blocked" },
-            ]}
+            heading={{
+                title: "Electronic Medication Administration Record (eMAR)",
+                text: "Synced live with the patient's Care Plan medication schedule and Audit Log.",
+            }}
             rows={patient.doses}
             columns={COLUMNS}
             getRowId={dose => dose.id}
-            statusOf={dose => dose.status}
-            carerOf={dose => dose.carer?.name ?? null}
             empty={{
                 icon: PillIcon,
                 title: "No medication records yet",
-                text: "Each dose will appear here once a carer records it on a visit.",
+                text: "Each medication on the care plan will appear here with today's status.",
             }}
         />
     );

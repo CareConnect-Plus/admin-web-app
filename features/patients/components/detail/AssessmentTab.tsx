@@ -22,7 +22,7 @@ import {
 import { formatDateTime } from "@/lib/format";
 import { notify } from "@/lib/notify";
 
-/** Assessment: waiting (Figma node 4458:48839) or recorded (4458:48919). */
+/** Assessment: waiting (Figma node 4676:100258) or recorded (4676:100324). */
 export function AssessmentTab({ patient }: { patient: Patient }) {
     return patient.assessment ? (
         <Recorded patient={patient} assessment={patient.assessment} />
@@ -234,6 +234,9 @@ function Recorded({
                             },
                         ]}
                     />
+                    <GreyBox label="Observations">
+                        {assessment.medicationNotes}
+                    </GreyBox>
                 </DetailCard>
                 <DetailCard title="Cognitive assessment" className="self-start">
                     <Details

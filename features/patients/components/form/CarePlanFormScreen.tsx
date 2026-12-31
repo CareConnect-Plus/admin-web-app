@@ -3,7 +3,8 @@
 import * as React from "react";
 import Link from "next/link";
 import { notFound, useRouter } from "next/navigation";
-import { ClockIcon, PlusIcon, TrashIcon } from "lucide-react";
+import type { FieldHelperProps, FormikProps } from "formik";
+import { ClockIcon } from "lucide-react";
 
 import { CheckboxGroupField } from "@/components/form/checkbox-group-field";
 import { Form } from "@/components/form/form";
@@ -15,6 +16,8 @@ import { DisabledReason } from "@/components/patterns/disabled-reason";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { EmptyCard } from "@/features/patients/components/detail/EmptyCard";
 import {
+    AddMoreButton,
+    EntryRow,
     FormCard,
     FormFooter,
     PERSON_SELECT,
@@ -28,7 +31,6 @@ import {
     patientBreadcrumb,
     PatientHeader,
     patientPath,
-    RoundButton,
     useActor,
 } from "@/features/patients/components/PatientBits";
 import {
@@ -41,21 +43,28 @@ import {
     CARE_NEEDS,
     DAYS_NEEDED,
     DOSE_FREQUENCY,
+    MANDATORY_TASKS,
     MOBILITY_SUPPORT,
+    OPTIONAL_TASKS,
     optionsOf,
     ROUTES,
+    SUGGESTED_TASKS,
+    textOptions,
     VISIT_DURATION,
     VISIT_FREQUENCY,
     WEEKDAYS,
 } from "@/features/patients/patientLabels";
 import {
     changePatientStub,
+    MEDICATION_NAMES,
     usePatientsStub,
 } from "@/features/patients/stubs/patients";
 import { ELIGIBLE_CARERS, SUPERVISORS } from "@/features/patients/stubs/people";
 import type {
+    CareNeed,
     CarePlan,
     CarePlanInput,
+    CareTask,
     Patient,
 } from "@/features/patients/types";
 import {
@@ -74,8 +83,8 @@ const NOTE_CLASS = cn(TEXTAREA_CLASS, "**:data-[slot=textarea]:min-h-21.75");
 const PEOPLE_CLASS = cn(SELECT_CLASS, PERSON_SELECT);
 
 /**
- * Create or edit a care plan (spec 0031, Figma nodes 4458:51089, 51232 and
- * 51391). Editing an approved plan starts a new draft version. UI only.
+ * Create or edit a care plan (spec 0031, Figma nodes 4676:102427, 102550 and
+ * 102725). Editing an approved plan starts a new draft version. UI only.
  */
 export function CarePlanFormScreen({ patientId }: { patientId: string }) {
     const patient = usePatientsStub().find(p => p.id === patientId); // STUB: becomes the patient detail query
@@ -143,16 +152,25 @@ function CarePlanForm({ patient, title }: { patient: Patient; title: string }) {
         router.push(back);
     };
 
-    const { formik, filled, started, addMedication, removeMedication } =
-        useCarePlanFormController({
-            plan: plan ?? null,
-            supervisor: patient.supervisor,
-            onSave: save,
-        });
-    const { frequency, medications } = formik.values;
+    const {
+        formik,
+        filled,
+        started,
+        chooseNeeds,
+        addMedication,
+        editMedication,
+        clearMedication,
+        removeMedication,
+    } = useCarePlanFormController({
+        plan: plan ?? null,
+        supervisor: patient.supervisor,
+        onSave: save,
+    });
+    const { personalCare, frequency, medications, doseId, doseName } =
+        formik.values;
     const needsDays = frequency !== null && DAYS_NEEDED[frequency] !== 0;
     const nameRef = React.useRef<HTMLDivElement>(null);
-    const focusName = () => nameRef.current?.querySelector("input")?.focus();
+    const focusName = () => nameRef.current?.querySelector("button")?.focus();
 
     const text = (name: keyof CarePlanValues) => ({
         field: formik.getFieldProps(name),
@@ -170,18 +188,14 @@ function CarePlanForm({ patient, title }: { patient: Patient; title: string }) {
     });
 
     const addButton = (
-        <Button
-            variant="secondary"
-            size="sm"
-            className="w-fit gap-2 font-semibold"
+        <AddMoreButton
             onClick={async () => {
                 await addMedication();
                 focusName();
             }}
         >
-            <PlusIcon aria-hidden="true" className="size-5" />
-            Add another medication
-        </Button>
+            {doseId ? "Update medication" : "Add another medication"}
+        </AddMoreButton>
     );
 
     return (
@@ -195,56 +209,96 @@ function CarePlanForm({ patient, title }: { patient: Patient; title: string }) {
                 </p>
             </div>
             <div className="grid items-start gap-5 xl:grid-cols-2">
-                <FormCard title="Care Needs">
-                    <TextareaField
-                        label="Care Needs Summary"
-                        placeholder="Record the reason for care, known needs, and any initial observations"
-                        maxLength={NOTES_MAX}
-                        className={cn(
-                            TEXTAREA_CLASS,
-                            "**:data-[slot=textarea]:min-h-35.75",
+                <div className="flex min-w-0 flex-col gap-5">
+                    <FormCard title="Care Needs">
+                        <TextareaField
+                            label="Care Needs Summary"
+                            placeholder="Record the reason for care, known needs, and any initial observations"
+                            maxLength={NOTES_MAX}
+                            className={cn(
+                                TEXTAREA_CLASS,
+                                "**:data-[slot=textarea]:min-h-35.75",
+                            )}
+                            {...text("summary")}
+                        />
+                        <CheckboxGroupField
+                            label="Personal Care Requirements"
+                            columns={3}
+                            options={optionsOf(CARE_NEEDS)}
+                            className={OPTIONS_CLASS}
+                            {...many("personalCare")}
+                            helpers={{
+                                ...(formik.getFieldHelpers(
+                                    "personalCare",
+                                ) as FieldHelperProps<string[]>),
+                                setValue: next =>
+                                    chooseNeeds(next as CareNeed[]).then(
+                                        () => undefined,
+                                    ),
+                            }}
+                        />
+                        {personalCare.length > 0 && (
+                            <TextareaField
+                                label="Additional Note"
+                                placeholder="Describe any other personal care support needed"
+                                maxLength={NOTES_MAX}
+                                rows={3}
+                                className={NOTE_CLASS}
+                                {...text("personalCareNotes")}
+                            />
                         )}
-                        {...text("summary")}
-                    />
-                    <CheckboxGroupField
-                        label="Personal Care Requirements"
-                        columns={3}
-                        options={optionsOf(CARE_NEEDS)}
-                        className={OPTIONS_CLASS}
-                        {...many("personalCare")}
-                    />
-                    <TextareaField
-                        label="Additional Note"
-                        placeholder="Describe any other personal care support needed"
-                        maxLength={NOTES_MAX}
-                        rows={3}
-                        className={NOTE_CLASS}
-                        {...text("personalCareNotes")}
-                    />
-                    <RadioGroupField
-                        label="Mobility Support"
-                        columns={2}
-                        options={optionsOf(MOBILITY_SUPPORT)}
-                        className={OPTIONS_CLASS}
-                        {...pick("mobility")}
-                    />
-                    <TextareaField
-                        label="Additional Mobility Notes"
-                        placeholder="Describe any mobility assistance or equipment needed"
-                        maxLength={NOTES_MAX}
-                        rows={3}
-                        className={NOTE_CLASS}
-                        {...text("mobilityNotes")}
-                    />
-                    <TextareaField
-                        label="Dietary Requirements"
-                        placeholder="Describe any dietary needs or restrictions"
-                        maxLength={NOTES_MAX}
-                        rows={3}
-                        className={NOTE_CLASS}
-                        {...text("dietary")}
-                    />
-                </FormCard>
+                        <RadioGroupField
+                            label="Mobility Support"
+                            columns={2}
+                            options={optionsOf(MOBILITY_SUPPORT)}
+                            className={OPTIONS_CLASS}
+                            {...pick("mobility")}
+                        />
+                        <TextareaField
+                            label="Additional Mobility Notes"
+                            placeholder="Describe any mobility assistance or equipment needed"
+                            maxLength={NOTES_MAX}
+                            rows={3}
+                            className={NOTE_CLASS}
+                            {...text("mobilityNotes")}
+                        />
+                        <TextareaField
+                            label="Dietary Requirements"
+                            placeholder="Describe any dietary needs or restrictions"
+                            maxLength={NOTES_MAX}
+                            rows={3}
+                            className={NOTE_CLASS}
+                            {...text("dietary")}
+                        />
+                    </FormCard>
+                    <FormCard title="Care Task Checklist">
+                        {personalCare.length === 0 ? (
+                            <div className="flex min-h-54.5 flex-col items-center justify-center gap-1 text-center leading-[normal]">
+                                <span className="text-foreground text-base leading-[normal] font-semibold">
+                                    Tasks will appear here
+                                </span>
+                                <span className="text-muted-foreground max-w-80 text-sm leading-[normal]">
+                                    Task checklists will be automatically
+                                    suggested based on the selected personal
+                                    care needs.
+                                </span>
+                            </div>
+                        ) : (
+                            <>
+                                <TaskGroup
+                                    label="Mandatory"
+                                    labels={MANDATORY_TASKS}
+                                    formik={formik}
+                                />
+                                <TaskGroup
+                                    label="Optional"
+                                    labels={OPTIONAL_TASKS}
+                                    formik={formik}
+                                />
+                            </>
+                        )}
+                    </FormCard>
+                </div>
                 <div className="flex min-w-0 flex-col gap-5">
                     <FormCard title="Visit Routine">
                         <SelectField
@@ -314,78 +368,70 @@ function CarePlanForm({ patient, title }: { patient: Patient; title: string }) {
                                 className="flex flex-col gap-3"
                             >
                                 {medications.map(dose => (
-                                    <li
+                                    <EntryRow
                                         key={dose.id}
-                                        className="border-border flex items-center justify-between gap-3 rounded-xl border p-3.75"
-                                    >
-                                        <span className="text-muted-foreground flex min-w-0 flex-col gap-2 text-sm leading-[normal]">
-                                            <span>{`${dose.time} · ${DOSE_FREQUENCY[dose.frequency]}`}</span>
-                                            <span className="flex flex-wrap items-baseline gap-2">
-                                                <span className="text-foreground text-base leading-[normal] font-bold">
-                                                    {dose.name}
-                                                </span>
-                                                {`${dose.dosage} · ${ROUTES[dose.route]}`}
-                                            </span>
-                                        </span>
-                                        <RoundButton
-                                            label={`Remove ${dose.name}`}
-                                            danger
-                                            onClick={() => {
-                                                removeMedication(dose.id);
-                                                focusName();
-                                            }}
-                                        >
-                                            <TrashIcon
-                                                aria-hidden="true"
-                                                className="size-4"
-                                            />
-                                        </RoundButton>
-                                    </li>
+                                        name={dose.name}
+                                        detail={`${dose.dosage} · ${DOSE_FREQUENCY[dose.frequency]} · ${ROUTES[dose.route]}`}
+                                        onEdit={async () => {
+                                            await editMedication(dose);
+                                            focusName();
+                                        }}
+                                        onRemove={() => {
+                                            removeMedication(dose.id);
+                                            focusName();
+                                        }}
+                                    />
                                 ))}
                             </ul>
                         )}
                         <div ref={nameRef}>
-                            <TextField
+                            <SelectField
                                 label="Medication Name"
-                                placeholder="Enter medication name"
-                                autoComplete="off"
-                                maxLength={TEXT_MAX}
-                                className={INPUT_CLASS}
-                                {...text("doseName")}
+                                placeholder="Select medication name"
+                                options={textOptions([
+                                    ...new Set([
+                                        ...MEDICATION_NAMES, // STUB: becomes the medication list query
+                                        ...medications.map(dose => dose.name),
+                                    ]),
+                                ])}
+                                className={SELECT_CLASS}
+                                {...pick("doseName")}
                             />
                         </div>
-                        <div className="grid grid-cols-2 items-start gap-x-4 gap-y-6">
-                            <TextField
-                                label="Dosage"
-                                placeholder="Enter dosage"
-                                autoComplete="off"
-                                maxLength={TEXT_MAX}
-                                className={INPUT_CLASS}
-                                {...text("doseDosage")}
-                            />
-                            <SelectField
-                                label="Route"
-                                placeholder="Select administration route"
-                                options={optionsOf(ROUTES)}
-                                className={SELECT_CLASS}
-                                {...pick("doseRoute")}
-                            />
-                            <SelectField
-                                label="Frequency"
-                                placeholder="Select frequency"
-                                options={optionsOf(DOSE_FREQUENCY)}
-                                className={SELECT_CLASS}
-                                {...pick("doseFrequency")}
-                            />
-                            <TextField
-                                label="Scheduled Time"
-                                placeholder="Enter scheduled time"
-                                autoComplete="off"
-                                maxLength={5}
-                                className={INPUT_CLASS}
-                                {...text("doseTime")}
-                            />
-                        </div>
+                        {doseName && (
+                            <div className="grid grid-cols-2 items-start gap-x-4 gap-y-6">
+                                <TextField
+                                    label="Dosage"
+                                    placeholder="Enter dosage"
+                                    autoComplete="off"
+                                    maxLength={TEXT_MAX}
+                                    className={INPUT_CLASS}
+                                    {...text("doseDosage")}
+                                />
+                                <SelectField
+                                    label="Route"
+                                    placeholder="Select administration route"
+                                    options={optionsOf(ROUTES)}
+                                    className={SELECT_CLASS}
+                                    {...pick("doseRoute")}
+                                />
+                                <SelectField
+                                    label="Frequency"
+                                    placeholder="Select frequency"
+                                    options={optionsOf(DOSE_FREQUENCY)}
+                                    className={SELECT_CLASS}
+                                    {...pick("doseFrequency")}
+                                />
+                                <TextField
+                                    label="Scheduled Time"
+                                    placeholder="Enter scheduled time"
+                                    autoComplete="off"
+                                    maxLength={5}
+                                    className={INPUT_CLASS}
+                                    {...text("doseTime")}
+                                />
+                            </div>
+                        )}
                         <TextareaField
                             label="Special Instructions"
                             placeholder="Enter any administration instruction"
@@ -394,13 +440,27 @@ function CarePlanForm({ patient, title }: { patient: Patient; title: string }) {
                             className={NOTE_CLASS}
                             {...text("doseInstructions")}
                         />
-                        {started ? (
-                            addButton
-                        ) : (
-                            <DisabledReason reason="Enter a medication first">
-                                {addButton}
-                            </DisabledReason>
-                        )}
+                        <div className="flex justify-end gap-6">
+                            {started && (
+                                <Button
+                                    variant="link"
+                                    className="text-muted-foreground text-xs font-semibold"
+                                    onClick={async () => {
+                                        await clearMedication();
+                                        focusName();
+                                    }}
+                                >
+                                    {doseId ? "Cancel edit" : "Clear"}
+                                </Button>
+                            )}
+                            {started ? (
+                                addButton
+                            ) : (
+                                <DisabledReason reason="Choose a medication first">
+                                    {addButton}
+                                </DisabledReason>
+                            )}
+                        </div>
                     </FormCard>
                 </div>
             </div>
@@ -419,6 +479,44 @@ function CarePlanForm({ patient, title }: { patient: Patient; title: string }) {
                 />
             </div>
         </Form>
+    );
+}
+
+/** One heading of the checklist. Both headings fill the plan's one task list. */
+function TaskGroup({
+    label,
+    labels,
+    formik,
+}: {
+    label: string;
+    labels: Partial<Record<CareTask, string>>;
+    formik: FormikProps<CarePlanValues>;
+}) {
+    const { tasks } = formik.values;
+    const helpers = formik.getFieldHelpers("tasks") as FieldHelperProps<
+        string[]
+    >;
+    return (
+        <CheckboxGroupField
+            label={label}
+            columns={2}
+            options={Object.entries(labels).map(([value, text]) => ({
+                value,
+                label: text,
+            }))}
+            className={OPTIONS_CLASS}
+            field={formik.getFieldProps("tasks")}
+            meta={formik.getFieldMeta("tasks")}
+            helpers={{
+                ...helpers,
+                setValue: next =>
+                    helpers.setValue(
+                        SUGGESTED_TASKS.filter(task =>
+                            (task in labels ? next : tasks).includes(task),
+                        ),
+                    ),
+            }}
+        />
     );
 }
 

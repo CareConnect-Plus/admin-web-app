@@ -2,6 +2,8 @@ import * as React from "react";
 
 import { wait } from "@/features/clinical/components/ClinicalBits";
 import { CARERS } from "@/features/clinical/stubs/people";
+import { applyIntake } from "@/features/patients/intakeHealth";
+import { SUGGESTED_TASKS } from "@/features/patients/patientLabels";
 import {
     DR_IFEOMA,
     KEMI,
@@ -12,7 +14,9 @@ import {
 import type {
     Assessment,
     CarePlan,
+    CareRequest,
     HealthProfile,
+    IntakeHealth,
     Patient,
     PatientConsentEvent,
     PatientDose,
@@ -34,6 +38,8 @@ const at = (day: string, time: string) => `${day}T${time}:00+01:00`;
 const [SARAH, ESTHER, SOLA, GBEMI, GRACE] = CARERS;
 const [, S_SARAH, S_ESTHER, S_SOLA, S_GBEMI, S_NNEKA] = SUPERVISORS;
 
+const ESTHER_MANAGER: Person = { ...S_ESTHER, role: "Clinical Manager" }; // STUB:
+
 const INTAKE =
     "Recovering from hip surgery. Needs support with bathing, dressing and safe mobility at home. Uses a walking frame. Family requests a morning visit; daughter is the primary contact."; // STUB:
 
@@ -49,6 +55,8 @@ const ASSESSMENT: Assessment = {
         "Patient's daughter reported that the patient is sometimes left alone for extended periods without support for daily activities.",
     medications: [{ name: "Metformin", detail: "500mg · Twice daily" }],
     allergies: [{ name: "Penicillin", detail: "Skin rash" }],
+    medicationNotes:
+        "Reviewed the patient's prescribed asthma medication and inhaler usage. Medication appears appropriate based on the available care records. Recommend continued monitoring of adherence, symptom control and any reported side effects.",
     orientation: "Fully oriented",
     memory: "Occasional forgetfulness",
     communication: "Communicates verbally",
@@ -65,6 +73,7 @@ const PLAN: CarePlan = {
         "Support recovery after hip surgery, safe mobility and independence with daily personal care.",
     personalCare: ["BATHING", "MEAL_ASSISTANCE", "TOILETING"],
     personalCareNotes: "Offer companionship and tidy the care area (optional)",
+    tasks: SUGGESTED_TASKS,
     mobility: "ASSISTANCE",
     mobilityNotes:
         "Walking frame for all transfers. Provide close support and keep walkways clear.",
@@ -120,7 +129,6 @@ const HEALTH: HealthProfile = {
             name: "Hypertension",
             author: "CLINICIAN",
             recordedAt: RECORDED,
-            diagnosedOn: null,
             notes: "Blood pressure requires regular monitoring",
         },
         {
@@ -128,7 +136,6 @@ const HEALTH: HealthProfile = {
             name: "Post-operative hip recovery",
             author: "PATIENT",
             recordedAt: RECORDED,
-            diagnosedOn: null,
             notes: "",
         },
     ],
@@ -197,6 +204,28 @@ const NO_HEALTH: HealthProfile = {
     updatedBy: null,
 };
 
+/** STUB: what registration records, before anyone has assessed the patient. */
+const INTAKE_HEALTH: IntakeHealth = {
+    conditions: ["Asthma", "Hypertension"],
+    allergies: [
+        { id: "al-1", name: "Penicillin", reaction: "Skin rash", notes: "" },
+    ],
+    medications: [
+        {
+            id: "med-1",
+            name: "Amlodipine",
+            dosage: "5mg",
+            frequency: "Once daily",
+        },
+        {
+            id: "med-2",
+            name: "Metformin",
+            dosage: "500 mg",
+            frequency: "Twice daily",
+        },
+    ],
+}; // STUB:
+
 const visit = (
     ref: string,
     day: string,
@@ -219,32 +248,34 @@ const VISITS: PatientVisit[] = [
     visit("VIS-00078", "2026-10-28", ["10:00", "11:00"], 70, GBEMI),
 ]; // STUB:
 
-const dose = (
-    id: number,
-    medication: string,
-    visitRef: string,
-    date: string,
-    time: string | null,
-    rest: Pick<PatientDose, "barcode" | "carer" | "status">,
-): PatientDose => ({
-    id: `dose-${id}`,
-    medication,
-    visitRef,
-    date,
-    givenAt: time && at(date, time),
-    ...rest,
-}); // STUB:
-
 // STUB: every dose below.
 // prettier-ignore
 const DOSES: PatientDose[] = [
-    dose(1, "Warfarin · 3 mg", "VIS-00123", "2026-11-27", "09:05", { barcode: "VERIFIED", carer: SARAH, status: "ADMINISTERED" }),
-    dose(2, "Metformin · 500 mg", "VIS-00124", "2026-11-25", null, { barcode: "NONE", carer: null, status: "MISSED" }),
-    dose(3, "Amlodipine · 5 mg", "VIS-00122", "2026-11-11", "10:15", { barcode: "NOT_VERIFIED", carer: ESTHER, status: "ADMINISTERED" }),
-    dose(4, "Atorvastatin · 20 mg", "VIS-00121", "2026-10-28", "11:00", { barcode: "VERIFIED", carer: GBEMI, status: "ADMINISTERED" }),
-    dose(5, "Lisinopril · 10 mg", "VIS-00120", "2026-10-28", null, { barcode: "VERIFIED", carer: SOLA, status: "BLOCKED" }),
-    dose(6, "Metformin · 500 mg", "VIS-00120", "2026-10-28", null, { barcode: "PENDING", carer: GBEMI, status: "PENDING" }),
+    { id: "emar-1", medication: "Lisinopril", dosage: "10mg", route: "ORAL", frequency: "ONCE", times: ["08:00"], updatedBy: S_SARAH, status: "ADMINISTERED" },
+    { id: "emar-2", medication: "Amlodipine", dosage: "5mg", route: "ORAL", frequency: "TWICE", times: ["10:00", "18:00"], updatedBy: ESTHER_MANAGER, status: "MISSED" },
+    { id: "emar-3", medication: "Atorvastatin", dosage: "20mg", route: "ORAL", frequency: "ONCE", times: ["12:00"], updatedBy: ESTHER_MANAGER, status: "ADMINISTERED" },
+    { id: "emar-4", medication: "Metformin", dosage: "500mg", route: "ORAL", frequency: "TWICE", times: ["14:00", "20:00"], updatedBy: ESTHER_MANAGER, status: "BLOCKED" },
 ];
+
+const REQUEST: CareRequest = {
+    status: "PENDING",
+    careType: "Personal care",
+    needs: [
+        "Dressing / Undressing",
+        "Meal assistance",
+        "Physiotherapy exercises",
+        "Cognitive support",
+    ],
+    frequency: "DAILY",
+    days: [],
+    startTime: "08:00",
+    endTime: "10:00",
+    submittedAt: at("2026-12-10", "09:15"),
+    submittedBy: "Oluwole Adeyemi (Self)",
+    decidedAt: null,
+    decidedBy: null,
+    reason: null,
+}; // STUB:
 
 const consent = (
     ref: string,
@@ -285,6 +316,10 @@ function patient(
     return {
         email: `${row.firstName}.${row.lastName}@example.com`.toLowerCase(),
         address: "14 Bode Thomas St, Surulere, Lagos",
+        proofOfAddress: {
+            name: `Utility_bill_${row.firstName}_${row.lastName}.pdf`,
+            sizeBytes: 245_000,
+        },
         nin: "68714867438",
         contact: {
             name: "Ngozi Adichie",
@@ -292,14 +327,25 @@ function patient(
             phone: "+2348067891234",
         },
         intakeNotes: INTAKE,
+        canWalk: false,
+        mobilityAids: ["Walker / Walking frame"],
+        medicalInfo: "",
         registeredAt: at(registered, "09:42"),
         registeredBy: SARAH_YUSUF,
         notifiedAt: at(registered, "09:42"),
         assessment: assessed ? ASSESSMENT : null,
         carePlans: planned ? [{ ...PLAN, supervisor: row.supervisor }] : [],
-        health: assessed ? HEALTH : NO_HEALTH,
+        health: assessed
+            ? HEALTH
+            : applyIntake(
+                  NO_HEALTH,
+                  INTAKE_HEALTH,
+                  SARAH_YUSUF,
+                  at(registered, "09:42"),
+              ),
         visits: planned ? VISITS : [],
         doses: planned ? DOSES : [],
+        careRequest: null,
         family: [],
         consents: CONSENTS,
         discharge: null,
@@ -312,10 +358,10 @@ function patient(
 // prettier-ignore
 export const PATIENTS_STUB: readonly Patient[] = [
     patient({ id: "pc-128", code: "PC-000128", firstName: "Amina", lastName: "Okafor", gender: "FEMALE", birthDate: "1948-03-14", phone: "+2348101234567", supervisor: S_SARAH, registered: "2026-11-27", status: "CARE_ACTIVE" }),
-    patient({ id: "pc-127", code: "PC-000127", firstName: "Oluwole", lastName: "Adeyemi", gender: "MALE", birthDate: "1970-06-02", phone: "+2347067890123", supervisor: S_ESTHER, registered: "2026-11-25", status: "AWAITING_ASSESSMENT" }),
+    patient({ id: "pc-127", code: "PC-000127", firstName: "Oluwole", lastName: "Adeyemi", gender: "MALE", birthDate: "1970-06-02", phone: "+2347067890123", supervisor: S_ESTHER, registered: "2026-11-25", status: "AWAITING_ASSESSMENT", careRequest: REQUEST }),
     patient({ id: "pc-126", code: "PC-000126", firstName: "Grace", lastName: "Eze", gender: "FEMALE", birthDate: "1978-01-19", phone: "+2348078901234", supervisor: S_SOLA, registered: "2026-11-11", status: "INACTIVE", discharge: { reason: "Care no longer required", date: "2026-12-01", note: "Recovered and independent at home." } }),
     patient({ id: "pc-125", code: "PC-000125", firstName: "Musa", lastName: "Ibrahim", gender: "MALE", birthDate: "1947-08-30", phone: "+2349056789012", supervisor: S_GBEMI, registered: "2026-10-28", status: "CARE_ACTIVE" }),
-    patient({ id: "pc-124", code: "PC-000124", firstName: "Ngozi", lastName: "Nwosu", gender: "FEMALE", birthDate: "1967-04-11", phone: "+2348167890123", supervisor: S_NNEKA, registered: "2026-10-26", status: "CARE_PLAN_REQUIRED" }),
+    patient({ id: "pc-124", code: "PC-000124", firstName: "Ngozi", lastName: "Nwosu", gender: "FEMALE", birthDate: "1967-04-11", phone: "+2348167890123", supervisor: S_NNEKA, registered: "2026-10-26", status: "CARE_PLAN_REQUIRED", careRequest: { ...REQUEST, frequency: "TWICE_WEEKLY", days: ["TUE", "THU"], submittedBy: "Ngozi Adichie (Daughter)" } }),
     patient({
         id: "pc-119", code: "PC-000119", firstName: "Uche", lastName: "Okonkwo", gender: "MALE", birthDate: "1950-09-20", email: "uche.n@example.com", phone: "+2347012345678", supervisor: KEMI, registered: "2026-10-24", status: "CARE_ACTIVE",
         carePlans: [DRAFT_TWO, PLAN],
@@ -356,6 +402,18 @@ export function usePatientsStub() {
     );
 }
 
+/** STUB: becomes the medication list query. */
+export const MEDICATION_NAMES = [
+    "Amlodipine",
+    "Atorvastatin",
+    "Lisinopril",
+    "Metformin",
+    "Potassium chloride",
+    "Ramipril",
+    "Salbutamol",
+    "Warfarin",
+]; // STUB:
+
 /** STUB: a new row id, which the server will give. */
 export const stubId = (prefix: string) =>
     `${prefix}-${Math.random().toString(36).slice(2, 10)}`;
@@ -370,7 +428,11 @@ export async function changePatientStub(
 }
 
 /** STUB: becomes the register patient mutation. */
-export async function createPatientStub(input: PatientInput, by: Person) {
+export async function createPatientStub(
+    input: PatientInput,
+    intake: IntakeHealth,
+    by: Person,
+) {
     await wait(500);
     const next =
         Math.max(116, ...store.map(item => Number(item.code.slice(3)))) + 1;
@@ -386,9 +448,10 @@ export async function createPatientStub(input: PatientInput, by: Person) {
             notifiedAt: now,
             assessment: null,
             carePlans: [],
-            health: NO_HEALTH,
+            health: applyIntake(NO_HEALTH, intake, by, now),
             visits: [],
             doses: [],
+            careRequest: null,
             family: [],
             consents: [],
             discharge: null,

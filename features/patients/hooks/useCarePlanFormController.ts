@@ -7,6 +7,7 @@ import {
     DAYS_NEEDED,
     minutesOf,
     plural,
+    SUGGESTED_TASKS,
     VISIT_DURATION,
 } from "@/features/patients/patientLabels";
 import { stubId } from "@/features/patients/stubs/patients";
@@ -19,6 +20,7 @@ import type {
     CareNeed,
     CarePlan,
     CarePlanInput,
+    CareTask,
     DoseFrequency,
     MobilitySupport,
     Person,
@@ -36,6 +38,7 @@ export type CarePlanValues = {
     summary: string;
     personalCare: CareNeed[];
     personalCareNotes: string;
+    tasks: CareTask[];
     mobility: MobilitySupport | null;
     mobilityNotes: string;
     dietary: string;
@@ -47,7 +50,9 @@ export type CarePlanValues = {
     carers: string[];
     supervisor: string | null;
     /** The entry being typed; `medications` holds the ones already added. */
-    doseName: string;
+    /** The added medication being changed, or "" for a new one. */
+    doseId: string;
+    doseName: string | null;
     doseDosage: string;
     doseRoute: Route | null;
     doseFrequency: DoseFrequency | null;
@@ -57,7 +62,8 @@ export type CarePlanValues = {
 };
 
 const EMPTY_DOSE = {
-    doseName: "",
+    doseId: "",
+    doseName: null,
     doseDosage: "",
     doseRoute: null,
     doseFrequency: null,
@@ -137,7 +143,7 @@ const schema = Yup.object({
         }),
     carers: Yup.array().min(1, "Choose at least one carer"),
     supervisor: Yup.string().nullable().required("Choose a supervisor"),
-    doseName: doseField("Enter the medication name"),
+    doseName: doseField("Choose the medication"),
     doseDosage: doseField("Enter the dosage"),
     doseRoute: doseField("Choose the route"),
     doseFrequency: doseField("Choose the frequency"),
@@ -149,10 +155,10 @@ const schema = Yup.object({
 });
 
 const toDose = (values: CarePlanValues): PlanMedication | null =>
-    values.doseRoute && values.doseFrequency
+    values.doseName && values.doseRoute && values.doseFrequency
         ? {
-              id: stubId("dose"),
-              name: values.doseName.trim(),
+              id: values.doseId || stubId("dose"),
+              name: values.doseName,
               dosage: values.doseDosage.trim(),
               route: values.doseRoute,
               frequency: values.doseFrequency,
@@ -160,6 +166,12 @@ const toDose = (values: CarePlanValues): PlanMedication | null =>
               instructions: values.doseInstructions.trim(),
           }
         : null;
+
+/** The list with this medication added, or changed when it is there already. */
+const withDose = (doses: PlanMedication[], dose: PlanMedication) =>
+    doses.some(item => item.id === dose.id)
+        ? doses.map(item => (item.id === dose.id ? dose : item))
+        : [...doses, dose];
 
 /**
  * Create or edit a care plan. A medication that is typed but not yet added is
@@ -180,6 +192,7 @@ export function useCarePlanFormController({
             summary: plan?.summary ?? "",
             personalCare: plan?.personalCare ?? [],
             personalCareNotes: plan?.personalCareNotes ?? "",
+            tasks: plan?.tasks ?? [],
             mobility: plan?.mobility ?? null,
             mobilityNotes: plan?.mobilityNotes ?? "",
             dietary: plan?.dietary ?? "",
@@ -208,6 +221,7 @@ export function useCarePlanFormController({
                 summary: values.summary.trim(),
                 personalCare: values.personalCare,
                 personalCareNotes: values.personalCareNotes.trim(),
+                tasks: values.tasks,
                 mobility: values.mobility,
                 mobilityNotes: values.mobilityNotes.trim(),
                 dietary: values.dietary.trim(),
@@ -220,13 +234,47 @@ export function useCarePlanFormController({
                     name => findPerson(ELIGIBLE_CARERS, name) ?? [],
                 ),
                 supervisor: lead,
-                medications: [...values.medications, ...(dose ? [dose] : [])],
+                medications: dose
+                    ? withDose(values.medications, dose)
+                    : values.medications,
             });
         },
     });
 
     const { values } = formik;
     const started = doseStarted(values);
+
+    /** The first need suggests the tasks; clearing every need clears them. */
+    const chooseNeeds = (personalCare: CareNeed[]) =>
+        formik.setValues({
+            ...values,
+            personalCare,
+            tasks:
+                personalCare.length === 0
+                    ? []
+                    : values.personalCare.length === 0
+                      ? SUGGESTED_TASKS
+                      : values.tasks,
+        });
+
+    const clearDose = () => fillDose(EMPTY_DOSE);
+    const fillDose = async (dose: Partial<CarePlanValues>) => {
+        const cleared = { ...formik.touched };
+        DOSE_KEYS.forEach(key => delete cleared[key]);
+        await formik.setValues({ ...values, ...dose });
+        await formik.setTouched(cleared, false);
+    };
+    /** Puts an added medication back in the fields to change it. */
+    const editMedication = (dose: PlanMedication) =>
+        fillDose({
+            doseId: dose.id,
+            doseName: dose.name,
+            doseDosage: dose.dosage,
+            doseRoute: dose.route,
+            doseFrequency: dose.frequency,
+            doseTime: dose.time,
+            doseInstructions: dose.instructions,
+        });
 
     /** Moves the typed medication into the list, or shows what it still needs. */
     const addMedication = async () => {
@@ -240,21 +288,17 @@ export function useCarePlanFormController({
         }
         const dose = toDose(values);
         if (!dose) return;
-        const cleared = { ...formik.touched };
-        DOSE_KEYS.forEach(key => delete cleared[key]);
-        await formik.setValues({
-            ...values,
+        await fillDose({
             ...EMPTY_DOSE,
-            medications: [...values.medications, dose],
+            medications: withDose(values.medications, dose),
         });
-        await formik.setTouched(cleared, false);
     };
 
     const removeMedication = (id: string) =>
-        void formik.setFieldValue(
-            "medications",
-            values.medications.filter(dose => dose.id !== id),
-        );
+        void fillDose({
+            ...(values.doseId === id ? EMPTY_DOSE : {}),
+            medications: values.medications.filter(dose => dose.id !== id),
+        });
 
     const filled =
         [
@@ -269,5 +313,14 @@ export function useCarePlanFormController({
         values.personalCare.length > 0 &&
         values.carers.length > 0;
 
-    return { formik, filled, started, addMedication, removeMedication };
+    return {
+        formik,
+        filled,
+        started,
+        chooseNeeds,
+        addMedication,
+        editMedication,
+        clearMedication: clearDose,
+        removeMedication,
+    };
 }
