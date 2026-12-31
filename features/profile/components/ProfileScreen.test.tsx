@@ -11,6 +11,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import authReducer, { login } from "@/features/auth/reducer/authSlice";
+import type { AdminUser } from "@/features/auth/types";
 import { a11yProblems } from "@/features/training/components/training.test-utils";
 import { notify } from "@/lib/notify";
 import { TestProviders } from "@/lib/test/TestProviders";
@@ -46,15 +47,15 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
-function renderScreen() {
+const HELEN: AdminUser = {
+    ...stubAdminUser("anyone@careconnect.test"),
+    fullName: "Helen Adeyemi",
+    email: "helenadeyemi@brightcare.com",
+};
+
+function renderScreen(user = HELEN) {
     const store = configureStore({ reducer: { auth: authReducer } });
-    store.dispatch(
-        login({
-            ...stubAdminUser("anyone@careconnect.test"),
-            fullName: "Helen Adeyemi",
-            email: "helenadeyemi@brightcare.com",
-        }),
-    );
+    store.dispatch(login(user));
     render(
         <TestProviders store={store}>
             <ProfileScreen />
@@ -65,9 +66,9 @@ function renderScreen() {
 const section = (name: string) => within(screen.getByRole("region", { name }));
 const save = (name: string) =>
     section(name).getByRole("button", { name: "Save Changes" });
-const pick = (type = "image/png") =>
+const pick = (type = "image/png", content = "x") =>
     fireEvent.change(screen.getByLabelText(/Upload a photo/), {
-        target: { files: [new File(["x"], "me.png", { type })] },
+        target: { files: [new File([content], "me.png", { type })] },
     });
 const photo = () => screen.queryByRole("img", { name: "Helen Adeyemi" });
 const toggle = () =>
@@ -105,6 +106,83 @@ describe("ProfileScreen personal info", () => {
         );
         expect(photo()).toBeInTheDocument();
         expect(save("Personal Info")).toHaveAttribute("aria-disabled", "true");
+    });
+
+    // The same page serves both portals.
+    it("shows a super admin their own details", () => {
+        renderScreen({
+            ...stubAdminUser("platform@careconnect.test"),
+            fullName: "John Akinola",
+            email: "johnakinola@careconnect.com",
+        });
+        for (const [label, value] of [
+            ["First name", "John"],
+            ["Last name", "Akinola"],
+            ["Email address", "johnakinola@careconnect.com"],
+            ["Role", "Platform Owner"],
+        ]) {
+            expect(screen.getByLabelText(label)).toHaveValue(value);
+        }
+        expect(
+            section("Where you’re logged in").getByText(
+                "johnakinola@careconnect.com",
+            ),
+        ).toBeInTheDocument();
+    });
+
+    it("takes a photo dropped on the area", async () => {
+        renderScreen();
+        fireEvent.drop(screen.getByLabelText(/Upload a photo/), {
+            dataTransfer: {
+                files: [new File(["x"], "me.png", { type: "image/png" })],
+            },
+        });
+        await waitFor(() => expect(photo()).toBeInTheDocument());
+    });
+
+    it("goes back to the saved photo when a later choice is cancelled", async () => {
+        const user = userEvent.setup();
+        renderScreen();
+        pick("image/png", "first");
+        await waitFor(() => expect(photo()).toBeInTheDocument());
+        const saved = photo()!.getAttribute("src");
+        await user.click(save("Personal Info"));
+        await waitFor(() => expect(notify.success).toHaveBeenCalled());
+
+        pick("image/png", "second");
+        await waitFor(() =>
+            expect(photo()!.getAttribute("src")).not.toBe(saved),
+        );
+        await user.click(
+            section("Personal Info").getByRole("button", { name: "Cancel" }),
+        );
+        expect(photo()).toHaveAttribute("src", saved);
+    });
+
+    it("keeps the latest choice when an earlier file is slower to read", async () => {
+        const finish: (() => void)[] = [];
+        vi.stubGlobal(
+            "Image",
+            class {
+                complete = true;
+                naturalWidth = 64;
+                naturalHeight = 64;
+                decode = () =>
+                    new Promise<void>(resolve => finish.push(resolve));
+            },
+        );
+        renderScreen();
+        pick("image/png", "slow");
+        await waitFor(() => expect(finish).toHaveLength(1));
+        pick("image/png", "fast");
+        await waitFor(() => expect(finish).toHaveLength(2));
+
+        await act(async () => finish[1]());
+        await waitFor(() => expect(photo()).toBeInTheDocument());
+        const latest = photo()!.getAttribute("src");
+        expect(latest).toContain(btoa("fast"));
+        await act(async () => finish[0]());
+        expect(photo()).toHaveAttribute("src", latest);
     });
 
     it("drops the preview on Cancel", async () => {
@@ -183,6 +261,38 @@ describe("ProfileScreen password", () => {
         ).toBeInTheDocument();
     });
 
+    it("asks for the current password", async () => {
+        const user = userEvent.setup();
+        renderScreen();
+        await user.type(screen.getByLabelText("New password"), "New-Pass-1234");
+        await user.click(save("Password"));
+        expect(
+            await screen.findByText("Enter your current password"),
+        ).toBeInTheDocument();
+        expect(notify.success).not.toHaveBeenCalled();
+    });
+
+    it("clears the values and errors on Cancel", async () => {
+        const user = userEvent.setup();
+        renderScreen();
+        await fill("Old-Pass-1234", "short", "short");
+        await screen.findByText(/at least 12/);
+        await user.click(
+            section("Password").getByRole("button", { name: "Cancel" }),
+        );
+        for (const label of [
+            "Current password",
+            "New password",
+            "Confirm new password",
+        ]) {
+            expect(screen.getByLabelText(label)).toHaveValue("");
+            expect(screen.getByLabelText(label)).not.toHaveAttribute(
+                "aria-invalid",
+            );
+        }
+        expect(save("Password")).toHaveAttribute("aria-disabled", "true");
+    });
+
     it("saves, then clears the fields", async () => {
         renderScreen();
         await fill("Old-Pass-1234", "New-Pass-1234", "New-Pass-1234");
@@ -236,6 +346,38 @@ describe("ProfileScreen email authentication", () => {
             expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
         );
         expect(toggle()).toHaveAttribute("aria-checked", "false");
+    });
+
+    it("closes on Escape, but not while a code is being checked", async () => {
+        renderScreen();
+        const first = await openDialog();
+        await first.user.keyboard("{Escape}");
+        await waitFor(() =>
+            expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+        );
+
+        const { user, dialog } = await openDialog();
+        await user.keyboard("123456");
+        await user.click(dialog.getByRole("button", { name: "Verify" }));
+        await user.keyboard("{Escape}");
+        expect(screen.getByRole("dialog")).toHaveAttribute("aria-busy", "true");
+        await waitFor(() =>
+            expect(toggle()).toHaveAttribute("aria-checked", "true"),
+        );
+    });
+
+    it("starts empty each time it opens", async () => {
+        renderScreen();
+        const { user, dialog } = await openDialog();
+        await user.keyboard("123");
+        await user.click(dialog.getByRole("button", { name: "Close" }));
+        await waitFor(() =>
+            expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+        );
+        const again = await openDialog();
+        expect(
+            again.dialog.getByRole("textbox", { name: "OTP code" }),
+        ).toHaveValue("");
     });
 
     it("says a code is wrong and clears it", async () => {
