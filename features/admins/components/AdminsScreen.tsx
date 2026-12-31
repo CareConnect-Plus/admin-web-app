@@ -27,13 +27,13 @@ import { AdminEmptyIcon, PlusIcon } from "@/features/admins/icons";
 import {
     ADMIN_ROLES_STUB,
     inviteAdminStub,
-    usePlatformAdminsStub,
-} from "@/features/admins/stubs/platformAdmins";
+    useAdminsStub,
+} from "@/features/admins/stubs/admins";
 import type { PlatformAdminDetail } from "@/features/admins/types";
 import { selectPortal, selectUser } from "@/features/auth/reducer/authSlice";
 import { CellText, missing } from "@/features/billing/components/rateColumns";
 import { Can } from "@/features/permissions/components/Can";
-import { ComingSoonPage } from "@/features/shell/components/ComingSoonPage";
+import type { Portal } from "@/lib/api/types";
 import { formatDate, toIsoDate } from "@/lib/format";
 import { notify } from "@/lib/notify";
 import { useAppSelector } from "@/redux/hook";
@@ -50,10 +50,18 @@ const TABS = [
 
 type AdminTab = (typeof TABS)[number]["value"];
 
-const FILTERS = {
+const filtersFor = (portal: Portal) => ({
     from: tableFilter.isoDate(),
     to: tableFilter.isoDate(),
-    roles: tableFilter.manyOf(ADMIN_ROLES_STUB.map(role => role.id)), // STUB: becomes role ids from the roles query
+    roles: tableFilter.manyOf<string>(
+        ADMIN_ROLES_STUB[portal].map(role => role.id),
+    ), // STUB: becomes role ids from the roles query
+});
+
+/** Each portal has its own roles. */
+const FILTERS = {
+    PLATFORM: filtersFor("PLATFORM"),
+    TENANT: filtersFor("TENANT"),
 };
 
 /** The Figma card: 20px padding with its border, 16px label. */
@@ -111,30 +119,28 @@ const COLUMNS: DataTableColumn<PlatformAdminDetail>[] = [
 ];
 
 /**
- * `/admins` is shared by both portals (spec 0004). Admin Management is for
- * Super Admins, on the platform portal; a tenant's own list is a
- * feature of its own that is not built yet.
+ * `/admins` is shared by both portals (spec 0004): Super Admins manage the
+ * platform's admins here, and a tenant admin manages their organisation's.
  */
 export function AdminsPageScreen() {
     const portal = useAppSelector(selectPortal);
-    if (portal === "PLATFORM") return <AdminsScreen />;
-    return <ComingSoonPage href="/admins" title="Admin Management" />;
+    return portal && <AdminsScreen key={portal} portal={portal} />;
 }
 
 /**
- * Admin Management (spec 0028, Figma nodes 4604:139177 filled, 4604:139122
- * empty and 4636:147900 with its filters open). UI only. Reads the URL, so it
- * sits inside Suspense.
+ * Admin Management (spec 0028). Platform Figma nodes: 4604:139177 filled,
+ * 4604:139122 empty, 4636:147900 filters open. Tenant: 4642:173265, 4642:173210
+ * and 4642:173353. UI only. Reads the URL, so it sits inside Suspense.
  */
-export function AdminsScreen() {
-    const admins = usePlatformAdminsStub(); // STUB: becomes the directory and summary queries
+export function AdminsScreen({ portal }: { portal: Portal }) {
+    const admins = useAdminsStub(portal); // STUB: becomes the directory and summary queries
     const user = useAppSelector(selectUser);
     const [adding, setAdding] = React.useState(false);
     const titleRef = React.useRef<HTMLHeadingElement>(null);
-    const params = useTableParams<typeof FILTERS, AdminTab>({
+    const params = useTableParams<ReturnType<typeof filtersFor>, AdminTab>({
         tabs: TABS.map(tab => tab.value),
         sortableFields: [],
-        filters: FILTERS,
+        filters: FILTERS[portal],
     });
 
     const status = TABS.find(tab => tab.value === params.tab)?.status ?? null;
@@ -220,6 +226,7 @@ export function AdminsScreen() {
                         className="px-5.75 **:data-[slot=tabs-list]:max-w-full **:data-[slot=tabs-list]:justify-start **:data-[slot=tabs-list]:overflow-x-auto **:data-[slot=tabs-list]:rounded-md **:data-[slot=tabs-list]:p-0 **:data-[slot=tabs-trigger]:px-2.75 **:data-[slot=tabs-trigger]:font-semibold"
                         actions={
                             <AdminFilters
+                                portal={portal}
                                 values={params.filters}
                                 onApply={params.setFilters}
                             />
@@ -253,6 +260,7 @@ export function AdminsScreen() {
 
             <Can permission="ACCESS_MANAGEMENT.configure">
                 <AdminFormDialog
+                    portal={portal}
                     open={adding}
                     onOpenChange={setAdding}
                     returnFocusTo={titleRef}
@@ -261,6 +269,7 @@ export function AdminsScreen() {
                     )}
                     onSave={async input => {
                         await inviteAdminStub(
+                            portal,
                             input,
                             user && { name: user.fullName, avatarUrl: null },
                         ); // STUB: becomes the invite mutation

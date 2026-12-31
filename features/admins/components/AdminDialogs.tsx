@@ -36,7 +36,8 @@ import {
     ADMIN_ROLES_STUB,
     DEACTIVATION_REASONS,
     SUSPENSION_REASONS,
-} from "@/features/admins/stubs/platformAdmins";
+} from "@/features/admins/stubs/admins";
+import type { Portal } from "@/lib/api/types";
 import { toIsoDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -157,21 +158,51 @@ function AdminDialog<Values extends object>({
     );
 }
 
+/** What Add Admin says on each portal, as each Figma words it. */
+const ADD_COPY: Record<
+    Portal,
+    {
+        description: string;
+        namePlaceholder: string;
+        rolePlaceholder: string;
+        action: string;
+    }
+> = {
+    PLATFORM: {
+        description:
+            "Add a new Super Admin account and assign a role to manage access to the CareConnect platform.",
+        namePlaceholder: "Enter staff full name",
+        rolePlaceholder: "Select staff role",
+        action: "Send Invite",
+    },
+    TENANT: {
+        description:
+            "Add an admin to your organization, manage their profiles, and send an invitation link to access the platform",
+        namePlaceholder: "Enter full name",
+        rolePlaceholder: "Select role",
+        action: "Add Admin",
+    },
+};
+
 /**
- * Add Admin (Figma nodes 4604:140702 and 4604:140729). With `admin` it is
+ * Add Admin (platform Figma nodes 4604:140702 and 4604:140729, tenant
+ * 4458:42178 and 4458:42205). With `admin` it is
  * Edit Admin, which the Figma does not draw: the contract only lets a role
  * change, so the name and email are locked. Closes once `onSave` resolves.
  */
 export function AdminFormDialog({
+    portal,
     admin,
     takenEmails = [],
     onSave,
     ...dialog
 }: AdminDialogProps & {
+    portal: Portal;
     admin?: AdminFormValues;
     takenEmails?: readonly string[];
     onSave: (input: AdminFormInput) => Promise<void>;
 }) {
+    const copy = ADD_COPY[portal];
     const { formik, isLoading } = useAdminFormController({
         initialValues: admin ?? EMPTY_ADMIN_FORM,
         takenEmails,
@@ -192,11 +223,11 @@ export function AdminFormDialog({
             description={
                 admin
                     ? "Change the role that decides what this admin can access on the CareConnect platform."
-                    : "Add a new Super Admin account and assign a role to manage access to the CareConnect platform."
+                    : copy.description
             }
             formik={formik}
             isLoading={isLoading}
-            actionLabel={admin ? "Save Changes" : "Send Invite"}
+            actionLabel={admin ? "Save Changes" : copy.action}
             blockedReason={
                 admin
                     ? roleId === admin.roleId
@@ -209,7 +240,7 @@ export function AdminFormDialog({
         >
             <TextField
                 label="Fullname"
-                placeholder="Enter staff full name"
+                placeholder={copy.namePlaceholder}
                 autoComplete="off"
                 disabled={Boolean(admin)}
                 className={FIELD_CLASS}
@@ -228,11 +259,11 @@ export function AdminFormDialog({
             />
             <SelectField
                 label="Role"
-                placeholder="Select staff role"
-                options={ADMIN_ROLES_STUB.map(({ id, name }) => ({
+                placeholder={copy.rolePlaceholder}
+                options={ADMIN_ROLES_STUB[portal].map(({ id, name }) => ({
                     value: id,
                     label: name,
-                }))} // STUB: becomes the active platform roles
+                }))} // STUB: becomes the portal's active roles
                 className={FIELD_CLASS}
                 field={formik.getFieldProps("roleId")}
                 meta={formik.getFieldMeta("roleId")}
@@ -263,7 +294,8 @@ const STATUS_COPY = {
 
 /**
  * Suspend Admin (Figma nodes 4604:140427 and 4604:140479) and Deactivate
- * Admin (4604:140453 and 4604:140505). Closes once `onSave` resolves.
+ * Admin (4604:140453 and 4604:140505), the same on the tenant portal
+ * (4642:173621 to 4642:173699). Closes once `onSave` resolves.
  */
 export function AdminStatusDialog({
     action,

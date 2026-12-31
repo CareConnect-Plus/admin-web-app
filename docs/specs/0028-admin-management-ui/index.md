@@ -12,10 +12,21 @@ spec settles the rules below.
 
 ## Assumption built on
 
-- Only Super Admins get it. It lives at `/admins` and `/admins/[adminId]` on the
-  platform portal. `/admins` stays open on the tenant portal, where it is the
-  separate User Management feature and still reads "coming soon". An admin's own
-  page shows not found there, and the route table keeps its one shared entry.
+- It lives at `/admins` and `/admins/[adminId]` on both portals, with one shared
+  route entry. Super Admins manage the platform's admins there. Since
+  2026-12-31, tenant admins manage their own organisation's admins on the same
+  screens (Figma section `4642:173209`), opened from the organisation menu. Each
+  portal has its own list, so an admin of the other portal is not found.
+- The tenant portal differs only in its data and in the Add Admin wording. Its
+  roles are Tenant Admin, Operations Manager, Finance Manager, Clinical Manager
+  and Support Agent.
+- The tenant contract has the admin list, inviting, resending an invitation and
+  changing a role. It has no summary, and no suspend, reactivate or deactivate.
+  The screens show those as drawn, on stub data.
+- The tenant Figma also has a loose menu that adds Supervisor and Carer. Neither
+  is offered: they are staff, and no tenant screen lists them as admin roles.
+- The tenant page keeps the Figma's line about "Super Admin accounts", word for
+  word. It reads like a slip, so confirm it with design.
 - Reading needs `ACCESS_MANAGEMENT.read`. Every action needs
   `ACCESS_MANAGEMENT.configure`, the level role writes use. A custom platform
   role given those permissions would get in too, as on `/plans` and `/billing`.
@@ -55,9 +66,8 @@ spec settles the rules below.
 
 Seeds only, to be replaced when `/architect` designs the feature:
 
-- AC-1: A platform admin with `ACCESS_MANAGEMENT.read` can open the list and an
-  admin. On the tenant portal `/admins` shows "coming soon" and an admin's page
-  is not found.
+- AC-1: An admin with `ACCESS_MANAGEMENT.read` can open the list and an admin of
+  their own portal. An admin of the other portal is not found.
 - AC-2: The page shows the three figures, then the admins, ten to a page, with
   the status tabs and the date and role filters kept in the URL.
 - AC-3: Add Admin needs a name, an email no admin uses and a role. The new admin

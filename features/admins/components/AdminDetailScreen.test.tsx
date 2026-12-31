@@ -5,8 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
     PLATFORM_ADMINS_STUB,
-    setPlatformAdminsStub,
-} from "@/features/admins/stubs/platformAdmins";
+    TENANT_ADMINS_STUB,
+    setAdminsStub,
+} from "@/features/admins/stubs/admins";
 import authReducer, { login } from "@/features/auth/reducer/authSlice";
 import type { AdminUser } from "@/features/auth/types";
 import { TestProviders } from "@/lib/test/TestProviders";
@@ -33,6 +34,7 @@ const toast = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/notify", () => ({ notify: { success: toast } }));
 
 const SUPER_ADMIN = stubAdminUser("platform@careconnect.test");
+const TENANT_ADMIN = stubAdminUser("owner@careconnect.test");
 const ACTIVE = "stub-adm-00124";
 const PENDING = "stub-adm-00122";
 const SUSPENDED = "stub-adm-00121";
@@ -64,7 +66,8 @@ async function chooseAction(
 }
 
 beforeEach(() => {
-    setPlatformAdminsStub(PLATFORM_ADMINS_STUB);
+    setAdminsStub("PLATFORM", PLATFORM_ADMINS_STUB);
+    setAdminsStub("TENANT", TENANT_ADMINS_STUB);
     push.mockClear();
     toast.mockClear();
 });
@@ -227,13 +230,37 @@ describe("AdminDetailScreen", () => {
         expect(notFound).not.toHaveBeenCalled();
     });
 
-    it("shows the not found page for an unknown admin, and on the tenant portal", () => {
+    it("shows a tenant admin their organisation's admin, and changes the role", async () => {
+        const user = renderScreen("stub-tenant-adm-00124", TENANT_ADMIN);
+        expect(value("Admin ID")).toHaveTextContent("ADM-00124");
+        expect(value("Email address")).toHaveTextContent(
+            "chidi.okonkwo@brightcare.com",
+        );
+        expect(value("Role")).toHaveTextContent("Operations Manager");
+        expect(value("Invited by")).toHaveTextContent("Helen Adeyemi");
+        expect(buttons()).toEqual(["Edit", "More actions"]);
+
+        await user.click(button("Edit"));
+        const form = within(
+            await screen.findByRole("dialog", { name: "Edit Admin" }),
+        );
+        await user.click(form.getByRole("combobox", { name: "Role" }));
+        await user.click(
+            await screen.findByRole("option", { name: "Clinical Manager" }),
+        );
+        await user.click(form.getByRole("button", { name: "Save Changes" }));
+        await waitFor(() =>
+            expect(value("Role")).toHaveTextContent("Clinical Manager"),
+        );
+    });
+
+    it("shows the not found page for an unknown admin, or another portal's", () => {
         const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
         expect(() => renderScreen("nope")).toThrow("NOT_FOUND");
-        // A tenant admin never sees a platform admin's page.
-        expect(() =>
-            renderScreen(ACTIVE, stubAdminUser("owner@careconnect.test")),
-        ).toThrow("NOT_FOUND");
+        expect(() => renderScreen(ACTIVE, TENANT_ADMIN)).toThrow("NOT_FOUND");
+        expect(() => renderScreen("stub-tenant-adm-00124")).toThrow(
+            "NOT_FOUND",
+        );
         quiet.mockRestore();
     });
 });

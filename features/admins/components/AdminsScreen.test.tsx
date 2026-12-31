@@ -1,13 +1,20 @@
 import { configureStore } from "@reduxjs/toolkit";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+    cleanup,
+    render,
+    screen,
+    waitFor,
+    within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
     PLATFORM_ADMINS_STUB,
-    setPlatformAdminsStub,
-} from "@/features/admins/stubs/platformAdmins";
+    TENANT_ADMINS_STUB,
+    setAdminsStub,
+} from "@/features/admins/stubs/admins";
 import authReducer, { login } from "@/features/auth/reducer/authSlice";
 import { TestProviders } from "@/lib/test/TestProviders";
 import { stubAdminUser } from "@/mocks/fixtures/stubMe";
@@ -15,7 +22,8 @@ import { stubAdminUser } from "@/mocks/fixtures/stubMe";
 import { AdminsPageScreen } from "./AdminsScreen";
 
 // covers: spec 0028, Figma 4604:139177 (filled), 4604:139122 (empty),
-// 4636:147900 (filters) and 4604:140702 (Add Admin)
+// 4636:147900 (filters) and 4604:140702 (Add Admin). Tenant: 4642:173265,
+// 4642:173354 and 4458:42178
 
 const toast = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/notify", () => ({ notify: { success: toast } }));
@@ -58,7 +66,11 @@ const names = () =>
 const figure = (label: string) =>
     screen.getByText(label, { selector: "dt" }).nextElementSibling;
 
-beforeEach(() => setPlatformAdminsStub(PLATFORM_ADMINS_STUB));
+beforeEach(() => {
+    setAdminsStub("PLATFORM", PLATFORM_ADMINS_STUB);
+    setAdminsStub("TENANT", TENANT_ADMINS_STUB);
+    toast.mockClear();
+});
 
 describe("AdminsPageScreen", () => {
     it("shows the figures and the admins, each linking to its page", () => {
@@ -77,14 +89,6 @@ describe("AdminsPageScreen", () => {
         expect(row).toHaveTextContent("Support Admin");
         expect(row).toHaveTextContent("11 Nov 2026");
         expect(row).toHaveTextContent("Suspended");
-    });
-
-    it("keeps the tenant portal on its coming soon page", () => {
-        renderScreen({ email: "owner@careconnect.test" });
-        expect(screen.queryByRole("table")).not.toBeInTheDocument();
-        // Both portals share the heading, so check for the placeholder itself.
-        expect(screen.getByText("This page is on the way")).toBeInTheDocument();
-        expect(screen.queryByText("Total users")).not.toBeInTheDocument();
     });
 
     it("filters by status tab", async () => {
@@ -185,7 +189,7 @@ describe("AdminsPageScreen", () => {
     });
 
     it("shows ten admins to a page, and a tab starts from page one", async () => {
-        setPlatformAdminsStub(TWELVE);
+        setAdminsStub("PLATFORM", TWELVE);
         const user = renderScreen();
         expect(names()).toHaveLength(10);
         expect(screen.getByText("Page 1 of 2")).toBeVisible();
@@ -200,7 +204,7 @@ describe("AdminsPageScreen", () => {
     });
 
     it("moves a page that does not exist back to the last one", async () => {
-        setPlatformAdminsStub(TWELVE);
+        setAdminsStub("PLATFORM", TWELVE);
         renderScreen({ search: "?page=9" });
         await waitFor(() => expect(names()).toEqual(["Person K", "Person L"]));
     });
@@ -214,12 +218,89 @@ describe("AdminsPageScreen", () => {
     });
 
     it("shows the empty state when there are no admins", () => {
-        setPlatformAdminsStub([]);
+        setAdminsStub("PLATFORM", []);
         renderScreen();
         expect(screen.getByText("No admin added yet")).toBeVisible();
         expect(figure("Total users")).toHaveTextContent("0");
         expect(
             screen.getAllByRole("button", { name: "Add Admin" }),
         ).toHaveLength(2);
+    });
+});
+
+describe("AdminsPageScreen on the tenant portal", () => {
+    const TENANT = { email: "owner@careconnect.test" };
+
+    it("lists the organisation's own admins, not the platform's", () => {
+        renderScreen(TENANT);
+        expect(names()).toHaveLength(6);
+        const row = screen.getByRole("row", { name: /Gbemi Olatunde/ });
+        expect(row).toHaveTextContent("gbemi.olatunde@brightcare.com");
+        expect(row).toHaveTextContent("Clinical Manager");
+        expect(screen.getByRole("link", { name: "Sarah Eze" })).toHaveAttribute(
+            "href",
+            "/admins/stub-tenant-adm-00123",
+        );
+        expect(screen.queryByText(/@careconnect\.com/)).not.toBeInTheDocument();
+    });
+
+    it("filters by the five tenant roles", async () => {
+        const user = renderScreen(TENANT);
+        await user.click(screen.getByRole("button", { name: "Filters" }));
+        await screen.findByRole("button", { name: "Apply Filter" });
+        const roles = within(screen.getByRole("group", { name: "Roles" }));
+        expect(roles.getAllByRole("checkbox")).toHaveLength(5);
+        await user.click(
+            roles.getByRole("checkbox", { name: "Finance Manager" }),
+        );
+        await user.click(screen.getByRole("button", { name: "Apply Filter" }));
+        await waitFor(() => expect(names()).toEqual(["Sola Akinwale"]));
+    });
+
+    it("ignores a platform role in the URL", () => {
+        renderScreen({ ...TENANT, search: "?roles=stub-role-platform-owner" });
+        expect(names()).toHaveLength(6);
+    });
+
+    it("adds an admin to the organisation only", async () => {
+        const user = renderScreen(TENANT);
+        await user.click(screen.getByRole("button", { name: "Add Admin" }));
+        const dialog = await screen.findByRole("dialog", { name: "Add Admin" });
+        const form = within(dialog);
+        expect(
+            form.getByText(/^Add an admin to your organization/),
+        ).toBeVisible();
+        await user.type(
+            form.getByPlaceholderText("Enter full name"),
+            "Daniel Ogunleye",
+        );
+        await user.type(
+            form.getByLabelText("Email Address"),
+            "daniel@example.com",
+        );
+        await user.click(form.getByRole("combobox", { name: "Role" }));
+        await user.click(
+            await screen.findByRole("option", { name: "Finance Manager" }),
+        );
+        await user.click(form.getByRole("button", { name: "Add Admin" }));
+
+        await waitFor(() => expect(dialog).not.toBeInTheDocument());
+        expect(toast).toHaveBeenCalledWith(
+            "Admin added successfully",
+            "An invitation link has been sent to their email address.",
+        );
+        const row = screen.getByRole("row", { name: /Daniel Ogunleye/ });
+        expect(row).toHaveTextContent("Finance Manager");
+        expect(row).toHaveTextContent("Pending Invitation");
+        cleanup();
+        renderScreen();
+        expect(names()).not.toContain("Daniel Ogunleye");
+    });
+
+    it("sends an admin without access management nothing to act on", () => {
+        renderScreen({ email: "finance@careconnect.test" });
+        expect(
+            screen.queryByRole("button", { name: "Add Admin" }),
+        ).not.toBeInTheDocument();
     });
 });

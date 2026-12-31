@@ -15,38 +15,34 @@ import {
     PopoverTitle,
     PopoverTrigger,
 } from "@/components/ui/popover";
-import {
-    ADMIN_ROLES_STUB,
-    type AdminRoleId,
-} from "@/features/admins/stubs/platformAdmins";
+import { ADMIN_ROLES_STUB } from "@/features/admins/stubs/admins";
+import type { Portal } from "@/lib/api/types";
 
 export type AdminFilterValues = {
     /** ISO days, both ends included. Either can stand alone. */
     from: string | null;
     to: string | null;
-    roles: AdminRoleId[];
+    roles: string[];
 };
 
 const OFF: AdminFilterValues = { from: null, to: null, roles: [] };
-
-const ROLE_OPTIONS = ADMIN_ROLES_STUB.map(({ id, name }) => ({
-    value: id,
-    label: name,
-})); // STUB: becomes the platform roles
 
 /** The Figma's 38px boxes with a 6px radius, 4px under the label. */
 const DATE_CLASS =
     "min-w-0 flex-1 gap-1 [&>label]:text-muted-foreground [&>label]:leading-4.5 [&>button]:h-9.5 [&>button]:rounded-sm [&>button]:px-2.75";
 
 /**
- * The Filters button and pane (Figma node 4636:150404): a date added range
+ * The Filters button and pane (Figma nodes 4636:150404 platform, 4642:173354 tenant): a date added range
  * and roles. The form starts from the URL each time it opens. Clear turns
  * every filter off at once.
  */
 export function AdminFilters({
+    portal,
     values,
     onApply,
 }: {
+    /** Whose roles to offer. */
+    portal: Portal;
     values: AdminFilterValues;
     onApply: (values: AdminFilterValues) => void;
 }) {
@@ -99,6 +95,7 @@ export function AdminFilters({
                     </Button>
                 </div>
                 <FiltersForm
+                    portal={portal}
                     values={values}
                     onApply={next => {
                         onApply(next);
@@ -112,9 +109,11 @@ export function AdminFilters({
 
 /** Mounted on each open, so it always starts from the URL values. */
 function FiltersForm({
+    portal,
     values,
     onApply,
 }: {
+    portal: Portal;
     values: AdminFilterValues;
     onApply: (values: AdminFilterValues) => void;
 }) {
@@ -165,7 +164,10 @@ function FiltersForm({
                 <CheckboxGroupField
                     label="Roles"
                     columns={2}
-                    options={ROLE_OPTIONS}
+                    options={ADMIN_ROLES_STUB[portal].map(({ id, name }) => ({
+                        value: id,
+                        label: name,
+                    }))} // STUB: becomes the portal's roles
                     className="gap-1.75 [&_[role=checkbox]]:size-4.5 [&_[role=group]]:gap-x-3 [&_[role=group]]:gap-y-1.75 [&_[role=group]]:pt-0 [&_[role=group]>label]:h-6 [&_[role=group]>label]:gap-3 [&>label]:leading-4.5 [&>label]:font-semibold"
                     field={formik.getFieldProps("roles")}
                     meta={formik.getFieldMeta("roles")}

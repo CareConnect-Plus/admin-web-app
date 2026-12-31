@@ -51,7 +51,11 @@ export type TenantInviteInput = Input<Schema<"TenantInviteRequest">>;
 export type PlatformInviteInput = Input<Schema<"PlatformInviteRequest">>;
 export type AssignRoleInput = Input<Schema<"AssignRequest">>;
 
-/** One row of the platform admin table (`GET /sys/admins/directory`, spec 0028). */
+/**
+ * One row of the admin table (`GET /sys/admins/directory`, spec 0028).
+ * ASSUMED: the tenant table shows the same; its contract row (`AdminRow`) has
+ * only the ACTIVE and INVITED statuses so far.
+ */
 export type PlatformAdmin = Domain<
     Schema<"PlatformAdminRow">,
     "fullName" | "email" | "roleId" | "roleName" | "lastLoginAt"

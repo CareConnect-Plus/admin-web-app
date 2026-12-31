@@ -10,7 +10,7 @@ export const metadata: Metadata = {
     title: "Admin Management",
 };
 
-/** Platform admins, for Super Admins only (spec 0028). */
+/** The platform's admins for Super Admins, or a tenant's own (spec 0028). */
 export default function AdminsPage() {
     return (
         <Suspense fallback={<AdminsFallback />}>

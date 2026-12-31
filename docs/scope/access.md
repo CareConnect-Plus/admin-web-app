@@ -221,7 +221,8 @@ belongs here.
 - [ ] Build it: `/develop admin accounts`
     - [x] Admin Management UI screens with stub data (list, filters, add,
           detail, change role, suspend, deactivate, invitations)
-    - [ ] Connect the `/sys/admins` endpoints
+    - [x] The same screens for tenant admins, with their own roles and data
+    - [ ] Connect the `/sys/admins` and `/tenant/admins` endpoints
 - Spec: [0028](../specs/0028-admin-management-ui/index.md), assumed decision,
   owes ratification · code in `features/admins/`
 

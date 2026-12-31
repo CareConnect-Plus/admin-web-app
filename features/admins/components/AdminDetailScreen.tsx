@@ -33,13 +33,14 @@ import {
     changeAdminRoleStub,
     changeAdminStatusStub,
     resendInviteStub,
-    usePlatformAdminsStub,
-} from "@/features/admins/stubs/platformAdmins";
+    useAdminsStub,
+} from "@/features/admins/stubs/admins";
 import type { PlatformAdminDetail } from "@/features/admins/types";
 import { selectPortal, selectUser } from "@/features/auth/reducer/authSlice";
 import { missing } from "@/features/billing/components/rateColumns";
 import { Can } from "@/features/permissions/components/Can";
 import { SettingsIcon } from "@/features/shell/icons";
+import type { Portal } from "@/lib/api/types";
 import { formatDate } from "@/lib/format";
 import { notify } from "@/lib/notify";
 import { useAppSelector } from "@/redux/hook";
@@ -54,18 +55,21 @@ type AdminDialogName =
     "edit" | "suspend" | "deactivate" | "reactivate" | "cancel-invite";
 
 /**
- * One platform admin (spec 0028, Figma nodes 4604:139432 pending and
- * 4636:147562 active): their account, access and the actions their status
- * allows. UI only.
+ * One admin of the signed in admin's portal (spec 0028): their account, access
+ * and the actions their status allows. Platform Figma nodes: 4604:139432
+ * pending, 4636:147562 active. Tenant: 4642:173469 and 4642:173545. UI only.
  */
 export function AdminDetailScreen({ adminId }: { adminId: string }) {
-    const router = useRouter();
     const portal = useAppSelector(selectPortal);
+    return portal && <AdminLoader portal={portal} adminId={adminId} />;
+}
+
+function AdminLoader({ portal, adminId }: { portal: Portal; adminId: string }) {
+    const router = useRouter();
     // Cancelling an invitation removes this admin while the list opens.
     const [leaving, setLeaving] = React.useState(false);
-    const detail = usePlatformAdminsStub().find(d => d.admin.id === adminId); // STUB: becomes the admin detail query
-    // `/admins` is open to both portals, but this page is Super Admin only.
-    if (portal !== "PLATFORM") notFound();
+    const detail = useAdminsStub(portal).find(d => d.admin.id === adminId); // STUB: becomes the admin detail query
+    // Each portal has its own list, so the other portal's admin is not found.
     if (!detail) {
         if (leaving) return null;
         notFound();
@@ -73,10 +77,11 @@ export function AdminDetailScreen({ adminId }: { adminId: string }) {
 
     return (
         <AdminDetail
+            portal={portal}
             detail={detail}
             onCancelInvite={async () => {
                 setLeaving(true);
-                await cancelInviteStub(adminId); // STUB: becomes the cancel invitation mutation
+                await cancelInviteStub(portal, adminId); // STUB: becomes the cancel invitation mutation
                 notify.success(
                     "Invitation cancelled",
                     `${adminName(detail.admin)} can no longer use the invitation link.`,
@@ -88,9 +93,11 @@ export function AdminDetailScreen({ adminId }: { adminId: string }) {
 }
 
 function AdminDetail({
+    portal,
     detail,
     onCancelInvite,
 }: {
+    portal: Portal;
     detail: PlatformAdminDetail;
     onCancelInvite: () => Promise<void>;
 }) {
@@ -252,6 +259,7 @@ function AdminDetail({
 
             <Can permission="ACCESS_MANAGEMENT.configure">
                 <AdminFormDialog
+                    portal={portal}
                     {...dialogProps("edit")}
                     returnFocusTo={titleRef}
                     admin={{
@@ -260,7 +268,7 @@ function AdminDetail({
                         roleId: admin.roleId,
                     }}
                     onSave={async ({ roleId }) => {
-                        await changeAdminRoleStub(admin.id, roleId); // STUB: becomes the change role mutation
+                        await changeAdminRoleStub(portal, admin.id, roleId); // STUB: becomes the change role mutation
                         notify.success(
                             "Admin updated successfully",
                             "The admin’s role and access have been changed.",
@@ -272,7 +280,11 @@ function AdminDetail({
                     returnFocusTo={titleRef}
                     action="suspend"
                     onSave={async () => {
-                        await changeAdminStatusStub(admin.id, "SUSPENDED"); // STUB: becomes the status mutation, with the form's values
+                        await changeAdminStatusStub(
+                            portal,
+                            admin.id,
+                            "SUSPENDED",
+                        ); // STUB: becomes the status mutation, with the form's values
                         notify.success(
                             "Admin suspended successfully",
                             "The admin’s access to the CareConnect platform has been temporarily restricted.",
@@ -284,7 +296,11 @@ function AdminDetail({
                     returnFocusTo={titleRef}
                     action="deactivate"
                     onSave={async () => {
-                        await changeAdminStatusStub(admin.id, "DEACTIVATED"); // STUB: becomes the status mutation, with the form's values
+                        await changeAdminStatusStub(
+                            portal,
+                            admin.id,
+                            "DEACTIVATED",
+                        ); // STUB: becomes the status mutation, with the form's values
                         notify.success(
                             "Admin deactivated successfully",
                             "The admin’s access has been permanently revoked. Their account history remains available for audit purposes.",
@@ -299,7 +315,7 @@ function AdminDetail({
                     description={`${name} will be able to sign in to the CareConnect platform again.`}
                     confirmLabel="Reactivate"
                     onConfirm={async () => {
-                        await changeAdminStatusStub(admin.id, "ACTIVE"); // STUB: becomes the status mutation
+                        await changeAdminStatusStub(portal, admin.id, "ACTIVE"); // STUB: becomes the status mutation
                         notify.success(
                             "Admin reactivated successfully",
                             "The admin can access the CareConnect platform again.",
