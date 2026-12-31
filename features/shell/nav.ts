@@ -58,7 +58,11 @@ export type VisibleNavEntry =
       };
 
 /** A page in the organisation menu: like any other, with its own icon. */
-export type AccountNavChild = NavChild & { icon: NavIcon };
+export type AccountNavChild = NavChild & {
+    icon: NavIcon;
+    /** Named in the header, with its icon, in place of "Settings" (spec 0032). */
+    headerLabel?: string;
+};
 
 /** The settings pages behind the sidebar's account card, as one group. */
 export type AccountNavEntry = {
@@ -293,6 +297,7 @@ export const ACCOUNT_NAV: Record<Portal, AccountNavEntry | null> = {
                 label: "Organization profile",
                 href: "/settings",
                 icon: UserIcon,
+                headerLabel: "Organization Profile",
             },
             {
                 label: "Notification settings",

@@ -13,11 +13,13 @@ import {
     isSupportPath,
 } from "@/features/shell/components/HeaderTools";
 import { HeadsetIcon } from "@/features/shell/icons";
-import type { VisibleNavEntry } from "@/features/shell/nav";
+import type { VisibleAccountNav, VisibleNavEntry } from "@/features/shell/nav";
 
 type AppHeaderProps = {
     /** The active top level entry; its icon and label show on the left. */
     activeEntry: VisibleNavEntry | null;
+    /** The settings pages; one with a `headerLabel` is named instead of its group. */
+    accountNav?: VisibleAccountNav | null;
     /** Opens the navigation drawer (AppShell owns it). */
     navDrawer?: DialogPrimitive.Handle<unknown>;
 };
@@ -28,14 +30,21 @@ type AppHeaderProps = {
  * shows below 1024px and opens the drawer (it is the drawer's trigger, so
  * focus returns to it on close).
  */
-export function AppHeader({ activeEntry, navDrawer }: AppHeaderProps) {
+export function AppHeader({
+    activeEntry,
+    accountNav,
+    navDrawer,
+}: AppHeaderProps) {
     const pathname = usePathname();
+    // Exact match, so pages under /settings do not take the profile's name.
+    const page = accountNav?.children.find(child => child.href === pathname);
     // Support has no sidebar entry, so the header names it (spec 0016).
-    const location =
-        activeEntry ??
-        (isSupportPath(pathname)
-            ? { label: "Support", icon: HeadsetIcon }
-            : null);
+    const location = page?.headerLabel
+        ? { label: page.headerLabel, icon: page.icon }
+        : (activeEntry ??
+          (isSupportPath(pathname)
+              ? { label: "Support", icon: HeadsetIcon }
+              : null));
     const LocationIcon = location?.icon;
 
     return (

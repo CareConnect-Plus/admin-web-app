@@ -62,7 +62,6 @@ describe("ComingSoonPage", () => {
 
     // covers: spec 0028 (left the platform menu, still open by address)
     it.each([
-        ["Organization Settings", <OrganizationSettingsPage key="org" />],
         ["Staff Configuration", <StaffConfigurationPage key="staff" />],
         ["Notification Settings", <NotificationSettingsPage key="notify" />],
     ])("titles %s on both portals", (title, page) => {
@@ -73,5 +72,16 @@ describe("ComingSoonPage", () => {
             ).toBeInTheDocument();
             cleanup();
         }
+    });
+
+    // covers: spec 0032 AC-7 (the tenant portal has the real page)
+    it("keeps the organisation settings placeholder on the platform", () => {
+        renderFor("PLATFORM", <OrganizationSettingsPage />);
+        expect(
+            screen.getByRole("heading", {
+                level: 1,
+                name: "Organization Settings",
+            }),
+        ).toBeInTheDocument();
     });
 });

@@ -116,6 +116,18 @@ describe("(admin) layout", () => {
         ).toBeInTheDocument();
     });
 
+    // covers: spec 0032 AC-2
+    it.each([
+        ["/settings", "Organization Profile"],
+        ["/settings/staff", "Settings"],
+    ])("names %s as %s in the tenant header", (path, label) => {
+        nav.pathname = path;
+        renderInLayout(stubAdminUser("anyone@careconnect.test"), <p>Page</p>);
+        expect(
+            within(screen.getByRole("banner")).getByText(label),
+        ).toBeInTheDocument();
+    });
+
     it("toggles the platform's Settings group", async () => {
         const user = userEvent.setup();
         renderInLayout(
