@@ -33,7 +33,13 @@ const TWENTY = [
     "SignOutIcon",
 ] as const;
 
-const ALL = [...TWENTY, "ChevronUpIcon"] as const;
+/** Drawn for 16px. */
+const SIXTEEN = [
+    "ChevronUpIcon",
+    "SignOutSolidIcon", // spec 0033, the header account menu
+] as const;
+
+const ALL = [...TWENTY, ...SIXTEEN] as const;
 
 function svgOf(name: (typeof ALL)[number], props = {}) {
     const Icon = icons[name];
@@ -61,8 +67,8 @@ describe("nav icons", () => {
         expect(svg).toHaveAttribute("height", "20");
     });
 
-    it("ChevronUpIcon is 16 by 16", () => {
-        const svg = svgOf("ChevronUpIcon");
+    it.each(SIXTEEN)("%s is 16 by 16", name => {
+        const svg = svgOf(name);
         expect(svg).toHaveAttribute("width", "16");
         expect(svg).toHaveAttribute("height", "16");
     });

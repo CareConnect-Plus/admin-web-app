@@ -119,6 +119,7 @@ describe("(admin) layout", () => {
     // covers: spec 0032 AC-2
     it.each([
         ["/settings", "Organization Profile"],
+        ["/profile", "Profile"], // spec 0033 AC-2
         ["/settings/staff", "Settings"],
     ])("names %s as %s in the tenant header", (path, label) => {
         nav.pathname = path;
@@ -126,6 +127,16 @@ describe("(admin) layout", () => {
         expect(
             within(screen.getByRole("banner")).getByText(label),
         ).toBeInTheDocument();
+    });
+
+    // covers: spec 0033 AC-2
+    it("names the profile in the platform header", () => {
+        nav.pathname = "/profile";
+        renderInLayout(stubAdminUser("platform@careconnect.test"), <p>Page</p>);
+        expect(
+            within(screen.getByRole("banner")).getByText("Profile"),
+        ).toBeInTheDocument();
+        expect(screen.getByText("Page")).toBeInTheDocument();
     });
 
     it("toggles the platform's Settings group", async () => {

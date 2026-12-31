@@ -38,7 +38,7 @@ const LOGIN_ERRORS: Record<string, string> = {
 };
 
 /** FRD F-AD-01: 12 or more characters, upper, lower, digit and special. */
-function meetsPasswordRules(value: string) {
+export function meetsPasswordRules(value: string) {
     return (
         value.length >= 12 &&
         /[A-Z]/.test(value) &&

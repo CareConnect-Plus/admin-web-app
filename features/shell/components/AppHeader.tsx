@@ -6,13 +6,16 @@ import { MenuIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { NotificationsPanel } from "@/features/notifications/components/NotificationsPanel";
-import { AccountMenu } from "@/features/shell/components/AccountMenu";
+import {
+    AccountMenu,
+    PROFILE_HREF,
+} from "@/features/shell/components/AccountMenu";
 import {
     HeaderSearch,
     SupportButton,
     isSupportPath,
 } from "@/features/shell/components/HeaderTools";
-import { HeadsetIcon } from "@/features/shell/icons";
+import { HeadsetIcon, UserIcon } from "@/features/shell/icons";
 import type { VisibleAccountNav, VisibleNavEntry } from "@/features/shell/nav";
 
 type AppHeaderProps = {
@@ -38,13 +41,16 @@ export function AppHeader({
     const pathname = usePathname();
     // Exact match, so pages under /settings do not take the profile's name.
     const page = accountNav?.children.find(child => child.href === pathname);
-    // Support has no sidebar entry, so the header names it (spec 0016).
+    // Support and Profile have no sidebar entry, so the header names them
+    // (specs 0016 and 0033).
     const location = page?.headerLabel
         ? { label: page.headerLabel, icon: page.icon }
         : (activeEntry ??
           (isSupportPath(pathname)
               ? { label: "Support", icon: HeadsetIcon }
-              : null));
+              : pathname === PROFILE_HREF
+                ? { label: "Profile", icon: UserIcon }
+                : null));
     const LocationIcon = location?.icon;
 
     return (

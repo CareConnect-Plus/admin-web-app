@@ -187,6 +187,37 @@ describe("AccountMenu avatar", () => {
     });
 });
 
+// covers: spec 0033 AC-1
+describe("AccountMenu profile link", () => {
+    const openAvatarMenu = async (admin: AdminUser) => {
+        const user = userEvent.setup();
+        renderMenu("avatar", admin);
+        await user.click(screen.getByRole("button", { name: /Account menu/ }));
+        return screen.findByRole("menu");
+    };
+
+    it("links a tenant admin to their profile", async () => {
+        const menu = await openAvatarMenu(KYC_OFFICER);
+        expect(
+            within(menu).getByRole("menuitem", { name: "View profile" }),
+        ).toHaveAttribute("href", "/profile");
+    });
+
+    it("links a platform admin to theirs", async () => {
+        const menu = await openAvatarMenu(
+            stubAdminUser("platform@careconnect.test"),
+        );
+        expect(
+            within(menu)
+                .getAllByRole("menuitem")
+                .map(item => item.textContent),
+        ).toEqual(["View profile", "Sign out"]);
+        expect(
+            within(menu).getByRole("menuitem", { name: "View profile" }),
+        ).toHaveAttribute("href", "/profile");
+    });
+});
+
 describe("AccountMenu signed out", () => {
     it("renders nothing", () => {
         const { container } = renderMenu("card", null);

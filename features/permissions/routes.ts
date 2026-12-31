@@ -33,6 +33,8 @@ function needs(
  */
 export const ROUTE_PERMISSIONS: readonly RoutePermission[] = [
     { path: "/", access: "signed-in", portals: BOTH },
+    // Your own account, whatever your role (spec 0033). Opened from the header menu.
+    { path: "/profile", access: "signed-in", portals: BOTH },
     // The Figma People & Care section: patient records (spec 0031).
     needs("/patients", "PATIENT_CARE.read", TENANT),
     // Page level only (no nav item): adding and editing patients and care plans.

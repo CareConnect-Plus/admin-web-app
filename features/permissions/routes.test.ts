@@ -71,10 +71,10 @@ const PAGE_ENTRIES = [
 const SECTIONS = ROUTE_PERMISSIONS.filter(r => !PAGE_ENTRIES.includes(r.path));
 
 describe("ROUTE_PERMISSIONS", () => {
-    it("lists the 38 planned section roots once each", () => {
+    it("lists the 39 planned section roots once each", () => {
         const paths = SECTIONS.map(r => r.path);
-        expect(paths).toHaveLength(38);
-        expect(new Set(paths).size).toBe(38);
+        expect(paths).toHaveLength(39);
+        expect(new Set(paths).size).toBe(39);
     });
 
     // covers: spec 0031 AC-1, AC-12 (patients are tenant only, forms need write)
@@ -349,9 +349,13 @@ describe("ROUTE_PERMISSIONS", () => {
         }
     });
 
-    it("leaves only home open to any signed in admin", () => {
+    // Your own profile needs no permission (spec 0033 AC-1).
+    it("leaves only home and the profile open to any signed in admin", () => {
         const open = ROUTE_PERMISSIONS.filter(r => r.access === "signed-in");
-        expect(open.map(r => r.path)).toEqual(["/"]);
+        expect(open.map(r => r.path)).toEqual(["/", "/profile"]);
+        for (const portal of PORTALS) {
+            expect(resolveRouteAccess("/profile", [], portal)).toBe("allow");
+        }
     });
 
     it("gates every section on a read permission, never write or configure", () => {
