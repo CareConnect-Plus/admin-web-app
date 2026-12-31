@@ -18,7 +18,7 @@ import { notify } from "@/lib/notify";
 
 import { PatientDetailScreen } from "./PatientDetailScreen";
 
-// covers: spec 0031 AC-4 to AC-14, Figma 4458:48556 to 4458:52101
+// covers: spec 0031 AC-4 to AC-14, Figma 4676:99995 to 4676:112290
 
 vi.mock("@/features/clinical/components/ClinicalBits", async original => ({
     ...(await original<object>()),
@@ -183,31 +183,41 @@ describe("Care plan", () => {
 });
 
 describe("Health profile", () => {
-    it("adds, updates and removes a diagnosis (AC-6)", async () => {
+    it("adds, updates and removes conditions (AC-6)", async () => {
         const user = open("pc-128", "health");
         await user.click(button("Add diagnosis"));
-        const add = await dialog("Add New Diagnosis");
-        await user.type(add.getByLabelText("Diagnosis Name"), "Asthma");
-        await user.click(add.getByRole("button", { name: "Save Diagnosis" }));
+        const add = await dialog("Add New Conditions");
+        // One already on the record cannot be added twice.
+        expect(
+            add.queryByRole("checkbox", { name: "Hypertension" }),
+        ).not.toBeInTheDocument();
+        await user.click(add.getByRole("checkbox", { name: "Asthma" }));
+        await user.click(add.getByRole("button", { name: "Save Conditions" }));
         await gone("dialog");
         expect(screen.getByText("Asthma")).toBeVisible();
 
         await user.click(button("Edit Asthma"));
-        const edit = await dialog("Update Diagnosis");
-        await user.type(edit.getByLabelText("Diagnosis Name"), " mild");
-        const save = edit.getByRole("button", { name: "Save Changes" });
-        expect(save).toHaveAttribute("aria-disabled", "true");
-        await user.type(edit.getByLabelText("Reason for Update"), "Review");
+        const edit = await dialog("Update Medical Conditions");
+        expect(
+            edit.getByRole("button", { name: "Save Changes" }),
+        ).toHaveAttribute("aria-disabled", "true");
+        await user.click(edit.getByRole("checkbox", { name: "Asthma" }));
+        await user.click(edit.getByRole("checkbox", { name: "Stroke" }));
         await user.click(edit.getByRole("button", { name: "Save Changes" }));
         await gone("dialog");
-        expect(screen.getByText("Asthma mild")).toBeVisible();
+        expect(screen.queryByText("Asthma")).not.toBeInTheDocument();
 
-        await user.click(button("Remove Asthma mild"));
-        const remove = await dialog("Remove diagnosis?");
+        await user.click(button("Remove Stroke"));
+        const remove = await dialog("Remove condition?");
         await user.click(remove.getByRole("button", { name: "Remove" }));
         await gone("alertdialog");
-        expect(screen.queryByText("Asthma mild")).not.toBeInTheDocument();
-        expect(patientNow("pc-128").health.diagnoses).toHaveLength(2);
+        expect(patientNow("pc-128").health.diagnoses).toMatchObject([
+            {
+                name: "Hypertension",
+                notes: "Blood pressure requires regular monitoring",
+            },
+            { name: "Post-operative hip recovery" },
+        ]);
     }, 15_000);
 
     it("adds a medication and an allergy (AC-6)", async () => {
@@ -224,7 +234,7 @@ describe("Health profile", () => {
         const allergy = await dialog("Add New Allergy");
         await user.type(allergy.getByLabelText("Allergy Name"), "Latex");
         await user.type(allergy.getByLabelText("Reaction"), "Hives");
-        await choose(user, "Severity", "Low severity");
+        await choose(user, "Severity", "Low");
         await user.click(allergy.getByRole("button", { name: "Save Allergy" }));
         await gone("dialog");
 
@@ -267,9 +277,11 @@ describe("Health profile", () => {
     it("gives focus back when a dialog is dismissed (AC-6)", async () => {
         const user = open("pc-128", "health");
         await user.click(button("Add diagnosis"));
-        const add = await dialog("Add New Diagnosis");
+        await dialog("Add New Conditions");
         await waitFor(() =>
-            expect(add.getByLabelText("Diagnosis Name")).toHaveFocus(),
+            expect(
+                screen.getByRole("dialog").contains(document.activeElement),
+            ).toBe(true),
         );
         await user.keyboard("{Escape}");
         await gone("dialog");
@@ -281,6 +293,8 @@ describe("Health profile", () => {
         ["Use patient information after verification", "LOW"],
     ])("settles the conflict with: %s (AC-7)", async (decision, severity) => {
         const user = open("pc-119", "health");
+        // The record in use, then what the patient sent in.
+        expect(screen.getAllByText("Penicillin")).toHaveLength(2);
         await user.click(button("Review conflict"));
         const sheet = await dialog("Review Patient Update");
         await user.click(
@@ -294,11 +308,88 @@ describe("Health profile", () => {
         );
 
         await gone("dialog");
+        expect(screen.getAllByText("Penicillin")).toHaveLength(1);
         const { conflict, allergies } = patientNow("pc-119").health;
         expect(conflict).toBeNull();
         expect(allergies[0].severity).toBe(severity);
         expect(
             screen.queryByText("1 patient update needs review"),
+        ).not.toBeInTheDocument();
+    });
+});
+
+describe("Care request", () => {
+    it("shows the tab only for a patient who asked for care (AC-16)", () => {
+        open("pc-119", "care-request");
+        expect(
+            screen.queryByRole("tab", { name: "Care request" }),
+        ).not.toBeInTheDocument();
+        expect(screen.getByRole("tab", { name: "Overview" })).toHaveAttribute(
+            "aria-selected",
+            "true",
+        );
+    });
+
+    it.each([
+        ["pc-124", "You can now proceed with creating"],
+        ["pc-127", "once the assessment is complete"],
+    ])("approves the request of %s (AC-16)", async (id, text) => {
+        const user = open(id, "care-request");
+        expect(await a11yProblems()).toEqual([]);
+        await user.click(button("Approve"));
+        await waitFor(() =>
+            expect(success).toHaveBeenCalledWith(
+                "Care request approved",
+                expect.stringContaining(text),
+            ),
+        );
+        expect(patientNow(id).careRequest).toMatchObject({
+            status: "APPROVED",
+            decidedBy: { role: "Tenant Admin" },
+        });
+        expect(
+            screen.queryByRole("button", { name: "Decline" }),
+        ).not.toBeInTheDocument();
+    });
+
+    it("declines with a reason (AC-16)", async () => {
+        const user = open("pc-127", "care-request");
+        await user.click(button("Decline"));
+        const form = await dialog("Decline Care Request");
+        const send = () =>
+            form.getByRole("button", { name: "Decline Request" });
+        expect(send()).toHaveAttribute("aria-disabled", "true");
+        await user.type(form.getByLabelText("Reason for Declining"), "Too far");
+        await user.click(send());
+        await gone("dialog");
+        expect(patientNow("pc-127").careRequest).toMatchObject({
+            status: "DECLINED",
+            reason: "Too far",
+        });
+        expect(screen.getByText("Too far")).toBeVisible();
+        expect(success).toHaveBeenCalledWith(
+            "Care request declined",
+            expect.any(String),
+        );
+    });
+
+    it("leaves the request waiting when the decline is cancelled (AC-16)", async () => {
+        const user = open("pc-127", "care-request");
+        await user.click(button("Decline"));
+        const form = await dialog("Decline Care Request");
+        await user.type(form.getByLabelText("Reason for Declining"), "Too far");
+        await user.click(form.getByRole("button", { name: "Cancel" }));
+        await gone("dialog");
+        expect(patientNow("pc-127").careRequest?.status).toBe("PENDING");
+        expect(button("Approve")).toBeVisible();
+        expect(success).not.toHaveBeenCalled();
+    });
+
+    it("shows a read only user no decision (AC-12)", () => {
+        open("pc-127", "care-request", READ_ONLY);
+        expect(screen.getByText("Preferred schedule")).toBeVisible();
+        expect(
+            screen.queryByRole("button", { name: /^(Approve|Decline)$/ }),
         ).not.toBeInTheDocument();
     });
 });
@@ -312,19 +403,19 @@ describe("Visit history and eMAR", () => {
         expect(rows()[0]).toHaveTextContent("VIS-00098");
     });
 
-    it("narrows doses by status and by carer (AC-8)", async () => {
-        const user = open("pc-119", "emar");
-        expect(rows()).toHaveLength(6);
-        await user.click(screen.getByRole("tab", { name: "Administered" }));
-        await waitFor(() => expect(rows()).toHaveLength(3));
-
-        await user.click(button(/Filters/));
-        await user.click(
-            await screen.findByRole("checkbox", { name: "Esther Taiwo" }),
-        );
-        await user.click(button("Apply"));
-        await waitFor(() => expect(rows()).toHaveLength(1));
-        expect(rows()[0]).toHaveTextContent("Amlodipine");
+    it("lists each medication with today's status, and no tabs (AC-8)", () => {
+        open("pc-119", "emar");
+        expect(rows()).toHaveLength(4);
+        expect(rows()[1]).toHaveTextContent("5mg (Oral)");
+        expect(rows()[1]).toHaveTextContent("Twice daily · 10:00 & 18:00");
+        expect(rows()[1]).toHaveTextContent("Clinical Manager");
+        expect(rows()[1]).toHaveTextContent("Missed");
+        expect(
+            screen.getByRole("region", {
+                name: "Electronic Medication Administration Record (eMAR)",
+            }),
+        ).toBeVisible();
+        expect(button("Next")).toBeVisible();
     });
 });
 
@@ -343,8 +434,8 @@ describe("Family members", () => {
         );
 
         await user.click(button("Revoke access for Jacob Okonkwo"));
-        const revoke = await dialog("Revoke access?");
-        await user.click(revoke.getByRole("button", { name: "Revoke access" }));
+        const revoke = await dialog("Revoke family member access?");
+        await user.click(revoke.getByRole("button", { name: "Revoke Access" }));
         await gone("alertdialog");
         expect(
             screen.queryByRole("row", { name: /Jacob/ }),

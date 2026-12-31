@@ -1,10 +1,11 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
     button,
     choose,
+    dialog,
     patientNow,
     renderPatients,
 } from "@/features/patients/components/patients.test-utils";
@@ -18,7 +19,7 @@ import { notify } from "@/lib/notify";
 
 import { EditPatientScreen, PatientFormScreen } from "./PatientFormScreen";
 
-// covers: spec 0031 AC-3, Figma 4458:48195 to 4458:48466
+// covers: spec 0031 AC-3, Figma 4676:99510, 4676:99639 and 4676:99817
 
 const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", async original => ({
@@ -39,6 +40,49 @@ async function replace(user: UserEvent, field: HTMLElement, text: string) {
     await user.type(field, text);
 }
 
+const yesNo = (question: string, answer: "Yes" | "No") =>
+    within(screen.getByRole("radiogroup", { name: question })).getByRole(
+        "radio",
+        { name: answer },
+    );
+const closed = () =>
+    waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+const bill = (name = "bill.pdf", type = "application/pdf") =>
+    new File(["x"], name, { type });
+const uploader = () => screen.getByLabelText(/^Proof of Address:/);
+
+/** Asthma, no walking without a wheelchair, one allergy, one medication. */
+async function fillHealth(user: UserEvent) {
+    await user.click(button("Conditions"));
+    const conditions = await dialog("Medical Conditions");
+    await user.click(conditions.getByRole("checkbox", { name: "Asthma" }));
+    await user.click(button("Save Conditions"));
+    await closed();
+
+    await user.click(yesNo("Is patient able to walk?", "No"));
+    await user.click(button("Mobility aid required"));
+    const aids = await dialog("Mobility Information");
+    await user.click(aids.getByRole("checkbox", { name: "Wheelchair" }));
+    await user.click(button("Save Mobility"));
+    await closed();
+
+    await user.click(yesNo("Any known allergies?", "Yes"));
+    await user.click(button("Add allergy"));
+    const allergy = await dialog("Allergy Information");
+    await user.type(allergy.getByLabelText("Allergy Name"), "Latex");
+    await user.type(allergy.getByLabelText("Reaction"), "Hives");
+    await user.click(button("Save Allergy"));
+    await closed();
+
+    await user.click(button("Add Medication"));
+    const dose = await dialog("Medication List");
+    await user.type(dose.getByLabelText("Medication Name"), "Metformin");
+    await user.type(dose.getByLabelText("Dosage"), "500mg");
+    await user.type(dose.getByLabelText("Frequency"), "Once daily");
+    await user.click(button("Save Medication"));
+    await closed();
+}
+
 async function fillNew(user: UserEvent) {
     await user.type(box("First Name"), " Ada ");
     await user.type(box("Last Name"), "Obi");
@@ -49,6 +93,7 @@ async function fillNew(user: UserEvent) {
     await user.click(screen.getByRole("radio", { name: "Female" }));
     await user.type(box("Email Address"), "ada@example.com");
     await user.type(box("Home Address"), "1 Road");
+    await user.upload(uploader(), bill());
     await user.type(box("NIN"), "123 4567 8901");
     await user.type(box("Contact Name"), "Obi J");
     await choose(user, "Relationship", "Brother");
@@ -76,6 +121,10 @@ describe("Add New Patient", () => {
         expect(button("Add Patient")).toHaveAttribute("aria-disabled", "true");
 
         await fillNew(user);
+        expect(button("Add Patient")).toHaveAttribute("aria-disabled", "true");
+        await fillHealth(user);
+        expect(await screen.findByText("Complete")).toBeVisible();
+        expect(push).not.toHaveBeenCalled();
         await user.click(button("Add Patient"));
 
         await waitFor(() => expect(push).toHaveBeenCalledWith("/patients"));
@@ -91,12 +140,36 @@ describe("Add New Patient", () => {
             supervisor: { name: "Kemi Olusanya" },
             status: "AWAITING_ASSESSMENT",
             assessment: null,
+            careRequest: null,
+            proofOfAddress: { name: "bill.pdf", sizeBytes: 1 },
+            canWalk: false,
+            mobilityAids: ["Wheelchair"],
+            health: {
+                diagnoses: [{ name: "Asthma", author: "CLINICIAN" }],
+                allergies: [
+                    { name: "Latex", reaction: "Hives", severity: null },
+                ],
+                medications: [{ name: "Metformin", dosage: "500mg" }],
+            },
         });
         expect(success).toHaveBeenCalledWith(
             "Patient added successfully",
             "Ada Obi has been registered. Kemi Olusanya has been asked to complete the assessment.",
         );
-    }, 15_000);
+    }, 30_000);
+
+    it("refuses a proof of address in the wrong format (AC-3)", async () => {
+        renderPatients(<PatientFormScreen />);
+        // A drop, because the file picker already leaves these out.
+        fireEvent.drop(uploader(), {
+            dataTransfer: { files: [bill("bill.docx", "application/msword")] },
+        });
+        expect(
+            await screen.findByText(
+                "bill.docx is not a PNG, JPEG, JPG, PDF file",
+            ),
+        ).toBeVisible();
+    });
 
     it("has no accessibility problems", async () => {
         renderPatients(<PatientFormScreen />);
@@ -125,6 +198,71 @@ describe("Edit Patient", () => {
             "Patient record updated",
             "Uche Okonkwo is up to date.",
         );
+    });
+
+    it("shows what is on the health profile and saves changes to it (AC-15)", async () => {
+        const before = patientNow("pc-119").health;
+        const user = renderPatients(<EditPatientScreen patientId="pc-119" />);
+        await user.click(button("Remove Post-operative hip recovery"));
+        await user.click(button("Edit Ramipril"));
+        const dose = await dialog("Medication List");
+        await replace(user, dose.getByLabelText("Dosage"), "5 mg");
+        await user.click(button("Save Medication"));
+        await closed();
+        await user.click(button("Save Changes"));
+
+        await waitFor(() => expect(push).toHaveBeenCalled());
+        const { health } = patientNow("pc-119");
+        expect(health.diagnoses).toEqual([before.diagnoses[0]]);
+        // The route and time the form does not ask for are kept.
+        expect(health.medications[0]).toMatchObject({
+            dosage: "5 mg",
+            route: "ORAL",
+            time: "10:00",
+        });
+        expect(health.medications[1]).toBe(before.medications[1]);
+        expect(health.allergies).toEqual(before.allergies);
+        expect(health.conflict).toEqual(before.conflict);
+    });
+
+    it("drops the mobility aid and allergies once they no longer apply (AC-15)", async () => {
+        const user = renderPatients(<EditPatientScreen patientId="pc-119" />);
+        await user.click(yesNo("Is patient able to walk?", "Yes"));
+        await user.click(yesNo("Any known allergies?", "No"));
+        expect(
+            screen.queryByRole("button", { name: "Mobility aid required" }),
+        ).not.toBeInTheDocument();
+        await user.click(button("Save Changes"));
+
+        await waitFor(() => expect(push).toHaveBeenCalled());
+        const patient = patientNow("pc-119");
+        expect(patient.mobilityAids).toEqual([]);
+        expect(patient.health.allergies).toEqual([]);
+        expect(patient.health.conflict).toBeNull();
+    });
+
+    it("lets no known conditions stand only on its own (AC-15)", async () => {
+        const user = renderPatients(<EditPatientScreen patientId="pc-127" />);
+        await user.click(button("Conditions"));
+        const form = await dialog("Medical Conditions");
+        const tick = (name: string) => form.getByRole("checkbox", { name });
+        await user.click(tick("No known medical conditions"));
+        expect(tick("Asthma")).not.toBeChecked();
+        await user.click(tick("Diabetes"));
+        expect(tick("No known medical conditions")).not.toBeChecked();
+        expect(tick("Diabetes")).toBeChecked();
+    });
+
+    it("removes the proof of address and asks for another (AC-3)", async () => {
+        const user = renderPatients(<EditPatientScreen patientId="pc-119" />);
+        await user.click(button("Remove Utility_bill_Uche_Okonkwo.pdf"));
+        expect(button("Save Changes")).toHaveAttribute("aria-disabled", "true");
+        expect(uploader()).toHaveFocus();
+    });
+
+    it("has no accessibility problems", async () => {
+        renderPatients(<EditPatientScreen patientId="pc-119" />);
+        expect(await a11yProblems()).toEqual([]);
     });
 
     it("refuses a wrong email, NIN and phone number, and says why (AC-3)", async () => {

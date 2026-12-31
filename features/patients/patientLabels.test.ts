@@ -4,6 +4,7 @@ import { exportPatientRecord } from "@/features/patients/exportPatient";
 import {
     ageOf,
     formatPhone,
+    listText,
     maskNin,
     planChanges,
     visitDays,
@@ -63,6 +64,11 @@ describe("planChanges", () => {
         expect(planChanges(copy, approved)).toEqual([]);
     });
 
+    it("notices a changed task", () => {
+        const next = { ...approved, tasks: approved.tasks.slice(1) };
+        expect(planChanges(next, approved)).toEqual(["Care tasks updated"]);
+    });
+
     it("notices a changed dose", () => {
         const [first, ...rest] = approved.medications;
         const next = {
@@ -73,6 +79,15 @@ describe("planChanges", () => {
             "Medication schedule updated",
         ]);
     });
+});
+
+describe("listText", () => {
+    it.each([
+        [[], ""],
+        [["A"], "A"],
+        [["A", "B"], "A and B"],
+        [["A", "B", "C"], "A, B and C"],
+    ])("joins %j", (items, text) => expect(listText(items)).toBe(text));
 });
 
 describe("exportPatientRecord", () => {

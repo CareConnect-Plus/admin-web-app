@@ -17,7 +17,7 @@ import { notify } from "@/lib/notify";
 
 import { CarePlanFormScreen } from "./CarePlanFormScreen";
 
-// covers: spec 0031 AC-5, Figma 4458:51089, 4458:51232 and 4458:51391
+// covers: spec 0031 AC-5, Figma 4676:102427, 4676:102550 and 4676:102725
 
 const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", async original => ({
@@ -54,7 +54,7 @@ async function fillPlan(user: UserEvent) {
 }
 
 async function typeDose(user: UserEvent, name: string) {
-    await user.type(box("Medication Name"), name);
+    await choose(user, "Medication Name", name);
     await user.type(box("Dosage"), "5 mg");
     await choose(user, "Route", "Oral");
     await choose(user, "Frequency", "Once daily");
@@ -76,6 +76,7 @@ describe("Create care plan", () => {
         );
         await fillPlan(user);
         await typeDose(user, "Ramipril");
+        await tick(user, "Check biometrics");
         await user.click(button("Save Care Plan"));
 
         await waitFor(() =>
@@ -89,6 +90,13 @@ describe("Create care plan", () => {
             status: "DRAFT",
             approvedAt: null,
             personalCare: ["BATHING"],
+            tasks: [
+                "MEDICATION",
+                "MOBILITY",
+                "PERSONAL_CARE",
+                "COMPANIONSHIP",
+                "MEALS",
+            ],
             days: ["MON"],
             startTime: "09:00",
             endTime: "10:00",
@@ -101,6 +109,25 @@ describe("Create care plan", () => {
             "Version 1 is ready for review and approval.",
         );
     }, 15_000);
+
+    it("suggests the tasks once a personal care need is chosen (AC-5)", async () => {
+        const user = renderPatients(<CarePlanFormScreen patientId="pc-124" />);
+        expect(screen.getByText("Tasks will appear here")).toBeVisible();
+        expect(
+            screen.queryByRole("textbox", { name: "Additional Note" }),
+        ).not.toBeInTheDocument();
+
+        await tick(user, "Bathing");
+        const mandatory = within(
+            screen.getByRole("group", { name: "Mandatory" }),
+        ).getAllByRole("checkbox");
+        expect(mandatory).toHaveLength(4);
+        mandatory.forEach(box => expect(box).toBeChecked());
+        expect(box("Additional Note")).toBeVisible();
+
+        await tick(user, "Bathing");
+        expect(screen.getByText("Tasks will appear here")).toBeVisible();
+    });
 
     it("asks for the assessment first when there is none (AC-5)", () => {
         renderPatients(<CarePlanFormScreen patientId="pc-127" />);
@@ -130,18 +157,50 @@ describe("Medication schedule", () => {
         await user.click(button("Add another medication"));
 
         await waitFor(() => expect(added()).toHaveLength(3));
-        expect(added()[2]).toHaveTextContent("08:30 · Once daily");
-        expect(box("Medication Name")).toHaveValue("");
-        expect(box("Medication Name")).toHaveFocus();
+        expect(added()[2]).toHaveTextContent("5 mg · Once daily · Oral");
+        const name = screen.getByLabelText("Medication Name");
+        expect(name).toHaveTextContent("Select medication name");
+        expect(name).toHaveFocus();
+        expect(
+            screen.queryByRole("textbox", { name: "Dosage" }),
+        ).not.toBeInTheDocument();
 
         await user.click(button("Remove Ramipril"));
         await waitFor(() => expect(added()).toHaveLength(2));
-        expect(screen.queryByText("Ramipril")).not.toBeInTheDocument();
+        expect(
+            screen.queryByRole("button", { name: "Edit Ramipril" }),
+        ).not.toBeInTheDocument();
+    });
+
+    it("changes an added medication in place (AC-5)", async () => {
+        const user = renderPatients(<CarePlanFormScreen patientId="pc-128" />);
+        await user.click(button("Edit Ramipril"));
+        await replace(user, "Dosage", "5 mg");
+        await user.click(button("Update medication"));
+
+        await waitFor(() =>
+            expect(added()[0]).toHaveTextContent("5 mg · Once daily · Oral"),
+        );
+        expect(added()).toHaveLength(2);
+    });
+
+    it("cancels an edit and leaves the medication as it was (AC-5)", async () => {
+        const user = renderPatients(<CarePlanFormScreen patientId="pc-128" />);
+        await user.click(button("Edit Ramipril"));
+        await replace(user, "Dosage", "5 mg");
+        await user.click(button("Cancel edit"));
+
+        await waitFor(() =>
+            expect(
+                screen.queryByRole("textbox", { name: "Dosage" }),
+            ).not.toBeInTheDocument(),
+        );
+        expect(added()[0]).toHaveTextContent("2.5 mg");
     });
 
     it("says what a half typed medication still needs (AC-5)", async () => {
         const user = renderPatients(<CarePlanFormScreen patientId="pc-128" />);
-        await user.type(box("Medication Name"), "Warfarin");
+        await choose(user, "Medication Name", "Warfarin");
         await user.click(button("Add another medication"));
 
         expect(await screen.findByText("Enter the dosage")).toBeVisible();
