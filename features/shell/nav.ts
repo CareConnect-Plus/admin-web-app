@@ -1,5 +1,6 @@
 import {
     BarChartVIcon,
+    BellIcon,
     BookOpenIcon,
     CalendarAltIcon,
     CalendarTickIcon,
@@ -10,10 +11,13 @@ import {
     MessagesIcon,
     MoneyIcon,
     NewspaperIcon,
+    PcIcon,
+    PcUserIcon,
     PieChartIcon,
     SettingsIcon,
     ShieldTickIcon,
     UserGroupIcon,
+    UserIcon,
     UsersIcon,
     WalletIcon,
     type NavIcon,
@@ -29,7 +33,7 @@ export type NavChild = { label: string; href: string };
 /**
  * A top level sidebar entry (spec 0004). A `link` is one page. A `section`
  * links to its first allowed page and shows its pages as tabs. A `group`
- * (Visits & Operations, Clinical Management, Finance, Training & LMS, Compliance, Communication, Communications, Reports, Staff Management and Settings) expands in the sidebar to list
+ * (Visits & Operations, Clinical Management, Finance, Training & LMS, Compliance, Communication, Communications, Reports, Staff Management and the platform's Settings) expands in the sidebar to list
  * its pages.
  */
 export type NavEntry =
@@ -52,6 +56,20 @@ export type VisibleNavEntry =
           href: string;
           children: readonly NavChild[];
       };
+
+/** A page in the organisation menu: like any other, with its own icon. */
+export type AccountNavChild = NavChild & { icon: NavIcon };
+
+/** The settings pages behind the sidebar's account card, as one group. */
+export type AccountNavEntry = {
+    kind: "group";
+    label: string;
+    icon: NavIcon;
+    children: readonly AccountNavChild[];
+};
+
+/** An `AccountNavEntry` after `buildAccountNav`. */
+export type VisibleAccountNav = AccountNavEntry & { href: string };
 
 /**
  * Both portals' sidebars, from the Figma frames (Platform `4057:30464`,
@@ -167,22 +185,6 @@ export const NAV_CONFIG: Record<Portal, readonly NavEntry[]> = {
                 { label: "Staff types", href: "/staff/types" },
             ],
         },
-        {
-            kind: "group",
-            label: "Settings",
-            icon: SettingsIcon,
-            children: [
-                { label: "Role Management", href: "/roles" },
-                { label: "User Management", href: "/admins" },
-                { label: "Session Management", href: "/settings/sessions" },
-                { label: "Staff Configuration", href: "/settings/staff" },
-                {
-                    label: "Notification Settings",
-                    href: "/settings/notifications",
-                },
-                { label: "Organization Settings", href: "/settings" },
-            ],
-        },
     ],
     PLATFORM: [
         { kind: "link", label: "Dashboard", icon: PieChartIcon, href: "/" },
@@ -278,6 +280,38 @@ export const NAV_CONFIG: Record<Portal, readonly NavEntry[]> = {
 };
 
 /**
+ * Settings that open from the sidebar's account card instead of the nav
+ * (Figma `4642:173210`). Tenant only: the platform keeps its Settings group.
+ */
+export const ACCOUNT_NAV: Record<Portal, AccountNavEntry | null> = {
+    TENANT: {
+        kind: "group",
+        label: "Settings",
+        icon: SettingsIcon,
+        children: [
+            {
+                label: "Organization profile",
+                href: "/settings",
+                icon: UserIcon,
+            },
+            {
+                label: "Notification settings",
+                href: "/settings/notifications",
+                icon: BellIcon,
+            },
+            { label: "Role management", href: "/roles", icon: PcUserIcon },
+            { label: "Admin management", href: "/admins", icon: UsersIcon },
+            {
+                label: "Session management",
+                href: "/settings/sessions",
+                icon: PcIcon,
+            },
+        ],
+    },
+    PLATFORM: null,
+};
+
+/**
  * The sidebar this admin sees: entries and pages they may open, through the
  * same `resolveRouteAccess` the guard uses, so nav and guard always agree.
  * A section or group with no visible page is dropped.
@@ -303,6 +337,24 @@ export function buildVisibleNav(
     return visible;
 }
 
+/**
+ * The account card's settings pages this admin may open, by the same rule as
+ * `buildVisibleNav`. Null when the portal has none, or none is allowed.
+ */
+export function buildAccountNav(
+    portal: Portal,
+    permissions: readonly Permission[],
+): VisibleAccountNav | null {
+    const entry = ACCOUNT_NAV[portal];
+    if (!entry) return null;
+    const children = entry.children.filter(
+        child =>
+            resolveRouteAccess(child.href, permissions, portal) === "allow",
+    );
+    if (children.length === 0) return null;
+    return { ...entry, href: children[0].href, children };
+}
+
 /** Whole segment prefix match; `/` matches only itself. */
 function matchesHref(pathname: string, href: string): boolean {
     if (href === "/") return pathname === "/";
@@ -311,8 +363,8 @@ function matchesHref(pathname: string, href: string): boolean {
 
 /**
  * The visible page `href` that best matches `pathname` (longest whole
- * segment prefix), or null. `/settings/staff` picks Staff Configuration,
- * never Organization Settings (`/settings`).
+ * segment prefix), or null. `/settings/sessions` picks Session management,
+ * never Organization profile (`/settings`).
  */
 export function findActiveHref(
     pathname: string,
@@ -349,9 +401,13 @@ export function findActiveEntry(
     );
 }
 
-/** The label of a page in this portal's sidebar (labels differ by portal). */
+/** The label of a page in this portal's sidebar or account menu (labels differ by portal). */
 export function navLabelFor(href: string, portal: Portal): string {
-    for (const entry of NAV_CONFIG[portal]) {
+    const accountNav = ACCOUNT_NAV[portal];
+    const entries: readonly NavEntry[] = accountNav
+        ? [...NAV_CONFIG[portal], accountNav]
+        : NAV_CONFIG[portal];
+    for (const entry of entries) {
         if (entry.kind === "link" && entry.href === href) return entry.label;
         if (entry.kind !== "link") {
             const child = entry.children.find(c => c.href === href);

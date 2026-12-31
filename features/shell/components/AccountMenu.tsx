@@ -17,8 +17,8 @@ import { useAppSelector } from "@/redux/hook";
 
 type AccountMenuProps = {
     /**
-     * `card` is the sidebar footer card (name and role); `avatar` is the
-     * header avatar button. Each owns its own menu.
+     * `card` is the platform sidebar's footer card (name and role; the tenant
+     * sidebar has `OrganizationMenu`); `avatar` is the header avatar button. Each owns its own menu.
      */
     variant: "card" | "avatar";
 };

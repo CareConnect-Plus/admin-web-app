@@ -102,39 +102,26 @@ describe("(admin) layout", () => {
         ).not.toBeInTheDocument();
     });
 
-    it("opens Settings on a settings page and marks the right child", () => {
-        nav.pathname = "/settings/staff";
+    it("keeps Settings out of the tenant sidebar and names it in the header", () => {
+        nav.pathname = "/settings/sessions";
         renderInLayout(
-            {
-                ...KYC_OFFICER,
-                role: stubAdminUser("admin@careconnect.test").role,
-                permissions: [...PERMISSIONS],
-            },
-            <p>Staff page</p>,
+            stubAdminUser("anyone@careconnect.test"),
+            <p>Sessions page</p>,
         );
-        const settings = within(mainNav()).getByRole("button", {
-            name: "Settings",
-        });
-        expect(settings).toHaveAttribute("aria-expanded", "true");
         expect(
-            within(mainNav()).getByRole("link", {
-                name: "Staff Configuration",
-            }),
-        ).toHaveAttribute("aria-current", "page");
+            within(mainNav()).queryByRole("button", { name: "Settings" }),
+        ).not.toBeInTheDocument();
         expect(
-            within(mainNav()).getByRole("link", {
-                name: "Organization Settings",
-            }),
-        ).not.toHaveAttribute("aria-current");
+            within(screen.getByRole("banner")).getByText("Settings"),
+        ).toBeInTheDocument();
     });
 
-    it("toggles the Settings group", async () => {
+    it("toggles the platform's Settings group", async () => {
         const user = userEvent.setup();
-        renderInLayout({
-            ...KYC_OFFICER,
-            role: stubAdminUser("admin@careconnect.test").role,
-            permissions: [...PERMISSIONS],
-        });
+        renderInLayout(
+            stubAdminUser("platform@careconnect.test"),
+            <p>Platform page</p>,
+        );
         const settings = within(mainNav()).getByRole("button", {
             name: "Settings",
         });
@@ -142,7 +129,7 @@ describe("(admin) layout", () => {
         await user.click(settings);
         expect(settings).toHaveAttribute("aria-expanded", "true");
         expect(
-            within(mainNav()).getByRole("link", { name: "Role Management" }),
+            within(mainNav()).getByRole("link", { name: "Roles" }),
         ).toBeVisible();
     });
 
@@ -187,10 +174,10 @@ describe("(admin) layout", () => {
         expect(nav.replace).toHaveBeenLastCalledWith("/sign-in");
     });
 
-    it("shows name and role on the sidebar account card", () => {
+    it("shows the organisation on the tenant account card", () => {
         renderInLayout(KYC_OFFICER);
         const card = screen.getByRole("button", {
-            name: /Ada Obi\s*KYC Officer/,
+            name: /Bright Care\s*kyc@careconnect\.test/,
         });
         expect(card).toHaveAttribute("aria-haspopup", "menu");
     });

@@ -7,20 +7,29 @@ import {
     selectPortal,
 } from "@/features/auth/reducer/authSlice";
 import {
+    buildAccountNav,
     buildVisibleNav,
     findActiveEntry,
     findActiveHref,
+    type VisibleAccountNav,
     type VisibleNavEntry,
 } from "@/features/shell/nav";
 import { useAppSelector } from "@/redux/hook";
 
 export type ShellNav = {
     visibleNav: VisibleNavEntry[];
+    /** Settings pages behind the account card (tenant portal), or null. */
+    accountNav: VisibleAccountNav | null;
     activeHref: string | null;
     activeEntry: VisibleNavEntry | null;
 };
 
-const EMPTY: ShellNav = { visibleNav: [], activeHref: null, activeEntry: null };
+const EMPTY: ShellNav = {
+    visibleNav: [],
+    accountNav: null,
+    activeHref: null,
+    activeEntry: null,
+};
 
 /**
  * The signed in admin's sidebar and where they are in it. Empty when signed
@@ -33,10 +42,13 @@ export function useShellNav(): ShellNav {
 
     if (!portal) return EMPTY;
     const visibleNav = buildVisibleNav(portal, permissions);
-    const activeHref = findActiveHref(pathname, visibleNav);
+    const accountNav = buildAccountNav(portal, permissions);
+    const entries = accountNav ? [...visibleNav, accountNav] : visibleNav;
+    const activeHref = findActiveHref(pathname, entries);
     return {
         visibleNav,
+        accountNav,
         activeHref,
-        activeEntry: findActiveEntry(activeHref, visibleNav),
+        activeEntry: findActiveEntry(activeHref, entries),
     };
 }

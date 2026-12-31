@@ -198,8 +198,9 @@ is 32px (`p-8`).
 16px (dialogs), `rounded-full`.
 
 **Shadow** (colour overlay 900): `shadow-xs` for buttons and inputs, `shadow-sm`
-for cards, `shadow-xl` for dialogs, popovers and toasts. The Figma's inner
-"skeuomorphic" button shadow is not used.
+for cards, `shadow-xl` for dialogs, popovers and toasts,
+`shadow-(--shadow-menu)` for the tenant sidebar's organisation menu only. The
+Figma's inner "skeuomorphic" button shadow is not used.
 
 **Layering**, lowest first:
 

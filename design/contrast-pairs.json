@@ -301,7 +301,31 @@
             "fg": "sidebar-icon-strong",
             "bg": "background",
             "min": 3,
-            "use": "account card chevrons"
+            "use": "account card chevrons and gear"
+        },
+        {
+            "fg": "sidebar-menu-item",
+            "bg": "background",
+            "min": 4.5,
+            "use": "organisation menu items"
+        },
+        {
+            "fg": "sidebar-menu-item",
+            "bg": "muted",
+            "min": 4.5,
+            "use": "organisation menu Sign out"
+        },
+        {
+            "fg": "sidebar-item",
+            "bg": "sidebar-accent",
+            "min": 4.5,
+            "use": "current organisation menu item"
+        },
+        {
+            "fg": "sidebar-menu-note",
+            "bg": "background",
+            "min": 4.5,
+            "use": "organisation menu heading and email"
         },
         {
             "fg": "primary-foreground",

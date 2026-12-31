@@ -39,11 +39,11 @@ describe("ComingSoonPage", () => {
     it("titles /roles by the Tenant label in the Tenant portal", () => {
         renderFor("TENANT", "/roles");
         expect(
-            screen.getByRole("heading", { level: 1, name: "Role Management" }),
+            screen.getByRole("heading", { level: 1, name: "Role management" }),
         ).toBeInTheDocument();
         expect(
             screen.getByText(
-                "Role Management is being built. Check back soon.",
+                "Role management is being built. Check back soon.",
             ),
         ).toBeInTheDocument();
     });

@@ -15,7 +15,7 @@ function DropdownMenuTrigger({ ...props }: MenuPrimitive.Trigger.Props) {
     );
 }
 
-/** The menu surface, layered at 40 like popovers (below dialogs). */
+/** The menu surface, on the dialog layer like popovers, so it opens above a drawer. */
 function DropdownMenuContent({
     className,
     align = "start",
@@ -35,7 +35,7 @@ function DropdownMenuContent({
                 alignOffset={alignOffset}
                 side={side}
                 sideOffset={sideOffset}
-                className="isolate z-40"
+                className="isolate z-50"
             >
                 <MenuPrimitive.Popup
                     data-slot="dropdown-menu-content"
@@ -66,6 +66,17 @@ function DropdownMenuItem({ className, ...props }: MenuPrimitive.Item.Props) {
     );
 }
 
+/** A menu item that goes to a page. Pass a Next `Link` as `render`. */
+function DropdownMenuLinkItem({ ...props }: MenuPrimitive.LinkItem.Props) {
+    return (
+        <MenuPrimitive.LinkItem
+            data-slot="dropdown-menu-link-item"
+            closeOnClick
+            {...props}
+        />
+    );
+}
+
 function DropdownMenuSeparator({
     className,
     ...props
@@ -83,6 +94,7 @@ export {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
+    DropdownMenuLinkItem,
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 };

@@ -82,7 +82,9 @@ describe("AdminsPageScreen", () => {
     it("keeps the tenant portal on its coming soon page", () => {
         renderScreen({ email: "owner@careconnect.test" });
         expect(screen.queryByRole("table")).not.toBeInTheDocument();
-        expect(screen.queryByText("Admin Management")).not.toBeInTheDocument();
+        // Both portals share the heading, so check for the placeholder itself.
+        expect(screen.getByText("This page is on the way")).toBeInTheDocument();
+        expect(screen.queryByText("Total users")).not.toBeInTheDocument();
     });
 
     it("filters by status tab", async () => {

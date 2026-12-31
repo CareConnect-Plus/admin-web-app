@@ -3,16 +3,23 @@
 import * as React from "react";
 import Link from "next/link";
 import { BrandLogo } from "@/components/patterns/brand-logo";
+import { selectPortal } from "@/features/auth/reducer/authSlice";
 import { AccountMenu } from "@/features/shell/components/AccountMenu";
+import { OrganizationMenu } from "@/features/shell/components/OrganizationMenu";
 import { ChevronUpIcon } from "@/features/shell/icons";
-import type { VisibleNavEntry } from "@/features/shell/nav";
+import type { VisibleAccountNav, VisibleNavEntry } from "@/features/shell/nav";
 import { cn } from "@/lib/utils";
+import { useAppSelector } from "@/redux/hook";
 
 type SidebarProps = {
     visibleNav: readonly VisibleNavEntry[];
+    /** Settings pages for the tenant's organisation menu. */
+    accountNav: VisibleAccountNav | null;
     activeHref: string | null;
     /** Called when any nav link is followed (the drawer closes on it). */
     onNavigate?: () => void;
+    /** The drawer opens the organisation menu above its card, not beside it. */
+    inDrawer?: boolean;
 };
 
 /**
@@ -35,10 +42,19 @@ const ICON_CLASS = "text-sidebar-icon size-5 shrink-0";
 
 /**
  * The sidebar from the Figma frames (spec 0004 AC-8 to AC-10): logo, the
- * visible nav, and the account card. Used fixed at 1024px and up, and inside
+ * visible nav, and the account card. On the tenant portal the card is the
+ * organisation and opens the settings menu (Figma `4642:173210`). Used fixed at 1024px and up, and inside
  * the drawer below that.
  */
-export function Sidebar({ visibleNav, activeHref, onNavigate }: SidebarProps) {
+export function Sidebar({
+    visibleNav,
+    accountNav,
+    activeHref,
+    onNavigate,
+    inDrawer = false,
+}: SidebarProps) {
+    const isTenant = useAppSelector(selectPortal) === "TENANT";
+
     return (
         <div className="bg-sidebar border-sidebar-border flex h-full w-[260px] flex-col border-r">
             <div className="flex shrink-0 px-5 pt-6">
@@ -74,8 +90,19 @@ export function Sidebar({ visibleNav, activeHref, onNavigate }: SidebarProps) {
                     ))}
                 </ul>
             </nav>
-            <div className="shrink-0 px-2 pt-4 pb-6">
-                <AccountMenu variant="card" />
+            <div
+                className={cn("shrink-0 pt-4 pb-6", isTenant ? "px-3" : "px-2")}
+            >
+                {isTenant ? (
+                    <OrganizationMenu
+                        accountNav={accountNav}
+                        activeHref={activeHref}
+                        onNavigate={onNavigate}
+                        side={inDrawer ? "top" : "right"}
+                    />
+                ) : (
+                    <AccountMenu variant="card" />
+                )}
             </div>
         </div>
     );

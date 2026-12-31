@@ -20,20 +20,29 @@ import { AppShell } from "./AppShell";
 // covers: spec 0004 AC-14 (skip link first, main target), AC-14a (only the
 // page content remounts on navigation), AC-15 (tab order), AC-16 (drawer)
 
+/** The platform keeps its Settings group in the sidebar. */
+const PLATFORM_ADMIN: AdminUser = {
+    ...stubAdminUser("platform@careconnect.test"),
+    permissions: [...PERMISSIONS],
+};
+
 const SUPER_ADMIN: AdminUser = {
     ...stubAdminUser("admin@careconnect.test"),
     email: "someone@careconnect.test",
     permissions: [...PERMISSIONS],
 };
 
-function makeStore() {
+function makeStore(user: AdminUser) {
     const store = configureStore({ reducer: { auth: authReducer } });
-    store.dispatch(login(SUPER_ADMIN));
+    store.dispatch(login(user));
     return store;
 }
 
-function renderShell(children: React.ReactNode = <p>Page body</p>) {
-    const store = makeStore();
+function renderShell(
+    children: React.ReactNode = <p>Page body</p>,
+    user: AdminUser = SUPER_ADMIN,
+) {
+    const store = makeStore(user);
     const ui = (content: React.ReactNode) => (
         <TestProviders store={store}>
             <AppShell>{content}</AppShell>
@@ -279,17 +288,39 @@ describe("AppShell navigation", () => {
 
     it("keeps the Settings group open state when moving between settings pages", async () => {
         const user = userEvent.setup();
-        const shell = renderShell();
+        const shell = renderShell(undefined, PLATFORM_ADMIN);
         const sidebarNav = screen.getByRole("navigation", { name: "Main" });
         const settings = within(sidebarNav).getByRole("button", {
             name: "Settings",
         });
         await user.click(settings);
 
-        shell.navigateTo("/settings/staff");
+        shell.navigateTo("/settings/sessions");
 
         expect(
             within(sidebarNav).getByRole("button", { name: "Settings" }),
         ).toHaveAttribute("aria-expanded", "true");
+    });
+});
+
+describe("AppShell organisation menu in the drawer", () => {
+    it("closes the drawer when a settings page is followed", async () => {
+        const user = userEvent.setup();
+        renderShell();
+
+        await user.click(hamburger());
+        const drawer = await screen.findByRole("dialog", {
+            name: "Navigation",
+        });
+        await user.click(
+            within(drawer).getByRole("button", { name: /Bright Care/ }),
+        );
+        await user.click(
+            await screen.findByRole("menuitem", { name: "Role management" }),
+        );
+
+        await waitFor(() =>
+            expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+        );
     });
 });

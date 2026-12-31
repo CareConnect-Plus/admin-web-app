@@ -42,6 +42,7 @@ describe("useShellNav", () => {
 
         expect(result.current).toEqual({
             visibleNav: [],
+            accountNav: null,
             activeHref: null,
             activeEntry: null,
         });
@@ -61,6 +62,19 @@ describe("useShellNav", () => {
 
         expect(result.current.activeHref).toBe("/staff/types");
         expect(result.current.activeEntry?.label).toBe("Staff Management");
+    });
+
+    it("finds a tenant settings page behind the account card, not in the sidebar", () => {
+        const { result } = setup(
+            "/settings/sessions/123",
+            stubAdminUser("anyone@careconnect.test").permissions,
+        );
+
+        expect(result.current.visibleNav.map(e => e.label)).not.toContain(
+            "Settings",
+        );
+        expect(result.current.activeHref).toBe("/settings/sessions");
+        expect(result.current.activeEntry?.label).toBe("Settings");
     });
 
     it("has no active item on a path outside the sidebar", () => {

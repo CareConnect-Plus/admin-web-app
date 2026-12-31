@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { stubAdminUser } from "@/mocks/fixtures/stubMe";
 import { resolveRouteAccess } from "@/features/permissions/routes";
-import { PERMISSIONS } from "@/features/permissions/types";
+import { PERMISSIONS, type Permission } from "@/features/permissions/types";
 import type { Portal } from "@/lib/api/types";
 
 import {
     NAV_CONFIG,
+    buildAccountNav,
     buildVisibleNav,
     findActiveEntry,
     findActiveHref,
@@ -40,7 +41,6 @@ describe("NAV_CONFIG", () => {
             "Communication",
             "Reports",
             "Staff Management",
-            "Settings",
         ]);
         expect(NAV_CONFIG.PLATFORM.map(e => e.label)).toEqual([
             "Dashboard",
@@ -98,39 +98,6 @@ describe("buildVisibleNav", () => {
         ).not.toContain("People & Care");
     });
 
-    it("hides the Settings group from a Read Only Viewer", () => {
-        const nav = buildVisibleNav(
-            "TENANT",
-            stubAdminUser("readonly@careconnect.test").permissions,
-        );
-        expect(nav.map(e => e.label)).not.toContain("Settings");
-    });
-
-    it("shows the whole Settings group to the built in Tenant Admin", () => {
-        const admin = stubAdminUser("anyone@careconnect.test");
-        const settings = buildVisibleNav(admin.portal, admin.permissions).find(
-            e => e.label === "Settings",
-        );
-        expect(settings?.href).toBe("/roles");
-        if (settings && settings.kind !== "link") {
-            expect(settings.children.map(c => c.href)).toEqual([
-                "/roles",
-                "/admins",
-                "/settings/sessions",
-                "/settings/staff",
-                "/settings/notifications",
-                "/settings",
-            ]);
-        }
-    });
-
-    it("hides the Settings group from a tenant custom role", () => {
-        const admin = stubAdminUser("finance@careconnect.test");
-        expect(
-            buildVisibleNav(admin.portal, admin.permissions).map(e => e.label),
-        ).not.toContain("Settings");
-    });
-
     // covers: spec 0030 AC-1
     it("shows Training & LMS only to tenant admins who can read it", () => {
         const training = (portal: Portal, email: string) =>
@@ -179,16 +146,10 @@ describe("buildVisibleNav", () => {
     });
 
     it("points a group at its first visible page", () => {
-        const nav = buildVisibleNav("TENANT", ["SYSTEM_CONFIGURATION.read"]);
-        const settings = nav.find(e => e.label === "Settings");
-        expect(settings?.href).toBe("/settings/staff");
-        if (settings && settings.kind !== "link") {
-            expect(settings.children.map(c => c.href)).toEqual([
-                "/settings/staff",
-                "/settings/notifications",
-                "/settings",
-            ]);
-        }
+        const settings = buildVisibleNav("PLATFORM", [
+            "SYSTEM_CONFIGURATION.read",
+        ]).find(e => e.label === "Settings");
+        expect(settings?.href).toBe("/settings/system-parameters");
     });
 
     // covers: spec 0017 (Visits & Operations expands to the two Figma pages)
@@ -249,19 +210,6 @@ describe("buildVisibleNav", () => {
         }
     });
 
-    it("shows Session Management with Access Management, not System Configuration", () => {
-        const nav = buildVisibleNav("TENANT", ["ACCESS_MANAGEMENT.read"]);
-        const settings = nav.find(e => e.label === "Settings");
-        expect(settings?.href).toBe("/roles");
-        if (settings && settings.kind !== "link") {
-            expect(settings.children.map(c => c.href)).toEqual([
-                "/roles",
-                "/admins",
-                "/settings/sessions",
-            ]);
-        }
-    });
-
     // covers: spec 0019 (System parameters is on the platform portal only)
     it("shows System parameters after Sessions, never to a tenant", () => {
         const settings = buildVisibleNav("PLATFORM", ALL).find(
@@ -299,11 +247,60 @@ describe("buildVisibleNav", () => {
     });
 });
 
-describe("findActiveHref", () => {
-    const nav = buildVisibleNav("TENANT", ALL);
+// covers: the Figma organisation menu (4642:173210), which holds the tenant's Settings
+describe("buildAccountNav", () => {
+    const hrefs = (email: string) => {
+        const admin = stubAdminUser(email);
+        return buildAccountNav(admin.portal, admin.permissions)?.children.map(
+            c => c.href,
+        );
+    };
 
-    it("picks the longest match, so Staff beats Organization Settings", () => {
-        expect(findActiveHref("/settings/staff", nav)).toBe("/settings/staff");
+    it("lists the five Figma pages, in order, for the built in Tenant Admin", () => {
+        const admin = stubAdminUser("anyone@careconnect.test");
+        const settings = buildAccountNav(admin.portal, admin.permissions);
+        expect(settings?.children.map(c => [c.label, c.href])).toEqual([
+            ["Organization profile", "/settings"],
+            ["Notification settings", "/settings/notifications"],
+            ["Role management", "/roles"],
+            ["Admin management", "/admins"],
+            ["Session management", "/settings/sessions"],
+        ]);
+    });
+
+    it("is null for a Read Only Viewer and a custom tenant role", () => {
+        expect(hrefs("readonly@careconnect.test")).toBeUndefined();
+        expect(hrefs("finance@careconnect.test")).toBeUndefined();
+    });
+
+    it("keeps only the pages each permission opens", () => {
+        const pages = (permission: Permission) =>
+            buildAccountNav("TENANT", [permission])?.children.map(c => c.href);
+        expect(pages("SYSTEM_CONFIGURATION.read")).toEqual([
+            "/settings",
+            "/settings/notifications",
+        ]);
+        expect(pages("ACCESS_MANAGEMENT.read")).toEqual([
+            "/roles",
+            "/admins",
+            "/settings/sessions",
+        ]);
+    });
+
+    it("is null on the platform, which keeps its Settings group", () => {
+        expect(buildAccountNav("PLATFORM", ALL)).toBeNull();
+    });
+});
+
+describe("findActiveHref", () => {
+    const settings = buildAccountNav("TENANT", ALL);
+    if (!settings) throw new Error("no settings");
+    const nav = [...buildVisibleNav("TENANT", ALL), settings];
+
+    it("picks the longest match, so Notifications beats Organization profile", () => {
+        expect(findActiveHref("/settings/notifications", nav)).toBe(
+            "/settings/notifications",
+        );
         expect(findActiveHref("/settings", nav)).toBe("/settings");
         expect(findActiveHref("/settings/sessions/123", nav)).toBe(
             "/settings/sessions",
@@ -322,7 +319,9 @@ describe("findActiveHref", () => {
 
     it("finds the top level entry for the active page", () => {
         expect(findActiveEntry("/patients", nav)?.label).toBe("People & Care");
-        expect(findActiveEntry("/settings/staff", nav)?.label).toBe("Settings");
+        expect(findActiveEntry("/settings/sessions", nav)?.label).toBe(
+            "Settings",
+        );
         expect(findActiveEntry("/", nav)?.label).toBe("Dashboard");
         expect(findActiveEntry(null, nav)).toBeNull();
     });
@@ -330,7 +329,7 @@ describe("findActiveHref", () => {
 
 describe("navLabelFor", () => {
     it("uses each portal's own label", () => {
-        expect(navLabelFor("/roles", "TENANT")).toBe("Role Management");
+        expect(navLabelFor("/roles", "TENANT")).toBe("Role management");
         expect(navLabelFor("/roles", "PLATFORM")).toBe("Roles");
         expect(navLabelFor("/tenants", "PLATFORM")).toBe("Tenant Management");
     });

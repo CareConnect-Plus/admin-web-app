@@ -49,6 +49,8 @@
     --color-graphite-400: #969696; /* Figma fg-quaternary (400), decorative only */
     --color-graphite-600: #565656; /* Figma fg-tertiary (600) */
     --color-graphite-700: #444444; /* Figma text-tertiary (600), map labels */
+    --color-slate-400: #a4a7ae; /* Figma fg-quaternary (400), decorative only */
+    --color-slate-700: #414651; /* Figma text-secondary (700) */
 
     /* The live visit map (spec 0017), from Figma node 4458:58933. */
     --color-map-50: #eef0ec;
@@ -99,6 +101,10 @@
     --shadow-xs: 0 1px 2px rgb(10 13 18 / 5%);
     --shadow-sm:
         0 1px 3px rgb(10 13 18 / 10%), 0 1px 2px -1px rgb(10 13 18 / 10%);
+    /* The organisation menu (Figma shadow-lg). */
+    --shadow-menu:
+        0 12px 16px -4px rgb(10 13 18 / 8%), 0 4px 6px -2px rgb(10 13 18 / 3%),
+        0 2px 2px -1px rgb(10 13 18 / 4%);
     --shadow-xl:
         0 20px 24px -4px rgb(10 13 18 / 8%), 0 8px 8px -4px rgb(10 13 18 / 3%),
         0 3px 3px -1.5px rgb(10 13 18 / 4%);
@@ -216,6 +222,9 @@
     --color-sidebar-item: var(--sidebar-item);
     --color-sidebar-icon: var(--sidebar-icon);
     --color-sidebar-icon-strong: var(--sidebar-icon-strong);
+    --color-sidebar-icon-soft: var(--sidebar-icon-soft);
+    --color-sidebar-menu-item: var(--sidebar-menu-item);
+    --color-sidebar-menu-note: var(--sidebar-menu-note);
 }
 
 :root {
@@ -332,8 +341,12 @@
     --sidebar-item: var(--color-grey-800);
     /* Nav icons (Figma fg-quaternary 400), decorative only. */
     --sidebar-icon: var(--color-graphite-400);
-    /* Account card chevrons (Figma fg-tertiary 600). */
+    /* Account card chevrons and gear (Figma fg-tertiary 600). */
     --sidebar-icon-strong: var(--color-graphite-600);
+    /* The organisation menu: its Sign out icon, item labels and small print. */
+    --sidebar-icon-soft: var(--color-slate-400);
+    --sidebar-menu-item: var(--color-slate-700);
+    --sidebar-menu-note: var(--color-graphite-700);
 }
 
 /*

@@ -25,6 +25,12 @@ const TWENTY = [
     "HeadsetIcon",
     "NewspaperIcon", // spec 0020, Audit Logs
     "ChevronUpDownIcon",
+    // The organisation menu
+    "UserIcon",
+    "BellIcon",
+    "PcUserIcon",
+    "PcIcon",
+    "SignOutIcon",
 ] as const;
 
 const ALL = [...TWENTY, "ChevronUpIcon"] as const;

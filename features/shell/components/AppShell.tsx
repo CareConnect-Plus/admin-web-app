@@ -23,7 +23,7 @@ const DESKTOP_QUERY = "(min-width: 1024px)";
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
     const pathname = usePathname();
-    const { visibleNav, activeHref, activeEntry } = useShellNav();
+    const { visibleNav, accountNav, activeHref, activeEntry } = useShellNav();
     const [drawerOpen, setDrawerOpen] = React.useState(false);
     /*
      * Links the header's hamburger to the drawer without the drawer's dialog
@@ -60,7 +60,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     Skip to main content
                 </a>
                 <div className="sticky top-0 hidden h-dvh shrink-0 lg:block">
-                    <Sidebar visibleNav={visibleNav} activeHref={activeHref} />
+                    <Sidebar
+                        visibleNav={visibleNav}
+                        accountNav={accountNav}
+                        activeHref={activeHref}
+                    />
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col">
                     <AppHeader
@@ -94,8 +98,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         </DialogPrimitive.Title>
                         <Sidebar
                             visibleNav={visibleNav}
+                            accountNav={accountNav}
                             activeHref={activeHref}
                             onNavigate={() => setDrawerOpen(false)}
+                            inDrawer
                         />
                         <DialogPrimitive.Close
                             render={

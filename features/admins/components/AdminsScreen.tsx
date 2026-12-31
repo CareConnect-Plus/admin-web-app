@@ -112,13 +112,13 @@ const COLUMNS: DataTableColumn<PlatformAdminDetail>[] = [
 
 /**
  * `/admins` is shared by both portals (spec 0004). Admin Management is for
- * Super Admins, on the platform portal; a tenant's User Management is a
+ * Super Admins, on the platform portal; a tenant's own list is a
  * feature of its own that is not built yet.
  */
 export function AdminsPageScreen() {
     const portal = useAppSelector(selectPortal);
     if (portal === "PLATFORM") return <AdminsScreen />;
-    return <ComingSoonPage href="/admins" />;
+    return <ComingSoonPage href="/admins" title="Admin Management" />;
 }
 
 /**

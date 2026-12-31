@@ -76,11 +76,11 @@ describe("SectionTabs", () => {
         expect(screen.queryByRole("tab")).not.toBeInTheDocument();
     });
 
-    it("renders nothing for the Settings group", () => {
+    it("renders nothing for an expanding group", () => {
         const { container } = render(
             <SectionTabs
-                activeEntry={entry("Settings", SUPER)}
-                activeHref="/settings/staff"
+                activeEntry={entry("Staff Management", SUPER)}
+                activeHref="/staff"
             />,
         );
         expect(container).toBeEmptyDOMElement();
