@@ -78,10 +78,37 @@ are not settled.
   the decline dialog, and draft shown as a warning.
 - Sizes and spacing follow the Figma. Colours, badge tones, dates and 24 hour
   times follow `docs/design.md`.
+- **API integration (2027-01-01).** The live API now has the patient endpoints,
+  so they replace `features/patients/stubs/`. Where the API and the screens
+  disagree, Oluwaseun Jayeoba decided:
+    - Walking, mobility aids and other medical information have no API field.
+      The Add Patient form keeps them and writes them as labelled lines at the
+      end of the intake notes. Afterwards they are edited as part of the notes
+      text. The proof of address is hidden.
+    - Conditions, allergies and medications are sent to the health profile after
+      the patient is created. Their dialogs also ask for the severity and the
+      dose times. If one fails, the patient stays and the admin is told which
+      answers to add again. The Edit Patient form has no health card, because
+      the API wants a reason for each change and the Health profile tab asks for
+      it.
+    - The Care request tab has no endpoint. Its code stays, but it never shows.
+    - Care tasks have no API field. They are saved as a labelled line at the end
+      of the personal care note.
+    - Also assumed while building, not yet decided by anyone: the list filter
+      takes one status, because the API does. Visit history has no carer filter,
+      because the API has none. The eMAR has one row for each dose. A care plan
+      medication name is typed, because there is no medication list. Any active
+      carer can be assigned, because the carer list does not say who is trained.
+      A visit in progress is found when the discharge is confirmed. A patient
+      has at most two family members. Withdrawing a consent also asks who asked
+      and how. The last word of a full name is taken as the last name on Edit.
 
 ## Code area
 
 - `features/patients/**`, `app/(admin)/patients/**`
+- `features/pickers/**` (names for dropdowns), `lib/api/groups.ts`, `lib/csv.ts`
+- `mocks/handlers/patients.ts`, `mocks/handlers/pickers.ts`,
+  `mocks/fixtures/patients.ts`
 - `features/shell/nav.ts` (the People & Care link)
 - `features/permissions/routes.ts` (the `/patients` entries)
 - `components/form/` (four checkbox columns, an avatar on a one item multi

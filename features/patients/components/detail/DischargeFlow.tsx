@@ -1,12 +1,14 @@
 "use client";
 
 import * as React from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { TriangleAlertIcon } from "lucide-react";
 
 import { DateField } from "@/components/form/date-field";
 import { SelectField } from "@/components/form/select-field";
 import { TextareaField } from "@/components/form/textarea-field";
 import { BlockingDialog, ConfirmDialog } from "@/components/patterns/dialogs";
+import { patientsMutations } from "@/features/patients/api/patientsQueries";
 import {
     DIALOG_FIELD,
     DialogForm,
@@ -17,11 +19,10 @@ import { useDischargeController } from "@/features/patients/hooks/useDischargeCo
 import { NOTE_MAX } from "@/features/patients/hooks/useHealthRecordController";
 import {
     DISCHARGE_REASONS,
-    textOptions,
+    optionsOf,
 } from "@/features/patients/patientLabels";
-import { changePatientStub } from "@/features/patients/stubs/patients";
-import type { Discharge, Patient } from "@/features/patients/types";
-import { LIVE_VISITS_STUB } from "@/features/visits/stubs/visits";
+import type { DischargeInput, PatientDetail } from "@/features/patients/types";
+import { toApiClientError } from "@/lib/api/errors";
 import { toIsoDate } from "@/lib/format";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
@@ -34,7 +35,8 @@ const FIELD = cn(
 
 /**
  * Discharge a patient: the details, then a last check (Figma nodes 4458:51555,
- * 51575 and 51723). A visit in progress stops it first (4458:51739).
+ * 51575 and 51723). The server refuses
+ * while a visit is in progress (4458:51739).
  */
 export function DischargeFlow({
     patient,
@@ -42,22 +44,34 @@ export function DischargeFlow({
     onOpenChange,
     returnFocusTo,
 }: {
-    patient: Patient;
+    patient: PatientDetail;
     open: boolean;
     onOpenChange: (open: boolean) => void;
     returnFocusTo: React.RefObject<HTMLElement | null>;
 }) {
-    const [details, setDetails] = React.useState<Discharge | null>(null);
+    const [details, setDetails] = React.useState<DischargeInput | null>(null);
     const [confirming, setConfirming] = React.useState(false);
-    const live = LIVE_VISITS_STUB.find(v => v.patient.code === patient.code); // STUB: becomes the server's answer
+    const [visiting, setVisiting] = React.useState(false);
+    const queryClient = useQueryClient();
+    const mutation = useMutation(
+        patientsMutations.discharge(queryClient, patient.id),
+    );
 
     const discharge = async () => {
-        await changePatientStub(patient.id, p => ({
-            ...p,
-            status: "INACTIVE",
-            discharge: details,
-            family: [],
-        })); // STUB: becomes the discharge patient mutation
+        if (!details) return;
+        try {
+            await mutation.mutateAsync(details);
+        } catch (thrown) {
+            const error = toApiClientError(thrown);
+            if (error.code === "ACTIVE_VISIT") {
+                // The confirmation closes, and this takes its place.
+                setVisiting(true);
+                return;
+            }
+            if (error.code !== "SESSION_ENDED")
+                notify.error("Patient not discharged", error.message);
+            throw error;
+        }
         notify.success(
             "Patient discharged",
             "The patient has been successfully discharged. Their care cycle is now closed, and historical records have been archived.",
@@ -67,19 +81,16 @@ export function DischargeFlow({
     return (
         <>
             <BlockingDialog
-                open={open && live !== undefined}
-                onOpenChange={onOpenChange}
+                open={visiting}
+                onOpenChange={setVisiting}
                 icon={TriangleAlertIcon}
                 title="Active Visit Detected"
                 description="This patient has an ongoing visit. Complete or cancel the visit before proceeding with discharge."
-                nextStep={{
-                    label: "View Visit",
-                    href: `/visits/${live?.ref ?? ""}`,
-                }}
+                nextStep={{ label: "View Visits", href: "/visits" }}
                 returnFocusTo={returnFocusTo}
             />
             <FormDialog
-                open={open && !live}
+                open={open}
                 onOpenChange={next => {
                     onOpenChange(next);
                     if (!next) setDetails(null);
@@ -90,7 +101,11 @@ export function DischargeFlow({
                 keepFocus={confirming}
             >
                 <DischargeFields
-                    minDate={toIsoDate(patient.registeredAt)}
+                    minDate={
+                        patient.registeredAt
+                            ? toIsoDate(patient.registeredAt)
+                            : "1900-01-01"
+                    }
                     onContinue={next => {
                         setDetails(next);
                         onOpenChange(false);
@@ -117,7 +132,7 @@ function DischargeFields({
     onContinue,
 }: {
     minDate: string;
-    onContinue: (discharge: Discharge) => void;
+    onContinue: (discharge: DischargeInput) => void;
 }) {
     const { formik, filled } = useDischargeController({ minDate, onContinue });
     return (
@@ -130,7 +145,7 @@ function DischargeFields({
             <SelectField
                 label="Discharge Reason"
                 placeholder="Select reason"
-                options={textOptions(DISCHARGE_REASONS)}
+                options={optionsOf(DISCHARGE_REASONS)}
                 className={FIELD}
                 field={formik.getFieldProps("reason")}
                 meta={formik.getFieldMeta("reason")}

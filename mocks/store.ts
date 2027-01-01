@@ -1,6 +1,7 @@
 import type { AssignedUser, RoleDetail } from "@/features/roles/types";
 import type { SessionDetail } from "@/features/sessions/types";
 import type { Portal } from "@/lib/api/types";
+import { seedPatients, type MockPatient } from "@/mocks/fixtures/patients";
 import { seedRolesAndUsers } from "@/mocks/fixtures/roles";
 
 /*
@@ -18,10 +19,12 @@ export type MockStore = {
      * group first asks: seeding reads the stub admins, which read this store.
      */
     sessions: Record<Portal, SessionDetail[]> | null;
+    /** The tenant's patients, newest first (spec 0031). */
+    patients: MockPatient[];
 };
 
 function seed(): MockStore {
-    return { ...seedRolesAndUsers(), sessions: null };
+    return { ...seedRolesAndUsers(), sessions: null, patients: seedPatients() };
 }
 
 let store: MockStore = seed();

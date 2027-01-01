@@ -3,7 +3,8 @@
 import { useFormik } from "formik";
 import * as Yup from "yup";
 
-export type ReviewDecision = "KEEP" | "USE_PATIENT";
+import type { ReviewDecision, ReviewInput } from "@/features/patients/types";
+
 export type ReviewValues = { decision: ReviewDecision | null; note: string };
 
 const schema = Yup.object({
@@ -11,17 +12,17 @@ const schema = Yup.object({
     note: Yup.string().trim().required("Enter a review note"),
 });
 
-/** Review Patient Update: which severity to keep, and why. */
+/** Review Patient Update: which version to keep, and why. */
 export function useReviewUpdateController({
     onSave,
 }: {
-    onSave: (decision: ReviewDecision, note: string) => Promise<void>;
+    onSave: (input: ReviewInput) => Promise<void>;
 }) {
     const formik = useFormik<ReviewValues>({
         initialValues: { decision: null, note: "" },
         validationSchema: schema,
         onSubmit: async ({ decision, note }) => {
-            if (decision) await onSave(decision, note.trim());
+            if (decision) await onSave({ decision, note: note.trim() });
         },
     });
     const { decision, note } = formik.values;

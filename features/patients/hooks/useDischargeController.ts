@@ -3,11 +3,14 @@
 import { useFormik } from "formik";
 import * as Yup from "yup";
 
-import type { Discharge } from "@/features/patients/types";
+import type {
+    DischargeInput,
+    DischargeReason,
+} from "@/features/patients/types";
 import { toIsoDate } from "@/lib/format";
 
 export type DischargeValues = {
-    reason: string | null;
+    reason: DischargeReason | null;
     date: string | null;
     note: string;
 };
@@ -18,7 +21,7 @@ export function useDischargeController({
     onContinue,
 }: {
     minDate: string;
-    onContinue: (discharge: Discharge) => void;
+    onContinue: (discharge: DischargeInput) => void;
 }) {
     const formik = useFormik<DischargeValues>({
         initialValues: { reason: null, date: null, note: "" },
@@ -39,7 +42,12 @@ export function useDischargeController({
             note: Yup.string().trim().required("Enter a summary note"),
         }),
         onSubmit: ({ reason, date, note }) => {
-            if (reason && date) onContinue({ reason, date, note: note.trim() });
+            if (reason && date)
+                onContinue({
+                    reason,
+                    dischargeDate: date,
+                    summary: note.trim(),
+                });
         },
     });
     const filled = Object.values(formik.values).every(value => value?.trim());

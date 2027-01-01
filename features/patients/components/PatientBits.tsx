@@ -7,40 +7,38 @@ import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { selectUser } from "@/features/auth/reducer/authSlice";
-import {
-    StatusBadge,
-    type StatusStyle,
-} from "@/features/finance/components/FinanceBits";
+import type { StatusStyle } from "@/features/finance/components/FinanceBits";
 import { Can } from "@/features/permissions/components/Can";
 import {
-    ageOf,
-    AUTHORS,
-    fullName,
     PATIENT_STATUS,
+    plural,
+    styleOf,
 } from "@/features/patients/patientLabels";
-import type { Author, Patient, Person } from "@/features/patients/types";
+import type { PatientDetail, Person } from "@/features/patients/types";
 import { UserGroupIcon } from "@/features/shell/icons";
 import {
     DETAIL_HEADER,
     HeaderText,
 } from "@/features/training/components/TrainingBits";
-import { formatDate } from "@/lib/format";
+import { formatDate, humanizeEnum } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useAppSelector } from "@/redux/hook";
 
 export const PATIENTS_PATH = "/patients";
 export const patientPath = (id: string) => `${PATIENTS_PATH}/${id}`;
+export const nameOf = (patient: Pick<PatientDetail, "fullName">) =>
+    patient.fullName?.trim() || "Unnamed patient";
 
 /** "People & Care > Patients > <name> > <page>", as on every patient page. */
 export function patientBreadcrumb(
     page: string,
-    patient?: Patient,
+    patient?: PatientDetail,
 ): BreadcrumbItem[] {
     return [
         { label: "People & Care", href: PATIENTS_PATH, icon: UserGroupIcon },
         { label: "Patients", href: PATIENTS_PATH },
         ...(patient
-            ? [{ label: fullName(patient), href: patientPath(patient.id) }]
+            ? [{ label: nameOf(patient), href: patientPath(patient.id) }]
             : []),
         { label: page },
     ];
@@ -53,7 +51,7 @@ export function PatientHeader({
     actions,
     titleRef,
 }: {
-    patient: Patient;
+    patient: PatientDetail;
     breadcrumb: BreadcrumbItem[];
     actions?: React.ReactNode;
     titleRef?: React.Ref<HTMLHeadingElement>;
@@ -62,18 +60,20 @@ export function PatientHeader({
         <PageHeader
             className={cn(DETAIL_HEADER, "[&_h1+*]:ml-1")}
             breadcrumb={breadcrumb}
-            title={fullName(patient)}
+            title={nameOf(patient)}
             titleRef={titleRef}
             titleAddon={
-                <StatusBadge status={patient.status} styles={PATIENT_STATUS} />
+                <DotBadge style={styleOf(PATIENT_STATUS, patient.careStatus)} />
             }
             description={
                 <HeaderText>
                     {[
-                        patient.code,
-                        `${ageOf(patient.birthDate)} years`,
+                        patient.patientCode,
+                        patient.age !== null && plural(patient.age, "year"),
                         patient.email,
-                    ].join(" · ")}
+                    ]
+                        .filter(Boolean)
+                        .join(" · ")}
                 </HeaderText>
             }
             actions={actions}
@@ -81,7 +81,7 @@ export function PatientHeader({
     );
 }
 
-/** The signed in admin, as the stubbed actions record them. */
+/** STUB: the signed in admin, for the care request tab only. */
 export function useActor(): Person {
     const user = useAppSelector(selectUser);
     return {
@@ -99,10 +99,10 @@ export function PatientAction({
     patient,
     children,
 }: {
-    patient: Patient;
+    patient: PatientDetail;
     children: React.ReactNode;
 }) {
-    if (patient.status === "INACTIVE") return null;
+    if (patient.careStatus === "INACTIVE_CARE") return null;
     return <Can permission="PATIENT_CARE.write">{children}</Can>;
 }
 
@@ -122,28 +122,29 @@ export function DetailColumns({
     );
 }
 
-/** A 24px avatar beside a name, with the role when the frame shows it. */
-export function PersonLine({
-    person,
-    withRole = false,
-}: {
-    person: Person;
-    withRole?: boolean;
-}) {
+/** A 24px avatar beside a name, with the role when the record has it. */
+export function PersonLine({ person }: { person: Person | null }) {
+    if (!person) return "Not recorded";
     return (
         <span className="flex items-center gap-2">
             <Avatar
                 name={person.name}
-                src={person.avatarUrl}
+                src={person.avatarUrl ?? null}
                 size="xs"
                 decorative
             />
             <span className="min-w-0 wrap-break-word">
-                {withRole ? `${person.name} • ${person.role}` : person.name}
+                {person.role ? `${person.name} • ${person.role}` : person.name}
             </span>
         </span>
     );
 }
+
+/** A name from the API as a person, or null when there is none. */
+export const personOf = (
+    name: string | null | undefined,
+    role?: string | null,
+): Person | null => (name ? { name, role } : null);
 
 /** A label over recorded text in the Figma's soft grey box. */
 export function GreyBox({
@@ -165,6 +166,15 @@ export function GreyBox({
     );
 }
 
+/** A status badge with its dot, for a wire status that may be a new one. */
+export function DotBadge({ style }: { style: StatusStyle }) {
+    return (
+        <Badge tone={style.tone} size="sm" dot>
+            {style.label}
+        </Badge>
+    );
+}
+
 /** A value's badge without a border, at the 14px the health profile uses. */
 export function ToneBadge({ style }: { style: StatusStyle }) {
     return (
@@ -177,22 +187,32 @@ export function ToneBadge({ style }: { style: StatusStyle }) {
     );
 }
 
-export function AuthorBadge({ author }: { author: Author }) {
+/** Who wrote a health record: "CLINICIAN" or "PATIENT" on the wire. */
+export function AuthorBadge({ author }: { author: string | null }) {
+    if (!author) return null;
     return (
         <Badge tone="neutral" className="h-5 border-transparent font-semibold">
-            {AUTHORS[author]}
+            {`${humanizeEnum(author)}-authored`}
         </Badge>
     );
 }
 
 /** Who wrote a health record, and when. */
-export function Provenance({ author, at }: { author: Author; at: string }) {
+export function Provenance({
+    author,
+    at,
+}: {
+    author: string | null;
+    at: string | null;
+}) {
     return (
         <span className="flex items-center gap-4">
             <AuthorBadge author={author} />
-            <span className="text-muted-foreground text-sm leading-[normal]">
-                {formatDate(at)}
-            </span>
+            {at && (
+                <span className="text-muted-foreground text-sm leading-[normal]">
+                    {formatDate(at)}
+                </span>
+            )}
         </span>
     );
 }

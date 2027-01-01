@@ -1,36 +1,47 @@
 import { screen, waitFor, within } from "@testing-library/react";
+import { http } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
     button,
     choose,
     dialog,
+    notFoundPage,
     patientNow,
     READ_ONLY,
     renderPatients,
+    settled,
 } from "@/features/patients/components/patients.test-utils";
-import {
-    PATIENTS_STUB,
-    setPatientsStub,
-} from "@/features/patients/stubs/patients";
 import { a11yProblems } from "@/features/training/components/training.test-utils";
+import { apiUrl } from "@/lib/api/url";
+import { downloadBlob } from "@/lib/csv";
 import { notify } from "@/lib/notify";
+import { mockPatientId } from "@/mocks/fixtures/patients";
+import { server } from "@/mocks/node";
+import { apiError } from "@/mocks/respond";
 
+import { CareRequestTab } from "./CareRequestTab";
 import { PatientDetailScreen } from "./PatientDetailScreen";
 
 // covers: spec 0031 AC-4 to AC-14, Figma 4676:99995 to 4676:112290
 
-vi.mock("@/features/clinical/components/ClinicalBits", async original => ({
+vi.mock("@/lib/csv", async original => ({
     ...(await original<object>()),
-    wait: () => Promise.resolve(),
+    downloadBlob: vi.fn(),
 }));
 
 const success = vi.spyOn(notify, "success");
-const open = (patientId: string, tab = "overview", email?: string) =>
-    renderPatients(<PatientDetailScreen patientId={patientId} />, {
-        search: `?tab=${tab}`,
-        email,
-    });
+const failure = vi.spyOn(notify, "error");
+/** Opens PC-000`n` on a tab, once everything has loaded. */
+const open = async (n: number, tab = "overview", email?: string) => {
+    const user = await renderPatients(
+        <PatientDetailScreen patientId={mockPatientId(n)} />,
+        { search: `?tab=${tab}`, email },
+    );
+    await screen.findAllByRole("tab");
+    await settled();
+    return user;
+};
 const rows = () =>
     within(screen.getByRole("table")).getAllByRole("row").slice(1);
 const gone = (role: "dialog" | "alertdialog") =>
@@ -48,13 +59,12 @@ const TABS = [
 ];
 
 beforeEach(() => {
-    setPatientsStub(PATIENTS_STUB);
     success.mockClear();
 });
 
 describe("the patient page", () => {
     it("opens Overview first and switches between eight tabs (AC-4)", async () => {
-        const user = renderPatients(<PatientDetailScreen patientId="pc-119" />);
+        const user = await open(119);
         expect(screen.getAllByRole("tab")).toHaveLength(8);
         expect(screen.getByText("**** **** 7438")).toBeVisible();
 
@@ -64,38 +74,71 @@ describe("the patient page", () => {
         ).toBeVisible();
     });
 
-    it("opens the tab the URL names (AC-4)", () => {
-        open("pc-119", "health");
+    it("opens the tab the URL names (AC-4)", async () => {
+        await open(119, "health");
         expect(
             screen.getByRole("tab", { name: "Health profile" }),
         ).toHaveAttribute("aria-selected", "true");
     });
 
-    it("shows not found for an unknown patient (AC-14)", () => {
-        vi.spyOn(console, "error").mockImplementationOnce(() => {});
-        expect(() => open("nobody")).toThrow(/NEXT_HTTP_ERROR_FALLBACK;404/);
+    it("shows not found for an unknown patient (AC-14)", async () => {
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        await renderPatients(<PatientDetailScreen patientId="nobody" />);
+        expect(await notFoundPage()).toBeVisible();
+        vi.mocked(console.error).mockRestore();
+    });
+
+    it("says so when the patient does not load (AC-13)", async () => {
+        server.use(
+            http.get(apiUrl("/api/v1/admin/tenant/patients/:id"), () =>
+                apiError(500, "INTERNAL", "Try later."),
+            ),
+        );
+        await renderPatients(
+            <PatientDetailScreen patientId={mockPatientId(119)} />,
+        );
+        expect(
+            await screen.findByText("We could not load this patient"),
+        ).toBeVisible();
+    });
+
+    it("downloads the record the API sends (AC-4)", async () => {
+        const user = await open(119);
+        await user.click(button("More actions"));
+        await user.click(
+            await screen.findByRole("menuitem", {
+                name: "Export patient record",
+            }),
+        );
+        await waitFor(() => expect(downloadBlob).toHaveBeenCalledOnce());
+        const [name, file] = vi.mocked(downloadBlob).mock.calls[0];
+        expect(name).toBe("patient-PC-000119.csv");
+        expect(file.size).toBeGreaterThan(0);
     });
 
     it.each(TABS)("has no accessibility problems on %s", async tab => {
-        open("pc-119", tab);
+        await open(119, tab);
         expect(await a11yProblems()).toEqual([]);
     });
 
-    it.each(TABS)("shows a read only user no action on %s (AC-12)", tab => {
-        open("pc-119", tab, READ_ONLY);
-        expect(screen.getAllByRole("tab").length).toBeGreaterThanOrEqual(8);
-        expect(
-            screen.queryByRole("link", { name: /^Edit/ }),
-        ).not.toBeInTheDocument();
-        expect(
-            screen.queryByRole("button", {
-                name: /^(Add|Edit|Remove|Link|Approve|Revoke|Record|Review)/,
-            }),
-        ).not.toBeInTheDocument();
-    });
+    it.each(TABS)(
+        "shows a read only user no action on %s (AC-12)",
+        async tab => {
+            await open(119, tab, READ_ONLY);
+            expect(screen.getAllByRole("tab").length).toBeGreaterThanOrEqual(8);
+            expect(
+                screen.queryByRole("link", { name: /^Edit/ }),
+            ).not.toBeInTheDocument();
+            expect(
+                screen.queryByRole("button", {
+                    name: /^(Add|Edit|Remove|Link|Approve|Revoke|Record|Review)/,
+                }),
+            ).not.toBeInTheDocument();
+        },
+    );
 
     it("offers a read only user the export but not the discharge (AC-12)", async () => {
-        const user = open("pc-119", "overview", READ_ONLY);
+        const user = await open(119, "overview", READ_ONLY);
         await user.click(button("More actions"));
         expect(
             await screen.findByRole("menuitem", {
@@ -110,7 +153,7 @@ describe("the patient page", () => {
 
 describe("Assessment and empty states", () => {
     it("reminds the supervisor while the assessment is open (AC-13)", async () => {
-        const user = open("pc-127", "assessment");
+        const user = await open(127, "assessment");
         expect(screen.getByText("Assessment not yet completed")).toBeVisible();
         await user.click(button("Send reminder"));
         await waitFor(() =>
@@ -121,18 +164,18 @@ describe("Assessment and empty states", () => {
         );
     });
 
-    it("offers to create the first care plan (AC-13)", () => {
-        open("pc-124", "care-plan");
+    it("offers to create the first care plan (AC-13)", async () => {
+        await open(124, "care-plan");
         expect(screen.getByText("No care plan has been created")).toBeVisible();
         expect(
             screen.getByRole("link", { name: "Create Care Plan" }),
-        ).toHaveAttribute("href", "/patients/care-plan/pc-124");
+        ).toHaveAttribute("href", `/patients/care-plan/${mockPatientId(124)}`);
     });
 });
 
 describe("Care plan", () => {
     it("approves the draft after a confirmation (AC-5)", async () => {
-        const user = open("pc-119", "care-plan");
+        const user = await open(119, "care-plan");
         await user.click(button("Approve"));
         const confirm = await dialog("Approve Care Plan?");
         await user.click(
@@ -140,14 +183,14 @@ describe("Care plan", () => {
         );
 
         await gone("alertdialog");
-        expect(patientNow("pc-119").carePlans[0]).toMatchObject({
-            version: 2,
-            status: "APPROVED",
-            approvedBy: { role: "Tenant Admin" },
-        });
         expect(
-            screen.queryByRole("button", { name: "Approve" }),
-        ).not.toBeInTheDocument();
+            patientNow(119).plans.map(({ version }) => version.status),
+        ).toEqual(["ACTIVE", "SUPERSEDED"]);
+        await waitFor(() =>
+            expect(
+                screen.queryByRole("button", { name: "Approve" }),
+            ).not.toBeInTheDocument(),
+        );
         expect(success).toHaveBeenCalledWith(
             "Care plan approved successfully",
             expect.stringContaining("Version 2 is approved."),
@@ -155,36 +198,32 @@ describe("Care plan", () => {
     });
 
     it("starts care once the first plan is approved (AC-5)", async () => {
-        const [plan] = patientNow("pc-128").carePlans;
-        setPatientsStub(
-            PATIENTS_STUB.map(p =>
-                p.id === "pc-124"
-                    ? { ...p, carePlans: [{ ...plan, status: "DRAFT" }] }
-                    : p,
-            ),
-        );
-        const user = open("pc-124", "care-plan");
+        const [plan] = patientNow(128).plans;
+        patientNow(124).plans = [
+            { ...plan, version: { ...plan.version, status: "DRAFT" } },
+        ];
+        const user = await open(124, "care-plan");
         await user.click(button("Approve"));
         const confirm = await dialog("Approve Care Plan?");
         await user.click(
             confirm.getByRole("button", { name: "Approve Care Plan" }),
         );
         await waitFor(() =>
-            expect(patientNow("pc-124").status).toBe("CARE_ACTIVE"),
+            expect(patientNow(124).detail.careStatus).toBe("CARE_ACTIVE"),
         );
     });
 
     it("opens an older version in a sheet (AC-5)", async () => {
-        const user = open("pc-119", "care-plan");
+        const user = await open(119, "care-plan");
         await user.click(button("View version 1"));
         const sheet = await dialog("Care Plan — Version 1");
-        expect(sheet.getByText("Three times a week")).toBeVisible();
+        expect(await sheet.findByText("Three times a week")).toBeVisible();
     });
 });
 
 describe("Health profile", () => {
     it("adds, updates and removes conditions (AC-6)", async () => {
-        const user = open("pc-128", "health");
+        const user = await open(128, "health");
         await user.click(button("Add diagnosis"));
         const add = await dialog("Add New Conditions");
         // One already on the record cannot be added twice.
@@ -194,7 +233,7 @@ describe("Health profile", () => {
         await user.click(add.getByRole("checkbox", { name: "Asthma" }));
         await user.click(add.getByRole("button", { name: "Save Conditions" }));
         await gone("dialog");
-        expect(screen.getByText("Asthma")).toBeVisible();
+        expect(await screen.findByText("Asthma")).toBeVisible();
 
         await user.click(button("Edit Asthma"));
         const edit = await dialog("Update Medical Conditions");
@@ -211,7 +250,7 @@ describe("Health profile", () => {
         const remove = await dialog("Remove condition?");
         await user.click(remove.getByRole("button", { name: "Remove" }));
         await gone("alertdialog");
-        expect(patientNow("pc-128").health.diagnoses).toMatchObject([
+        expect(patientNow(128).health.conditions).toMatchObject([
             {
                 name: "Hypertension",
                 notes: "Blood pressure requires regular monitoring",
@@ -221,12 +260,13 @@ describe("Health profile", () => {
     }, 15_000);
 
     it("adds a medication and an allergy (AC-6)", async () => {
-        const user = open("pc-128", "health");
+        const user = await open(128, "health");
         await user.click(button("Add medication"));
         const dose = await dialog("Add New Medication");
         await user.type(dose.getByLabelText("Medication Name"), "Metformin");
         await user.type(dose.getByLabelText("Dosage"), "500mg");
-        await user.type(dose.getByLabelText("Frequency"), "Twice daily");
+        await choose(user, "Frequency", "Twice daily");
+        await user.type(dose.getByLabelText("Scheduled Time"), "8:00, 20:00");
         await user.click(dose.getByRole("button", { name: "Save Medication" }));
         await gone("dialog");
 
@@ -238,44 +278,84 @@ describe("Health profile", () => {
         await user.click(allergy.getByRole("button", { name: "Save Allergy" }));
         await gone("dialog");
 
-        const { medications, allergies } = patientNow("pc-128").health;
+        const { medications, allergies } = patientNow(128).health;
         expect(medications.at(-1)).toMatchObject({
             name: "Metformin",
-            author: "CLINICIAN",
+            authoredBy: "CLINICIAN",
+            doseTimes: "08:00, 20:00",
         });
         expect(allergies.at(-1)).toMatchObject({
             name: "Latex",
-            severity: "LOW",
+            severity: "MILD",
         });
     }, 15_000);
 
     it("updates the mobility level and its note (AC-6)", async () => {
-        const user = open("pc-128", "health");
+        const user = await open(128, "health");
         await user.click(button(/^Edit mobility/i));
         const form = await dialog("Update Mobility Status");
         await choose(user, "Mobility Status", "Independent");
         await user.type(form.getByLabelText("Reason for Update"), "Recovered");
         await user.click(form.getByRole("button", { name: "Save Changes" }));
         await gone("dialog");
-        expect(patientNow("pc-128").health.mobility).toMatchObject({
-            level: "INDEPENDENT",
-            notes: "Recovered",
+        expect(patientNow(128).health.status).toMatchObject({
+            mobilityStatus: "Independent",
+            cognitionStatus: "Occasionally disoriented",
+            reason: "Recovered",
         });
     });
 
     it("removes a device after a confirmation (AC-6)", async () => {
-        const user = open("pc-128", "health");
-        await user.click(button("Remove Glucose monitor"));
+        const user = await open(128, "health");
+        await user.click(button("Remove Glucose meter"));
         const remove = await dialog("Remove biometric device?");
         await user.click(remove.getByRole("button", { name: "Remove" }));
         await gone("alertdialog");
         expect(
-            patientNow("pc-128").health.devices.map(device => device.id),
-        ).toEqual(["BP-0241"]);
+            patientNow(128).devices.map(({ deviceRef, status }) => [
+                deviceRef,
+                status,
+            ]),
+        ).toEqual([
+            ["BP-0241", "ACTIVE"],
+            ["GL-002", "UNPAIRED"],
+        ]);
+        await waitFor(() =>
+            expect(
+                screen.queryByRole("button", { name: "Remove Glucose meter" }),
+            ).not.toBeInTheDocument(),
+        );
     });
 
+    it("links a device, and keeps the dialog open when it is in use (AC-6)", async () => {
+        const user = await open(128, "health");
+        await user.click(button(/^Link device/i));
+        const form = await dialog("Link device");
+        await choose(user, "Device Type", "Thermometer");
+        const ref = form.getByLabelText("Device ID");
+        await user.type(ref, "BP-0241");
+        await user.click(form.getByRole("button", { name: "Link Device" }));
+        // The app's query client toasts a failed mutation.
+        await waitFor(() =>
+            expect(failure).toHaveBeenCalledWith(
+                "This device is linked to another patient.",
+            ),
+        );
+        expect(ref).toHaveValue("BP-0241");
+
+        await user.clear(ref);
+        await user.type(ref, "TH-9");
+        await user.click(form.getByRole("button", { name: "Link Device" }));
+        await gone("dialog");
+        expect(patientNow(128).devices.at(-1)).toMatchObject({
+            deviceType: "THERMOMETER",
+            deviceRef: "TH-9",
+            inactivityHours: 24,
+        });
+    }, 15_000);
+
     it("gives focus back when a dialog is dismissed (AC-6)", async () => {
-        const user = open("pc-128", "health");
+        const user = await open(128, "health");
         await user.click(button("Add diagnosis"));
         await dialog("Add New Conditions");
         await waitFor(() =>
@@ -289,10 +369,10 @@ describe("Health profile", () => {
     });
 
     it.each([
-        ["Keep clinical information", "HIGH"],
-        ["Use patient information after verification", "LOW"],
+        ["Keep clinical information", "SEVERE"],
+        ["Use patient information after verification", "MILD"],
     ])("settles the conflict with: %s (AC-7)", async (decision, severity) => {
-        const user = open("pc-119", "health");
+        const user = await open(119, "health");
         // The record in use, then what the patient sent in.
         expect(screen.getAllByText("Penicillin")).toHaveLength(2);
         await user.click(button("Review conflict"));
@@ -309,8 +389,8 @@ describe("Health profile", () => {
 
         await gone("dialog");
         expect(screen.getAllByText("Penicillin")).toHaveLength(1);
-        const { conflict, allergies } = patientNow("pc-119").health;
-        expect(conflict).toBeNull();
+        const { pendingUpdates, allergies } = patientNow(119).health;
+        expect(pendingUpdates).toEqual([]);
         expect(allergies[0].severity).toBe(severity);
         expect(
             screen.queryByText("1 patient update needs review"),
@@ -319,8 +399,14 @@ describe("Health profile", () => {
 });
 
 describe("Care request", () => {
-    it("shows the tab only for a patient who asked for care (AC-16)", () => {
-        open("pc-119", "care-request");
+    // No endpoint yet, so no page shows it; the tab is tested on its own.
+    const openRequest = (n: number, email?: string) =>
+        renderPatients(<CareRequestTab patient={patientNow(n).detail} />, {
+            email,
+        });
+
+    it("is never one of the tabs until it has an endpoint (AC-16)", async () => {
+        await open(119, "care-request");
         expect(
             screen.queryByRole("tab", { name: "Care request" }),
         ).not.toBeInTheDocument();
@@ -331,10 +417,10 @@ describe("Care request", () => {
     });
 
     it.each([
-        ["pc-124", "You can now proceed with creating"],
-        ["pc-127", "once the assessment is complete"],
-    ])("approves the request of %s (AC-16)", async (id, text) => {
-        const user = open(id, "care-request");
+        [124, "You can now proceed with creating"],
+        [127, "once the assessment is complete"],
+    ])("approves the request of patient %i (AC-16)", async (n, text) => {
+        const user = await openRequest(n);
         expect(await a11yProblems()).toEqual([]);
         await user.click(button("Approve"));
         await waitFor(() =>
@@ -343,17 +429,14 @@ describe("Care request", () => {
                 expect.stringContaining(text),
             ),
         );
-        expect(patientNow(id).careRequest).toMatchObject({
-            status: "APPROVED",
-            decidedBy: { role: "Tenant Admin" },
-        });
+        expect(screen.getByText("Approved by")).toBeVisible();
         expect(
             screen.queryByRole("button", { name: "Decline" }),
         ).not.toBeInTheDocument();
     });
 
     it("declines with a reason (AC-16)", async () => {
-        const user = open("pc-127", "care-request");
+        const user = await openRequest(127);
         await user.click(button("Decline"));
         const form = await dialog("Decline Care Request");
         const send = () =>
@@ -362,10 +445,6 @@ describe("Care request", () => {
         await user.type(form.getByLabelText("Reason for Declining"), "Too far");
         await user.click(send());
         await gone("dialog");
-        expect(patientNow("pc-127").careRequest).toMatchObject({
-            status: "DECLINED",
-            reason: "Too far",
-        });
         expect(screen.getByText("Too far")).toBeVisible();
         expect(success).toHaveBeenCalledWith(
             "Care request declined",
@@ -374,19 +453,18 @@ describe("Care request", () => {
     });
 
     it("leaves the request waiting when the decline is cancelled (AC-16)", async () => {
-        const user = open("pc-127", "care-request");
+        const user = await openRequest(127);
         await user.click(button("Decline"));
         const form = await dialog("Decline Care Request");
         await user.type(form.getByLabelText("Reason for Declining"), "Too far");
         await user.click(form.getByRole("button", { name: "Cancel" }));
         await gone("dialog");
-        expect(patientNow("pc-127").careRequest?.status).toBe("PENDING");
         expect(button("Approve")).toBeVisible();
         expect(success).not.toHaveBeenCalled();
     });
 
-    it("shows a read only user no decision (AC-12)", () => {
-        open("pc-127", "care-request", READ_ONLY);
+    it("shows a read only user no decision (AC-12)", async () => {
+        await openRequest(127, READ_ONLY);
         expect(screen.getByText("Preferred schedule")).toBeVisible();
         expect(
             screen.queryByRole("button", { name: /^(Approve|Decline)$/ }),
@@ -396,32 +474,33 @@ describe("Care request", () => {
 
 describe("Visit history and eMAR", () => {
     it("narrows visits to the missed ones (AC-8)", async () => {
-        const user = open("pc-119", "visits");
+        const user = await open(119, "visits");
         expect(rows()).toHaveLength(4);
         await user.click(screen.getByRole("tab", { name: "Missed" }));
         await waitFor(() => expect(rows()).toHaveLength(1));
         expect(rows()[0]).toHaveTextContent("VIS-00098");
     });
 
-    it("lists each medication with today's status, and no tabs (AC-8)", () => {
-        open("pc-119", "emar");
-        expect(rows()).toHaveLength(4);
+    it("lists six doses to a page, each with its own status (AC-8)", async () => {
+        const user = await open(119, "emar");
+        expect(rows()).toHaveLength(6);
         expect(rows()[1]).toHaveTextContent("5mg (Oral)");
-        expect(rows()[1]).toHaveTextContent("Twice daily · 10:00 & 18:00");
-        expect(rows()[1]).toHaveTextContent("Clinical Manager");
+        expect(rows()[1]).toHaveTextContent("Esther Taiwo");
         expect(rows()[1]).toHaveTextContent("Missed");
         expect(
             screen.getByRole("region", {
                 name: "Electronic Medication Administration Record (eMAR)",
             }),
         ).toBeVisible();
-        expect(button("Next")).toBeVisible();
+        await user.click(button("Next"));
+        await waitFor(() => expect(rows()).toHaveLength(1));
+        expect(rows()[0]).toHaveTextContent("Simvastatin");
     });
 });
 
 describe("Family members", () => {
     it("invites a person, then revokes their access (AC-9)", async () => {
-        const user = open("pc-119", "family");
+        const user = await open(119, "family");
         await user.click(button("Add family member"));
         const add = await dialog("Add Family Member");
         await user.type(add.getByLabelText("Full Name"), "Jacob Okonkwo");
@@ -429,21 +508,28 @@ describe("Family members", () => {
         await choose(user, "Relationship to Patient", "Brother");
         await user.click(add.getByRole("button", { name: "Send Invitation" }));
         await gone("dialog");
-        expect(screen.getByRole("row", { name: /Jacob/ })).toHaveTextContent(
-            "Pending",
+        expect(
+            await screen.findByRole("row", { name: /Jacob/ }),
+        ).toHaveTextContent("Pending");
+        // Two people is the most a patient can have.
+        expect(button("Add family member")).toHaveAttribute(
+            "aria-disabled",
+            "true",
         );
 
         await user.click(button("Revoke access for Jacob Okonkwo"));
         const revoke = await dialog("Revoke family member access?");
         await user.click(revoke.getByRole("button", { name: "Revoke Access" }));
         await gone("alertdialog");
-        expect(
-            screen.queryByRole("row", { name: /Jacob/ }),
-        ).not.toBeInTheDocument();
+        await waitFor(() =>
+            expect(
+                screen.queryByRole("row", { name: /Jacob/ }),
+            ).not.toBeInTheDocument(),
+        );
     }, 15_000);
 
     it("refuses an email that already has access, in any case (AC-9)", async () => {
-        const user = open("pc-119", "family");
+        const user = await open(119, "family");
         await user.click(button("Add family member"));
         const add = await dialog("Add Family Member");
         await user.type(add.getByLabelText("Full Name"), "Sarah");
@@ -451,26 +537,28 @@ describe("Family members", () => {
             add.getByLabelText("Email Address"),
             "Sarah.Okonkwo@example.com",
         );
-        await choose(user, "Relationship to Patient", "Wife");
+        await choose(user, "Relationship to Patient", "Spouse");
         await user.click(add.getByRole("button", { name: "Send Invitation" }));
         expect(
             await add.findByText(
                 "This person already has access or an invitation",
             ),
         ).toBeVisible();
-        expect(patientNow("pc-119").family).toHaveLength(3);
+        expect(patientNow(119).family).toHaveLength(1);
     });
 });
 
 describe("Consents", () => {
     it("records a withdrawal with its reason and keeps the history (AC-10)", async () => {
-        const user = open("pc-119", "consents");
+        const user = await open(119, "consents");
         await user.click(button("Record withdrawal of Care Consent"));
         const form = await dialog("Record Consent Withdrawal");
         const confirm = form.getByRole("button", {
             name: "Confirm Withdrawal",
         });
         expect(confirm).toHaveAttribute("aria-disabled", "true");
+        expect(form.getByLabelText("Requested By")).toHaveValue("Uche Okonkwo");
+        await choose(user, "Method", "In-person");
         await user.type(
             form.getByLabelText("Withdrawal Reason / Notes"),
             "Asked to stop",
@@ -480,19 +568,23 @@ describe("Consents", () => {
         );
         await gone("dialog");
 
-        const { consents } = patientNow("pc-119");
-        expect(consents).toHaveLength(4);
-        expect(consents[0]).toMatchObject({
-            ref: "EVT-9047",
-            type: "CARE",
-            status: "WITHDRAWN",
+        const { consentHistory } = patientNow(119);
+        expect(consentHistory).toHaveLength(4);
+        expect(consentHistory[0]).toMatchObject({
+            code: "CARE",
+            event: "WITHDRAWN",
+            method: "IN_PERSON",
+            requestedBy: "Uche Okonkwo",
+            relationship: "Self",
             reason: "Asked to stop",
         });
-        expect(
-            screen.queryByRole("button", {
-                name: "Record withdrawal of Care Consent",
-            }),
-        ).not.toBeInTheDocument();
+        await waitFor(() =>
+            expect(
+                screen.queryByRole("button", {
+                    name: "Record withdrawal of Care Consent",
+                }),
+            ).not.toBeInTheDocument(),
+        );
     });
 });
 
@@ -505,8 +597,8 @@ describe("Discharge", () => {
         return () => vi.useRealTimers();
     });
 
-    const start = async (patientId: string) => {
-        const user = open(patientId);
+    const start = async (n: number) => {
+        const user = await open(n);
         await user.click(button("More actions"));
         await user.click(
             await screen.findByRole("menuitem", { name: "Discharge patient" }),
@@ -515,7 +607,7 @@ describe("Discharge", () => {
     };
 
     it("takes the details, then a confirmation, then locks the record (AC-11)", async () => {
-        const user = await start("pc-119");
+        const user = await start(119);
         const form = await dialog("Discharge Patient");
         await choose(user, "Discharge Reason", "Care no longer required");
         await user.click(form.getByLabelText("Discharge Date"));
@@ -531,7 +623,7 @@ describe("Discharge", () => {
         );
 
         const confirm = await dialog("Confirm patient discharge");
-        expect(patientNow("pc-119").status).toBe("CARE_ACTIVE");
+        expect(patientNow(119).detail.careStatus).toBe("CARE_ACTIVE");
         await waitFor(() =>
             expect(
                 screen
@@ -544,31 +636,46 @@ describe("Discharge", () => {
         );
 
         await gone("alertdialog");
-        expect(patientNow("pc-119")).toMatchObject({
-            status: "INACTIVE",
-            family: [],
-            discharge: {
-                reason: "Care no longer required",
-                date: "2026-12-10",
-                note: "Recovered",
-            },
+        expect(patientNow(119).detail).toMatchObject({
+            careStatus: "INACTIVE_CARE",
+            dischargeReason: "CARE_NO_LONGER_REQUIRED",
+            dischargeDate: "2026-12-10",
+            dischargeSummary: "Recovered",
         });
-        expect(screen.getByText("Discharge details")).toBeVisible();
+        expect(await screen.findByText("Discharge details")).toBeVisible();
         expect(
             screen.queryByRole("link", { name: "Edit" }),
         ).not.toBeInTheDocument();
     }, 15_000);
 
-    it("stops while a visit is in progress and links to it (AC-11)", async () => {
-        await start("pc-127");
+    it("stops when the API says a visit is in progress (AC-11)", async () => {
+        patientNow(127).visits = [
+            { ...patientNow(119).visits[0], status: "IN_PROGRESS" },
+        ];
+        const user = await start(127);
+        const form = await dialog("Discharge Patient");
+        await choose(user, "Discharge Reason", "Other");
+        await user.click(form.getByLabelText("Discharge Date"));
+        await user.click(
+            await screen.findByRole("button", { name: /10 December 2026/ }),
+        );
+        await user.type(form.getByLabelText("Discharge Summary Note"), "Moved");
+        await user.click(
+            form.getByRole("button", { name: "Discharge Patient" }),
+        );
+        const confirm = await dialog("Confirm patient discharge");
+        await user.click(
+            confirm.getByRole("button", { name: "Yes, Discharge Patient" }),
+        );
+
         const blocked = within(
             (await screen.findByText("Active Visit Detected")).closest(
                 "[role]",
             ) as HTMLElement,
         );
         expect(
-            blocked.getByRole("link", { name: "View Visit" }),
-        ).toHaveAttribute("href", "/visits/VIS-00163");
-        expect(patientNow("pc-127").status).toBe("AWAITING_ASSESSMENT");
-    });
+            blocked.getByRole("link", { name: "View Visits" }),
+        ).toHaveAttribute("href", "/visits");
+        expect(patientNow(127).detail.careStatus).toBe("AWAITING_ASSESSMENT");
+    }, 15_000);
 });

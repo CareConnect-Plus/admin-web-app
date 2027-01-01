@@ -1,50 +1,71 @@
 "use client";
 
-import * as React from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { HistoryIcon } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+    patientsMutations,
+    patientsQueries,
+} from "@/features/patients/api/patientsQueries";
 import { EmptyCard } from "@/features/patients/components/detail/EmptyCard";
 import {
     DetailColumns,
     GreyBox,
     PatientAction,
+    personOf,
     PersonLine,
 } from "@/features/patients/components/PatientBits";
-import { formatPhone } from "@/features/patients/patientLabels";
-import { changePatientStub } from "@/features/patients/stubs/patients";
-import type { Assessment, Patient } from "@/features/patients/types";
+import { Loaded } from "@/features/patients/components/PatientGate";
+import { orNotProvided } from "@/features/patients/patientLabels";
+import type {
+    AssessmentRow,
+    AssessmentView,
+    PatientDetail,
+} from "@/features/patients/types";
 import {
     DetailCard,
     Details,
 } from "@/features/training/components/TrainingBits";
-import { formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { notify } from "@/lib/notify";
 
 /** Assessment: waiting (Figma node 4676:100258) or recorded (4676:100324). */
-export function AssessmentTab({ patient }: { patient: Patient }) {
-    return patient.assessment ? (
-        <Recorded patient={patient} assessment={patient.assessment} />
-    ) : (
-        <Waiting patient={patient} />
+export function AssessmentTab({ patient }: { patient: PatientDetail }) {
+    const query = useQuery(patientsQueries.assessment(patient.id));
+    return (
+        <Loaded query={query} label="the assessment">
+            {view =>
+                view.assessment ? (
+                    <Recorded view={view} assessment={view.assessment} />
+                ) : (
+                    <Waiting patient={patient} view={view} />
+                )
+            }
+        </Loaded>
     );
 }
 
-function Waiting({ patient }: { patient: Patient }) {
-    const [sending, setSending] = React.useState(false);
-    const remind = async () => {
-        setSending(true);
-        await changePatientStub(patient.id, p => ({
-            ...p,
-            notifiedAt: new Date().toISOString(),
-        })); // STUB: becomes the send reminder mutation
-        setSending(false);
-        notify.success(
-            "Reminder sent",
-            `${patient.supervisor.name} has been reminded to complete the assessment.`,
-        );
-    };
+function Waiting({
+    patient,
+    view,
+}: {
+    patient: PatientDetail;
+    view: AssessmentView;
+}) {
+    const queryClient = useQueryClient();
+    const reminder = useMutation(
+        patientsMutations.remindAssessment(queryClient, patient.id),
+    );
+    const remind = () =>
+        reminder.mutate(undefined, {
+            onSuccess: () =>
+                notify.success(
+                    "Reminder sent",
+                    `${view.supervisorName ?? "The supervisor"} has been reminded to complete the assessment.`,
+                ),
+        });
 
     return (
         <DetailColumns
@@ -65,13 +86,17 @@ function Waiting({ patient }: { patient: Patient }) {
                             {
                                 label: "Assigned supervisor",
                                 value: (
-                                    <PersonLine person={patient.supervisor} />
+                                    <PersonLine
+                                        person={personOf(view.supervisorName)}
+                                    />
                                 ),
                                 wide: true,
                             },
                             {
                                 label: "Notification sent",
-                                value: formatDateTime(patient.notifiedAt),
+                                value: view.supervisorNotifiedAt
+                                    ? formatDateTime(view.supervisorNotifiedAt)
+                                    : "Not sent yet",
                                 wide: true,
                             },
                             {
@@ -85,7 +110,7 @@ function Waiting({ patient }: { patient: Patient }) {
                         <Button
                             variant="secondary"
                             size="sm"
-                            loading={sending}
+                            loading={reminder.isPending}
                             onClick={remind}
                             className="self-end font-semibold"
                         >
@@ -103,31 +128,15 @@ function Waiting({ patient }: { patient: Patient }) {
     );
 }
 
-/** Bold names with a muted line under each, as in Medication review. */
-function NamedList({ items }: { items: { name: string; detail: string }[] }) {
-    if (items.length === 0) return "None recorded";
-    return (
-        <span className="flex flex-col gap-3">
-            {items.map(item => (
-                <span key={item.name} className="flex flex-col gap-1.5">
-                    <span>{item.name}</span>
-                    <span className="text-muted-foreground text-sm leading-[normal] font-normal">
-                        {item.detail}
-                    </span>
-                </span>
-            ))}
-        </span>
-    );
-}
-
 function Recorded({
-    patient,
+    view,
     assessment,
 }: {
-    patient: Patient;
-    assessment: Assessment;
+    view: AssessmentView;
+    assessment: AssessmentRow;
 }) {
-    const { contact } = patient;
+    const { physical, social, medicationReview, cognitive } =
+        assessment.data ?? {};
     return (
         <div className="flex flex-col gap-6">
             <DetailCard
@@ -141,12 +150,17 @@ function Recorded({
                             {
                                 label: "Assigned supervisor",
                                 value: (
-                                    <PersonLine person={patient.supervisor} />
+                                    <PersonLine
+                                        person={personOf(view.supervisorName)}
+                                    />
                                 ),
                             },
                             {
                                 label: "Assessment Date",
-                                value: formatDateTime(assessment.completedAt),
+                                value: formatDate(
+                                    assessment.assessedOn ??
+                                        assessment.createdAt,
+                                ),
                             },
                             {
                                 label: "Assessment Status",
@@ -168,20 +182,25 @@ function Recorded({
                     <Details
                         columns={2}
                         items={[
-                            { label: "Mobility", value: assessment.mobility },
+                            {
+                                label: "Mobility",
+                                value: orNotProvided(physical?.mobility),
+                            },
                             {
                                 label: "Personal care needs",
-                                value: assessment.personalCare,
+                                value: orNotProvided(
+                                    physical?.personalCareNeeds,
+                                ),
                             },
                             {
                                 label: "Continence",
-                                value: assessment.continence,
+                                value: orNotProvided(physical?.continence),
                                 wide: true,
                             },
                         ]}
                     />
                     <GreyBox label="Intake observations">
-                        {patient.intakeNotes}
+                        {orNotProvided(physical?.observations)}
                     </GreyBox>
                 </DetailCard>
                 <DetailCard title="Social assessment">
@@ -190,25 +209,27 @@ function Recorded({
                         items={[
                             {
                                 label: "Living environment",
-                                value: assessment.environment,
+                                value: orNotProvided(social?.livingEnvironment),
                             },
                             {
                                 label: "Living arrangement",
-                                value: assessment.arrangement,
+                                value: orNotProvided(social?.livingArrangement),
                             },
                             {
                                 label: "Home accessibility",
-                                value: assessment.accessibility,
+                                value: orNotProvided(social?.homeAccessibility),
                                 wide: true,
                             },
                             {
                                 label: "Family/Social support",
-                                value: `${contact.name} · ${formatPhone(contact.phone)} · ${contact.relationship}`,
+                                value: orNotProvided(social?.familySupport),
                                 wide: true,
                             },
                             {
                                 label: "Safeguarding concerns",
-                                value: assessment.safeguarding,
+                                value: orNotProvided(
+                                    social?.safeguardingConcerns,
+                                ),
                                 wide: true,
                             },
                         ]}
@@ -220,23 +241,20 @@ function Recorded({
                         items={[
                             {
                                 label: "Current medications",
-                                value: (
-                                    <NamedList items={assessment.medications} />
+                                value: orNotProvided(
+                                    medicationReview?.currentMedications,
                                 ),
                                 wide: true,
                             },
                             {
                                 label: "Known allergies",
-                                value: (
-                                    <NamedList items={assessment.allergies} />
+                                value: orNotProvided(
+                                    medicationReview?.allergies,
                                 ),
                                 wide: true,
                             },
                         ]}
                     />
-                    <GreyBox label="Observations">
-                        {assessment.medicationNotes}
-                    </GreyBox>
                 </DetailCard>
                 <DetailCard title="Cognitive assessment" className="self-start">
                     <Details
@@ -244,17 +262,17 @@ function Recorded({
                         items={[
                             {
                                 label: "Orientation",
-                                value: assessment.orientation,
+                                value: orNotProvided(cognitive?.orientation),
                                 wide: true,
                             },
                             {
                                 label: "Memory",
-                                value: assessment.memory,
+                                value: orNotProvided(cognitive?.memory),
                                 wide: true,
                             },
                             {
                                 label: "Communication",
-                                value: assessment.communication,
+                                value: orNotProvided(cognitive?.communication),
                                 wide: true,
                             },
                         ]}

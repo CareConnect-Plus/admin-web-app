@@ -1,21 +1,24 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
+import { http } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
     button,
     choose,
     dialog,
+    notFoundPage,
     patientNow,
     renderPatients,
+    settled,
 } from "@/features/patients/components/patients.test-utils";
-import {
-    PATIENTS_STUB,
-    readPatientsStub,
-    setPatientsStub,
-} from "@/features/patients/stubs/patients";
 import { a11yProblems } from "@/features/training/components/training.test-utils";
+import { apiUrl } from "@/lib/api/url";
 import { notify } from "@/lib/notify";
+import { mockPatientId } from "@/mocks/fixtures/patients";
+import { server } from "@/mocks/node";
+import { apiError } from "@/mocks/respond";
+import { getMockStore } from "@/mocks/store";
 
 import { EditPatientScreen, PatientFormScreen } from "./PatientFormScreen";
 
@@ -26,12 +29,16 @@ vi.mock("next/navigation", async original => ({
     ...(await original<typeof import("next/navigation")>()),
     useRouter: () => ({ push }),
 }));
-vi.mock("@/features/clinical/components/ClinicalBits", async original => ({
-    ...(await original<object>()),
-    wait: () => Promise.resolve(),
-}));
-
 const success = vi.spyOn(notify, "success");
+const warning = vi.spyOn(notify, "warning");
+const openEdit = async (n: number) => {
+    const user = await renderPatients(
+        <EditPatientScreen patientId={mockPatientId(n)} />,
+    );
+    await screen.findByRole("heading", { name: "Edit Patient" });
+    await settled();
+    return user;
+};
 const box = (name: string) => screen.getByRole("textbox", { name });
 const phones = () => screen.getAllByRole("textbox", { name: "Phone Number" });
 
@@ -47,9 +54,6 @@ const yesNo = (question: string, answer: "Yes" | "No") =>
     );
 const closed = () =>
     waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-const bill = (name = "bill.pdf", type = "application/pdf") =>
-    new File(["x"], name, { type });
-const uploader = () => screen.getByLabelText(/^Proof of Address:/);
 
 /** Asthma, no walking without a wheelchair, one allergy, one medication. */
 async function fillHealth(user: UserEvent) {
@@ -71,6 +75,7 @@ async function fillHealth(user: UserEvent) {
     const allergy = await dialog("Allergy Information");
     await user.type(allergy.getByLabelText("Allergy Name"), "Latex");
     await user.type(allergy.getByLabelText("Reaction"), "Hives");
+    await choose(user, "Severity", "Moderate");
     await user.click(button("Save Allergy"));
     await closed();
 
@@ -78,7 +83,8 @@ async function fillHealth(user: UserEvent) {
     const dose = await dialog("Medication List");
     await user.type(dose.getByLabelText("Medication Name"), "Metformin");
     await user.type(dose.getByLabelText("Dosage"), "500mg");
-    await user.type(dose.getByLabelText("Frequency"), "Once daily");
+    await choose(user, "Frequency", "Once daily");
+    await user.type(dose.getByLabelText("Scheduled Time"), "8:00");
     await user.click(button("Save Medication"));
     await closed();
 }
@@ -93,7 +99,6 @@ async function fillNew(user: UserEvent) {
     await user.click(screen.getByRole("radio", { name: "Female" }));
     await user.type(box("Email Address"), "ada@example.com");
     await user.type(box("Home Address"), "1 Road");
-    await user.upload(uploader(), bill());
     await user.type(box("NIN"), "123 4567 8901");
     await user.type(box("Contact Name"), "Obi J");
     await choose(user, "Relationship", "Brother");
@@ -109,143 +114,100 @@ beforeEach(() => {
         toFake: ["Date"],
         now: new Date("2026-12-15T09:00:00Z"),
     });
-    setPatientsStub(PATIENTS_STUB);
     push.mockClear();
     success.mockClear();
+    warning.mockClear();
     return () => vi.useRealTimers();
 });
 
 describe("Add New Patient", () => {
-    it("waits for every field, then registers the patient first in the list (AC-3)", async () => {
-        const user = renderPatients(<PatientFormScreen />);
+    it("waits for every field, registers the patient, then saves their health answers (AC-3)", async () => {
+        const user = await renderPatients(<PatientFormScreen />);
         expect(button("Add Patient")).toHaveAttribute("aria-disabled", "true");
-
         await fillNew(user);
         expect(button("Add Patient")).toHaveAttribute("aria-disabled", "true");
         await fillHealth(user);
-        expect(await screen.findByText("Complete")).toBeVisible();
-        expect(push).not.toHaveBeenCalled();
         await user.click(button("Add Patient"));
 
         await waitFor(() => expect(push).toHaveBeenCalledWith("/patients"));
-        expect(readPatientsStub()).toHaveLength(PATIENTS_STUB.length + 1);
-        expect(readPatientsStub()[0]).toMatchObject({
-            code: "PC-000129",
-            firstName: "Ada",
-            birthDate: "2026-12-01",
-            gender: "FEMALE",
-            phone: "+2348012345678",
-            nin: "12345678901",
-            contact: { relationship: "Brother", phone: "+2348012345679" },
-            supervisor: { name: "Kemi Olusanya" },
-            status: "AWAITING_ASSESSMENT",
-            assessment: null,
-            careRequest: null,
-            proofOfAddress: { name: "bill.pdf", sizeBytes: 1 },
-            canWalk: false,
-            mobilityAids: ["Wheelchair"],
+        const { patients } = getMockStore();
+        expect(patients).toHaveLength(9);
+        expect(patients[0]).toMatchObject({
+            detail: {
+                patientCode: "PC-000129",
+                fullName: "Ada Obi",
+                dateOfBirth: "2026-12-01",
+                gender: "FEMALE",
+                phone: "+2348012345678",
+                ninMasked: "*******8901",
+                emergencyContactRelationship: "Brother",
+                emergencyContactPhone: "+2348012345679",
+                supervisorName: "Kemi Olusanya",
+                careStatus: "AWAITING_ASSESSMENT",
+                intakeNotes:
+                    "Hip surgery\n\nAble to walk: No\nMobility aids: Wheelchair",
+            },
             health: {
-                diagnoses: [{ name: "Asthma", author: "CLINICIAN" }],
+                conditions: [{ name: "Asthma" }],
                 allergies: [
-                    { name: "Latex", reaction: "Hives", severity: null },
+                    { name: "Latex", reaction: "Hives", severity: "MODERATE" },
                 ],
-                medications: [{ name: "Metformin", dosage: "500mg" }],
+                medications: [
+                    { name: "Metformin", dosage: "500mg", doseTimes: "08:00" },
+                ],
             },
         });
         expect(success).toHaveBeenCalledWith(
             "Patient added successfully",
             "Ada Obi has been registered. Kemi Olusanya has been asked to complete the assessment.",
         );
+        expect(warning).not.toHaveBeenCalled();
     }, 30_000);
 
-    it("refuses a proof of address in the wrong format (AC-3)", async () => {
-        renderPatients(<PatientFormScreen />);
-        // A drop, because the file picker already leaves these out.
-        fireEvent.drop(uploader(), {
-            dataTransfer: { files: [bill("bill.docx", "application/msword")] },
-        });
-        expect(
-            await screen.findByText(
-                "bill.docx is not a PNG, JPEG, JPG, PDF file",
+    it("keeps the patient and names what did not save (AC-3)", async () => {
+        server.use(
+            http.post(
+                apiUrl(
+                    "/api/v1/admin/tenant/patients/:id/health-profile/allergies",
+                ),
+                () => apiError(500, "INTERNAL", "Try later."),
             ),
-        ).toBeVisible();
-    });
-
-    it("has no accessibility problems", async () => {
-        renderPatients(<PatientFormScreen />);
-        expect(await a11yProblems()).toEqual([]);
-    });
-});
-
-describe("Edit Patient", () => {
-    it("keeps Save Changes blocked until something changes, then saves (AC-3)", async () => {
-        const user = renderPatients(<EditPatientScreen patientId="pc-119" />);
-        expect(box("First Name")).toHaveValue("Uche");
-        expect(button("Save Changes")).toHaveAttribute("aria-disabled", "true");
-
-        await replace(user, box("Home Address"), "2 New Road");
-        await user.click(button("Save Changes"));
+        );
+        const user = await renderPatients(<PatientFormScreen />);
+        await fillNew(user);
+        await fillHealth(user);
+        await user.click(button("Add Patient"));
 
         await waitFor(() =>
-            expect(push).toHaveBeenCalledWith("/patients/pc-119"),
+            expect(warning).toHaveBeenCalledWith(
+                "Some health details were not saved",
+                "Add Latex allergy again on the health profile.",
+            ),
         );
-        expect(patientNow("pc-119")).toMatchObject({
-            address: "2 New Road",
-            phone: "+2347012345678",
-            status: "CARE_ACTIVE",
-        });
-        expect(success).toHaveBeenCalledWith(
-            "Patient record updated",
-            "Uche Okonkwo is up to date.",
-        );
-    });
+        const [{ detail, health }] = getMockStore().patients;
+        expect(push).toHaveBeenCalledWith(`/patients/${detail.id}?tab=health`);
+        expect(health.medications).toHaveLength(1);
+    }, 30_000);
 
-    it("shows what is on the health profile and saves changes to it (AC-15)", async () => {
-        const before = patientNow("pc-119").health;
-        const user = renderPatients(<EditPatientScreen patientId="pc-119" />);
-        await user.click(button("Remove Post-operative hip recovery"));
-        await user.click(button("Edit Ramipril"));
-        const dose = await dialog("Medication List");
-        await replace(user, dose.getByLabelText("Dosage"), "5 mg");
-        await user.click(button("Save Medication"));
-        await closed();
-        await user.click(button("Save Changes"));
-
-        await waitFor(() => expect(push).toHaveBeenCalled());
-        const { health } = patientNow("pc-119");
-        expect(health.diagnoses).toEqual([before.diagnoses[0]]);
-        // The route and time the form does not ask for are kept.
-        expect(health.medications[0]).toMatchObject({
-            dosage: "5 mg",
-            route: "ORAL",
-            time: "10:00",
-        });
-        expect(health.medications[1]).toBe(before.medications[1]);
-        expect(health.allergies).toEqual(before.allergies);
-        expect(health.conflict).toEqual(before.conflict);
-    });
-
-    it("drops the mobility aid and allergies once they no longer apply (AC-15)", async () => {
-        const user = renderPatients(<EditPatientScreen patientId="pc-119" />);
-        await user.click(yesNo("Is patient able to walk?", "Yes"));
-        await user.click(yesNo("Any known allergies?", "No"));
+    it("puts an email already in use beside the field (AC-3)", async () => {
+        const user = await renderPatients(<PatientFormScreen />);
+        await fillNew(user);
+        await fillHealth(user);
+        await replace(user, box("Email Address"), "uche.okonkwo@example.com");
+        await user.click(button("Add Patient"));
         expect(
-            screen.queryByRole("button", { name: "Mobility aid required" }),
-        ).not.toBeInTheDocument();
-        await user.click(button("Save Changes"));
-
-        await waitFor(() => expect(push).toHaveBeenCalled());
-        const patient = patientNow("pc-119");
-        expect(patient.mobilityAids).toEqual([]);
-        expect(patient.health.allergies).toEqual([]);
-        expect(patient.health.conflict).toBeNull();
-    });
+            await screen.findByText("Someone already uses this email address."),
+        ).toBeVisible();
+        expect(box("Email Address")).toBeInvalid();
+        expect(push).not.toHaveBeenCalled();
+    }, 30_000);
 
     it("lets no known conditions stand only on its own (AC-15)", async () => {
-        const user = renderPatients(<EditPatientScreen patientId="pc-127" />);
+        const user = await renderPatients(<PatientFormScreen />);
         await user.click(button("Conditions"));
         const form = await dialog("Medical Conditions");
         const tick = (name: string) => form.getByRole("checkbox", { name });
+        await user.click(tick("Asthma"));
         await user.click(tick("No known medical conditions"));
         expect(tick("Asthma")).not.toBeChecked();
         await user.click(tick("Diabetes"));
@@ -253,49 +215,88 @@ describe("Edit Patient", () => {
         expect(tick("Diabetes")).toBeChecked();
     });
 
-    it("removes the proof of address and asks for another (AC-3)", async () => {
-        const user = renderPatients(<EditPatientScreen patientId="pc-119" />);
-        await user.click(button("Remove Utility_bill_Uche_Okonkwo.pdf"));
+    it("has no accessibility problems", async () => {
+        await renderPatients(<PatientFormScreen />);
+        expect(await a11yProblems()).toEqual([]);
+    });
+});
+
+describe("Edit Patient", () => {
+    it("keeps Save Changes blocked until something changes, then saves (AC-3)", async () => {
+        const user = await openEdit(119);
+        expect(box("First Name")).toHaveValue("Uche");
+        expect(box("Last Name")).toHaveValue("Okonkwo");
         expect(button("Save Changes")).toHaveAttribute("aria-disabled", "true");
-        expect(uploader()).toHaveFocus();
+
+        await replace(user, box("Home Address"), "2 New Road");
+        await user.click(button("Save Changes"));
+
+        await waitFor(() =>
+            expect(push).toHaveBeenCalledWith(
+                `/patients/${mockPatientId(119)}`,
+            ),
+        );
+        expect(patientNow(119).detail).toMatchObject({
+            fullName: "Uche Okonkwo",
+            address: "2 New Road",
+            phone: "+2347012345678",
+            ninMasked: "*******7438",
+            careStatus: "CARE_ACTIVE",
+            supervisorName: "Kemi Olusanya",
+        });
+        expect(success).toHaveBeenCalledWith(
+            "Patient record updated",
+            "Uche Okonkwo is up to date.",
+        );
+    });
+
+    it("locks the email and leaves health to the health profile tab (AC-15)", async () => {
+        await openEdit(119);
+        expect(box("Email Address")).toBeDisabled();
+        expect(
+            screen.queryByRole("heading", { name: "Health Profile" }),
+        ).not.toBeInTheDocument();
+        expect(screen.getByText(/The saved NIN ends in 7438/)).toBeVisible();
+    });
+
+    it("does not ask for what the record never had (AC-3)", async () => {
+        Object.assign(patientNow(119).detail, {
+            address: null,
+            emergencyContactPhone: null,
+        });
+        const user = await openEdit(119);
+        await replace(user, box("First Name"), "Uchenna");
+        await user.click(button("Save Changes"));
+        await waitFor(() => expect(push).toHaveBeenCalled());
+        expect(patientNow(119).detail.fullName).toBe("Uchenna Okonkwo");
     });
 
     it("has no accessibility problems", async () => {
-        renderPatients(<EditPatientScreen patientId="pc-119" />);
+        await openEdit(119);
         expect(await a11yProblems()).toEqual([]);
     });
 
-    it("refuses a wrong email, NIN and phone number, and says why (AC-3)", async () => {
-        const user = renderPatients(<EditPatientScreen patientId="pc-119" />);
-        await replace(user, box("Email Address"), "bad");
-        await replace(user, box("NIN"), "123");
+    it("refuses a wrong NIN and phone number, and says why (AC-3)", async () => {
+        const user = await openEdit(119);
+        await replace(user, box("NIN (Optional)"), "123");
         await replace(user, phones()[1], "801");
         await user.click(button("Save Changes"));
 
         expect(
-            await screen.findByText(
-                "Enter an email address like name@example.com",
-            ),
-        ).toBeVisible();
-        expect(
-            screen.getByText("NIN must contain exactly 11 digits."),
+            await screen.findByText("NIN must contain exactly 11 digits."),
         ).toBeVisible();
         expect(screen.getByText("Enter 10 digits")).toBeVisible();
-        expect(box("NIN")).toBeInvalid();
-        expect(box("NIN")).toHaveAccessibleDescription(
-            "NIN must contain exactly 11 digits.",
-        );
+        expect(box("NIN (Optional)")).toBeInvalid();
         expect(push).not.toHaveBeenCalled();
-        expect(readPatientsStub()).toBe(PATIENTS_STUB);
     });
 
-    it.each(["pc-126", "nobody"])(
+    it.each([mockPatientId(126), "nobody"])(
         "shows not found for a discharged or unknown patient: %s (AC-14)",
-        patientId => {
-            vi.spyOn(console, "error").mockImplementationOnce(() => {});
-            expect(() =>
-                renderPatients(<EditPatientScreen patientId={patientId} />),
-            ).toThrow(/NEXT_HTTP_ERROR_FALLBACK;404/);
+        async patientId => {
+            vi.spyOn(console, "error").mockImplementation(() => {});
+            await renderPatients(<EditPatientScreen patientId={patientId} />);
+            expect(await notFoundPage()).toBeVisible();
+            vi.mocked(console.error).mockRestore();
         },
     );
 });

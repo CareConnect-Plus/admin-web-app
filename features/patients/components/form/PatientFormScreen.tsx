@@ -1,6 +1,7 @@
 "use client";
 
-import { notFound, useRouter } from "next/navigation";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 
 import { DateField } from "@/components/form/date-field";
 import { Form } from "@/components/form/form";
@@ -9,6 +10,7 @@ import { SelectField } from "@/components/form/select-field";
 import { TextField } from "@/components/form/text-field";
 import { TextareaField } from "@/components/form/textarea-field";
 import { PageHeader } from "@/components/patterns/page";
+import { patientsMutations } from "@/features/patients/api/patientsQueries";
 import {
     FormCard,
     FormFooter,
@@ -24,34 +26,29 @@ import {
     patientBreadcrumb,
     patientPath,
     PATIENTS_PATH,
-    useActor,
 } from "@/features/patients/components/PatientBits";
+import { PatientGate } from "@/features/patients/components/PatientGate";
 import {
     ADDRESS_MAX,
     EMAIL_MAX,
     NAME_MAX,
     NOTES_MAX,
+    SAVED_NOTES_MAX,
     usePatientFormController,
 } from "@/features/patients/hooks/usePatientFormController";
-import { applyIntake } from "@/features/patients/intakeHealth";
+import { usePeopleOptions } from "@/features/patients/hooks/usePeopleOptions";
 import {
     GENDERS,
+    listText,
     optionsOf,
     RELATIONSHIPS,
     textOptions,
 } from "@/features/patients/patientLabels";
-import {
-    changePatientStub,
-    createPatientStub,
-    usePatientsStub,
-} from "@/features/patients/stubs/patients";
-import { SUPERVISORS } from "@/features/patients/stubs/people";
 import type {
     IntakeHealth,
-    Patient,
+    PatientDetail,
     PatientInput,
 } from "@/features/patients/types";
-import { UploadField } from "@/features/training/components/courses/UploadField";
 import {
     DETAIL_HEADER,
     GROUP_CLASS,
@@ -70,70 +67,72 @@ const DATE_CLASS =
 const GENDER_CLASS =
     "gap-1 [&>label]:leading-4.5 [&_[role=radiogroup]]:gap-4 [&_[role=radiogroup]>div]:border-border [&_[role=radiogroup]>div:has([data-checked])]:border-primary [&_[role=radiogroup]>div:has([data-checked])]:bg-card [&_[role=radiogroup]_label]:h-12 [&_[role=radiogroup]_label]:flex-row-reverse [&_[role=radiogroup]_label]:items-center [&_[role=radiogroup]_label]:py-0 [&_[role=radio]]:mt-0 [&_[role=radio]]:size-4.5";
 
-const PROOF_FORMATS = ["png", "jpeg", "jpg", "pdf"];
-
-/** What counts as proof of address, above the upload area. */
-function AcceptedDocuments() {
-    return (
-        <div className="border-input text-foreground flex flex-col gap-2 rounded-md border p-2 text-xs leading-[normal]">
-            <span className="text-sm leading-[normal] font-medium">
-                Accepted Documents
-            </span>
-            <ul className="list-disc pl-4.5">
-                <li>Electricity bill</li>
-                <li>Water bill</li>
-                <li>Waste management bill</li>
-            </ul>
-            <span>
-                NB: Document must be issued within the last 3 months, your full
-                name and residential address should be visible and the document
-                must be clear and readable.
-            </span>
-        </div>
-    );
-}
-
 /** Edit Patient (Figma node 4676:99817). */
 export function EditPatientScreen({ patientId }: { patientId: string }) {
-    const patient = usePatientsStub().find(p => p.id === patientId); // STUB: becomes the patient detail query
-    // A discharged record is read only, so there is nothing to edit.
-    if (!patient || patient.status === "INACTIVE") notFound();
-    return <PatientFormScreen patient={patient} />;
+    return (
+        <PatientGate patientId={patientId} editing>
+            {patient => <PatientFormScreen patient={patient} />}
+        </PatientGate>
+    );
 }
 
 /**
  * Add New Patient (spec 0031, Figma nodes 4676:99510 and 4676:99639), or Edit
- * Patient when `patient` is given. UI only.
+ * Patient when `patient` is given. Edit has no health card: after Add, those
+ * answers live on the health profile tab.
  */
 export function PatientFormScreen({
     patient = null,
 }: {
-    patient?: Patient | null;
+    patient?: PatientDetail | null;
 }) {
     const router = useRouter();
-    const actor = useActor();
+    const queryClient = useQueryClient();
+    const creating = useMutation(patientsMutations.create(queryClient));
+    const updating = useMutation(
+        patientsMutations.update(queryClient, patient?.id ?? ""),
+    );
+    const supervisors = usePeopleOptions(
+        "supervisors",
+        patient?.supervisorId
+            ? [
+                  {
+                      id: patient.supervisorId,
+                      name: patient.supervisorName ?? "Unnamed supervisor",
+                  },
+              ]
+            : [],
+    );
     const back = patient ? patientPath(patient.id) : PATIENTS_PATH;
 
     const save = async (input: PatientInput, health: IntakeHealth) => {
         const name = `${input.firstName} ${input.lastName}`;
         if (patient) {
-            await changePatientStub(patient.id, p => ({
-                ...p,
-                ...input,
-                health: applyIntake(
-                    p.health,
-                    health,
-                    actor,
-                    new Date().toISOString(),
-                ),
-            })); // STUB: becomes the edit patient mutation
+            await updating.mutateAsync(input);
             notify.success("Patient record updated", `${name} is up to date.`);
-        } else {
-            await createPatientStub(input, health, actor); // STUB: becomes the register patient mutation
-            notify.success(
-                "Patient added successfully",
-                `${name} has been registered. ${input.supervisor.name} has been asked to complete the assessment.`,
+            router.push(back);
+            return;
+        }
+        const created = await creating.mutateAsync({ input, health });
+        const supervisor =
+            supervisors.people.find(({ id }) => id === input.supervisorId)
+                ?.name ?? "The supervisor";
+        notify.success(
+            "Patient added successfully",
+            `${name} has been registered. ${supervisor} has been asked to complete the assessment.`,
+        );
+        if (!created.emailSent)
+            notify.warning(
+                "Invitation email not sent",
+                `We could not email ${input.email} the link to set a password.`,
             );
+        if (created.unsaved.length > 0) {
+            notify.warning(
+                "Some health details were not saved",
+                `Add ${listText(created.unsaved)} again on the health profile.`,
+            );
+            router.push(`${patientPath(created.patient.id)}?tab=health`);
+            return;
         }
         router.push(back);
     };
@@ -209,7 +208,7 @@ export function PatientFormScreen({
                                 {...pick("gender")}
                             />
                         </FormCard>
-                        <HealthProfileCard formik={formik} />
+                        {!patient && <HealthProfileCard formik={formik} />}
                         <FormCard title="Emergency Contact">
                             <TextField
                                 label="Contact Name"
@@ -222,7 +221,17 @@ export function PatientFormScreen({
                             <SelectField
                                 label="Relationship"
                                 placeholder="Select relationship"
-                                options={textOptions(RELATIONSHIPS)}
+                                options={textOptions([
+                                    ...new Set([
+                                        ...RELATIONSHIPS,
+                                        ...(formik.initialValues.relationship
+                                            ? [
+                                                  formik.initialValues
+                                                      .relationship,
+                                              ]
+                                            : []),
+                                    ]),
+                                ])}
                                 className={SELECT_CLASS}
                                 {...pick("relationship")}
                             />
@@ -246,6 +255,12 @@ export function PatientFormScreen({
                                 placeholder="Enter email address"
                                 autoComplete="off"
                                 maxLength={EMAIL_MAX}
+                                disabled={patient !== null}
+                                hint={
+                                    patient
+                                        ? "The patient signs in with this email, so it cannot change."
+                                        : undefined
+                                }
                                 className={INPUT_CLASS}
                                 {...text("email")}
                             />
@@ -260,7 +275,12 @@ export function PatientFormScreen({
                                 {...text("phone")}
                             />
                             <TextField
-                                label="NIN"
+                                label={patient ? "NIN (Optional)" : "NIN"}
+                                hint={
+                                    patient?.ninMasked
+                                        ? `The saved NIN ends in ${patient.ninMasked.slice(-4)}. Leave this empty to keep it.`
+                                        : undefined
+                                }
                                 inputMode="numeric"
                                 placeholder="Enter 11 digits national identity number"
                                 autoComplete="off"
@@ -278,30 +298,22 @@ export function PatientFormScreen({
                                 className={INPUT_CLASS}
                                 {...text("address")}
                             />
-                            <UploadField
-                                label="Proof of Address"
-                                formats={PROOF_FORMATS}
-                                maxMegabytes={100}
-                                area={{
-                                    title: "Upload utility bill",
-                                    text: "Choose a file from your device in PNG, JPEG or PDF format (max. 100MB).",
-                                    above: <AcceptedDocuments />,
-                                }}
-                                {...pick("proofOfAddress")}
-                            />
                         </FormCard>
                         <FormCard title="Care Assignment">
                             <SelectField
                                 label="Assigned Supervisor"
                                 placeholder="Select a supervisor"
-                                options={personOptions(SUPERVISORS)} // STUB: becomes the supervisors query
+                                hint={supervisors.hint}
+                                options={personOptions(supervisors.people)}
                                 className={cn(SELECT_CLASS, PERSON_SELECT)}
-                                {...pick("supervisor")}
+                                {...pick("supervisorId")}
                             />
                             <TextareaField
                                 label="Initial Assessment Notes"
                                 placeholder="Record the reason for care, known needs, and any initial observations"
-                                maxLength={NOTES_MAX}
+                                maxLength={
+                                    patient ? SAVED_NOTES_MAX : NOTES_MAX
+                                }
                                 className={cn(
                                     TEXTAREA_CLASS,
                                     "**:data-[slot=textarea]:min-h-35.75",

@@ -4,85 +4,67 @@ import { useFormik } from "formik";
 import * as Yup from "yup";
 
 import {
+    daysProblem,
+    parseTimes,
+    takesDays,
+    takesTimes,
+    TIME_HELP,
+    timeOk,
+    timesProblem,
+} from "@/features/patients/doses";
+import { localId } from "@/features/patients/localId";
+import {
     DAYS_NEEDED,
     minutesOf,
     plural,
     SUGGESTED_TASKS,
     VISIT_DURATION,
 } from "@/features/patients/patientLabels";
-import { stubId } from "@/features/patients/stubs/patients";
 import {
-    ELIGIBLE_CARERS,
-    findPerson,
-    SUPERVISORS,
-} from "@/features/patients/stubs/people";
-import type {
-    CareNeed,
-    CarePlan,
-    CarePlanInput,
-    CareTask,
-    DoseFrequency,
-    MobilitySupport,
-    Person,
-    PlanMedication,
-    Route,
-    VisitDuration,
-    VisitFrequency,
-    Weekday,
-} from "@/features/patients/types";
+    toPlanInput,
+    toPlanValues,
+    type PlanValues,
+} from "@/features/patients/planValues";
+import type { CarePlanInput, PlanDose } from "@/features/patients/types";
 
 export const TEXT_MAX = 100; // ASSUMED: no contract yet
 export const NOTES_MAX = 2000; // ASSUMED:
 
-export type CarePlanValues = {
-    summary: string;
-    personalCare: CareNeed[];
-    personalCareNotes: string;
-    tasks: CareTask[];
-    mobility: MobilitySupport | null;
-    mobilityNotes: string;
-    dietary: string;
-    frequency: VisitFrequency | null;
-    days: Weekday[];
-    duration: VisitDuration | null;
-    startTime: string;
-    endTime: string;
-    carers: string[];
-    supervisor: string | null;
-    /** The entry being typed; `medications` holds the ones already added. */
+/** The plan, then the medication entry being typed. */
+export type CarePlanValues = PlanValues & {
     /** The added medication being changed, or "" for a new one. */
     doseId: string;
-    doseName: string | null;
+    doseName: string;
     doseDosage: string;
-    doseRoute: Route | null;
-    doseFrequency: DoseFrequency | null;
-    doseTime: string;
+    doseRoute: string | null;
+    doseFrequency: string | null;
+    /** "08:00, 20:00" */
+    doseTimes: string;
+    doseDays: string[];
     doseInstructions: string;
-    medications: PlanMedication[];
 };
 
 const EMPTY_DOSE = {
     doseId: "",
-    doseName: null,
+    doseName: "",
     doseDosage: "",
     doseRoute: null,
     doseFrequency: null,
-    doseTime: "",
+    doseTimes: "",
+    doseDays: [] as string[],
     doseInstructions: "",
 };
 const DOSE_KEYS = Object.keys(EMPTY_DOSE) as (keyof typeof EMPTY_DOSE)[];
 
-const TIME = /^([01]?\d|2[0-3]):[0-5]\d$/;
-const timeOk = (value: string) => TIME.test(value.trim());
-/** "9:05" as "09:05". */
-const padTime = (value: string) => value.trim().padStart(5, "0");
 const clock = (minutes: number) =>
     `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-const TIME_HELP = "Enter a 24 hour time like 09:30";
 
 /** An entry with nothing typed is skipped; one with anything must be complete. */
 const doseStarted = (values: CarePlanValues) =>
-    DOSE_KEYS.some(key => Boolean(values[key]?.trim()));
+    DOSE_KEYS.some(key => {
+        const value = values[key];
+        return Array.isArray(value) ? value.length > 0 : value?.trim();
+    });
 
 const doseField = (message: string) =>
     Yup.string()
@@ -141,103 +123,74 @@ const schema = Yup.object({
                         : "This visit would run past midnight. Choose an earlier start",
             });
         }),
-    carers: Yup.array().min(1, "Choose at least one carer"),
-    supervisor: Yup.string().nullable().required("Choose a supervisor"),
-    doseName: doseField("Choose the medication"),
+    carerIds: Yup.array().min(1, "Choose at least one carer"),
+    supervisorId: Yup.string().nullable().required("Choose a supervisor"),
+    doseName: doseField("Enter the medication name"),
     doseDosage: doseField("Enter the dosage"),
     doseRoute: doseField("Choose the route"),
     doseFrequency: doseField("Choose the frequency"),
-    doseTime: doseField("Enter the scheduled time").test(
-        "time",
-        TIME_HELP,
-        value => !value || timeOk(value),
-    ),
+    doseTimes: Yup.string().test("times", function (value) {
+        const values = this.parent as CarePlanValues;
+        const message = timesProblem(values.doseFrequency, value ?? "");
+        return !message || this.createError({ message });
+    }),
+    doseDays: Yup.array().test("days", function (value) {
+        const values = this.parent as CarePlanValues;
+        const message = daysProblem(values.doseFrequency, value ?? []);
+        return !message || this.createError({ message });
+    }),
 });
 
-const toDose = (values: CarePlanValues): PlanMedication | null =>
-    values.doseName && values.doseRoute && values.doseFrequency
+const toDose = (values: CarePlanValues): PlanDose | null =>
+    values.doseName.trim() && values.doseRoute && values.doseFrequency
         ? {
-              id: values.doseId || stubId("dose"),
-              name: values.doseName,
+              id: values.doseId || localId("dose"),
+              name: values.doseName.trim(),
               dosage: values.doseDosage.trim(),
               route: values.doseRoute,
               frequency: values.doseFrequency,
-              time: padTime(values.doseTime),
+              times: takesTimes(values.doseFrequency)
+                  ? parseTimes(values.doseTimes)
+                  : [],
+              days: takesDays(values.doseFrequency) ? values.doseDays : [],
               instructions: values.doseInstructions.trim(),
           }
         : null;
 
 /** The list with this medication added, or changed when it is there already. */
-const withDose = (doses: PlanMedication[], dose: PlanMedication) =>
+const withDose = (doses: PlanDose[], dose: PlanDose) =>
     doses.some(item => item.id === dose.id)
         ? doses.map(item => (item.id === dose.id ? dose : item))
         : [...doses, dose];
 
 /**
  * Create or edit a care plan. A medication that is typed but not yet added is
- * saved with the rest. `onSave` runs the (stubbed) request.
+ * saved with the rest. `onSave` runs the request.
  */
 export function useCarePlanFormController({
     plan,
-    supervisor,
+    supervisorId,
     onSave,
 }: {
-    plan: CarePlan | null;
+    plan: CarePlanInput | null;
     /** The patient's own supervisor, chosen to start with. */
-    supervisor: Person;
+    supervisorId: string | null;
     onSave: (input: CarePlanInput) => Promise<void>;
 }) {
     const formik = useFormik<CarePlanValues>({
-        initialValues: {
-            summary: plan?.summary ?? "",
-            personalCare: plan?.personalCare ?? [],
-            personalCareNotes: plan?.personalCareNotes ?? "",
-            tasks: plan?.tasks ?? [],
-            mobility: plan?.mobility ?? null,
-            mobilityNotes: plan?.mobilityNotes ?? "",
-            dietary: plan?.dietary ?? "",
-            frequency: plan?.frequency ?? null,
-            days: plan?.days ?? [],
-            duration: plan?.duration ?? null,
-            startTime: plan?.startTime ?? "",
-            endTime: plan?.endTime ?? "",
-            carers: plan?.carers.map(carer => carer.name) ?? [],
-            supervisor: (plan?.supervisor ?? supervisor).name,
-            ...EMPTY_DOSE,
-            medications: plan?.medications ?? [],
-        },
+        initialValues: { ...toPlanValues(plan, supervisorId), ...EMPTY_DOSE },
         validationSchema: schema,
         onSubmit: async values => {
-            const lead = findPerson(SUPERVISORS, values.supervisor);
-            if (
-                !lead ||
-                !values.mobility ||
-                !values.frequency ||
-                !values.duration
-            )
-                return;
             const dose = doseStarted(values) ? toDose(values) : null;
-            await onSave({
-                summary: values.summary.trim(),
-                personalCare: values.personalCare,
-                personalCareNotes: values.personalCareNotes.trim(),
-                tasks: values.tasks,
-                mobility: values.mobility,
-                mobilityNotes: values.mobilityNotes.trim(),
-                dietary: values.dietary.trim(),
-                frequency: values.frequency,
-                days: values.frequency === "DAILY" ? [] : values.days,
-                duration: values.duration,
-                startTime: padTime(values.startTime),
-                endTime: padTime(values.endTime),
-                carers: values.carers.flatMap(
-                    name => findPerson(ELIGIBLE_CARERS, name) ?? [],
-                ),
-                supervisor: lead,
-                medications: dose
-                    ? withDose(values.medications, dose)
-                    : values.medications,
-            });
+            const input = toPlanInput(
+                dose
+                    ? {
+                          ...values,
+                          medications: withDose(values.medications, dose),
+                      }
+                    : values,
+            );
+            if (input) await onSave(input);
         },
     });
 
@@ -245,7 +198,7 @@ export function useCarePlanFormController({
     const started = doseStarted(values);
 
     /** The first need suggests the tasks; clearing every need clears them. */
-    const chooseNeeds = (personalCare: CareNeed[]) =>
+    const chooseNeeds = (personalCare: string[]) =>
         formik.setValues({
             ...values,
             personalCare,
@@ -265,14 +218,15 @@ export function useCarePlanFormController({
         await formik.setTouched(cleared, false);
     };
     /** Puts an added medication back in the fields to change it. */
-    const editMedication = (dose: PlanMedication) =>
+    const editMedication = (dose: PlanDose) =>
         fillDose({
             doseId: dose.id,
             doseName: dose.name,
             doseDosage: dose.dosage,
             doseRoute: dose.route,
             doseFrequency: dose.frequency,
-            doseTime: dose.time,
+            doseTimes: dose.times.join(", "),
+            doseDays: dose.days,
             doseInstructions: dose.instructions,
         });
 
@@ -308,10 +262,10 @@ export function useCarePlanFormController({
             values.duration,
             values.startTime,
             values.endTime,
-            values.supervisor,
+            values.supervisorId,
         ].every(value => value?.trim()) &&
         values.personalCare.length > 0 &&
-        values.carers.length > 0;
+        values.carerIds.length > 0;
 
     return {
         formik,

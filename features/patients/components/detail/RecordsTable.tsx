@@ -1,82 +1,100 @@
 "use client";
 
 import * as React from "react";
+import type { UseQueryResult } from "@tanstack/react-query";
 
-import { CheckboxGroupField } from "@/components/form/checkbox-group-field";
 import {
     DataTable,
-    FiltersPopover,
     SegmentTabs,
-    tableFilter,
+    toTableStatus,
     useTableParams,
     type DataTableColumn,
     type DataTableProps,
 } from "@/components/patterns/data-table";
+import type { Page } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
 const ALL = [{ value: "all", label: "All" }];
 const PAGE_SIZE = 6; // as the Figma eMAR table
 
-/**
- * The table card on the visit history, eMAR and family tabs: status tabs with an
- * optional carer filter, or a heading, then the rows. STUB: rows are filtered and paged here
- * until the endpoints do it.
- */
-export function RecordsTable<Row>({
-    prefix,
-    label,
-    tabs = ALL,
-    heading,
-    rows,
-    columns,
-    getRowId,
-    statusOf = () => "",
-    carerOf,
-    actions,
-    empty,
-}: {
-    /** Keeps this table's page, tab and filters apart from the others in the URL. */
-    prefix: string;
-    label: string;
-    /** The first tab is "All". The rest match a row's status. */
-    tabs?: readonly { value: string; label: string }[];
-    /** A title and text in place of the tabs. */
-    heading?: { title: string; text: string };
-    rows: readonly Row[];
-    columns: readonly DataTableColumn<Row>[];
-    getRowId: (row: Row) => string;
-    statusOf?: (row: Row) => string;
-    /** Adds a Filters button for the carers. */
-    carerOf?: (row: Row) => string | null;
-    actions?: React.ReactNode;
-    empty: DataTableProps<Row>["empty"];
-}) {
-    const headingId = React.useId();
-    const carers = [
-        ...new Set(carerOf ? rows.flatMap(row => carerOf(row) ?? []) : []),
-    ].sort();
-    // The URL holds the carer's place in the list, never their name.
-    const keys = carers.map((_, index) => String(index));
+/** This table's tab and page, kept in the URL apart from the other tables'. */
+export function useRecordParams(
+    prefix: string,
+    tabs: readonly { value: string; label: string }[] = ALL,
+) {
     const params = useTableParams({
         prefix,
         tabs: tabs.map(tab => tab.value),
         sortableFields: [],
-        filters: { carer: tableFilter.manyOf(keys) },
     });
-    const picked = params.filters.carer.map(key => carers[Number(key)]);
-    const visible = rows.filter(
-        row =>
-            (params.tab === tabs[0].value ||
-                statusOf(row).toLowerCase() === params.tab) &&
-            (picked.length === 0 || picked.includes(carerOf?.(row) ?? "")),
-    );
+    return {
+        ...params,
+        tabs,
+        /** The API's own paging and status, for a table it pages. */
+        request: {
+            ...(params.tab === tabs[0].value
+                ? {}
+                : { status: params.tab.toUpperCase() }),
+            page: params.page - 1,
+            size: PAGE_SIZE,
+        },
+    };
+}
 
-    const totalPages = Math.ceil(visible.length / PAGE_SIZE);
+/**
+ * The table card on the visit history, eMAR and family tabs: status tabs, or a
+ * heading, then the rows. Give it a page from the API, or a whole list to page
+ * here when the endpoint sends everything.
+ */
+export function RecordsTable<Row>({
+    params,
+    query,
+    label,
+    heading,
+    columns,
+    getRowId,
+    statusOf = () => "",
+    actions,
+    empty,
+}: {
+    params: ReturnType<typeof useRecordParams>;
+    query: UseQueryResult<Page<Row> | Row[]>;
+    label: string;
+    /** A title and text in place of the tabs. */
+    heading?: { title: string; text: string };
+    columns: readonly DataTableColumn<Row>[];
+    getRowId: (row: Row) => string;
+    /** Matches a tab, for a whole list. */
+    statusOf?: (row: Row) => string;
+    actions?: React.ReactNode;
+    empty: DataTableProps<Row>["empty"];
+}) {
+    const headingId = React.useId();
+    const { tabs } = params;
+    const { data } = query;
+    let rows: Row[] = [];
+    let totalPages = 0;
+    if (Array.isArray(data)) {
+        const visible = data.filter(
+            row =>
+                params.tab === tabs[0].value ||
+                statusOf(row).toLowerCase() === params.tab,
+        );
+        const start = (params.page - 1) * PAGE_SIZE;
+        rows = visible.slice(start, start + PAGE_SIZE);
+        totalPages = Math.ceil(visible.length / PAGE_SIZE);
+    } else if (data) {
+        rows = data.items;
+        totalPages = data.totalPages;
+    }
+
+    const loaded = data !== undefined;
     const clamp = React.useEffectEvent((total: number) =>
         params.clampPage(total),
     );
-    React.useEffect(() => clamp(totalPages), [totalPages]);
-    const start = (params.page - 1) * PAGE_SIZE;
+    React.useEffect(() => {
+        if (loaded) clamp(totalPages);
+    }, [loaded, totalPages]);
 
     const table = (
         <DataTable
@@ -84,7 +102,7 @@ export function RecordsTable<Row>({
             className={cn(!heading && "-mx-6", "[&_td]:h-18 [&_td]:text-base")}
             label={label}
             columns={columns}
-            data={visible.slice(start, start + PAGE_SIZE)}
+            data={rows}
             getRowId={getRowId}
             page={params.page}
             totalPages={totalPages}
@@ -93,8 +111,8 @@ export function RecordsTable<Row>({
             alwaysShowPagination
             sort={null}
             onSortChange={() => {}}
-            status="success" // STUB: becomes toTableStatus(query)
-            onRetry={() => {}} // STUB: becomes the query's refetch
+            status={toTableStatus(query)}
+            onRetry={() => void query.refetch()}
             empty={empty}
             hasActiveFilters={params.hasActiveFilters}
             onClearFilters={params.clearAll}
@@ -129,29 +147,7 @@ export function RecordsTable<Row>({
                 value={params.tab}
                 onValueChange={params.setTab}
                 className="px-6 max-sm:**:data-[slot=tabs-trigger]:px-2"
-                actions={
-                    actions ?? (
-                        <FiltersPopover
-                            values={params.filters}
-                            defaults={params.defaultFilters}
-                            activeCount={params.activeFilterCount}
-                            onApply={params.setFilters}
-                        >
-                            {formik => (
-                                <CheckboxGroupField
-                                    label="Carer"
-                                    options={carers.map((name, index) => ({
-                                        value: String(index),
-                                        label: name,
-                                    }))}
-                                    field={formik.getFieldProps("carer")}
-                                    meta={formik.getFieldMeta("carer")}
-                                    helpers={formik.getFieldHelpers("carer")}
-                                />
-                            )}
-                        </FiltersPopover>
-                    )
-                }
+                actions={actions}
             >
                 {table}
             </SegmentTabs>
@@ -160,7 +156,7 @@ export function RecordsTable<Row>({
 }
 
 /** The first column's darker text. */
-export function KeyCell({ children }: { children: string }) {
+export function KeyCell({ children }: { children: React.ReactNode }) {
     return (
         <span className="text-foreground font-medium whitespace-nowrap">
             {children}

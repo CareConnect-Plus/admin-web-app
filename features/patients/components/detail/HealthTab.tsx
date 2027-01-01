@@ -1,19 +1,22 @@
 "use client";
 
 import * as React from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PlusIcon, TrashIcon } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/patterns/dialogs";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { EditIcon } from "@/features/admins/icons";
-import { LinkDeviceDialog } from "@/features/clinical/components/biometrics/LinkDeviceDialog";
-import type { LinkDeviceInput } from "@/features/clinical/hooks/useLinkDeviceController";
-import { DEVICE_TYPES } from "@/features/clinical/stubs/devices";
+import {
+    patientsMutations,
+    patientsQueries,
+} from "@/features/patients/api/patientsQueries";
 import {
     HealthRecordDialog,
     type RecordTarget,
 } from "@/features/patients/components/detail/HealthRecordDialog";
+import { LinkPatientDeviceDialog } from "@/features/patients/components/detail/LinkPatientDeviceDialog";
 import { ReviewUpdateSheet } from "@/features/patients/components/detail/ReviewUpdateSheet";
 import { ChoicesDialog } from "@/features/patients/components/ChoicesDialog";
 import {
@@ -22,37 +25,49 @@ import {
     EmptyNote,
     GreyBox,
     PatientAction,
+    personOf,
     PersonLine,
     Provenance,
     RoundButton,
     ToneBadge,
-    useActor,
     useDialogItem,
 } from "@/features/patients/components/PatientBits";
+import { Loaded } from "@/features/patients/components/PatientGate";
+import { doseText, readTimes } from "@/features/patients/doses";
+import {
+    allergyValues,
+    compareUpdate,
+    lastChange,
+    medicationValues,
+    statusValues,
+    toAllergyInput,
+    toMedicationInput,
+    toStatusInput,
+    type UpdateSide,
+} from "@/features/patients/healthRecords";
 import type {
     RecordKind,
     RecordValues,
 } from "@/features/patients/hooks/useHealthRecordController";
-import { conditionRecords } from "@/features/patients/intakeHealth";
-import type { ReviewDecision } from "@/features/patients/hooks/useReviewUpdateController";
 import {
     COGNITION_LEVEL,
     CONDITIONS,
+    DEVICE_TYPES,
     MOBILITY_LEVEL,
     NO_CONDITIONS,
+    plural,
     ROUTES,
     severityStyle,
     soleCondition,
+    styleOf,
+    wordOf,
 } from "@/features/patients/patientLabels";
-import { changePatientStub, stubId } from "@/features/patients/stubs/patients";
 import type {
-    Allergy,
-    CognitionLevel,
+    DeviceInput,
     HealthProfile,
-    HealthStatus,
-    MobilityLevel,
-    Patient,
-    Severity,
+    PatientDetail,
+    PatientDevice,
+    ReviewInput,
 } from "@/features/patients/types";
 import {
     DetailCard,
@@ -65,11 +80,10 @@ import { cn } from "@/lib/utils";
 type ListKind = "medication" | "allergy";
 type Removal = { kind: ListKind | "diagnosis" | "device"; id: string };
 
-const LIST_KEY = {
-    diagnosis: "diagnoses",
+const LIST = {
+    diagnosis: "conditions",
     medication: "medications",
     allergy: "allergies",
-    device: "devices",
 } as const;
 const NOUN: Record<RecordKind | "diagnosis", string> = {
     diagnosis: "Diagnosis",
@@ -79,85 +93,24 @@ const NOUN: Record<RecordKind | "diagnosis", string> = {
     cognition: "Cognitive status",
 };
 
-/** The row for a patient's submission. It changes only through the review. */
-const SUBMITTED = "submitted";
-
-/** The profile after a dialog is saved, recorded by a clinician now. */
-function withRecord(
-    health: HealthProfile,
-    { kind, id }: RecordTarget,
-    values: RecordValues,
-): HealthProfile {
-    const stamp = {
-        author: "CLINICIAN" as const,
-        recordedAt: new Date().toISOString(),
-    };
-    // These two cards show one note, so the reason becomes that note.
-    if (kind === "mobility")
-        return {
-            ...health,
-            mobility: {
-                level: values.level as MobilityLevel,
-                notes: values.reason,
-                ...stamp,
-            },
-        };
-    if (kind === "cognition")
-        return {
-            ...health,
-            cognition: {
-                level: values.level as CognitionLevel,
-                notes: values.reason,
-                ...stamp,
-            },
-        };
-
-    const put = <Item extends { id: string; notes: string }>(
-        items: Item[],
-        fields: Omit<Item, "id" | "notes">,
-    ): Item[] =>
-        id
-            ? items.map(item =>
-                  item.id === id ? { ...item, ...fields } : item,
-              )
-            : [
-                  ...items,
-                  {
-                      ...fields,
-                      id: stubId(kind),
-                      notes: values.notes,
-                  } as Item,
-              ];
-
-    if (kind === "medication") {
-        const before = health.medications.find(item => item.id === id);
-        return {
-            ...health,
-            medications: put(health.medications, {
-                name: values.name,
-                dosage: values.dosage,
-                frequency: values.frequency,
-                time: before?.time ?? null,
-                route: before?.route ?? null,
-                ...stamp,
-            }),
-        };
-    }
-    return {
-        ...health,
-        allergies: put(health.allergies, {
-            name: values.name,
-            reaction: values.reaction,
-            severity: values.severity as Severity,
-            ...stamp,
-        }),
-    };
+/** Health profile (Figma nodes 4676:101434 and 4676:102168). */
+export function HealthTab({ patient }: { patient: PatientDetail }) {
+    const health = useQuery(patientsQueries.health(patient.id));
+    return (
+        <Loaded query={health} label="the health profile">
+            {profile => <Profile patient={patient} health={profile} />}
+        </Loaded>
+    );
 }
 
-/** Health profile (Figma nodes 4676:101434 and 4676:102168). */
-export function HealthTab({ patient }: { patient: Patient }) {
-    const actor = useActor();
-    const { health } = patient;
+function Profile({
+    patient,
+    health,
+}: {
+    patient: PatientDetail;
+    health: HealthProfile;
+}) {
+    const devices = useQuery(patientsQueries.devices(patient.id));
     const record = useDialogItem<RecordTarget>();
     const removal = useDialogItem<Removal>();
     const conditions = useDialogItem<"add" | "edit">();
@@ -165,133 +118,125 @@ export function HealthTab({ patient }: { patient: Patient }) {
     const [reviewing, setReviewing] = React.useState(false);
     const topRef = React.useRef<HTMLDivElement>(null);
 
-    const { conflict } = health;
-    const conflicted =
-        conflict && health.allergies.find(a => a.id === conflict.allergyId);
-
-    // What the patient sent in sits under the record it differs from.
-    const allergies: Allergy[] = health.allergies.flatMap(item =>
-        item.id === conflict?.allergyId
-            ? [
-                  item,
-                  {
-                      id: SUBMITTED,
-                      name: item.name,
-                      severity: conflict.severity,
-                      reaction: conflict.reaction,
-                      author: "PATIENT",
-                      recordedAt: conflict.at,
-                      notes: "",
-                  },
-              ]
-            : [item],
+    const queryClient = useQueryClient();
+    const { id } = patient;
+    const saveRecord = useMutation(
+        patientsMutations.saveHealthRecord(queryClient, id),
+    );
+    const removeRecord = useMutation(
+        patientsMutations.removeHealthRecord(queryClient, id),
+    );
+    const changeConditions = useMutation(
+        patientsMutations.changeConditions(queryClient, id),
+    );
+    const saveStatus = useMutation(
+        patientsMutations.saveHealthStatus(queryClient, id),
+    );
+    const reviewUpdate = useMutation(
+        patientsMutations.reviewUpdate(queryClient, id),
+    );
+    const linkDevice = useMutation(
+        patientsMutations.linkDevice(queryClient, id),
+    );
+    const unlinkDevice = useMutation(
+        patientsMutations.unlinkDevice(queryClient, id),
     );
 
-    /** STUB: each caller becomes its own health profile mutation. */
-    const change = (next: (current: HealthProfile) => HealthProfile) =>
-        changePatientStub(patient.id, p => ({
-            ...p,
-            health: {
-                ...next(p.health),
-                updatedAt: new Date().toISOString(),
-                updatedBy: actor,
-            },
-        }));
+    const pending = health.pendingUpdates;
+    const update = pending.at(0);
+    const compared = update && compareUpdate(update, health);
+    const changed = lastChange(health);
 
     const save = async (target: RecordTarget, values: RecordValues) => {
-        await change(current => withRecord(current, target, values)); // STUB: becomes the save health record mutation
+        const { kind, id: recordId } = target;
+        if (kind === "medication")
+            await saveRecord.mutateAsync({
+                list: "medications",
+                recordId,
+                input: toMedicationInput(
+                    values,
+                    health.medications.find(item => item.id === recordId),
+                ),
+            });
+        else if (kind === "allergy")
+            await saveRecord.mutateAsync({
+                list: "allergies",
+                recordId,
+                input: toAllergyInput(
+                    values,
+                    health.allergies.find(item => item.id === recordId),
+                ),
+            });
+        else await saveStatus.mutateAsync(toStatusInput(values, health.status));
         notify.success(
-            `${NOUN[target.kind]} ${target.id === null ? "added" : "updated"} successfully`,
+            `${NOUN[kind]} ${recordId === null ? "added" : "updated"} successfully`,
             "The patient's health profile is up to date.",
         );
     };
+    const editStatus = (kind: "mobility" | "cognition") =>
+        record.show({
+            kind,
+            id: kind,
+            values: statusValues(kind, health.status),
+            askBoth: !(kind === "mobility"
+                ? health.status.cognitionStatus
+                : health.status.mobilityStatus),
+        });
 
-    const recorded = health.diagnoses.map(item => item.name);
+    const recorded = health.conditions.map(item => item.name);
+    // One the patient chose in the app has no id, so it cannot be changed here.
+    const editable = health.conditions.flatMap(item =>
+        item.id ? [{ id: item.id, name: item.name }] : [],
+    );
+    const fixed = health.conditions.flatMap(item =>
+        item.id ? [] : [item.name],
+    );
     const adding = conditions.item !== "edit";
     const saveConditions = async (names: string[]) => {
-        const now = new Date().toISOString();
-        await change(current => ({
-            ...current,
-            diagnoses: conditionRecords(
-                current,
-                adding
-                    ? [
-                          ...recorded.filter(name => name !== NO_CONDITIONS),
-                          ...names,
-                      ]
-                    : names,
-                now,
-            ),
-        })); // STUB: becomes the save conditions mutation
+        await changeConditions.mutateAsync({
+            add: names.filter(name => !recorded.includes(name)),
+            removeIds: editable
+                .filter(({ name }) =>
+                    adding ? name === NO_CONDITIONS : !names.includes(name),
+                )
+                .map(item => item.id),
+        });
         notify.success(
             `Conditions ${adding ? "added" : "updated"} successfully`,
             "The patient's health profile is up to date.",
         );
     };
 
-    const remove = async ({ kind, id }: Removal) => {
-        const key = LIST_KEY[kind];
-        await change(current => ({
-            ...current,
-            [key]: current[key].filter(item => item.id !== id),
-            // Nothing is left to compare once the allergy is gone.
-            conflict:
-                current.conflict?.allergyId === id ? null : current.conflict,
-        })); // STUB: becomes the remove health record mutation
+    const remove = async ({ kind, id: recordId }: Removal) => {
         if (kind === "device") {
+            await unlinkDevice.mutateAsync(recordId);
             notify.success(
                 "Device removed successfully",
                 "The biometric device has been successfully unassigned from the patient.",
             );
-        } else {
-            notify.success(
-                `${NOUN[kind]} removed successfully`,
-                `The ${kind} has been removed from the patient's current health profile. Its previous record remains available in the update history.`,
-            );
+            return;
         }
-    };
-
-    const link = async ({ type, deviceId }: LinkDeviceInput) => {
-        await change(current => ({
-            ...current,
-            devices: [
-                ...current.devices.filter(device => device.id !== deviceId),
-                {
-                    id: deviceId,
-                    name: DEVICE_TYPES[type].name,
-                    detail: `Device ID: ${deviceId}`,
-                    lastSyncedAt: null,
-                },
-            ],
-        })); // STUB: becomes the link device mutation
+        await removeRecord.mutateAsync({ list: LIST[kind], recordId });
         notify.success(
-            "Device linked successfully",
-            `${DEVICE_TYPES[type].name} ${deviceId} is now linked to this patient.`,
+            `${NOUN[kind]} removed successfully`,
+            `The ${kind} has been removed from the patient's current health profile. Its previous record remains available in the update history.`,
         );
     };
 
-    // STUB: the note goes with the decision once the review mutation exists.
-    const review = async (decision: ReviewDecision) => {
-        await change(current => ({
-            ...current,
-            conflict: null,
-            allergies: current.allergies.map(item =>
-                decision === "USE_PATIENT" &&
-                conflict &&
-                item.id === conflict.allergyId
-                    ? {
-                          ...item,
-                          severity: conflict.severity,
-                          reaction: conflict.reaction,
-                          author: "CLINICIAN",
-                          recordedAt: new Date().toISOString(),
-                      }
-                    : item,
-            ),
-        }));
+    const link = async (input: DeviceInput) => {
+        await linkDevice.mutateAsync(input);
+        notify.success(
+            "Device linked successfully",
+            `${DEVICE_TYPES[input.deviceType]} ${input.deviceRef} is now linked to this patient.`,
+        );
+    };
+
+    const review = async (input: ReviewInput) => {
+        if (!update) return;
+        await reviewUpdate.mutateAsync({ updateId: update.id, input });
         notify.success(
             "Patient update reviewed",
-            decision === "KEEP"
+            input.decision === "KEEP_CLINICAL"
                 ? "The clinical information stays in use."
                 : "The patient's information is now part of the clinical record.",
         );
@@ -333,13 +278,13 @@ export function HealthTab({ patient }: { patient: Patient }) {
             tabIndex={-1}
             className="flex flex-col gap-6 outline-none"
         >
-            {conflicted && (
+            {update && (
                 <Alert
                     tone="warning"
                     className="gap-4 rounded-sm py-4 pr-5 pl-5.5 [&>svg]:size-5.5"
                     title={
                         <span className="block pb-1.5 text-base leading-[normal]">
-                            1 patient update needs review
+                            {`${plural(pending.length, "patient update")} ${pending.length === 1 ? "needs" : "need"} review`}
                         </span>
                     }
                     action={
@@ -355,8 +300,7 @@ export function HealthTab({ patient }: { patient: Patient }) {
                         </PatientAction>
                     }
                 >
-                    Allergy severity differs from the clinical record.
-                    Clinician-authored information remains in use.
+                    {`${update.summary ?? "The patient sent a change to their health profile"}. Clinician-authored information remains in use.`}
                 </Alert>
             )}
             <DetailColumns
@@ -373,7 +317,7 @@ export function HealthTab({ patient }: { patient: Patient }) {
                             }
                         >
                             <RecordList
-                                items={health.diagnoses}
+                                items={health.conditions}
                                 empty="No diagnosis recorded."
                                 className="gap-5"
                             >
@@ -385,13 +329,20 @@ export function HealthTab({ patient }: { patient: Patient }) {
                                                     {item.name}
                                                 </RecordName>
                                                 <Provenance
-                                                    author={item.author}
-                                                    at={item.recordedAt}
+                                                    author={item.authoredBy}
+                                                    at={item.updatedAt}
                                                 />
                                             </span>
-                                            {rowActions("diagnosis", item, () =>
-                                                conditions.show("edit"),
-                                            )}
+                                            {item.id &&
+                                                rowActions(
+                                                    "diagnosis",
+                                                    {
+                                                        id: item.id,
+                                                        name: item.name,
+                                                    },
+                                                    () =>
+                                                        conditions.show("edit"),
+                                                )}
                                         </div>
                                         {item.notes && (
                                             <GreyBox label="Notes">
@@ -414,11 +365,14 @@ export function HealthTab({ patient }: { patient: Patient }) {
                                 {item => (
                                     <div className="border-border flex items-start justify-between gap-3 rounded-xl border p-3.75">
                                         <span className="text-muted-foreground flex min-w-0 flex-col gap-2 text-sm leading-[normal]">
-                                            <AuthorBadge author={item.author} />
+                                            <AuthorBadge
+                                                author={item.authoredBy}
+                                            />
                                             <span>
-                                                {[item.time, item.frequency]
-                                                    .filter(Boolean)
-                                                    .join(" · ")}
+                                                {doseText(
+                                                    readTimes(item.doseTimes),
+                                                    item.frequency,
+                                                )}
                                             </span>
                                             <span className="text-foreground text-base leading-[normal] font-bold">
                                                 {item.name}
@@ -426,15 +380,14 @@ export function HealthTab({ patient }: { patient: Patient }) {
                                             <span>
                                                 {[
                                                     item.dosage,
-                                                    item.route &&
-                                                        ROUTES[item.route],
+                                                    wordOf(ROUTES, item.route),
                                                 ]
                                                     .filter(Boolean)
                                                     .join(" · ")}
                                             </span>
-                                            {item.notes && (
+                                            {item.instructions && (
                                                 <span className="text-foreground whitespace-pre-line">
-                                                    {item.notes}
+                                                    {item.instructions}
                                                 </span>
                                             )}
                                         </span>
@@ -442,11 +395,7 @@ export function HealthTab({ patient }: { patient: Patient }) {
                                             record.show({
                                                 kind: "medication",
                                                 id: item.id,
-                                                values: {
-                                                    name: item.name,
-                                                    dosage: item.dosage,
-                                                    frequency: item.frequency,
-                                                },
+                                                values: medicationValues(item),
                                             }),
                                         )}
                                     </div>
@@ -458,7 +407,7 @@ export function HealthTab({ patient }: { patient: Patient }) {
                             action={addButton("allergy", "Add allergy")}
                         >
                             <RecordList
-                                items={allergies}
+                                items={health.allergies}
                                 empty="No allergy recorded."
                                 className="gap-5"
                             >
@@ -476,11 +425,11 @@ export function HealthTab({ patient }: { patient: Patient }) {
                                                 />
                                             </span>
                                             <span className="text-muted-foreground text-base leading-[normal]">
-                                                {`Reported reaction: ${item.reaction}`}
+                                                {`Reported reaction: ${item.reaction ?? "Not recorded"}`}
                                             </span>
                                             <Provenance
-                                                author={item.author}
-                                                at={item.recordedAt}
+                                                author={item.authoredBy}
+                                                at={item.updatedAt}
                                             />
                                             {item.notes && (
                                                 <span className="text-foreground text-sm leading-[normal] whitespace-pre-line">
@@ -488,54 +437,40 @@ export function HealthTab({ patient }: { patient: Patient }) {
                                                 </span>
                                             )}
                                         </span>
-                                        {item.id !== SUBMITTED &&
-                                            rowActions("allergy", item, () =>
-                                                record.show({
-                                                    kind: "allergy",
-                                                    id: item.id,
-                                                    values: {
-                                                        name: item.name,
-                                                        reaction: item.reaction,
-                                                        severity:
-                                                            item.severity ?? "",
-                                                    },
-                                                }),
-                                            )}
+                                        {rowActions("allergy", item, () =>
+                                            record.show({
+                                                kind: "allergy",
+                                                id: item.id,
+                                                values: allergyValues(item),
+                                            }),
+                                        )}
                                     </div>
                                 )}
                             </RecordList>
+                            {compared?.proposed.severity && (
+                                <Submitted
+                                    side={compared.proposed}
+                                    at={update?.submittedAt ?? null}
+                                />
+                            )}
                         </HealthCard>
                         <StatusCard
                             patient={patient}
                             title="Mobility"
                             label="Mobility status"
-                            status={health.mobility}
+                            value={health.status.mobilityStatus}
                             styles={MOBILITY_LEVEL}
-                            onEdit={() =>
-                                record.show({
-                                    kind: "mobility",
-                                    id: "mobility",
-                                    values: {
-                                        level: health.mobility?.level ?? "",
-                                    },
-                                })
-                            }
+                            notes={health.status.reason}
+                            onEdit={() => editStatus("mobility")}
                         />
                         <StatusCard
                             patient={patient}
                             title="Cognition"
                             label="Cognitive status"
-                            status={health.cognition}
+                            value={health.status.cognitionStatus}
                             styles={COGNITION_LEVEL}
-                            onEdit={() =>
-                                record.show({
-                                    kind: "cognition",
-                                    id: "cognition",
-                                    values: {
-                                        level: health.cognition?.level ?? "",
-                                    },
-                                })
-                            }
+                            notes={health.status.reason}
+                            onEdit={() => editStatus("cognition")}
                         />
                     </>
                 }
@@ -552,44 +487,71 @@ export function HealthTab({ patient }: { patient: Patient }) {
                             }
                         >
                             <div className="border-border border-t pt-5">
-                                <RecordList
-                                    items={health.devices}
-                                    empty="No device linked."
-                                    className="divide-border divide-y [&>li:not(:first-child)]:pt-4 [&>li:not(:last-child)]:pb-4"
-                                >
-                                    {device => (
-                                        <div className="flex items-start justify-between gap-3">
-                                            <span className="text-muted-foreground flex min-w-0 flex-col gap-2 text-sm leading-[normal]">
-                                                <span className="text-foreground flex min-h-8 items-center text-base leading-[normal] font-medium">
-                                                    {device.name}
-                                                </span>
-                                                <span>{device.detail}</span>
-                                                <span className="text-foreground">
-                                                    {syncedText(
-                                                        device.lastSyncedAt,
-                                                    )}
-                                                </span>
-                                            </span>
-                                            <PatientAction patient={patient}>
-                                                <RoundButton
-                                                    label={`Remove ${device.name}`}
-                                                    danger
-                                                    onClick={() =>
-                                                        removal.show({
-                                                            kind: "device",
-                                                            id: device.id,
-                                                        })
-                                                    }
-                                                >
-                                                    <TrashIcon
-                                                        aria-hidden="true"
-                                                        className="size-4"
-                                                    />
-                                                </RoundButton>
-                                            </PatientAction>
-                                        </div>
+                                <Loaded query={devices} label="the devices">
+                                    {linked => (
+                                        <RecordList
+                                            items={linked.filter(
+                                                device =>
+                                                    device.status === "ACTIVE",
+                                            )}
+                                            empty="No device linked."
+                                            className="divide-border divide-y [&>li:not(:first-child)]:pt-4 [&>li:not(:last-child)]:pb-4"
+                                        >
+                                            {device => (
+                                                <div className="flex items-start justify-between gap-3">
+                                                    <span className="text-muted-foreground flex min-w-0 flex-col gap-2 text-sm leading-[normal]">
+                                                        <span className="text-foreground flex min-h-8 items-center text-base leading-[normal] font-medium">
+                                                            {deviceName(device)}
+                                                        </span>
+                                                        <span>
+                                                            {[
+                                                                [
+                                                                    device.manufacturer,
+                                                                    device.model,
+                                                                ]
+                                                                    .filter(
+                                                                        Boolean,
+                                                                    )
+                                                                    .join(
+                                                                        " ",
+                                                                    ) ||
+                                                                    "Device ID",
+                                                                device.deviceRef,
+                                                            ]
+                                                                .filter(Boolean)
+                                                                .join(" · ")}
+                                                        </span>
+                                                        <span className="text-foreground">
+                                                            {syncedText(
+                                                                device.lastReadingAt ??
+                                                                    device.lastSeenAt,
+                                                            )}
+                                                        </span>
+                                                    </span>
+                                                    <PatientAction
+                                                        patient={patient}
+                                                    >
+                                                        <RoundButton
+                                                            label={`Remove ${deviceName(device)}`}
+                                                            danger
+                                                            onClick={() =>
+                                                                removal.show({
+                                                                    kind: "device",
+                                                                    id: device.id,
+                                                                })
+                                                            }
+                                                        >
+                                                            <TrashIcon
+                                                                aria-hidden="true"
+                                                                className="size-4"
+                                                            />
+                                                        </RoundButton>
+                                                    </PatientAction>
+                                                </div>
+                                            )}
+                                        </RecordList>
                                     )}
-                                </RecordList>
+                                </Loaded>
                             </div>
                         </HealthCard>
                         <HealthCard title="Health profile details">
@@ -598,21 +560,20 @@ export function HealthTab({ patient }: { patient: Patient }) {
                                 items={[
                                     {
                                         label: "Last updated",
-                                        value: health.updatedAt
-                                            ? formatDateTime(health.updatedAt)
+                                        value: changed
+                                            ? formatDateTime(changed.at)
                                             : "Not updated yet",
                                         wide: true,
                                     },
-                                    ...(health.updatedBy
+                                    ...(changed?.actorName
                                         ? [
                                               {
                                                   label: "Updated by",
                                                   value: (
                                                       <PersonLine
-                                                          person={
-                                                              health.updatedBy
-                                                          }
-                                                          withRole
+                                                          person={personOf(
+                                                              changed.actorName,
+                                                          )}
                                                       />
                                                   ),
                                                   wide: true,
@@ -655,16 +616,21 @@ export function HealthTab({ patient }: { patient: Patient }) {
                                   (name !== NO_CONDITIONS ||
                                       recorded.length === 0),
                           )
-                        : [...new Set([...recorded, ...CONDITIONS])]
+                        : [
+                              ...new Set([
+                                  ...editable.map(item => item.name),
+                                  ...CONDITIONS,
+                              ]),
+                          ].filter(name => !fixed.includes(name))
                 }
-                initial={adding ? [] : recorded}
+                initial={adding ? [] : editable.map(item => item.name)}
                 settle={soleCondition}
                 needsChange={!adding}
                 submitLabel={adding ? "Save Conditions" : "Save Changes"}
                 onSave={saveConditions}
                 returnFocusTo={topRef}
             />
-            <LinkDeviceDialog
+            <LinkPatientDeviceDialog
                 open={linking}
                 onOpenChange={setLinking}
                 onSave={link}
@@ -689,17 +655,44 @@ export function HealthTab({ patient }: { patient: Patient }) {
                     if (removal.item) await remove(removal.item);
                 }}
             />
-            {conflict && conflicted && (
+            {update && compared && (
                 <ReviewUpdateSheet
+                    key={update.id}
                     patient={patient}
-                    allergy={conflicted}
-                    conflict={conflict}
+                    update={update}
+                    {...compared}
                     open={reviewing}
                     onOpenChange={setReviewing}
                     onSave={review}
                     returnFocusTo={topRef}
                 />
             )}
+        </div>
+    );
+}
+
+const deviceName = (device: PatientDevice) =>
+    device.label ?? (wordOf(DEVICE_TYPES, device.deviceType) || "Device");
+
+/** What the patient sent in, under the records. Only the review changes it. */
+function Submitted({ side, at }: { side: UpdateSide; at: string | null }) {
+    return (
+        <div className="flex min-w-0 flex-col gap-2">
+            <span className="flex flex-wrap items-center gap-3">
+                <span className="text-foreground text-base leading-[normal] font-semibold">
+                    {side.name}
+                </span>
+                <ToneBadge style={severityStyle(side.severity)} />
+            </span>
+            {side.lines.map(([label, value]) => (
+                <span
+                    key={label}
+                    className="text-muted-foreground text-base leading-[normal]"
+                >
+                    {`${label}: ${value}`}
+                </span>
+            ))}
+            <Provenance author="PATIENT" at={at} />
         </div>
     );
 }
@@ -716,7 +709,7 @@ function AddButton({
     label,
     onClick,
 }: {
-    patient: Patient;
+    patient: PatientDetail;
     label: string;
     onClick: () => void;
 }) {
@@ -767,7 +760,7 @@ function RecordName({ children }: { children: string }) {
     );
 }
 
-function RecordList<Item extends { id: string }>({
+function RecordList<Item extends { id: string | null }>({
     items,
     empty,
     className,
@@ -781,8 +774,8 @@ function RecordList<Item extends { id: string }>({
     if (items.length === 0) return <EmptyNote>{empty}</EmptyNote>;
     return (
         <ul className={cn("flex flex-col", className)}>
-            {items.map(item => (
-                <li key={item.id}>{children(item)}</li>
+            {items.map((item, index) => (
+                <li key={item.id ?? `row-${index}`}>{children(item)}</li>
             ))}
         </ul>
     );
@@ -792,15 +785,17 @@ function StatusCard<Level extends string>({
     patient,
     title,
     label,
-    status,
+    value,
     styles,
+    notes,
     onEdit,
 }: {
-    patient: Patient;
+    patient: PatientDetail;
     title: string;
     label: string;
-    status: HealthStatus<Level> | null;
+    value: string | null;
     styles: Record<Level, React.ComponentProps<typeof ToneBadge>["style"]>;
+    notes: string | null;
     onEdit: () => void;
 }) {
     return (
@@ -826,24 +821,19 @@ function StatusCard<Level extends string>({
                     <span className="text-foreground text-sm leading-[normal] font-medium">
                         {label}
                     </span>
-                    {status ? (
-                        <ToneBadge style={styles[status.level]} />
+                    {value ? (
+                        <ToneBadge style={styleOf(styles, value)} />
                     ) : (
                         <span className="text-muted-foreground text-sm">
                             Not recorded
                         </span>
                     )}
                 </div>
-                {status && (
-                    <>
-                        <Provenance
-                            author={status.author}
-                            at={status.recordedAt}
-                        />
-                        {status.notes && (
-                            <GreyBox label="Notes">{status.notes}</GreyBox>
-                        )}
-                    </>
+                {/* The API keeps one reason for mobility and cognition together. */}
+                {value && notes && (
+                    <GreyBox label="Reason for the last mobility or cognition update">
+                        {notes}
+                    </GreyBox>
                 )}
             </div>
         </HealthCard>

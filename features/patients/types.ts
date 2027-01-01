@@ -1,79 +1,167 @@
-import type { EmarStatus } from "@/features/clinical/stubs/emar";
-import type {
-    ConsentMethod,
-    ConsentType,
-} from "@/features/compliance/stubs/consent";
+import type { Domain, Input, Schema } from "@/lib/api/types";
 
 /*
- * Patient records until the contract has them (spec 0031). Shapes follow the
- * Figma People & Care frames, so expect them to change with the endpoints.
+ * People & Care domain types, built from the wire schemas (spec 0005, spec
+ * 0031). The contract marks each field it always sends; the rest can be null.
+ * The care request types at the end are hand written: it has no endpoint yet.
  */
 
-export type PatientStatus =
-    "CARE_ACTIVE" | "AWAITING_ASSESSMENT" | "CARE_PLAN_REQUIRED" | "INACTIVE";
-export type Gender = "FEMALE" | "MALE";
+/** Every key of `T` except the ones the contract always sends. */
+type Others<T, Sent extends keyof T> = Exclude<keyof T, Sent>;
 
-export type Person = { name: string; role: string; avatarUrl: string | null };
+export const PATIENT_STATUSES = [
+    "AWAITING_ASSESSMENT",
+    "CARE_PLAN_REQUIRED",
+    "CARE_ACTIVE",
+    "INACTIVE_CARE",
+] as const satisfies readonly Schema<"PatientRow">["careStatus"][];
+export type PatientStatus = (typeof PATIENT_STATUSES)[number];
 
-export type ProofOfAddress = { name: string; sizeBytes: number };
+export type Gender = Schema<"PatientInput">["gender"];
 
-/** What the Add and Edit Patient forms save on the patient. */
-export type PatientInput = {
-    firstName: string;
-    lastName: string;
-    /** YYYY-MM-DD */
-    birthDate: string;
-    gender: Gender;
-    email: string;
-    phone: string;
-    address: string;
-    /** A utility bill from the last 3 months. */
-    proofOfAddress: ProofOfAddress | null;
-    nin: string;
-    contact: { name: string; relationship: string; phone: string };
-    supervisor: Person;
-    intakeNotes: string;
-    canWalk: boolean;
-    /** Empty when the patient can walk. */
-    mobilityAids: string[];
-    medicalInfo: string;
-};
-
-export type IntakeAllergy = {
-    id: string;
+/** A person on a record. The patient endpoints give most people only a name. */
+export type Person = {
     name: string;
-    reaction: string;
-    notes: string;
-};
-export type IntakeMedication = {
-    id: string;
-    name: string;
-    dosage: string;
-    frequency: string;
-};
-/** The part of the patient form that is kept on the health profile. */
-export type IntakeHealth = {
-    conditions: string[];
-    allergies: IntakeAllergy[];
-    medications: IntakeMedication[];
+    role?: string | null;
+    avatarUrl?: string | null;
 };
 
-export type Assessment = {
-    completedAt: string;
-    mobility: string;
-    personalCare: string;
-    continence: string;
-    environment: string;
-    arrangement: string;
-    accessibility: string;
-    safeguarding: string;
-    medications: { name: string; detail: string }[];
-    allergies: { name: string; detail: string }[];
-    medicationNotes: string;
-    orientation: string;
-    memory: string;
-    communication: string;
-};
+export type PatientSummary = Domain<Schema<"PatientSummary">>;
+export type PatientRow = Domain<
+    Schema<"PatientRow">,
+    Others<Schema<"PatientRow">, "id">
+>;
+/** `careStatus` and `gender` stay open strings, as on the wire. */
+export type PatientDetail = Domain<
+    Schema<"PatientDetail">,
+    Others<Schema<"PatientDetail">, "id">
+>;
+export type PatientInput = Input<Schema<"PatientInput">>;
+export type PatientCreated = Domain<
+    Schema<"PatientCreated">,
+    "inviteExpiresAt" | "devInviteLink",
+    { patient: PatientDetail }
+>;
+
+export type AssessmentInput = Input<Schema<"AssessmentInput">>;
+export type AssessmentRow = Domain<
+    Schema<"AssessmentRow">,
+    "assessedOn" | "assessedByName",
+    { data: AssessmentInput | null }
+>;
+export type AssessmentView = Domain<
+    Schema<"AssessmentView">,
+    "supervisorId" | "supervisorName" | "supervisorNotifiedAt",
+    { assessment: AssessmentRow | null }
+>;
+
+export type CarePlanVersion = Domain<
+    Schema<"CarePlanVersion">,
+    "createdByName" | "updatedAt" | "approvedByName" | "approvedAt"
+>;
+export type PlanStatus = CarePlanVersion["status"];
+export type PlanMedicationInput = Input<Schema<"PlanMedication">>;
+export type CarePlanInput = Input<Schema<"CarePlanInput">>;
+export type MobilitySupport = CarePlanInput["mobilitySupport"];
+export type NamedUser = Domain<Schema<"NamedUser">, "fullName">;
+export type CarePlanDetail = Domain<
+    Schema<"CarePlanDetail">,
+    "supervisorName" | "comparedWithVersion",
+    { version: CarePlanVersion; plan: CarePlanInput; carers: NamedUser[] }
+>;
+
+/** `id` is null for a condition the patient chose in the app. */
+export type Condition = Domain<
+    Schema<"Condition">,
+    Others<Schema<"Condition">, "id" | "name">,
+    { id: string | null }
+>;
+export type Medication = Domain<
+    Schema<"Medication">,
+    Others<Schema<"Medication">, "id" | "name" | "status">
+>;
+export type Allergy = Domain<
+    Schema<"Allergy">,
+    Others<Schema<"Allergy">, "id" | "name">
+>;
+export type HealthStatus = Domain<
+    Schema<"StatusView">,
+    keyof Schema<"StatusView">
+>;
+/** A change the patient sent from the app. `proposed` has no typed shape. */
+export type PatientUpdate = Domain<
+    Schema<"ChangeRequest">,
+    Others<Schema<"ChangeRequest">, "id" | "status" | "proposed">,
+    { proposed: Record<string, unknown> | null }
+>;
+export type Activity = Domain<Schema<"Activity">, "note" | "actorName">;
+export type HealthProfile = Domain<
+    Schema<"HealthProfile">,
+    never,
+    {
+        conditions: Condition[];
+        medications: Medication[];
+        allergies: Allergy[];
+        status: HealthStatus;
+        pendingUpdates: PatientUpdate[];
+        history: Activity[];
+    }
+>;
+export type ConditionInput = Input<Schema<"ConditionInput">>;
+export type MedicationInput = Input<Schema<"MedicationInput">>;
+export type AllergyInput = Input<Schema<"AllergyInput">>;
+export type Severity = AllergyInput["severity"];
+export type HealthStatusInput = Input<Schema<"PatientStatusInput">>;
+export type ReviewInput = Input<Schema<"PatientReviewInput">>;
+export type ReviewDecision = ReviewInput["decision"];
+
+export type PatientDevice = Domain<
+    Schema<"Device">,
+    Others<Schema<"Device">, "alerts" | "id" | "inactivityHours" | "status">
+>;
+export type DeviceInput = Input<Schema<"DeviceInput">>;
+export type DeviceType = DeviceInput["deviceType"];
+
+export type PatientVisit = Domain<
+    Schema<"VisitRow">,
+    Others<Schema<"VisitRow">, "id" | "scheduledMinutes" | "status" | "carer">,
+    { carer: Domain<Schema<"TenantOperationsPerson">, "avatarUrl"> | null }
+>;
+export type PatientDose = Domain<
+    Schema<"DoseRow">,
+    Others<Schema<"DoseRow">, "id" | "status">
+>;
+
+export type FamilyMember = Domain<
+    Schema<"FamilyMember">,
+    Others<Schema<"FamilyMember">, "id" | "status">
+>;
+export type FamilyInput = Input<Schema<"FamilyInput">>;
+export type FamilyRelationship = FamilyInput["relationship"];
+
+export type Consent = Domain<
+    Schema<"Consent">,
+    Others<Schema<"Consent">, "canWithdraw" | "required" | "status" | "title">
+>;
+export type ConsentEvent = Domain<
+    Schema<"ConsentEvent">,
+    Others<
+        Schema<"ConsentEvent">,
+        "createdAt" | "event" | "id" | "reference" | "title"
+    >
+>;
+export type Consents = Domain<
+    Schema<"Consents">,
+    never,
+    { consents: Consent[]; history: ConsentEvent[] }
+>;
+export type WithdrawInput = Input<Schema<"WithdrawInput">>;
+export type WithdrawMethod = NonNullable<WithdrawInput["method"]>;
+
+export type DischargeInput = Input<Schema<"DischargeInput">>;
+export type DischargeReason = DischargeInput["reason"];
+
+/* What the forms hold before it becomes a wire body. */
 
 export type VisitFrequency =
     "DAILY" | "WEEKLY" | "TWICE_WEEKLY" | "THREE_WEEKLY" | "CUSTOM";
@@ -85,22 +173,8 @@ export type CareNeed =
     | "DRESSING"
     | "TOILETING"
     | "OTHER";
-export type MobilitySupport = "INDEPENDENT" | "ASSISTANCE" | "FULL" | "OTHER";
 export type Weekday = "MON" | "TUE" | "WED" | "THU" | "FRI" | "SAT" | "SUN";
 export type Route = "ORAL" | "TOPICAL" | "INHALATION";
-export type DoseFrequency = "ONCE" | "TWICE" | "THREE_TIMES" | "AS_PRESCRIBED";
-
-export type PlanMedication = {
-    id: string;
-    name: string;
-    dosage: string;
-    route: Route;
-    frequency: DoseFrequency;
-    /** HH:mm */
-    time: string;
-    instructions: string;
-};
-
 export type CareTask =
     | "MEDICATION"
     | "BIOMETRICS"
@@ -108,119 +182,44 @@ export type CareTask =
     | "PERSONAL_CARE"
     | "COMPANIONSHIP"
     | "MEALS";
+export type MobilityLevel = "INDEPENDENT" | "SOME" | "FULL" | "BED_BOUND";
+export type CognitionLevel = "ORIENTED" | "OCCASIONAL" | "FREQUENT" | "SEVERE";
 
-/** What the care plan form saves. */
-export type CarePlanInput = {
-    summary: string;
-    personalCare: CareNeed[];
-    personalCareNotes: string;
-    tasks: CareTask[];
-    mobility: MobilitySupport;
-    mobilityNotes: string;
-    dietary: string;
-    frequency: VisitFrequency;
-    days: Weekday[];
-    duration: VisitDuration;
-    startTime: string;
-    endTime: string;
-    carers: Person[];
-    supervisor: Person;
-    medications: PlanMedication[];
-};
-
-export type CarePlan = CarePlanInput & {
-    version: number;
-    status: "DRAFT" | "APPROVED";
-    createdAt: string;
-    createdBy: Person;
-    approvedAt: string | null;
-    approvedBy: Person | null;
-};
-
-export type Author = "CLINICIAN" | "PATIENT";
-export type Severity = "LOW" | "MODERATE" | "HIGH";
-type Authored = { id: string; author: Author; recordedAt: string };
-
-export type Diagnosis = Authored & {
+/** One medication in a care plan form. `id` is local, to tell rows apart. */
+export type PlanDose = {
+    id: string;
     name: string;
+    dosage: string;
+    route: string;
+    frequency: string;
+    times: string[];
+    days: string[];
+    instructions: string;
+};
+
+export type IntakeAllergy = {
+    id: string;
+    name: string;
+    reaction: string;
+    severity: Severity;
     notes: string;
 };
-export type Medication = Authored & {
+export type IntakeMedication = {
+    id: string;
     name: string;
     dosage: string;
     frequency: string;
-    /** Known when the dose comes from the care plan. */
-    time: string | null;
-    route: Route | null;
-    notes: string;
-};
-export type Allergy = Authored & {
-    name: string;
-    reaction: string;
-    /** Null until a clinician sets it: the patient form does not ask. */
-    severity: Severity | null;
-    notes: string;
-};
-export type MobilityLevel = "INDEPENDENT" | "SOME" | "FULL" | "BED_BOUND";
-export type CognitionLevel = "ORIENTED" | "OCCASIONAL" | "FREQUENT" | "SEVERE";
-export type HealthStatus<Level> = {
-    level: Level;
-    author: Author;
-    recordedAt: string;
-    notes: string;
-};
-export type PatientDevice = {
-    id: string;
-    name: string;
-    detail: string;
-    /** Null until the first reading arrives. */
-    lastSyncedAt: string | null;
-};
-/** A severity the patient sent in that differs from the clinical record. */
-export type AllergyConflict = {
-    allergyId: string;
-    severity: Severity;
-    reaction: string;
-    by: string;
-    at: string;
-};
-
-export type HealthProfile = {
-    diagnoses: Diagnosis[];
-    medications: Medication[];
-    allergies: Allergy[];
-    mobility: HealthStatus<MobilityLevel> | null;
-    cognition: HealthStatus<CognitionLevel> | null;
-    devices: PatientDevice[];
-    conflict: AllergyConflict | null;
-    updatedAt: string | null;
-    updatedBy: Person | null;
-};
-
-export type PatientVisit = {
-    ref: string;
-    /** Scheduled start and end. */
-    start: string;
-    end: string;
-    minutes: number | null;
-    carer: Person;
-    status: "COMPLETED" | "MISSED";
-};
-
-/** One medication on the eMAR, with how today's dose went. */
-export type PatientDose = {
-    id: string;
-    medication: string;
-    dosage: string;
-    route: Route;
-    frequency: DoseFrequency;
-    /** HH:mm, one for each dose of the day. */
     times: string[];
-    updatedBy: Person;
-    status: EmarStatus;
+    days: string[];
+};
+/** What the Add Patient form sends to the health profile, after the patient. */
+export type IntakeHealth = {
+    conditions: string[];
+    allergies: IntakeAllergy[];
+    medications: IntakeMedication[];
 };
 
-/** Care the patient, or a family member for them, asked for in the app. */
+/** STUB: care the patient, or family for them, asked for. No endpoint yet. */
 export type CareRequest = {
     status: "PENDING" | "APPROVED" | "DECLINED";
     careType: string;
@@ -237,53 +236,4 @@ export type CareRequest = {
     decidedBy: Person | null;
     /** Why it was declined. */
     reason: string | null;
-};
-
-export type FamilyMember = {
-    id: string;
-    name: string;
-    email: string;
-    relationship: string;
-    consent: "CAPTURED" | "PENDING";
-    status: "REGISTERED" | "PENDING";
-};
-
-export type ConsentState = "GRANTED" | "WITHDRAWN" | "PENDING";
-export type PatientConsentEvent = {
-    ref: string;
-    type: ConsentType;
-    status: "GRANTED" | "WITHDRAWN";
-    at: string;
-    method: ConsentMethod;
-    processedBy: string;
-    reason?: string;
-};
-
-export type Discharge = {
-    reason: string;
-    /** YYYY-MM-DD */
-    date: string;
-    note: string;
-};
-
-export type Patient = PatientInput & {
-    id: string;
-    /** PC-000128 */
-    code: string;
-    status: PatientStatus;
-    registeredAt: string;
-    registeredBy: Person;
-    notifiedAt: string;
-    assessment: Assessment | null;
-    /** Newest first. */
-    carePlans: CarePlan[];
-    health: HealthProfile;
-    visits: PatientVisit[];
-    doses: PatientDose[];
-    /** Null when the patient was registered without asking for care. */
-    careRequest: CareRequest | null;
-    family: FamilyMember[];
-    /** Newest first. The latest event of a type is its current state. */
-    consents: PatientConsentEvent[];
-    discharge: Discharge | null;
 };

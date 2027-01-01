@@ -3,15 +3,15 @@
 import { useFormik } from "formik";
 import * as Yup from "yup";
 
+import type {
+    FamilyInput,
+    FamilyRelationship,
+} from "@/features/patients/types";
+
 export type FamilyMemberValues = {
-    name: string;
+    fullName: string;
     email: string;
-    relationship: string | null;
-};
-export type FamilyMemberInput = {
-    name: string;
-    email: string;
-    relationship: string;
+    relationship: FamilyRelationship | null;
 };
 
 /** Add Family Member. An email already on the patient is refused. */
@@ -20,12 +20,12 @@ export function useFamilyMemberController({
     onSave,
 }: {
     takenEmails: readonly string[];
-    onSave: (input: FamilyMemberInput) => Promise<void>;
+    onSave: (input: FamilyInput) => Promise<void>;
 }) {
     const formik = useFormik<FamilyMemberValues>({
-        initialValues: { name: "", email: "", relationship: null },
+        initialValues: { fullName: "", email: "", relationship: null },
         validationSchema: Yup.object({
-            name: Yup.string().trim().required("Enter the full name"),
+            fullName: Yup.string().trim().required("Enter the full name"),
             email: Yup.string()
                 .trim()
                 .required("Enter the email address")
@@ -41,10 +41,10 @@ export function useFamilyMemberController({
                 .nullable()
                 .required("Choose the relationship"),
         }),
-        onSubmit: async ({ name, email, relationship }) => {
+        onSubmit: async ({ fullName, email, relationship }) => {
             if (!relationship) return;
             await onSave({
-                name: name.trim(),
+                fullName: fullName.trim(),
                 email: email.trim(),
                 relationship,
             });

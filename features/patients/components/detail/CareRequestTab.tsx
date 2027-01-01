@@ -27,8 +27,8 @@ import {
     VISIT_FREQUENCY,
     WEEKDAYS,
 } from "@/features/patients/patientLabels";
-import { changePatientStub } from "@/features/patients/stubs/patients";
-import type { CareRequest, Patient } from "@/features/patients/types";
+import { useCareRequestStub } from "@/features/patients/stubs/careRequests";
+import type { CareRequest, PatientDetail } from "@/features/patients/types";
 import {
     DetailCard,
     Details,
@@ -39,38 +39,23 @@ import { cn } from "@/lib/utils";
 
 /**
  * The care a patient or their family asked for in the app, to approve or
- * decline (Figma nodes 4676:101978 and 4676:112225). The page shows this tab
- * only when there is a request.
+ * decline (Figma nodes 4676:101978 and 4676:112225). STUB: there is no endpoint
+ * yet, so no page shows this tab (spec 0031, decided 2027-01-01).
  */
-export function CareRequestTab({ patient }: { patient: Patient }) {
-    return patient.careRequest ? (
-        <Request patient={patient} request={patient.careRequest} />
-    ) : null;
-}
-
-function Request({
-    patient,
-    request,
-}: {
-    patient: Patient;
-    request: CareRequest;
-}) {
+export function CareRequestTab({ patient }: { patient: PatientDetail }) {
+    const { request, decide: send } = useCareRequestStub(); // STUB: becomes the care request query and mutations
     const actor = useActor();
     const [approving, setApproving] = React.useState(false);
     const [declining, setDeclining] = React.useState(false);
     const detailRef = React.useRef<HTMLDivElement>(null);
 
     const decide = (status: "APPROVED" | "DECLINED", reason: string | null) =>
-        changePatientStub(patient.id, p => ({
-            ...p,
-            careRequest: p.careRequest && {
-                ...p.careRequest,
-                status,
-                reason,
-                decidedAt: new Date().toISOString(),
-                decidedBy: actor,
-            },
-        })); // STUB: becomes the approve and decline care request mutations
+        send({
+            status,
+            reason,
+            decidedAt: new Date().toISOString(),
+            decidedBy: actor,
+        });
 
     const approve = async () => {
         setApproving(true);
@@ -80,7 +65,7 @@ function Request({
         detailRef.current?.focus();
         notify.success(
             "Care request approved",
-            patient.assessment
+            patient.assessedOn
                 ? "The care request has been approved. You can now proceed with creating the patient's care plan."
                 : "The care request has been approved. You can create the patient's care plan once the assessment is complete.",
         );

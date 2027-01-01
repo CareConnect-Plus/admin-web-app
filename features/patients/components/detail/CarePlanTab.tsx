@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { CheckIcon, EyeIcon, PlusIcon } from "lucide-react";
 
@@ -10,20 +11,28 @@ import { SideSheet } from "@/components/patterns/side-sheet";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { EditIcon } from "@/features/admins/icons";
+import {
+    patientsMutations,
+    patientsQueries,
+} from "@/features/patients/api/patientsQueries";
 import { EmptyCard } from "@/features/patients/components/detail/EmptyCard";
 import {
     DetailColumns,
     EmptyNote,
+    nameOf,
     OUTLINE,
     PatientAction,
     PATIENTS_PATH,
+    personOf,
     PersonLine,
-    useActor,
     useDialogItem,
 } from "@/features/patients/components/PatientBits";
+import { Loaded } from "@/features/patients/components/PatientGate";
+import { doseText } from "@/features/patients/doses";
+import { readCareTasks } from "@/features/patients/labelledLines";
 import {
     CARE_NEEDS,
-    DOSE_FREQUENCY,
+    keyOf,
     MANDATORY_TASKS,
     MOBILITY_SUPPORT,
     OPTIONAL_TASKS,
@@ -32,21 +41,26 @@ import {
     ROUTES,
     taskNames,
     VISIT_DURATION,
-    VISIT_FREQUENCY,
-    visitDays,
+    visitFrequencyText,
+    WEEKDAYS,
+    wordOf,
 } from "@/features/patients/patientLabels";
-import { changePatientStub } from "@/features/patients/stubs/patients";
-import type { CarePlan, Patient } from "@/features/patients/types";
+import type {
+    CarePlanDetail,
+    CarePlanVersion,
+    PatientDetail,
+    PlanStatus,
+} from "@/features/patients/types";
 import {
     DetailCard,
     Details,
     type Detail,
 } from "@/features/training/components/TrainingBits";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatDuration } from "@/lib/format";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 
-const planPath = (patient: Patient) =>
+const planPath = (patient: PatientDetail) =>
     `${PATIENTS_PATH}/care-plan/${patient.id}`;
 
 const wide = (label: string, value: React.ReactNode): Detail => ({
@@ -57,16 +71,42 @@ const wide = (label: string, value: React.ReactNode): Detail => ({
 
 /** Care plan: none, a draft, approved, or a new draft over an approved one
  * (Figma nodes 4676:102378, 100450, 100600, 100748, 100914 and 101278). */
-export function CarePlanTab({ patient }: { patient: Patient }) {
-    const [plan] = patient.carePlans;
-    return plan ? (
-        <Plan patient={patient} plan={plan} />
-    ) : (
-        <NoPlan patient={patient} />
+export function CarePlanTab({ patient }: { patient: PatientDetail }) {
+    const query = useQuery(patientsQueries.carePlans(patient.id));
+    return (
+        <Loaded query={query} label="the care plan">
+            {versions =>
+                versions.length > 0 ? (
+                    <NewestPlan patient={patient} versions={versions} />
+                ) : (
+                    <NoPlan patient={patient} />
+                )
+            }
+        </Loaded>
     );
 }
 
-function NoPlan({ patient }: { patient: Patient }) {
+/** The API lists versions newest first. */
+function NewestPlan({
+    patient,
+    versions,
+}: {
+    patient: PatientDetail;
+    versions: CarePlanVersion[];
+}) {
+    const query = useQuery(
+        patientsQueries.carePlan(patient.id, versions[0].id),
+    );
+    return (
+        <Loaded query={query} label="the care plan">
+            {detail => (
+                <Plan patient={patient} versions={versions} detail={detail} />
+            )}
+        </Loaded>
+    );
+}
+
+function NoPlan({ patient }: { patient: PatientDetail }) {
     const label = (
         <>
             <PlusIcon aria-hidden="true" className="size-6" />
@@ -77,10 +117,10 @@ function NoPlan({ patient }: { patient: Patient }) {
     return (
         <EmptyCard
             title="No care plan has been created"
-            text={`Build a plan around ${patient.firstName}’s care needs, visit routine and support team. Save a draft first, then review and approve it as Clinical Manager.`}
+            text={`Build a plan around ${nameOf(patient)}’s care needs, visit routine and support team. Save a draft first, then review and approve it as Clinical Manager.`}
             action={
                 <PatientAction patient={patient}>
-                    {patient.assessment ? (
+                    {patient.careStatus !== "AWAITING_ASSESSMENT" ? (
                         <Link
                             href={planPath(patient)}
                             className={cn(
@@ -111,7 +151,17 @@ function NoPlan({ patient }: { patient: Patient }) {
 }
 
 /** Care needs, tasks, visit routine and medication, on the tab and in the sheet. */
-function PlanCards({ plan, divided }: { plan: CarePlan; divided?: boolean }) {
+function PlanCards({
+    detail,
+    divided,
+}: {
+    detail: CarePlanDetail;
+    divided?: boolean;
+}) {
+    const { plan, carers, supervisorName } = detail;
+    const { routine } = plan;
+    const { note, tasks } = readCareTasks(plan.personalCareNote);
+    const medications = plan.medications ?? [];
     // The side sheet draws a rule under each title.
     const body = divided ? "border-border border-t pt-5" : undefined;
     return (
@@ -121,23 +171,26 @@ function PlanCards({ plan, divided }: { plan: CarePlan; divided?: boolean }) {
                     <Details
                         columns={2}
                         items={[
-                            wide("Care needs summary", plan.summary),
+                            wide("Care needs summary", plan.needsSummary),
                             wide(
                                 "Personal care requirements",
-                                plan.personalCare
-                                    .map(need => CARE_NEEDS[need])
+                                (plan.personalCare ?? [])
+                                    .map(need => wordOf(CARE_NEEDS, need))
                                     .join(", "),
                             ),
-                            wide("Additional notes", plan.personalCareNotes),
+                            wide("Additional notes", note),
                             wide(
                                 "Mobility support",
-                                MOBILITY_SUPPORT[plan.mobility],
+                                MOBILITY_SUPPORT[plan.mobilitySupport],
                             ),
                             wide(
                                 "Additional mobility notes",
                                 plan.mobilityNotes,
                             ),
-                            wide("Dietary requirements", plan.dietary),
+                            wide(
+                                "Dietary requirements",
+                                plan.dietaryRequirements,
+                            ),
                         ]}
                     />
                 </div>
@@ -149,12 +202,11 @@ function PlanCards({ plan, divided }: { plan: CarePlan; divided?: boolean }) {
                         items={[
                             wide(
                                 "Mandatory",
-                                taskNames(plan.tasks, MANDATORY_TASKS) ||
-                                    "None",
+                                taskNames(tasks, MANDATORY_TASKS) || "None",
                             ),
                             wide(
                                 "Optional",
-                                taskNames(plan.tasks, OPTIONAL_TASKS) || "None",
+                                taskNames(tasks, OPTIONAL_TASKS) || "None",
                             ),
                         ]}
                     />
@@ -167,36 +219,50 @@ function PlanCards({ plan, divided }: { plan: CarePlan; divided?: boolean }) {
                         items={[
                             {
                                 label: "Visit frequency",
-                                value: VISIT_FREQUENCY[plan.frequency],
+                                value:
+                                    visitFrequencyText(routine.frequency) ||
+                                    "Not provided",
                             },
-                            { label: "Visit days", value: visitDays(plan) },
+                            { label: "Visit days", value: visitDays(routine) },
                             {
                                 label: "Visit duration",
-                                value: VISIT_DURATION[plan.duration],
+                                value: durationText(routine.durationMinutes),
                             },
                             {
                                 label: "Visit start time & end time",
-                                value: `${plan.startTime} – ${plan.endTime}`,
+                                value:
+                                    routine.startTime && routine.endTime
+                                        ? `${routine.startTime} – ${routine.endTime}`
+                                        : "Not provided",
                             },
                             {
                                 label:
-                                    plan.carers.length === 1
+                                    carers.length === 1
                                         ? "Assigned carer"
                                         : "Assigned carers",
                                 value: (
                                     <span className="flex flex-col gap-2">
-                                        {plan.carers.map(carer => (
-                                            <PersonLine
-                                                key={carer.name}
-                                                person={carer}
-                                            />
-                                        ))}
+                                        {carers.length === 0
+                                            ? "Not assigned yet"
+                                            : carers.map(carer => (
+                                                  <PersonLine
+                                                      key={carer.id}
+                                                      person={personOf(
+                                                          carer.fullName ??
+                                                              "Unnamed carer",
+                                                      )}
+                                                  />
+                                              ))}
                                     </span>
                                 ),
                             },
                             {
                                 label: "Assigned supervisor",
-                                value: <PersonLine person={plan.supervisor} />,
+                                value: (
+                                    <PersonLine
+                                        person={personOf(supervisorName)}
+                                    />
+                                ),
                             },
                         ]}
                     />
@@ -206,23 +272,40 @@ function PlanCards({ plan, divided }: { plan: CarePlan; divided?: boolean }) {
                 title={divided ? "Medication Schedule" : "Medication schedule"}
             >
                 <div className={body}>
-                    {plan.medications.length === 0 ? (
+                    {medications.length === 0 ? (
                         <EmptyNote>No medication on this plan.</EmptyNote>
                     ) : (
                         <ul className="grid gap-5 sm:grid-cols-2">
-                            {plan.medications.map(dose => (
+                            {medications.map((dose, index) => (
                                 <li
-                                    key={dose.id}
+                                    key={index}
                                     className="border-border flex flex-col gap-2 rounded-xl border p-3.75 leading-[normal]"
                                 >
                                     <span className="text-muted-foreground text-sm leading-[normal]">
-                                        {`${dose.time} · ${DOSE_FREQUENCY[dose.frequency]}`}
+                                        {[
+                                            doseText(
+                                                dose.times ?? [],
+                                                dose.frequency ?? null,
+                                            ),
+                                            dose.daysOfWeek
+                                                ?.map(day =>
+                                                    wordOf(WEEKDAYS, day),
+                                                )
+                                                .join(", "),
+                                        ]
+                                            .filter(Boolean)
+                                            .join(" · ")}
                                     </span>
                                     <span className="text-foreground text-base leading-[normal] font-bold">
                                         {dose.name}
                                     </span>
                                     <span className="text-muted-foreground text-sm leading-[normal]">
-                                        {`${dose.dosage} · ${ROUTES[dose.route]}`}
+                                        {[
+                                            dose.dosage,
+                                            wordOf(ROUTES, dose.route),
+                                        ]
+                                            .filter(Boolean)
+                                            .join(" · ")}
                                     </span>
                                     {dose.instructions && (
                                         <span className="text-foreground text-sm leading-[normal]">
@@ -239,7 +322,24 @@ function PlanCards({ plan, divided }: { plan: CarePlan; divided?: boolean }) {
     );
 }
 
-function PlanStatusBadge({ status }: { status: CarePlan["status"] }) {
+function visitDays({
+    frequency,
+    days = [],
+}: CarePlanDetail["plan"]["routine"]) {
+    if (days.length > 0)
+        return days.map(day => wordOf(WEEKDAYS, day)).join(", ");
+    return visitFrequencyText(frequency) === "Daily"
+        ? "Every day"
+        : "Not provided";
+}
+
+function durationText(minutes: number | undefined) {
+    if (!minutes) return "Not provided";
+    const key = keyOf(VISIT_DURATION, String(minutes));
+    return key ? VISIT_DURATION[key] : formatDuration(minutes);
+}
+
+function PlanStatusBadge({ status }: { status: PlanStatus }) {
     const { label, tone } = PLAN_STATUS[status];
     return (
         <Badge tone={tone} className="px-2.5 text-sm font-semibold">
@@ -248,32 +348,30 @@ function PlanStatusBadge({ status }: { status: CarePlan["status"] }) {
     );
 }
 
-function Plan({ patient, plan }: { patient: Patient; plan: CarePlan }) {
-    const actor = useActor();
+function Plan({
+    patient,
+    versions,
+    detail,
+}: {
+    patient: PatientDetail;
+    versions: CarePlanVersion[];
+    detail: CarePlanDetail;
+}) {
     const [approving, setApproving] = React.useState(false);
-    const viewed = useDialogItem<CarePlan>();
+    const viewed = useDialogItem<CarePlanVersion>();
     const cardRef = React.useRef<HTMLDivElement>(null);
-    const older = patient.carePlans.slice(1);
+    const plan = detail.version;
+    const older = versions.slice(1);
     const draft = plan.status === "DRAFT";
-    const changes = older[0] ? planChanges(plan, older[0]) : [];
-    // The plan in force: the newest approved version.
-    const current = patient.carePlans.find(p => p.status === "APPROVED");
+    const changes = planChanges(detail.changedFields);
+    const comparedWith = detail.comparedWithVersion ?? older[0]?.version;
+    const queryClient = useQueryClient();
+    const approval = useMutation(
+        patientsMutations.approveCarePlan(queryClient, patient.id),
+    );
 
     const approve = async () => {
-        await changePatientStub(patient.id, p => ({
-            ...p,
-            status: "CARE_ACTIVE",
-            carePlans: p.carePlans.map(item =>
-                item.version === plan.version
-                    ? {
-                          ...item,
-                          status: "APPROVED",
-                          approvedAt: new Date().toISOString(),
-                          approvedBy: actor,
-                      }
-                    : item,
-            ),
-        })); // STUB: becomes the approve care plan mutation
+        await approval.mutateAsync(plan.id);
         notify.success(
             "Care plan approved successfully",
             `Version ${plan.version} is approved. Schedule visits using the frequency, duration and assignments recorded.`,
@@ -296,7 +394,7 @@ function Plan({ patient, plan }: { patient: Patient; plan: CarePlan }) {
     return (
         <>
             <DetailColumns
-                main={<PlanCards plan={plan} />}
+                main={<PlanCards detail={detail} />}
                 side={
                     <>
                         <div
@@ -319,7 +417,7 @@ function Plan({ patient, plan }: { patient: Patient; plan: CarePlan }) {
                                         ...(older[0]
                                             ? [
                                                   wide(
-                                                      `Changed from version ${older[0].version}`,
+                                                      `Changed from version ${comparedWith}`,
                                                       changes.length > 0 ? (
                                                           <span className="flex flex-col">
                                                               {changes.map(
@@ -346,15 +444,14 @@ function Plan({ patient, plan }: { patient: Patient; plan: CarePlan }) {
                                                 status={plan.status}
                                             />,
                                         ),
-                                        ...(plan.approvedBy
+                                        ...(plan.approvedByName
                                             ? [
                                                   wide(
                                                       "Approved by",
                                                       <PersonLine
-                                                          person={
-                                                              plan.approvedBy
-                                                          }
-                                                          withRole
+                                                          person={personOf(
+                                                              plan.approvedByName,
+                                                          )}
                                                       />,
                                                   ),
                                               ]
@@ -394,12 +491,12 @@ function Plan({ patient, plan }: { patient: Patient; plan: CarePlan }) {
                             <DetailCard title="Version history">
                                 <Details
                                     columns={2}
-                                    items={patient.carePlans.map(item =>
+                                    items={versions.map(item =>
                                         wide(
                                             `Version ${item.version} · ${
                                                 item.status === "DRAFT"
                                                     ? "Draft"
-                                                    : item === current
+                                                    : item.status === "ACTIVE"
                                                       ? "Current"
                                                       : "Previous"
                                             }`,
@@ -439,8 +536,9 @@ function Plan({ patient, plan }: { patient: Patient; plan: CarePlan }) {
                                     wide(
                                         "Created by",
                                         <PersonLine
-                                            person={plan.createdBy}
-                                            withRole
+                                            person={personOf(
+                                                plan.createdByName,
+                                            )}
                                         />,
                                     ),
                                 ]}
@@ -471,10 +569,7 @@ function Plan({ patient, plan }: { patient: Patient; plan: CarePlan }) {
                 }
             >
                 {viewed.item && (
-                    <PlanVersion
-                        plan={viewed.item}
-                        isCurrent={viewed.item === current}
-                    />
+                    <PlanVersion patient={patient} planId={viewed.item.id} />
                 )}
             </SideSheet>
         </>
@@ -482,13 +577,26 @@ function Plan({ patient, plan }: { patient: Patient; plan: CarePlan }) {
 }
 
 function PlanVersion({
-    plan,
-    isCurrent,
+    patient,
+    planId,
 }: {
-    plan: CarePlan;
-    isCurrent: boolean;
+    patient: PatientDetail;
+    planId: string;
 }) {
-    const sameHand = plan.approvedBy?.name === plan.createdBy.name;
+    const query = useQuery(patientsQueries.carePlan(patient.id, planId));
+    return (
+        <Loaded query={query} label="this version">
+            {detail => <PlanSheet detail={detail} />}
+        </Loaded>
+    );
+}
+
+function PlanSheet({ detail }: { detail: CarePlanDetail }) {
+    const plan = detail.version;
+    const isCurrent = plan.status === "ACTIVE";
+    const sameHand =
+        plan.approvedByName !== null &&
+        plan.approvedByName === plan.createdByName;
     return (
         <div className="flex flex-col gap-6">
             <div className="bg-muted rounded-md p-4">
@@ -512,17 +620,20 @@ function PlanVersion({
                                 ? "Created & Approved by"
                                 : "Created by",
                             value: (
-                                <PersonLine person={plan.createdBy} withRole />
+                                <PersonLine
+                                    person={personOf(plan.createdByName)}
+                                />
                             ),
                         },
-                        ...(plan.approvedBy && !sameHand
+                        ...(plan.approvedByName && !sameHand
                             ? [
                                   {
                                       label: "Approved by",
                                       value: (
                                           <PersonLine
-                                              person={plan.approvedBy}
-                                              withRole
+                                              person={personOf(
+                                                  plan.approvedByName,
+                                              )}
                                           />
                                       ),
                                   },
@@ -531,7 +642,7 @@ function PlanVersion({
                     ]}
                 />
             </div>
-            <PlanCards plan={plan} divided />
+            <PlanCards detail={detail} divided />
         </div>
     );
 }

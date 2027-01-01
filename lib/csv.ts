@@ -33,9 +33,14 @@ export function downloadCsv<Row>(
     columns: readonly CsvColumn<Row>[],
     rows: readonly Row[],
 ) {
-    const blob = new Blob([toCsv(columns, rows)], {
-        type: "text/csv;charset=utf-8",
-    });
+    downloadBlob(
+        filename,
+        new Blob([toCsv(columns, rows)], { type: "text/csv;charset=utf-8" }),
+    );
+}
+
+/** Starts a browser download of a file the app holds, such as an export. */
+export function downloadBlob(filename: string, blob: Blob) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;

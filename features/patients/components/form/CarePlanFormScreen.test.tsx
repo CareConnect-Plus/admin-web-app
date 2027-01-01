@@ -5,15 +5,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
     button,
     choose,
+    notFoundPage,
     patientNow,
     renderPatients,
+    settled,
 } from "@/features/patients/components/patients.test-utils";
-import {
-    PATIENTS_STUB,
-    setPatientsStub,
-} from "@/features/patients/stubs/patients";
 import { a11yProblems } from "@/features/training/components/training.test-utils";
 import { notify } from "@/lib/notify";
+import { mockPatientId } from "@/mocks/fixtures/patients";
 
 import { CarePlanFormScreen } from "./CarePlanFormScreen";
 
@@ -24,12 +23,15 @@ vi.mock("next/navigation", async original => ({
     ...(await original<typeof import("next/navigation")>()),
     useRouter: () => ({ push }),
 }));
-vi.mock("@/features/clinical/components/ClinicalBits", async original => ({
-    ...(await original<object>()),
-    wait: () => Promise.resolve(),
-}));
-
 const success = vi.spyOn(notify, "success");
+const open = async (n: number) => {
+    const user = await renderPatients(
+        <CarePlanFormScreen patientId={mockPatientId(n)} />,
+    );
+    await screen.findByRole("heading", { level: 1 });
+    await settled();
+    return user;
+};
 const box = (name: string) => screen.getByRole("textbox", { name });
 const tick = (user: UserEvent, name: string) =>
     user.click(screen.getByRole("checkbox", { name }));
@@ -54,7 +56,7 @@ async function fillPlan(user: UserEvent) {
 }
 
 async function typeDose(user: UserEvent, name: string) {
-    await choose(user, "Medication Name", name);
+    await user.type(box("Medication Name"), name);
     await user.type(box("Dosage"), "5 mg");
     await choose(user, "Route", "Oral");
     await choose(user, "Frequency", "Once daily");
@@ -62,14 +64,13 @@ async function typeDose(user: UserEvent, name: string) {
 }
 
 beforeEach(() => {
-    setPatientsStub(PATIENTS_STUB);
     push.mockClear();
     success.mockClear();
 });
 
 describe("Create care plan", () => {
     it("saves version 1 as a draft, with the medication still being typed (AC-5)", async () => {
-        const user = renderPatients(<CarePlanFormScreen patientId="pc-124" />);
+        const user = await open(124);
         expect(button("Save Care Plan")).toHaveAttribute(
             "aria-disabled",
             "true",
@@ -80,29 +81,34 @@ describe("Create care plan", () => {
         await user.click(button("Save Care Plan"));
 
         await waitFor(() =>
-            expect(push).toHaveBeenCalledWith("/patients/pc-124?tab=care-plan"),
+            expect(push).toHaveBeenCalledWith(
+                `/patients/${mockPatientId(124)}?tab=care-plan`,
+            ),
         );
-        const patient = patientNow("pc-124");
-        expect(patient.status).toBe("CARE_PLAN_REQUIRED");
-        expect(patient.carePlans).toHaveLength(1);
-        expect(patient.carePlans[0]).toMatchObject({
-            version: 1,
-            status: "DRAFT",
-            approvedAt: null,
-            personalCare: ["BATHING"],
-            tasks: [
-                "MEDICATION",
-                "MOBILITY",
-                "PERSONAL_CARE",
-                "COMPANIONSHIP",
-                "MEALS",
-            ],
-            days: ["MON"],
-            startTime: "09:00",
-            endTime: "10:00",
-            carers: [{ name: "Grace Okonkwo" }],
-            supervisor: { name: "Nneka Obiora" },
-            medications: [{ name: "Ramipril", time: "08:30" }],
+        const patient = patientNow(124);
+        expect(patient.detail.careStatus).toBe("CARE_PLAN_REQUIRED");
+        expect(patient.plans).toHaveLength(1);
+        expect(patient.plans[0]).toMatchObject({
+            version: { version: 1, status: "DRAFT" },
+            plan: {
+                needsSummary: "Support at home",
+                personalCare: ["Bathing"],
+                personalCareNote:
+                    "Care tasks: Medication support, Mobility support, Personal care support, Offer companionship, Meal assistance",
+                mobilitySupport: "INDEPENDENT",
+                routine: {
+                    frequency: "Weekly",
+                    days: ["MON"],
+                    durationMinutes: 60,
+                    startTime: "09:00",
+                    endTime: "10:00",
+                },
+                medications: [
+                    { name: "Ramipril", route: "Oral", times: ["08:30"] },
+                ],
+            },
+            carers: [{ fullName: "Grace Okonkwo" }],
+            supervisorName: "Nneka Obiora",
         });
         expect(success).toHaveBeenCalledWith(
             "Care plan saved as draft",
@@ -111,7 +117,7 @@ describe("Create care plan", () => {
     }, 15_000);
 
     it("suggests the tasks once a personal care need is chosen (AC-5)", async () => {
-        const user = renderPatients(<CarePlanFormScreen patientId="pc-124" />);
+        const user = await open(124);
         expect(screen.getByText("Tasks will appear here")).toBeVisible();
         expect(
             screen.queryByRole("textbox", { name: "Additional Note" }),
@@ -129,8 +135,8 @@ describe("Create care plan", () => {
         expect(screen.getByText("Tasks will appear here")).toBeVisible();
     });
 
-    it("asks for the assessment first when there is none (AC-5)", () => {
-        renderPatients(<CarePlanFormScreen patientId="pc-127" />);
+    it("asks for the assessment first when there is none (AC-5)", async () => {
+        await open(127);
         expect(screen.getByText("The assessment comes first")).toBeVisible();
         expect(
             screen.queryByRole("button", { name: "Save Care Plan" }),
@@ -138,7 +144,7 @@ describe("Create care plan", () => {
     });
 
     it("has no accessibility problems", async () => {
-        renderPatients(<CarePlanFormScreen patientId="pc-124" />);
+        await open(124);
         expect(await a11yProblems()).toEqual([]);
     });
 });
@@ -150,16 +156,18 @@ describe("Medication schedule", () => {
         ).getAllByRole("listitem");
 
     it("adds a medication, clears the entry, and removes one (AC-5)", async () => {
-        const user = renderPatients(<CarePlanFormScreen patientId="pc-128" />);
+        const user = await open(128);
         expect(added()).toHaveLength(2);
 
         await typeDose(user, "Warfarin");
         await user.click(button("Add another medication"));
 
         await waitFor(() => expect(added()).toHaveLength(3));
-        expect(added()[2]).toHaveTextContent("5 mg · Once daily · Oral");
+        expect(added()[2]).toHaveTextContent(
+            "5 mg · 08:30 · Once daily · Oral",
+        );
         const name = screen.getByLabelText("Medication Name");
-        expect(name).toHaveTextContent("Select medication name");
+        expect(name).toHaveValue("");
         expect(name).toHaveFocus();
         expect(
             screen.queryByRole("textbox", { name: "Dosage" }),
@@ -173,19 +181,21 @@ describe("Medication schedule", () => {
     });
 
     it("changes an added medication in place (AC-5)", async () => {
-        const user = renderPatients(<CarePlanFormScreen patientId="pc-128" />);
+        const user = await open(128);
         await user.click(button("Edit Ramipril"));
         await replace(user, "Dosage", "5 mg");
         await user.click(button("Update medication"));
 
         await waitFor(() =>
-            expect(added()[0]).toHaveTextContent("5 mg · Once daily · Oral"),
+            expect(added()[0]).toHaveTextContent(
+                "5 mg · 10:00 · Once daily · Oral",
+            ),
         );
         expect(added()).toHaveLength(2);
     });
 
     it("cancels an edit and leaves the medication as it was (AC-5)", async () => {
-        const user = renderPatients(<CarePlanFormScreen patientId="pc-128" />);
+        const user = await open(128);
         await user.click(button("Edit Ramipril"));
         await replace(user, "Dosage", "5 mg");
         await user.click(button("Cancel edit"));
@@ -199,8 +209,8 @@ describe("Medication schedule", () => {
     });
 
     it("says what a half typed medication still needs (AC-5)", async () => {
-        const user = renderPatients(<CarePlanFormScreen patientId="pc-128" />);
-        await choose(user, "Medication Name", "Warfarin");
+        const user = await open(128);
+        await user.type(box("Medication Name"), "Warfarin");
         await user.click(button("Add another medication"));
 
         expect(await screen.findByText("Enter the dosage")).toBeVisible();
@@ -211,28 +221,36 @@ describe("Medication schedule", () => {
 
 describe("Edit care plan", () => {
     it("starts version 2 from an approved plan and keeps version 1 (AC-5)", async () => {
-        const user = renderPatients(<CarePlanFormScreen patientId="pc-128" />);
+        const user = await open(128);
         await replace(user, "Dietary Requirements", "Low salt");
         await user.click(button("Save Care Plan"));
 
         await waitFor(() => expect(push).toHaveBeenCalled());
         expect(
-            patientNow("pc-128").carePlans.map(p => [p.version, p.status]),
+            patientNow(128).plans.map(({ version }) => [
+                version.version,
+                version.status,
+            ]),
         ).toEqual([
             [2, "DRAFT"],
-            [1, "APPROVED"],
+            [1, "ACTIVE"],
         ]);
-        expect(patientNow("pc-128").carePlans[0].dietary).toBe("Low salt");
+        expect(patientNow(128).plans[0].plan.dietaryRequirements).toBe(
+            "Low salt",
+        );
     });
 
     it("changes a draft in place (AC-5)", async () => {
-        const user = renderPatients(<CarePlanFormScreen patientId="pc-119" />);
+        const user = await open(119);
         await replace(user, "Dietary Requirements", "Low salt");
         await user.click(button("Save Care Plan"));
 
         await waitFor(() => expect(push).toHaveBeenCalled());
         expect(
-            patientNow("pc-119").carePlans.map(p => [p.version, p.dietary]),
+            patientNow(119).plans.map(({ version, plan }) => [
+                version.version,
+                plan.dietaryRequirements,
+            ]),
         ).toEqual([
             [2, "Low salt"],
             [1, expect.stringContaining("Confirm dietary needs")],
@@ -240,7 +258,7 @@ describe("Edit care plan", () => {
     });
 
     it("refuses visit days and an end time that do not fit (AC-5)", async () => {
-        const user = renderPatients(<CarePlanFormScreen patientId="pc-128" />);
+        const user = await open(128);
         await tick(user, "Friday");
         await replace(user, "Visit End Time", "12:00");
         await user.click(button("Save Care Plan"));
@@ -256,7 +274,7 @@ describe("Edit care plan", () => {
         ["09:00", "End time must be after the start time"],
         ["25:00", "Enter a 24 hour time like 09:30"],
     ])("refuses the end time %s (AC-5)", async (time, message) => {
-        const user = renderPatients(<CarePlanFormScreen patientId="pc-128" />);
+        const user = await open(128);
         await replace(user, "Visit End Time", time);
         await user.click(button("Save Care Plan"));
 
@@ -264,10 +282,12 @@ describe("Edit care plan", () => {
         expect(push).not.toHaveBeenCalled();
     });
 
-    it("shows not found for a discharged patient (AC-11)", () => {
-        vi.spyOn(console, "error").mockImplementationOnce(() => {});
-        expect(() =>
-            renderPatients(<CarePlanFormScreen patientId="pc-126" />),
-        ).toThrow(/NEXT_HTTP_ERROR_FALLBACK;404/);
+    it("shows not found for a discharged patient (AC-11)", async () => {
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        await renderPatients(
+            <CarePlanFormScreen patientId={mockPatientId(126)} />,
+        );
+        expect(await notFoundPage()).toBeVisible();
+        vi.mocked(console.error).mockRestore();
     });
 });

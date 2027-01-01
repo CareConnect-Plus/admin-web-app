@@ -18,22 +18,26 @@ import {
     FormCard,
 } from "@/features/patients/components/form/FormBits";
 import { useDialogItem } from "@/features/patients/components/PatientBits";
+import { doseText } from "@/features/patients/doses";
+import { doseFields } from "@/features/patients/healthRecords";
 import { INTAKE_FORMS } from "@/features/patients/hooks/useHealthRecordController";
 import {
     NOTES_MAX,
     type PatientFormik,
 } from "@/features/patients/hooks/usePatientFormController";
 import { FirstAidIcon } from "@/features/patients/icons";
+import { localId } from "@/features/patients/localId";
 import {
     CONDITIONS,
     MOBILITY_AIDS,
     optionsOf,
+    SEVERITY_LEVEL,
     soleCondition,
 } from "@/features/patients/patientLabels";
-import { stubId } from "@/features/patients/stubs/patients";
 import type {
     IntakeAllergy,
     IntakeMedication,
+    Severity,
 } from "@/features/patients/types";
 import { TEXTAREA_CLASS } from "@/features/training/components/TrainingBits";
 import { cn } from "@/lib/utils";
@@ -42,7 +46,7 @@ const YES_NO = optionsOf({ YES: "Yes", NO: "No" });
 const FIELD = "gap-1 [&>label]:leading-4.5";
 
 /**
- * The Health Profile card on the patient form (Figma nodes 4676:99561 and
+ * The Health Profile card on the Add Patient form (Figma nodes 4676:99561 and
  * 4676:99690): conditions, mobility aids, allergies and medication, each edited
  * in its own dialog.
  */
@@ -66,7 +70,7 @@ export function HealthProfileCard({ formik }: { formik: PatientFormik }) {
             ? items.map(item => (item.id === next.id ? next : item))
             : [...items, next];
     const idOf = (item: { id: string } | "new" | null, prefix: string) =>
-        item && item !== "new" ? item.id : stubId(prefix);
+        item && item !== "new" ? item.id : localId(prefix);
 
     const addAllergy = (
         <AddMoreButton onClick={() => allergy.show("new")}>
@@ -132,7 +136,7 @@ export function HealthProfileCard({ formik }: { formik: PatientFormik }) {
                                     <EntryRow
                                         key={item.id}
                                         name={item.name}
-                                        detail={item.reaction}
+                                        detail={`${item.reaction} · ${SEVERITY_LEVEL[item.severity]} severity`}
                                         onEdit={() => allergy.show(item)}
                                         onRemove={() => {
                                             void formik.setFieldValue(
@@ -175,7 +179,7 @@ export function HealthProfileCard({ formik }: { formik: PatientFormik }) {
                                     <EntryRow
                                         key={item.id}
                                         name={item.name}
-                                        detail={`${item.dosage} · ${item.frequency}`}
+                                        detail={`${item.dosage} · ${doseText(item.times, item.frequency)}`}
                                         onEdit={() => medication.show(item)}
                                         onRemove={() => {
                                             void formik.setFieldValue(
@@ -269,13 +273,14 @@ export function HealthProfileCard({ formik }: { formik: PatientFormik }) {
                         : undefined
                 }
                 returnFocusTo={allergyRef}
-                onSave={({ name, reaction, notes }) =>
+                onSave={({ name, reaction, severity, notes }) =>
                     void formik.setFieldValue(
                         "allergies",
                         put(values.allergies, {
                             id: idOf(allergy.item, "allergy"),
                             name,
                             reaction,
+                            severity: severity as Severity,
                             notes,
                         }),
                     )
@@ -287,18 +292,24 @@ export function HealthProfileCard({ formik }: { formik: PatientFormik }) {
                 form={INTAKE_FORMS.medication}
                 values={
                     medication.item && medication.item !== "new"
-                        ? medication.item
+                        ? {
+                              name: medication.item.name,
+                              dosage: medication.item.dosage,
+                              frequency: medication.item.frequency,
+                              times: medication.item.times.join(", "),
+                              days: medication.item.days.join(","),
+                          }
                         : undefined
                 }
                 returnFocusTo={medicationRef}
-                onSave={({ name, dosage, frequency }) =>
+                onSave={record =>
                     void formik.setFieldValue(
                         "medications",
                         put(values.medications, {
                             id: idOf(medication.item, "medication"),
-                            name,
-                            dosage,
-                            frequency,
+                            name: record.name,
+                            dosage: record.dosage,
+                            ...doseFields(record),
                         }),
                     )
                 }

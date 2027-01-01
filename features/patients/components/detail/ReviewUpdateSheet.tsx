@@ -10,18 +10,15 @@ import { DisabledReason } from "@/components/patterns/disabled-reason";
 import { SideSheet } from "@/components/patterns/side-sheet";
 import { Button } from "@/components/ui/button";
 import { FILL_FIRST } from "@/features/patients/components/FormDialog";
-import { ToneBadge } from "@/features/patients/components/PatientBits";
+import { nameOf, ToneBadge } from "@/features/patients/components/PatientBits";
 import { NOTE_MAX } from "@/features/patients/hooks/useHealthRecordController";
-import {
-    useReviewUpdateController,
-    type ReviewDecision,
-} from "@/features/patients/hooks/useReviewUpdateController";
-import { fullName, severityStyle } from "@/features/patients/patientLabels";
+import type { UpdateSide } from "@/features/patients/healthRecords";
+import { useReviewUpdateController } from "@/features/patients/hooks/useReviewUpdateController";
+import { severityStyle } from "@/features/patients/patientLabels";
 import type {
-    Allergy,
-    AllergyConflict,
-    Patient,
-    Severity,
+    PatientDetail,
+    PatientUpdate,
+    ReviewInput,
 } from "@/features/patients/types";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -29,25 +26,28 @@ import { cn } from "@/lib/utils";
 /** Review Patient Update (Figma nodes 4458:49797 and 4458:49852). */
 export function ReviewUpdateSheet({
     patient,
-    allergy,
-    conflict,
+    update,
+    current,
+    proposed,
     open,
     onOpenChange,
     onSave,
     returnFocusTo,
 }: {
-    patient: Patient;
-    allergy: Allergy;
-    conflict: AllergyConflict;
+    patient: PatientDetail;
+    update: PatientUpdate;
+    /** The record it would change, or null when it adds a new one. */
+    current: UpdateSide | null;
+    proposed: UpdateSide;
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    onSave: (decision: ReviewDecision, note: string) => Promise<void>;
+    onSave: (input: ReviewInput) => Promise<void>;
     returnFocusTo: React.RefObject<HTMLElement | null>;
 }) {
     const formId = React.useId();
     const { formik, filled } = useReviewUpdateController({
-        onSave: async (decision, note) => {
-            await onSave(decision, note);
+        onSave: async input => {
+            await onSave(input);
             onOpenChange(false);
         },
     });
@@ -66,7 +66,6 @@ export function ReviewUpdateSheet({
             Confirm Decision
         </SubmitButton>
     );
-    const reviewer = patient.health.updatedBy;
 
     return (
         <SideSheet
@@ -76,7 +75,9 @@ export function ReviewUpdateSheet({
             titleClassName="font-bold leading-[normal]"
             description={
                 <span className="text-base leading-[normal]">
-                    {`${fullName(patient)} · ${patient.code}`}
+                    {[nameOf(patient), patient.patientCode]
+                        .filter(Boolean)
+                        .join(" · ")}
                 </span>
             }
             returnFocusTo={returnFocusTo}
@@ -108,25 +109,17 @@ export function ReviewUpdateSheet({
                         title="Current clinical record"
                         source="Clinician-authored · In use"
                         sourceClassName="text-success"
-                        name={allergy.name}
-                        severity={allergy.severity}
-                        reaction={allergy.reaction}
-                        by={
-                            reviewer
-                                ? `${reviewer.name} · ${reviewer.role}`
-                                : "Clinical team"
-                        }
-                        at={allergy.recordedAt}
+                        side={current}
+                        by="Clinical team" // The API does not say who wrote a record.
+                        at={null}
                     />
                     <Version
                         title="Patient submission"
                         source="Patient-authored"
                         sourceClassName="text-info"
-                        name={allergy.name}
-                        severity={conflict.severity}
-                        reaction={conflict.reaction}
-                        by={`${conflict.by} · Patient & Family App`}
-                        at={conflict.at}
+                        side={proposed}
+                        by={`${nameOf(patient)} · Patient & Family App`}
+                        at={update.submittedAt}
                     />
                 </div>
                 <Form id={formId} formik={formik} className="gap-6">
@@ -135,14 +128,18 @@ export function ReviewUpdateSheet({
                         bordered
                         options={[
                             {
-                                value: "KEEP",
+                                value: "KEEP_CLINICAL",
                                 label: "Keep clinical information",
-                                description: `Retain “${severityStyle(allergy.severity).label}” and mark the patient submission as reviewed.`,
+                                description: current?.severity
+                                    ? `Retain “${severityStyle(current.severity).label}” and mark the patient submission as reviewed.`
+                                    : "Leave the record as it is and mark the patient submission as reviewed.",
                             },
                             {
                                 value: "USE_PATIENT",
                                 label: "Use patient information after verification",
-                                description: `Update the severity to “${severityStyle(conflict.severity).label}”. It will be recorded as clinician-authored under your name.`,
+                                description: proposed.severity
+                                    ? `Update the severity to “${severityStyle(proposed.severity).label}”. It will be recorded as clinician-authored under your name.`
+                                    : "Apply the patient's change. It will be recorded as clinician-authored under your name.",
                             },
                         ]}
                         className="[&_[role=radiogroup]>div:has([data-checked])]:border-primary gap-4 [&_[role=radio]]:mt-0.5 [&_[role=radio]]:size-4.5 [&_[role=radiogroup]]:gap-5 [&_[role=radiogroup]>div]:rounded-md [&_label_span_span:first-child]:text-base [&_label_span_span:first-child]:leading-[normal] [&>label]:text-base [&>label]:leading-[normal]"
@@ -168,20 +165,16 @@ function Version({
     title,
     source,
     sourceClassName,
-    name,
-    severity,
-    reaction,
+    side,
     by,
     at,
 }: {
     title: string;
     source: string;
     sourceClassName: string;
-    name: string;
-    severity: Severity | null;
-    reaction: string;
+    side: UpdateSide | null;
     by: string;
-    at: string;
+    at: string | null;
 }) {
     const titleId = React.useId();
     return (
@@ -201,19 +194,36 @@ function Version({
                 </span>
             </div>
             <div className="flex flex-col gap-2">
-                <div className="flex items-center justify-between gap-2">
-                    <span className="text-foreground text-base leading-[normal] font-semibold">
-                        {name}
+                {side ? (
+                    <>
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-foreground text-base leading-[normal] font-semibold">
+                                {side.name}
+                            </span>
+                            {side.severity && (
+                                <ToneBadge
+                                    style={severityStyle(side.severity)}
+                                />
+                            )}
+                        </div>
+                        {side.lines.map(([label, value]) => (
+                            <span
+                                key={label}
+                                className="text-foreground leading-[normal]"
+                            >
+                                {`${label}: ${value}`}
+                            </span>
+                        ))}
+                    </>
+                ) : (
+                    <span className="text-foreground leading-[normal]">
+                        Not on the clinical record yet.
                     </span>
-                    <ToneBadge style={severityStyle(severity)} />
-                </div>
-                <span className="text-foreground leading-[normal]">
-                    {`Reported reaction: ${reaction}`}
-                </span>
+                )}
             </div>
             <span className="text-muted-foreground flex flex-col leading-[normal]">
                 <span>{by}</span>
-                <span>{formatDateTime(at)}</span>
+                {at && <span>{formatDateTime(at)}</span>}
             </span>
         </section>
     );

@@ -1,8 +1,9 @@
 "use client";
 
 import * as React from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { notFound, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import type { FieldHelperProps, FormikProps } from "formik";
 import { ClockIcon } from "lucide-react";
 
@@ -14,6 +15,10 @@ import { TextField } from "@/components/form/text-field";
 import { TextareaField } from "@/components/form/textarea-field";
 import { DisabledReason } from "@/components/patterns/disabled-reason";
 import { Button, buttonVariants } from "@/components/ui/button";
+import {
+    patientsMutations,
+    patientsQueries,
+} from "@/features/patients/api/patientsQueries";
 import { EmptyCard } from "@/features/patients/components/detail/EmptyCard";
 import {
     AddMoreButton,
@@ -28,21 +33,31 @@ import {
     NO_CHANGES,
 } from "@/features/patients/components/FormDialog";
 import {
+    nameOf,
     patientBreadcrumb,
     PatientHeader,
     patientPath,
-    useActor,
 } from "@/features/patients/components/PatientBits";
+import {
+    Loaded,
+    PatientGate,
+} from "@/features/patients/components/PatientGate";
+import {
+    doseText,
+    frequencyOptions,
+    takesDays,
+    takesTimes,
+} from "@/features/patients/doses";
 import {
     NOTES_MAX,
     TEXT_MAX,
     useCarePlanFormController,
     type CarePlanValues,
 } from "@/features/patients/hooks/useCarePlanFormController";
+import { usePeopleOptions } from "@/features/patients/hooks/usePeopleOptions";
 import {
     CARE_NEEDS,
     DAYS_NEEDED,
-    DOSE_FREQUENCY,
     MANDATORY_TASKS,
     MOBILITY_SUPPORT,
     OPTIONAL_TASKS,
@@ -54,18 +69,12 @@ import {
     VISIT_FREQUENCY,
     WEEKDAYS,
 } from "@/features/patients/patientLabels";
-import {
-    changePatientStub,
-    MEDICATION_NAMES,
-    usePatientsStub,
-} from "@/features/patients/stubs/patients";
-import { ELIGIBLE_CARERS, SUPERVISORS } from "@/features/patients/stubs/people";
 import type {
-    CareNeed,
-    CarePlan,
+    CarePlanDetail,
     CarePlanInput,
+    CarePlanVersion,
     CareTask,
-    Patient,
+    PatientDetail,
 } from "@/features/patients/types";
 import {
     GROUP_CLASS,
@@ -84,73 +93,162 @@ const PEOPLE_CLASS = cn(SELECT_CLASS, PERSON_SELECT);
 
 /**
  * Create or edit a care plan (spec 0031, Figma nodes 4676:102427, 102550 and
- * 102725). Editing an approved plan starts a new draft version. UI only.
+ * 102725). Editing an approved plan starts a new draft version.
  */
 export function CarePlanFormScreen({ patientId }: { patientId: string }) {
-    const patient = usePatientsStub().find(p => p.id === patientId); // STUB: becomes the patient detail query
-    if (!patient || patient.status === "INACTIVE") notFound();
-    const title = patient.carePlans[0] ? "Edit care plan" : "Create care plan";
+    return (
+        <PatientGate patientId={patientId} editing>
+            {patient =>
+                patient.careStatus === "AWAITING_ASSESSMENT" ? (
+                    <AssessFirst patient={patient} />
+                ) : (
+                    <Versions patient={patient} />
+                )
+            }
+        </PatientGate>
+    );
+}
 
+function Page({
+    patient,
+    title,
+    children,
+}: {
+    patient: PatientDetail;
+    title: string;
+    children: React.ReactNode;
+}) {
     return (
         <div className="flex flex-col gap-8">
             <PatientHeader
                 patient={patient}
                 breadcrumb={patientBreadcrumb(title, patient)}
             />
-            {patient.assessment ? (
-                <CarePlanForm patient={patient} title={title} />
-            ) : (
-                <EmptyCard
-                    title="The assessment comes first"
-                    text={`${patient.supervisor.name} has not assessed ${patient.firstName} yet. You can create a care plan once the assessment is complete.`}
-                    action={
-                        <Link
-                            href={`${patientPath(patient.id)}?tab=assessment`}
-                            className={buttonVariants({
-                                variant: "secondary",
-                            })}
-                        >
-                            View assessment
-                        </Link>
-                    }
-                />
-            )}
+            {children}
         </div>
     );
 }
 
-function CarePlanForm({ patient, title }: { patient: Patient; title: string }) {
+function AssessFirst({ patient }: { patient: PatientDetail }) {
+    return (
+        <Page patient={patient} title="Create care plan">
+            <EmptyCard
+                title="The assessment comes first"
+                text={`${patient.supervisorName ?? "The supervisor"} has not assessed ${nameOf(patient)} yet. You can create a care plan once the assessment is complete.`}
+                action={
+                    <Link
+                        href={`${patientPath(patient.id)}?tab=assessment`}
+                        className={buttonVariants({ variant: "secondary" })}
+                    >
+                        View assessment
+                    </Link>
+                }
+            />
+        </Page>
+    );
+}
+
+function Versions({ patient }: { patient: PatientDetail }) {
+    const query = useQuery(patientsQueries.carePlans(patient.id));
+    return (
+        <Loaded query={query} label="the care plan">
+            {versions => <Newest patient={patient} versions={versions} />}
+        </Loaded>
+    );
+}
+
+function Newest({
+    patient,
+    versions,
+}: {
+    patient: PatientDetail;
+    versions: CarePlanVersion[];
+}) {
+    // Kept from the start: saving adds a version, and must not swap the form.
+    const [newest] = React.useState(versions.at(0));
+    const title = newest ? "Edit care plan" : "Create care plan";
+    return (
+        <Page patient={patient} title={title}>
+            {newest ? (
+                <EditPlan patient={patient} planId={newest.id} title={title} />
+            ) : (
+                <CarePlanForm patient={patient} detail={null} title={title} />
+            )}
+        </Page>
+    );
+}
+
+function EditPlan({
+    patient,
+    planId,
+    title,
+}: {
+    patient: PatientDetail;
+    planId: string;
+    title: string;
+}) {
+    const query = useQuery(patientsQueries.carePlan(patient.id, planId));
+    return (
+        <Loaded query={query} label="the care plan">
+            {detail => (
+                <CarePlanForm patient={patient} detail={detail} title={title} />
+            )}
+        </Loaded>
+    );
+}
+
+function CarePlanForm({
+    patient,
+    detail,
+    title,
+}: {
+    patient: PatientDetail;
+    /** The newest version: a draft to change, or a plan to start the next from. */
+    detail: CarePlanDetail | null;
+    title: string;
+}) {
     const router = useRouter();
-    const actor = useActor();
-    const plan: CarePlan | undefined = patient.carePlans[0];
+    const queryClient = useQueryClient();
+    const saving = useMutation(
+        patientsMutations.saveCarePlan(queryClient, patient.id),
+    );
+    const plan = detail?.plan ?? null;
     const back = `${patientPath(patient.id)}?tab=care-plan`;
 
     const save = async (input: CarePlanInput) => {
-        const editsDraft = plan?.status === "DRAFT";
-        const version = editsDraft ? plan.version : (plan?.version ?? 0) + 1;
-        await changePatientStub(patient.id, p => ({
-            ...p,
-            carePlans: editsDraft
-                ? [{ ...p.carePlans[0], ...input }, ...p.carePlans.slice(1)]
-                : [
-                      {
-                          ...input,
-                          version,
-                          status: "DRAFT",
-                          createdAt: new Date().toISOString(),
-                          createdBy: actor,
-                          approvedAt: null,
-                          approvedBy: null,
-                      },
-                      ...p.carePlans,
-                  ],
-        })); // STUB: becomes the save care plan mutation
+        const { version } = await saving.mutateAsync({
+            planId:
+                detail?.version.status === "DRAFT" ? detail.version.id : null,
+            input,
+        });
         notify.success(
             "Care plan saved as draft",
-            `Version ${version} is ready for review and approval.`,
+            `Version ${version.version} is ready for review and approval.`,
         );
         router.push(back);
     };
+
+    const carers = usePeopleOptions(
+        "carers",
+        (detail?.carers ?? []).map(({ id, fullName }) => ({
+            id,
+            name: fullName ?? "Unnamed carer",
+        })),
+    );
+    const supervisors = usePeopleOptions("supervisors", [
+        ...(plan?.routine.supervisorId && detail?.supervisorName
+            ? [{ id: plan.routine.supervisorId, name: detail.supervisorName }]
+            : []),
+        ...(patient.supervisorId &&
+        patient.supervisorId !== plan?.routine.supervisorId
+            ? [
+                  {
+                      id: patient.supervisorId,
+                      name: patient.supervisorName ?? "Unnamed supervisor",
+                  },
+              ]
+            : []),
+    ]);
 
     const {
         formik,
@@ -162,15 +260,16 @@ function CarePlanForm({ patient, title }: { patient: Patient; title: string }) {
         clearMedication,
         removeMedication,
     } = useCarePlanFormController({
-        plan: plan ?? null,
-        supervisor: patient.supervisor,
+        plan,
+        supervisorId: patient.supervisorId,
         onSave: save,
     });
     const { personalCare, frequency, medications, doseId, doseName } =
         formik.values;
+    const { doseFrequency, doseRoute } = formik.values;
     const needsDays = frequency !== null && DAYS_NEEDED[frequency] !== 0;
     const nameRef = React.useRef<HTMLDivElement>(null);
-    const focusName = () => nameRef.current?.querySelector("button")?.focus();
+    const focusName = () => nameRef.current?.querySelector("input")?.focus();
 
     const text = (name: keyof CarePlanValues) => ({
         field: formik.getFieldProps(name),
@@ -181,7 +280,7 @@ function CarePlanForm({ patient, title }: { patient: Patient; title: string }) {
         meta: formik.getFieldMeta(name),
         helpers: formik.getFieldHelpers(name),
     });
-    const many = (name: "personalCare" | "days" | "carers") => ({
+    const many = (name: "personalCare" | "days" | "carerIds" | "doseDays") => ({
         field: formik.getFieldProps(name),
         meta: formik.getFieldMeta(name),
         helpers: formik.getFieldHelpers(name),
@@ -224,7 +323,12 @@ function CarePlanForm({ patient, title }: { patient: Patient; title: string }) {
                         <CheckboxGroupField
                             label="Personal Care Requirements"
                             columns={3}
-                            options={optionsOf(CARE_NEEDS)}
+                            options={textOptions([
+                                ...new Set([
+                                    ...Object.values(CARE_NEEDS),
+                                    ...personalCare,
+                                ]),
+                            ])}
                             className={OPTIONS_CLASS}
                             {...many("personalCare")}
                             helpers={{
@@ -232,9 +336,7 @@ function CarePlanForm({ patient, title }: { patient: Patient; title: string }) {
                                     "personalCare",
                                 ) as FieldHelperProps<string[]>),
                                 setValue: next =>
-                                    chooseNeeds(next as CareNeed[]).then(
-                                        () => undefined,
-                                    ),
+                                    chooseNeeds(next).then(() => undefined),
                             }}
                         />
                         {personalCare.length > 0 && (
@@ -347,18 +449,19 @@ function CarePlanForm({ patient, title }: { patient: Patient; title: string }) {
                         <SelectField
                             multiple
                             label="Assigned Carer(s)"
-                            placeholder="Select eligible carer(s)"
-                            hint="Only carers with valid training records for the required competencies will be shown as eligible."
-                            options={personOptions(ELIGIBLE_CARERS)} // STUB: becomes the eligible carers query
+                            placeholder="Select carer(s)"
+                            hint={carers.hint}
+                            options={personOptions(carers.people)}
                             className={PEOPLE_CLASS}
-                            {...many("carers")}
+                            {...many("carerIds")}
                         />
                         <SelectField
                             label="Assigned Supervisor"
                             placeholder="Select a supervisor"
-                            options={personOptions(SUPERVISORS)} // STUB: becomes the supervisors query
+                            hint={supervisors.hint}
+                            options={personOptions(supervisors.people)}
                             className={PEOPLE_CLASS}
-                            {...pick("supervisor")}
+                            {...pick("supervisorId")}
                         />
                     </FormCard>
                     <FormCard title="Medication Schedule">
@@ -371,7 +474,16 @@ function CarePlanForm({ patient, title }: { patient: Patient; title: string }) {
                                     <EntryRow
                                         key={dose.id}
                                         name={dose.name}
-                                        detail={`${dose.dosage} · ${DOSE_FREQUENCY[dose.frequency]} · ${ROUTES[dose.route]}`}
+                                        detail={[
+                                            dose.dosage,
+                                            doseText(
+                                                dose.times,
+                                                dose.frequency,
+                                            ),
+                                            dose.route,
+                                        ]
+                                            .filter(Boolean)
+                                            .join(" · ")}
                                         onEdit={async () => {
                                             await editMedication(dose);
                                             focusName();
@@ -385,17 +497,13 @@ function CarePlanForm({ patient, title }: { patient: Patient; title: string }) {
                             </ul>
                         )}
                         <div ref={nameRef}>
-                            <SelectField
+                            <TextField
                                 label="Medication Name"
-                                placeholder="Select medication name"
-                                options={textOptions([
-                                    ...new Set([
-                                        ...MEDICATION_NAMES, // STUB: becomes the medication list query
-                                        ...medications.map(dose => dose.name),
-                                    ]),
-                                ])}
-                                className={SELECT_CLASS}
-                                {...pick("doseName")}
+                                placeholder="Enter medication name"
+                                autoComplete="off"
+                                maxLength={TEXT_MAX}
+                                className={INPUT_CLASS}
+                                {...text("doseName")}
                             />
                         </div>
                         {doseName && (
@@ -411,25 +519,46 @@ function CarePlanForm({ patient, title }: { patient: Patient; title: string }) {
                                 <SelectField
                                     label="Route"
                                     placeholder="Select administration route"
-                                    options={optionsOf(ROUTES)}
+                                    options={textOptions([
+                                        ...new Set([
+                                            ...Object.values(ROUTES),
+                                            ...(doseRoute ? [doseRoute] : []),
+                                        ]),
+                                    ])}
                                     className={SELECT_CLASS}
                                     {...pick("doseRoute")}
                                 />
                                 <SelectField
                                     label="Frequency"
                                     placeholder="Select frequency"
-                                    options={optionsOf(DOSE_FREQUENCY)}
+                                    options={textOptions(
+                                        frequencyOptions(doseFrequency),
+                                    )}
                                     className={SELECT_CLASS}
                                     {...pick("doseFrequency")}
                                 />
-                                <TextField
-                                    label="Scheduled Time"
-                                    placeholder="Enter scheduled time"
-                                    autoComplete="off"
-                                    maxLength={5}
-                                    className={INPUT_CLASS}
-                                    {...text("doseTime")}
-                                />
+                                {takesTimes(doseFrequency) && (
+                                    <TextField
+                                        label="Scheduled Time"
+                                        placeholder="e.g., 08:00, 20:00"
+                                        autoComplete="off"
+                                        maxLength={TEXT_MAX}
+                                        className={INPUT_CLASS}
+                                        {...text("doseTimes")}
+                                    />
+                                )}
+                                {takesDays(doseFrequency) && (
+                                    <CheckboxGroupField
+                                        label="Select Medication Days"
+                                        columns={4}
+                                        options={optionsOf(WEEKDAYS)}
+                                        className={cn(
+                                            OPTIONS_CLASS,
+                                            "col-span-2",
+                                        )}
+                                        {...many("doseDays")}
+                                    />
+                                )}
                             </div>
                         )}
                         <TextareaField
@@ -456,7 +585,7 @@ function CarePlanForm({ patient, title }: { patient: Patient; title: string }) {
                             {started ? (
                                 addButton
                             ) : (
-                                <DisabledReason reason="Choose a medication first">
+                                <DisabledReason reason="Enter a medication name first">
                                     {addButton}
                                 </DisabledReason>
                             )}

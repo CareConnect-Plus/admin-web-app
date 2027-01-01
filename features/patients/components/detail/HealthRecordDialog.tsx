@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { CheckboxGroupField } from "@/components/form/checkbox-group-field";
 import { SelectField } from "@/components/form/select-field";
 import { TextField } from "@/components/form/text-field";
 import { TextareaField } from "@/components/form/textarea-field";
@@ -27,6 +28,8 @@ export type RecordTarget = {
     /** The record's id, or null to add one. */
     id: string | null;
     values?: RecordValues;
+    /** Ask for mobility and cognition together. */
+    askBoth?: boolean;
 };
 
 /**
@@ -45,7 +48,7 @@ export function HealthRecordDialog({
     return (
         <RecordDialog
             {...dialog}
-            form={recordForm(target.kind, target.id === null)}
+            form={recordForm(target.kind, target.id === null, target)}
             values={target.values}
             onSave={values => onSave(target, values)}
         />
@@ -98,7 +101,7 @@ function RecordFields({
     initial?: RecordValues;
     onSave: (values: RecordValues) => Promise<void>;
 }) {
-    const { formik, filled } = useHealthRecordController({
+    const { formik, filled, shown } = useHealthRecordController({
         fields,
         initial,
         onSave,
@@ -110,9 +113,10 @@ function RecordFields({
             submitLabel={submit}
             blocked={filled ? null : FILL_FIRST}
         >
-            {fields.map(({ name, label, placeholder, type, options }) => {
+            {shown.map(({ name, label, placeholder, type, options, hint }) => {
                 const shared = {
                     label,
+                    hint,
                     placeholder,
                     className: DIALOG_FIELD,
                     field: formik.getFieldProps(name),
@@ -140,12 +144,53 @@ function RecordFields({
                             maxLength={TEXT_MAX}
                         />
                     );
+                const helpers = formik.getFieldHelpers(name);
+                if (type === "days")
+                    return (
+                        <CheckboxGroupField
+                            key={name}
+                            label={label}
+                            columns={2}
+                            options={options ?? []}
+                            className={DIALOG_FIELD}
+                            field={{
+                                ...formik.getFieldProps(name),
+                                value: (formik.values[name] ?? "")
+                                    .split(",")
+                                    .filter(Boolean),
+                            }}
+                            meta={{
+                                ...formik.getFieldMeta(name),
+                                value: [],
+                                initialValue: [],
+                            }}
+                            helpers={{
+                                setError: helpers.setError,
+                                // Saving shows what is missing. Between two
+                                // ticks the message would move the centred
+                                // dialog, and the second click would miss.
+                                setTouched: async () => {},
+                                setValue: async next => {
+                                    await helpers.setValue(next.join(","));
+                                },
+                            }}
+                        />
+                    );
+                const current = initial?.[name];
                 return (
                     <SelectField
                         key={name}
                         {...shared}
-                        helpers={formik.getFieldHelpers(name)}
-                        options={options ?? []}
+                        helpers={helpers}
+                        // A value already on the record stays a choice.
+                        options={
+                            !current || options?.some(o => o.value === current)
+                                ? (options ?? [])
+                                : [
+                                      ...(options ?? []),
+                                      { value: current, label: current },
+                                  ]
+                        }
                     />
                 );
             })}

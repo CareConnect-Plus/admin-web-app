@@ -3,6 +3,8 @@ import type { RequestHandler } from "msw";
 import { isGroupMocked, type ApiConfig, apiConfig } from "@/lib/api/config";
 import type { ApiGroup } from "@/lib/api/groups";
 import { authHandlers } from "@/mocks/handlers/auth";
+import { patientsHandlers } from "@/mocks/handlers/patients";
+import { pickersHandlers } from "@/mocks/handlers/pickers";
 import { rolesHandlers } from "@/mocks/handlers/roles";
 import { sessionsHandlers } from "@/mocks/handlers/sessions";
 
@@ -11,6 +13,8 @@ export const handlersByGroup: Record<ApiGroup, RequestHandler[]> = {
     auth: authHandlers,
     roles: rolesHandlers,
     sessions: sessionsHandlers,
+    patients: patientsHandlers,
+    pickers: pickersHandlers,
 };
 
 /** The handlers of the groups that are not real (spec 0006 AC-15). */

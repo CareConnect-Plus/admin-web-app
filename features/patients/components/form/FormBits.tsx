@@ -9,7 +9,6 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { EditIcon } from "@/features/admins/icons";
 import { RoundButton } from "@/features/patients/components/PatientBits";
-import type { Person } from "@/features/patients/types";
 import { cn } from "@/lib/utils";
 
 /** The Figma form card: a semibold title over fields 24px apart. */
@@ -101,19 +100,14 @@ export function AddMoreButton({
     );
 }
 
-/** People as select options, each with a 24px photo. */
-export const personOptions = (people: readonly Person[]) =>
-    people.map(person => ({
-        value: person.name,
-        label: person.name,
-        icon: (
-            <Avatar
-                name={person.name}
-                src={person.avatarUrl}
-                size="xs"
-                decorative
-            />
-        ),
+/** People as select options, each with a 24px avatar. */
+export const personOptions = (
+    people: readonly { id: string; name: string }[],
+) =>
+    people.map(({ id, name }) => ({
+        value: id,
+        label: name,
+        icon: <Avatar name={name} src={null} size="xs" decorative />,
     }));
 
 /** A person's name is 16px beside the photo, 8px apart. */

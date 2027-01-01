@@ -1,15 +1,17 @@
 "use client";
 
 import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { PlusIcon } from "lucide-react";
 
-import { CheckboxGroupField } from "@/components/form/checkbox-group-field";
+import { SelectField } from "@/components/form/select-field";
 import {
     DataTable,
     FiltersPopover,
     SegmentTabs,
     tableFilter,
+    toTableStatus,
     useTableParams,
     type DataTableColumn,
 } from "@/components/patterns/data-table";
@@ -18,27 +20,30 @@ import {
     MetricGroup,
     PageHeader,
 } from "@/components/patterns/page";
+import { QueryErrorState } from "@/components/patterns/states";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UserGroupSolidIcon } from "@/features/dashboard/icons";
-import {
-    PersonCell,
-    StatusBadge,
-} from "@/features/finance/components/FinanceBits";
+import { NotYet, PersonCell } from "@/features/finance/components/FinanceBits";
 import { Can } from "@/features/permissions/components/Can";
+import { patientsQueries } from "@/features/patients/api/patientsQueries";
 import {
+    DotBadge,
+    nameOf,
     PATIENTS_PATH,
     patientPath,
 } from "@/features/patients/components/PatientBits";
 import {
-    ageOf,
     formatPhone,
-    fullName,
     PATIENT_STATUS,
+    styleOf,
     styleOptions,
 } from "@/features/patients/patientLabels";
-import { usePatientsStub } from "@/features/patients/stubs/patients";
-import type { Patient, PatientStatus } from "@/features/patients/types";
+import {
+    PATIENT_STATUSES,
+    type PatientRow,
+    type PatientSummary,
+} from "@/features/patients/types";
 import {
     HeaderText,
     LIST_HEADER,
@@ -49,26 +54,26 @@ import { cn } from "@/lib/utils";
 const TABS = [
     { value: "all", label: "All" },
     { value: "active", label: "Care Active", status: "CARE_ACTIVE" },
-    { value: "inactive", label: "Inactive Care", status: "INACTIVE" },
+    { value: "inactive", label: "Inactive Care", status: "INACTIVE_CARE" },
 ] as const;
 
-const STATUS_KEYS = Object.keys(PATIENT_STATUS) as PatientStatus[];
-const FILTERS = { status: tableFilter.manyOf(STATUS_KEYS) };
+/** One status, because the API takes one. */
+const FILTERS = { status: tableFilter.oneOf(PATIENT_STATUSES) };
 const STATUS_OPTIONS = styleOptions(PATIENT_STATUS);
 
 const PAGE_SIZE = 5; // as the Figma table
 
-const COLUMNS: DataTableColumn<Patient>[] = [
+const COLUMNS: DataTableColumn<PatientRow>[] = [
     {
         id: "name",
         header: "Name",
         cell: patient => (
             <span className="flex flex-col">
                 <span className="text-foreground text-base leading-[normal]">
-                    {fullName(patient)}
+                    {nameOf(patient)}
                 </span>
                 <span className="text-muted-foreground leading-[normal] font-normal">
-                    {patient.code}
+                    {patient.patientCode}
                 </span>
             </span>
         ),
@@ -80,7 +85,7 @@ const COLUMNS: DataTableColumn<Patient>[] = [
         header: "Age",
         cell: patient => (
             <span className="text-base tabular-nums">
-                {ageOf(patient.birthDate)}
+                {patient.age ?? <NotYet label="Age not recorded" />}
             </span>
         ),
     },
@@ -89,19 +94,24 @@ const COLUMNS: DataTableColumn<Patient>[] = [
         header: "Phone Number",
         cell: patient => (
             <span className="text-base whitespace-nowrap tabular-nums">
-                {formatPhone(patient.phone)}
+                {patient.phone ? (
+                    formatPhone(patient.phone)
+                ) : (
+                    <NotYet label="No phone number" />
+                )}
             </span>
         ),
     },
     {
         id: "supervisor",
         header: "Supervisor",
-        cell: ({ supervisor }) => (
+        cell: ({ supervisorName }) => (
             <span className="text-base">
-                <PersonCell
-                    name={supervisor.name}
-                    avatarUrl={supervisor.avatarUrl}
-                />
+                {supervisorName ? (
+                    <PersonCell name={supervisorName} />
+                ) : (
+                    <NotYet label="No supervisor assigned" />
+                )}
             </span>
         ),
     },
@@ -110,7 +120,11 @@ const COLUMNS: DataTableColumn<Patient>[] = [
         header: "Registered",
         cell: patient => (
             <span className="text-base whitespace-nowrap">
-                {formatDate(patient.registeredAt)}
+                {patient.registeredAt ? (
+                    formatDate(patient.registeredAt)
+                ) : (
+                    <NotYet label="Not recorded" />
+                )}
             </span>
         ),
     },
@@ -118,7 +132,7 @@ const COLUMNS: DataTableColumn<Patient>[] = [
         id: "status",
         header: "Status",
         cell: patient => (
-            <StatusBadge status={patient.status} styles={PATIENT_STATUS} />
+            <DotBadge style={styleOf(PATIENT_STATUS, patient.careStatus)} />
         ),
     },
 ];
@@ -145,15 +159,48 @@ function AddPatientLink({ variant }: { variant: "primary" | "secondary" }) {
     );
 }
 
+const CARDS: { key: keyof PatientSummary; label: string }[] = [
+    { key: "totalPatients", label: "Total patients" },
+    { key: "awaitingAssessment", label: "Awaiting assessment" },
+    { key: "activeCare", label: "Active care" },
+];
+
+function PatientFigures() {
+    const query = useQuery(patientsQueries.summary());
+    if (query.isError && !query.data)
+        return (
+            <section
+                aria-label="Patient figures"
+                className="border-border bg-card rounded-xl border"
+            >
+                <QueryErrorState
+                    error={query.error}
+                    onRetry={() => void query.refetch()}
+                    title="Could not load the patient figures"
+                    className="py-8"
+                />
+            </section>
+        );
+    return (
+        <MetricGroup aria-label="Patient figures">
+            {CARDS.map(({ key, label }) => (
+                <MetricCard
+                    key={key}
+                    label={label}
+                    loading={query.isPending}
+                    value={query.data?.[key] ?? 0}
+                    labelClassName="text-base leading-[normal]"
+                />
+            ))}
+        </MetricGroup>
+    );
+}
+
 /**
  * Patient Management (spec 0031, Figma nodes 4458:48014 and 4458:48125): three
- * figures and the patients. UI only.
+ * figures and the patients.
  */
 export function PatientsScreen() {
-    const patients = usePatientsStub(); // STUB: becomes the patient list query
-    const count = (status: PatientStatus) =>
-        patients.filter(patient => patient.status === status).length;
-
     return (
         <div className="flex flex-col gap-8">
             <PageHeader
@@ -168,28 +215,10 @@ export function PatientsScreen() {
                 actions={<AddPatientLink variant="primary" />}
             />
             <div className="flex flex-col gap-6">
-                <MetricGroup>
-                    {(
-                        [
-                            ["Total patients", patients.length],
-                            [
-                                "Awaiting assessment",
-                                count("AWAITING_ASSESSMENT"),
-                            ],
-                            ["Active care", count("CARE_ACTIVE")],
-                        ] as const
-                    ).map(([label, value]) => (
-                        <MetricCard
-                            key={label}
-                            label={label}
-                            value={value}
-                            labelClassName="text-base leading-[normal]"
-                        />
-                    ))}
-                </MetricGroup>
+                <PatientFigures />
                 <div className="border-border bg-card flex flex-col rounded-xl border pt-6 pb-4">
                     <React.Suspense fallback={<TableFallback />}>
-                        <PatientsTable patients={patients} />
+                        <PatientsTable />
                     </React.Suspense>
                 </div>
             </div>
@@ -197,8 +226,8 @@ export function PatientsScreen() {
     );
 }
 
-/** STUB: rows are filtered and paged here until the endpoint does it. */
-function PatientsTable({ patients }: { patients: readonly Patient[] }) {
+/** The tab or the filter names the one status the API takes, never both. */
+function PatientsTable() {
     const params = useTableParams({
         prefix: "patients",
         tabs: TABS.map(tab => tab.value),
@@ -206,38 +235,51 @@ function PatientsTable({ patients }: { patients: readonly Patient[] }) {
         filters: FILTERS,
     });
     const tab = TABS.find(t => t.value === params.tab);
-    const { status } = params.filters;
-    const visible = patients.filter(
-        patient =>
-            (!tab || !("status" in tab) || patient.status === tab.status) &&
-            (status.length === 0 || status.includes(patient.status)),
+    const status =
+        params.filters.status ??
+        (tab && "status" in tab ? tab.status : undefined);
+    const query = useQuery(
+        patientsQueries.list({
+            ...(status ? { status } : {}),
+            page: params.page - 1,
+            size: PAGE_SIZE,
+        }),
     );
 
-    const totalPages = Math.ceil(visible.length / PAGE_SIZE);
+    const totalPages = query.data?.totalPages;
     const clamp = React.useEffectEvent((total: number) =>
         params.clampPage(total),
     );
-    React.useEffect(() => clamp(totalPages), [totalPages]);
-    const start = (params.page - 1) * PAGE_SIZE;
+    React.useEffect(() => {
+        if (totalPages !== undefined) clamp(totalPages);
+    }, [totalPages]);
 
     return (
         <SegmentTabs
             label="Care status"
             tabs={TABS}
             value={params.tab}
-            onValueChange={params.setTab}
+            onValueChange={next =>
+                params.setView({ tab: next, filters: { status: null } })
+            }
             className="px-6"
             actions={
                 <FiltersPopover
                     values={params.filters}
                     defaults={params.defaultFilters}
                     activeCount={params.activeFilterCount}
-                    onApply={params.setFilters}
+                    onApply={filters =>
+                        params.setView({
+                            filters,
+                            ...(filters.status ? { tab: "all" } : {}),
+                        })
+                    }
                     title="Filter patients"
                 >
                     {formik => (
-                        <CheckboxGroupField
+                        <SelectField
                             label="Status"
+                            placeholder="Any status"
                             options={STATUS_OPTIONS}
                             field={formik.getFieldProps("status")}
                             meta={formik.getFieldMeta("status")}
@@ -252,19 +294,19 @@ function PatientsTable({ patients }: { patients: readonly Patient[] }) {
                 className="-mx-6"
                 label="Patients"
                 columns={COLUMNS}
-                data={visible.slice(start, start + PAGE_SIZE)}
+                data={query.data?.items ?? []}
                 getRowId={patient => patient.id}
                 getRowHref={patient => patientPath(patient.id)}
-                getRowLabel={fullName}
+                getRowLabel={nameOf}
                 page={params.page}
-                totalPages={totalPages}
+                totalPages={totalPages ?? 0}
                 onPageChange={params.setPage}
                 pageSize={PAGE_SIZE}
                 alwaysShowPagination
                 sort={null}
                 onSortChange={() => {}}
-                status="success" // STUB: becomes toTableStatus(query)
-                onRetry={() => {}} // STUB: becomes the query's refetch
+                status={toTableStatus(query)}
+                onRetry={() => void query.refetch()}
                 empty={{
                     icon: UserGroupSolidIcon,
                     title: "No patients yet",

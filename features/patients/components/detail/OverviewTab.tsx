@@ -1,27 +1,32 @@
 "use client";
 
-import { StatusBadge } from "@/features/finance/components/FinanceBits";
 import {
     DetailColumns,
+    DotBadge,
+    nameOf,
+    personOf,
     PersonLine,
 } from "@/features/patients/components/PatientBits";
 import {
+    DISCHARGE_REASONS,
     formatPhone,
-    fullName,
     GENDERS,
     maskNin,
+    orNotProvided,
     PATIENT_STATUS,
+    styleOf,
+    wordOf,
 } from "@/features/patients/patientLabels";
-import type { Patient } from "@/features/patients/types";
+import type { PatientDetail } from "@/features/patients/types";
 import {
     DetailCard,
     Details,
 } from "@/features/training/components/TrainingBits";
-import { formatDate, formatDateTime, formatTime } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 
 /** Overview (Figma nodes 4458:48556 and 4458:48704). */
-export function OverviewTab({ patient }: { patient: Patient }) {
-    const { contact, assessment, discharge } = patient;
+export function OverviewTab({ patient }: { patient: PatientDetail }) {
+    const supervisor = <PersonLine person={personOf(patient.supervisorName)} />;
     return (
         <DetailColumns
             main={
@@ -32,35 +37,48 @@ export function OverviewTab({ patient }: { patient: Patient }) {
                             items={[
                                 {
                                     label: "Full name",
-                                    value: fullName(patient),
+                                    value: nameOf(patient),
                                 },
                                 {
                                     label: "Email address",
-                                    value: patient.email,
+                                    value: orNotProvided(patient.email),
                                 },
                                 {
                                     label: "Date of birth",
-                                    value: formatDate(patient.birthDate),
+                                    value: patient.dateOfBirth
+                                        ? formatDate(patient.dateOfBirth)
+                                        : "Not provided",
                                 },
                                 {
                                     label: "Phone number",
-                                    value: formatPhone(patient.phone),
+                                    value: orNotProvided(
+                                        formatPhone(patient.phone ?? ""),
+                                    ),
                                 },
-                                { label: "NIN", value: maskNin(patient.nin) },
+                                {
+                                    label: "NIN",
+                                    value: patient.ninMasked
+                                        ? maskNin(patient.ninMasked)
+                                        : "Not provided",
+                                },
                                 {
                                     label: "Gender",
-                                    value: GENDERS[patient.gender],
+                                    value: orNotProvided(
+                                        wordOf(GENDERS, patient.gender),
+                                    ),
                                 },
                                 {
                                     label: "Home Address",
-                                    value: patient.address,
+                                    value: orNotProvided(patient.address),
                                 },
                                 {
                                     label: "Status",
                                     value: (
-                                        <StatusBadge
-                                            status={patient.status}
-                                            styles={PATIENT_STATUS}
+                                        <DotBadge
+                                            style={styleOf(
+                                                PATIENT_STATUS,
+                                                patient.careStatus,
+                                            )}
                                         />
                                     ),
                                 },
@@ -71,14 +89,25 @@ export function OverviewTab({ patient }: { patient: Patient }) {
                         <Details
                             columns={3}
                             items={[
-                                { label: "Full name", value: contact.name },
+                                {
+                                    label: "Full name",
+                                    value: orNotProvided(
+                                        patient.emergencyContactName,
+                                    ),
+                                },
                                 {
                                     label: "Relationship",
-                                    value: contact.relationship,
+                                    value: orNotProvided(
+                                        patient.emergencyContactRelationship,
+                                    ),
                                 },
                                 {
                                     label: "Phone number",
-                                    value: formatPhone(contact.phone),
+                                    value: orNotProvided(
+                                        formatPhone(
+                                            patient.emergencyContactPhone ?? "",
+                                        ),
+                                    ),
                                 },
                             ]}
                         />
@@ -89,16 +118,16 @@ export function OverviewTab({ patient }: { patient: Patient }) {
                             items={[
                                 {
                                     label: "Assigned supervisor",
-                                    value: (
-                                        <PersonLine
-                                            person={patient.supervisor}
-                                        />
-                                    ),
+                                    value: supervisor,
                                     wide: true,
                                 },
                                 {
                                     label: "Initial intake assessment",
-                                    value: patient.intakeNotes,
+                                    value: (
+                                        <span className="whitespace-pre-line">
+                                            {orNotProvided(patient.intakeNotes)}
+                                        </span>
+                                    ),
                                     wide: true,
                                 },
                             ]}
@@ -108,24 +137,33 @@ export function OverviewTab({ patient }: { patient: Patient }) {
             }
             side={
                 <>
-                    {discharge && (
+                    {patient.careStatus === "INACTIVE_CARE" && (
                         <DetailCard title="Discharge details">
                             <Details
                                 columns={2}
                                 items={[
                                     {
                                         label: "Discharge reason",
-                                        value: discharge.reason,
+                                        value: orNotProvided(
+                                            wordOf(
+                                                DISCHARGE_REASONS,
+                                                patient.dischargeReason,
+                                            ),
+                                        ),
                                         wide: true,
                                     },
                                     {
                                         label: "Discharge date",
-                                        value: formatDate(discharge.date),
+                                        value: patient.dischargeDate
+                                            ? formatDate(patient.dischargeDate)
+                                            : "Not provided",
                                         wide: true,
                                     },
                                     {
                                         label: "Discharge summary note",
-                                        value: discharge.note,
+                                        value: orNotProvided(
+                                            patient.dischargeSummary,
+                                        ),
                                         wide: true,
                                     },
                                 ]}
@@ -138,12 +176,20 @@ export function OverviewTab({ patient }: { patient: Patient }) {
                             items={[
                                 {
                                     label: "Registration date",
-                                    value: formatDateTime(patient.registeredAt),
+                                    value: patient.registeredAt
+                                        ? formatDateTime(patient.registeredAt)
+                                        : "Not recorded",
                                     wide: true,
                                 },
                                 {
                                     label: "Registered by",
-                                    value: `${patient.registeredBy.name} • ${patient.registeredBy.role}`,
+                                    value:
+                                        [
+                                            patient.registeredByName,
+                                            patient.registeredByRole,
+                                        ]
+                                            .filter(Boolean)
+                                            .join(" • ") || "Not recorded",
                                     wide: true,
                                 },
                             ]}
@@ -155,23 +201,24 @@ export function OverviewTab({ patient }: { patient: Patient }) {
                             items={[
                                 {
                                     label: "Supervisor",
-                                    value: (
-                                        <PersonLine
-                                            person={patient.supervisor}
-                                        />
-                                    ),
+                                    value: supervisor,
                                     wide: true,
                                 },
                             ]}
                         />
                         <p className="text-muted-foreground text-sm leading-[normal]">
-                            {assessment
-                                ? `Assessment completed on ${formatDate(assessment.completedAt)} at ${formatTime(assessment.completedAt)}.`
-                                : `Notification sent on ${formatDate(patient.notifiedAt)} at ${formatTime(patient.notifiedAt)}. The formal assessment has not been completed.`}
+                            {assessmentText(patient)}
                         </p>
                     </DetailCard>
                 </>
             }
         />
     );
+}
+
+function assessmentText({ assessedOn, supervisorNotifiedAt }: PatientDetail) {
+    if (assessedOn) return `Assessment completed on ${formatDate(assessedOn)}.`;
+    return supervisorNotifiedAt
+        ? `Notification sent on ${formatDateTime(supervisorNotifiedAt)}. The formal assessment has not been completed.`
+        : "The formal assessment has not been completed.";
 }

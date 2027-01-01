@@ -1,14 +1,17 @@
 "use client";
 
 import * as React from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { SelectField } from "@/components/form/select-field";
+import { TextField } from "@/components/form/text-field";
 import { TextareaField } from "@/components/form/textarea-field";
 import { Button } from "@/components/ui/button";
 import { EditIcon } from "@/features/admins/icons";
 import {
-    CONSENT_METHODS,
-    type ConsentType,
-} from "@/features/compliance/stubs/consent";
+    patientsMutations,
+    patientsQueries,
+} from "@/features/patients/api/patientsQueries";
 import {
     DIALOG_FIELD,
     DialogForm,
@@ -18,110 +21,95 @@ import {
 import {
     DetailColumns,
     EmptyNote,
+    nameOf,
     PatientAction,
     ToneBadge,
-    useActor,
     useDialogItem,
 } from "@/features/patients/components/PatientBits";
-import { NOTE_MAX } from "@/features/patients/hooks/useHealthRecordController";
-import { useWithdrawConsentController } from "@/features/patients/hooks/useWithdrawConsentController";
+import { Loaded } from "@/features/patients/components/PatientGate";
 import {
+    NOTE_MAX,
+    TEXT_MAX,
+} from "@/features/patients/hooks/useHealthRecordController";
+import {
+    SELF,
+    useWithdrawConsentController,
+} from "@/features/patients/hooks/useWithdrawConsentController";
+import {
+    CONSENT_EVENT,
     CONSENT_STATE,
-    consentState,
-    fullName,
-    PATIENT_CONSENTS,
-    plural,
+    DOWNSTREAM,
+    optionsOf,
+    RELATIONSHIPS,
+    styleOf,
+    textOptions,
+    WITHDRAW_METHODS,
+    wordOf,
 } from "@/features/patients/patientLabels";
-import { changePatientStub } from "@/features/patients/stubs/patients";
-import type { Patient, PatientConsentEvent } from "@/features/patients/types";
+import type {
+    Consent,
+    ConsentEvent,
+    PatientDetail,
+    WithdrawInput,
+} from "@/features/patients/types";
 import { DetailCard } from "@/features/training/components/TrainingBits";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 
-const TYPES = Object.keys(PATIENT_CONSENTS) as ConsentType[];
-
-/** STUB: what each consent switches on or off elsewhere, from the server later. */
-function downstream(patient: Patient, type: ConsentType, granted: boolean) {
-    if (type === "CARE")
-        return granted
-            ? ["Active home care visits enabled", "Care Plan #CP-2026-04"]
-            : ["Home care visits are off", "No visit can be scheduled"];
-    if (type === "NDPR_DATA_SHARING")
-        return granted
-            ? [
-                  "External lab, pharmacy & specialist sharing active",
-                  "NDPR Art. 2.2(a) Lawful Basis",
-              ]
-            : ["External sharing is off", "NDPR Art. 2.2(a) Lawful Basis"];
-    const { devices } = patient.health;
-    const names = devices.map(device => device.name).join(", ");
-    if (devices.length === 0)
-        return ["No device linked", "Link one from the health profile"];
-    return [
-        `${plural(devices.length, "linked wearable")} & RPM ${devices.length === 1 ? "device" : "devices"} ${granted ? "actively syncing" : "not syncing"}`,
-        names,
-    ];
-}
-
 /** Consents (Figma node 4458:50508). */
-export function ConsentsTab({ patient }: { patient: Patient }) {
-    const actor = useActor();
-    const withdrawing = useDialogItem<PatientConsentEvent>();
+export function ConsentsTab({ patient }: { patient: PatientDetail }) {
+    const query = useQuery(patientsQueries.consents(patient.id));
+    const queryClient = useQueryClient();
+    const withdrawal = useMutation(
+        patientsMutations.withdrawConsent(queryClient, patient.id),
+    );
+    const withdrawing = useDialogItem<Consent>();
     const topRef = React.useRef<HTMLDivElement>(null);
 
-    const withdraw = async (event: PatientConsentEvent, reason: string) => {
-        await changePatientStub(patient.id, p => ({
-            ...p,
-            consents: [
-                {
-                    ...event,
-                    ref: `EVT-${Math.max(...p.consents.map(c => Number(c.ref.slice(4)))) + 1}`,
-                    status: "WITHDRAWN",
-                    at: new Date().toISOString(),
-                    processedBy: actor.name,
-                    reason,
-                },
-                ...p.consents,
-            ],
-        })); // STUB: becomes the withdraw consent mutation
+    const withdraw = async (consent: Consent, input: WithdrawInput) => {
+        if (!consent.code) return;
+        await withdrawal.mutateAsync({ code: consent.code, input });
         withdrawing.setOpen(false);
         notify.success(
             "Consent withdrawal recorded",
-            `${PATIENT_CONSENTS[event.type].title} has been withdrawn for ${fullName(patient)}.`,
+            `${consent.title} has been withdrawn for ${nameOf(patient)}.`,
         );
     };
 
     return (
         <div ref={topRef} tabIndex={-1} className="outline-none">
-            <DetailColumns
-                main={TYPES.map(type => (
-                    <ConsentCard
-                        key={type}
-                        patient={patient}
-                        type={type}
-                        onWithdraw={withdrawing.show}
+            <Loaded query={query} label="the consents">
+                {({ consents, history }) => (
+                    <DetailColumns
+                        main={consents.map(consent => (
+                            <ConsentCard
+                                key={consent.code ?? consent.title}
+                                patient={patient}
+                                consent={consent}
+                                onWithdraw={withdrawing.show}
+                            />
+                        ))}
+                        side={
+                            <DetailCard title="Patient consent history">
+                                {history.length === 0 ? (
+                                    <EmptyNote>
+                                        No consent recorded yet.
+                                    </EmptyNote>
+                                ) : (
+                                    <ol className="divide-border flex flex-col divide-y [&>li:not(:first-child)]:pt-5 [&>li:not(:last-child)]:pb-4">
+                                        {history.map(event => (
+                                            <li key={event.id}>
+                                                <HistoryEntry event={event} />
+                                            </li>
+                                        ))}
+                                    </ol>
+                                )}
+                            </DetailCard>
+                        }
                     />
-                ))}
-                side={
-                    <DetailCard title="Patient consent history">
-                        {patient.consents.length === 0 ? (
-                            <EmptyNote>No consent recorded yet.</EmptyNote>
-                        ) : (
-                            <ol className="divide-border flex flex-col divide-y [&>li:not(:first-child)]:pt-5 [&>li:not(:last-child)]:pb-4">
-                                {patient.consents.map(event => (
-                                    <li key={event.ref}>
-                                        <ConsentEvent
-                                            event={event}
-                                            patient={patient}
-                                        />
-                                    </li>
-                                ))}
-                            </ol>
-                        )}
-                    </DetailCard>
-                }
-            />
+                )}
+            </Loaded>
             <FormDialog
                 open={withdrawing.open}
                 onOpenChange={withdrawing.setOpen}
@@ -131,7 +119,10 @@ export function ConsentsTab({ patient }: { patient: Patient }) {
             >
                 {withdrawing.item && (
                     <WithdrawFields
-                        event={withdrawing.item}
+                        consent={withdrawing.item}
+                        granted={query.data?.history.find(
+                            event => event.code === withdrawing.item?.code,
+                        )}
                         patient={patient}
                         onSave={withdraw}
                     />
@@ -143,47 +134,41 @@ export function ConsentsTab({ patient }: { patient: Patient }) {
 
 function ConsentCard({
     patient,
-    type,
+    consent,
     onWithdraw,
 }: {
-    patient: Patient;
-    type: ConsentType;
-    onWithdraw: (event: PatientConsentEvent) => void;
+    patient: PatientDetail;
+    consent: Consent;
+    onWithdraw: (consent: Consent) => void;
 }) {
-    const event = consentState(patient, type);
-    const status = event?.status ?? "PENDING";
-    const granted = status === "GRANTED";
-    const { title, text } = PATIENT_CONSENTS[type];
-    const [state, basis] = event
-        ? downstream(patient, type, granted)
-        : ["Not active", "Waiting for the patient's consent"];
+    const { title, description, status, downstreamState } = consent;
     return (
         <DetailCard
             title={title}
-            description={text}
-            badge={<ToneBadge style={CONSENT_STATE[status]} />}
+            description={description}
+            badge={<ToneBadge style={styleOf(CONSENT_STATE, status)} />}
         >
             <div className="border-border bg-muted text-muted-foreground flex flex-col gap-1.5 rounded-md border p-4 text-base leading-[normal]">
                 <span>Downstream System State</span>
-                <span className="text-foreground font-medium">{state}</span>
-                <span>{basis}</span>
+                <span className="text-foreground font-medium">
+                    {downstreamState
+                        ? DOWNSTREAM[downstreamState]
+                        : "Not active"}
+                </span>
+                {consent.required && <span>Required for care</span>}
             </div>
             <div className="flex min-h-11 items-center justify-between gap-4">
                 <span className="text-foreground text-base leading-[normal] font-semibold">
-                    {event === null
-                        ? "Not captured yet"
-                        : granted
-                          ? "Active & valid"
-                          : `Withdrawn on ${formatDate(event.at)}`}
+                    {stateText(consent)}
                 </span>
-                {event && granted && (
+                {consent.canWithdraw && (
                     <PatientAction patient={patient}>
                         <Button
                             variant="destructive-outline"
                             size="lg"
                             className="gap-2 text-base font-semibold"
                             aria-label={`Record withdrawal of ${title}`}
-                            onClick={() => onWithdraw(event)}
+                            onClick={() => onWithdraw(consent)}
                         >
                             <EditIcon className="size-6" />
                             Record withdrawal
@@ -195,43 +180,63 @@ function ConsentCard({
     );
 }
 
+function stateText({ status, withdrawnAt }: Consent) {
+    if (status === "ACTIVE") return "Active & valid";
+    if (status === "PENDING_REVIEW") return "Waiting for review";
+    if (status === "NOT_CAPTURED") return "Not captured yet";
+    return withdrawnAt
+        ? `Withdrawn on ${formatDate(withdrawnAt)}`
+        : "Withdrawn";
+}
+
 /** One consent event, in the history and at the top of the withdrawal dialog. */
-function ConsentEvent({
-    event,
-    patient,
-}: {
-    event: PatientConsentEvent;
-    patient: Patient;
-}) {
+function HistoryEntry({ event }: { event: ConsentEvent }) {
     const label = "text-muted-foreground text-sm leading-[normal]";
     const value = "text-foreground text-base leading-[normal] font-medium";
     return (
         <div className="flex flex-col gap-3">
             <span className="text-foreground text-base leading-[normal] font-semibold">
-                {PATIENT_CONSENTS[event.type].title}
+                {event.title}
             </span>
             <span className={cn(label, "flex justify-between gap-3")}>
-                <span>{event.ref}</span>
-                <span>{formatDateTime(event.at)}</span>
+                <span>{event.reference}</span>
+                <span>{formatDateTime(event.createdAt)}</span>
             </span>
             <dl className="grid grid-cols-2 gap-x-1 gap-y-3 [&>div]:flex [&>div]:flex-col [&>div]:gap-1.5 [&>div:nth-child(even)]:items-end [&>div:nth-child(even)]:text-right">
                 <div>
                     <dt className={label}>Status</dt>
                     <dd>
-                        <ToneBadge style={CONSENT_STATE[event.status]} />
+                        <ToneBadge
+                            style={styleOf(CONSENT_EVENT, event.event)}
+                        />
                     </dd>
                 </div>
                 <div>
                     <dt className={label}>Method</dt>
-                    <dd className={value}>{CONSENT_METHODS[event.method]}</dd>
+                    <dd className={value}>
+                        {wordOf(WITHDRAW_METHODS, event.method) ||
+                            "Not recorded"}
+                    </dd>
                 </div>
                 <div>
                     <dt className={label}>Requested/Signed by</dt>
-                    <dd className={value}>{`${fullName(patient)} (Self)`}</dd>
+                    <dd className={value}>
+                        {event.requestedBy
+                            ? [
+                                  event.requestedBy,
+                                  event.relationship &&
+                                      `(${event.relationship})`,
+                              ]
+                                  .filter(Boolean)
+                                  .join(" ")
+                            : "Not recorded"}
+                    </dd>
                 </div>
                 <div>
                     <dt className={label}>Processed by</dt>
-                    <dd className={value}>{event.processedBy}</dd>
+                    <dd className={value}>
+                        {event.processedBy ?? "Not recorded"}
+                    </dd>
                 </div>
             </dl>
             {event.reason && (
@@ -244,16 +249,20 @@ function ConsentEvent({
 }
 
 function WithdrawFields({
-    event,
+    consent,
+    granted,
     patient,
     onSave,
 }: {
-    event: PatientConsentEvent;
-    patient: Patient;
-    onSave: (event: PatientConsentEvent, reason: string) => Promise<void>;
+    consent: Consent;
+    /** The latest event for this consent, shown above the fields. */
+    granted: ConsentEvent | undefined;
+    patient: PatientDetail;
+    onSave: (consent: Consent, input: WithdrawInput) => Promise<void>;
 }) {
     const { formik, filled } = useWithdrawConsentController({
-        onSave: reason => onSave(event, reason),
+        patientName: patient.fullName ?? "",
+        onSave: input => onSave(consent, input),
     });
     return (
         <DialogForm
@@ -262,8 +271,41 @@ function WithdrawFields({
             blocked={filled ? null : FILL_FIRST}
         >
             <div className="bg-muted rounded-md p-4">
-                <ConsentEvent event={event} patient={patient} />
+                {granted ? (
+                    <HistoryEntry event={granted} />
+                ) : (
+                    <span className="text-foreground text-base leading-[normal] font-semibold">
+                        {consent.title}
+                    </span>
+                )}
             </div>
+            <TextField
+                label="Requested By"
+                placeholder="Enter the person's full name"
+                autoComplete="off"
+                maxLength={TEXT_MAX}
+                className={DIALOG_FIELD}
+                field={formik.getFieldProps("requestedBy")}
+                meta={formik.getFieldMeta("requestedBy")}
+            />
+            <SelectField
+                label="Relationship to Patient"
+                placeholder="Select relationship"
+                options={textOptions([SELF, ...RELATIONSHIPS])}
+                className={DIALOG_FIELD}
+                field={formik.getFieldProps("relationship")}
+                meta={formik.getFieldMeta("relationship")}
+                helpers={formik.getFieldHelpers("relationship")}
+            />
+            <SelectField
+                label="Method"
+                placeholder="Select how they asked"
+                options={optionsOf(WITHDRAW_METHODS)}
+                className={DIALOG_FIELD}
+                field={formik.getFieldProps("method")}
+                meta={formik.getFieldMeta("method")}
+                helpers={formik.getFieldHelpers("method")}
+            />
             <TextareaField
                 label="Withdrawal Reason / Notes"
                 placeholder="Enter the reason for consent withdrawal"

@@ -1,18 +1,25 @@
 "use client";
 
 import * as React from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PlusIcon } from "lucide-react";
 
 import { SelectField } from "@/components/form/select-field";
 import { TextField } from "@/components/form/text-field";
 import type { DataTableColumn } from "@/components/patterns/data-table";
 import { ConfirmDialog } from "@/components/patterns/dialogs";
+import { DisabledReason } from "@/components/patterns/disabled-reason";
 import { Button } from "@/components/ui/button";
 import { UserGroupSolidIcon } from "@/features/dashboard/icons";
-import { StatusBadge } from "@/features/finance/components/FinanceBits";
+import { NotYet, StatusBadge } from "@/features/finance/components/FinanceBits";
+import {
+    patientsMutations,
+    patientsQueries,
+} from "@/features/patients/api/patientsQueries";
 import {
     KeyCell,
     RecordsTable,
+    useRecordParams,
 } from "@/features/patients/components/detail/RecordsTable";
 import {
     DIALOG_FIELD,
@@ -24,47 +31,67 @@ import {
     PatientAction,
     useDialogItem,
 } from "@/features/patients/components/PatientBits";
+import { useFamilyMemberController } from "@/features/patients/hooks/useFamilyMemberController";
 import {
-    useFamilyMemberController,
-    type FamilyMemberInput,
-} from "@/features/patients/hooks/useFamilyMemberController";
-import {
+    FAMILY_LIMIT,
+    FAMILY_RELATIONSHIPS,
     FAMILY_STATUS,
-    RELATIONSHIPS,
-    textOptions,
+    optionsOf,
+    wordOf,
 } from "@/features/patients/patientLabels";
-import { changePatientStub, stubId } from "@/features/patients/stubs/patients";
-import type { FamilyMember, Patient } from "@/features/patients/types";
+import type {
+    FamilyInput,
+    FamilyMember,
+    PatientDetail,
+} from "@/features/patients/types";
 import { useCan } from "@/features/permissions/hooks/useCan";
+import { humanizeEnum } from "@/lib/format";
 import { notify } from "@/lib/notify";
+
+const TABS = [
+    { value: "all", label: "All" },
+    { value: "registered", label: "Registered" },
+    { value: "pending", label: "Pending" },
+];
+const memberName = (member: FamilyMember) =>
+    member.fullName ?? member.email ?? "this person";
 
 const COLUMNS: DataTableColumn<FamilyMember>[] = [
     {
         id: "name",
         header: "Family Member",
-        cell: member => <KeyCell>{member.name}</KeyCell>,
+        cell: member => <KeyCell>{memberName(member)}</KeyCell>,
     },
     {
         id: "email",
         header: "Email Address",
-        cell: member => member.email,
+        cell: member => member.email ?? <NotYet label="No email address" />,
         className: "w-full",
     },
     {
         id: "consent",
         header: "Consent",
         cell: member =>
-            member.consent === "CAPTURED" ? "Captured" : "Pending",
+            member.consentStatus === "CAPTURED" ? "Captured" : "Pending",
     },
     {
         id: "relationship",
         header: "Relationship",
-        cell: member => member.relationship,
+        cell: member =>
+            member.relationship ? (
+                wordOf(FAMILY_RELATIONSHIPS, member.relationship)
+            ) : (
+                <NotYet label="Not recorded" />
+            ),
     },
     {
         id: "access",
         header: "Access",
-        cell: () => <span className="whitespace-nowrap">View only</span>,
+        cell: member => (
+            <span className="whitespace-nowrap">
+                {humanizeEnum(member.accessLevel ?? "VIEW_ONLY")}
+            </span>
+        ),
     },
     {
         id: "status",
@@ -77,26 +104,29 @@ const COLUMNS: DataTableColumn<FamilyMember>[] = [
 ];
 
 /** Family members (Figma node 4458:50691). */
-export function FamilyTab({ patient }: { patient: Patient }) {
+export function FamilyTab({ patient }: { patient: PatientDetail }) {
     const canWrite = useCan("PATIENT_CARE.write");
-    const editable = canWrite && patient.status !== "INACTIVE";
+    const editable = canWrite && patient.careStatus !== "INACTIVE_CARE";
     const [adding, setAdding] = React.useState(false);
     const revoking = useDialogItem<FamilyMember>();
     const topRef = React.useRef<HTMLDivElement>(null);
 
-    const invite = async (input: FamilyMemberInput) => {
-        await changePatientStub(patient.id, p => ({
-            ...p,
-            family: [
-                ...p.family,
-                {
-                    ...input,
-                    id: stubId("family"),
-                    consent: "PENDING",
-                    status: "PENDING",
-                },
-            ],
-        })); // STUB: becomes the invite family member mutation
+    const params = useRecordParams("family", TABS);
+    const query = useQuery(patientsQueries.family(patient.id));
+    const family = query.data ?? [];
+    const full =
+        family.filter(member => member.status !== "REVOKED").length >=
+        FAMILY_LIMIT;
+    const queryClient = useQueryClient();
+    const inviting = useMutation(
+        patientsMutations.inviteFamily(queryClient, patient.id),
+    );
+    const revocation = useMutation(
+        patientsMutations.revokeFamily(queryClient, patient.id),
+    );
+
+    const invite = async (input: FamilyInput) => {
+        await inviting.mutateAsync(input);
         setAdding(false);
         notify.success(
             "Invitation sent",
@@ -107,15 +137,24 @@ export function FamilyTab({ patient }: { patient: Patient }) {
     const revoke = async () => {
         const member = revoking.item;
         if (!member) return;
-        await changePatientStub(patient.id, p => ({
-            ...p,
-            family: p.family.filter(item => item.id !== member.id),
-        })); // STUB: becomes the revoke access mutation
+        await revocation.mutateAsync(member.id);
         notify.success(
             "Access revoked",
-            `${member.name} can no longer view this patient's care updates.`,
+            `${memberName(member)} can no longer view this patient's care updates.`,
         );
     };
+
+    const addButton = (
+        <Button
+            variant="secondary"
+            size="sm"
+            className="gap-2 font-semibold"
+            onClick={() => setAdding(true)}
+        >
+            <PlusIcon aria-hidden="true" className="size-5" />
+            Add family member
+        </Button>
+    );
 
     const columns = editable
         ? [
@@ -127,7 +166,7 @@ export function FamilyTab({ patient }: { patient: Patient }) {
                       <Button
                           variant="link"
                           className="font-semibold"
-                          aria-label={`Revoke access for ${member.name}`}
+                          aria-label={`Revoke access for ${memberName(member)}`}
                           onClick={() => revoking.show(member)}
                       >
                           Revoke access
@@ -140,28 +179,23 @@ export function FamilyTab({ patient }: { patient: Patient }) {
     return (
         <div ref={topRef} tabIndex={-1} className="outline-none">
             <RecordsTable
-                prefix="family"
+                params={params}
+                query={query}
                 label="Family members"
-                tabs={[
-                    { value: "all", label: "All" },
-                    { value: "registered", label: "Registered" },
-                    { value: "pending", label: "Pending" },
-                ]}
-                rows={patient.family}
                 columns={columns}
                 getRowId={member => member.id}
                 statusOf={member => member.status}
                 actions={
                     <PatientAction patient={patient}>
-                        <Button
-                            variant="secondary"
-                            size="sm"
-                            className="gap-2 font-semibold"
-                            onClick={() => setAdding(true)}
-                        >
-                            <PlusIcon aria-hidden="true" className="size-5" />
-                            Add family member
-                        </Button>
+                        {full ? (
+                            <DisabledReason
+                                reason={`A patient can have ${FAMILY_LIMIT} family members. Revoke one to add another.`}
+                            >
+                                {addButton}
+                            </DisabledReason>
+                        ) : (
+                            addButton
+                        )}
                     </PatientAction>
                 }
                 empty={{
@@ -177,8 +211,8 @@ export function FamilyTab({ patient }: { patient: Patient }) {
                 description="Invite a family member to access this patient’s care updates."
             >
                 <FamilyFields
-                    takenEmails={patient.family.map(member =>
-                        member.email.toLowerCase(),
+                    takenEmails={family.flatMap(
+                        member => member.email?.toLowerCase() ?? [],
                     )}
                     onSave={invite}
                 />
@@ -202,7 +236,7 @@ function FamilyFields({
     onSave,
 }: {
     takenEmails: readonly string[];
-    onSave: (input: FamilyMemberInput) => Promise<void>;
+    onSave: (input: FamilyInput) => Promise<void>;
 }) {
     const { formik, filled } = useFamilyMemberController({
         takenEmails,
@@ -220,8 +254,8 @@ function FamilyFields({
                 autoComplete="off"
                 maxLength={120} // ASSUMED:
                 className={DIALOG_FIELD}
-                field={formik.getFieldProps("name")}
-                meta={formik.getFieldMeta("name")}
+                field={formik.getFieldProps("fullName")}
+                meta={formik.getFieldMeta("fullName")}
             />
             <TextField
                 label="Email Address"
@@ -236,7 +270,7 @@ function FamilyFields({
             <SelectField
                 label="Relationship to Patient"
                 placeholder="Select relationship"
-                options={textOptions(RELATIONSHIPS)}
+                options={optionsOf(FAMILY_RELATIONSHIPS)}
                 className={DIALOG_FIELD}
                 field={formik.getFieldProps("relationship")}
                 meta={formik.getFieldMeta("relationship")}

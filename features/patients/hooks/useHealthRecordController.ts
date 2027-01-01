@@ -4,11 +4,20 @@ import { useFormik } from "formik";
 import * as Yup from "yup";
 
 import {
+    daysProblem,
+    frequencyOptions,
+    takesDays,
+    takesTimes,
+    timesProblem,
+} from "@/features/patients/doses";
+import {
     COGNITION_LEVEL,
     MOBILITY_LEVEL,
     optionsOf,
     SEVERITY_LEVEL,
     styleOptions,
+    textOptions,
+    WEEKDAYS,
 } from "@/features/patients/patientLabels";
 
 export const TEXT_MAX = 100; // ASSUMED: no contract yet
@@ -20,10 +29,16 @@ export type RecordField = {
     name: string;
     label: string;
     placeholder: string;
-    type: "text" | "textarea" | "select";
+    /** `days` keeps its ticks as one text, "MON,THU". */
+    type: "text" | "textarea" | "select" | "days";
     /** The message when it is empty. Left out for an optional field. */
     required?: string;
     options?: { value: string; label: string }[];
+    hint?: string;
+    /** Shows, and asks for, the field only when this holds. */
+    when?: (values: RecordValues) => boolean;
+    /** What else is wrong with a value, or null. */
+    check?: (value: string, values: RecordValues) => string | null;
 };
 export type RecordValues = Record<string, string>;
 export type RecordForm = {
@@ -64,9 +79,31 @@ const MEDICATION: RecordField[] = [
     {
         name: "frequency",
         label: "Frequency",
-        placeholder: "e.g., Once daily, Twice daily",
+        placeholder: "Select frequency",
+        type: "select",
+        required: "Choose the frequency",
+        options: textOptions(frequencyOptions(null)),
+    },
+    {
+        name: "times",
+        label: "Scheduled Time",
+        placeholder: "e.g., 08:00, 20:00",
+        hint: "24 hour times, with a comma between them.",
         type: "text",
-        required: "Enter the frequency",
+        required: "Enter the scheduled time",
+        when: ({ frequency }) => takesTimes(frequency),
+        check: (value, { frequency }) => timesProblem(frequency, value),
+    },
+    {
+        name: "days",
+        label: "Days",
+        placeholder: "",
+        type: "days",
+        required: "Choose the days",
+        options: optionsOf(WEEKDAYS),
+        when: ({ frequency }) => takesDays(frequency),
+        check: (value, { frequency }) =>
+            daysProblem(frequency, value.split(",").filter(Boolean)),
     },
 ];
 const ALLERGY: RecordField[] = [
@@ -93,6 +130,23 @@ const ALLERGY: RecordField[] = [
         options: optionsOf(SEVERITY_LEVEL),
     },
 ];
+
+const MOBILITY: RecordField = {
+    name: "mobility",
+    label: "Mobility Status",
+    placeholder: "Select mobility status",
+    type: "select",
+    required: "Choose the mobility status",
+    options: styleOptions(MOBILITY_LEVEL),
+};
+const COGNITION: RecordField = {
+    name: "cognition",
+    label: "Cognitive Status",
+    placeholder: "Select cognitive status",
+    type: "select",
+    required: "Choose the cognitive status",
+    options: styleOptions(COGNITION_LEVEL),
+};
 
 /** The words and fields of each health profile dialog, to add and to update. */
 const FORMS: Record<RecordKind, { add?: RecordForm; edit: RecordForm }> = {
@@ -129,17 +183,7 @@ const FORMS: Record<RecordKind, { add?: RecordForm; edit: RecordForm }> = {
             title: "Update Mobility Status",
             text: "Update the patient's mobility level based on their current physical condition and support needs.",
             submit: "Save Changes",
-            fields: [
-                {
-                    name: "level",
-                    label: "Mobility Status",
-                    placeholder: "Select mobility status",
-                    type: "select",
-                    required: "Choose the mobility status",
-                    options: styleOptions(MOBILITY_LEVEL),
-                },
-                REASON,
-            ],
+            fields: [MOBILITY, REASON],
         },
     },
     cognition: {
@@ -147,17 +191,7 @@ const FORMS: Record<RecordKind, { add?: RecordForm; edit: RecordForm }> = {
             title: "Update Cognitive Status",
             text: "Update the patient's cognitive condition based on recent observations and assessment findings.",
             submit: "Save Changes",
-            fields: [
-                {
-                    name: "level",
-                    label: "Cognitive Status",
-                    placeholder: "Select cognitive status",
-                    type: "select",
-                    required: "Choose the cognitive status",
-                    options: styleOptions(COGNITION_LEVEL),
-                },
-                REASON,
-            ],
+            fields: [COGNITION, REASON],
         },
     },
 };
@@ -168,10 +202,7 @@ export const INTAKE_FORMS: Record<"allergy" | "medication", RecordForm> = {
         title: "Allergy Information",
         text: "Record any known allergies and the reactions they cause.",
         submit: "Save Allergy",
-        fields: [
-            ...ALLERGY.filter(field => field.name !== "severity"),
-            notes("Add any relevant allergy information"),
-        ],
+        fields: [...ALLERGY, notes("Add any relevant allergy information")],
     },
     medication: {
         title: "Medication List",
@@ -181,12 +212,31 @@ export const INTAKE_FORMS: Record<"allergy" | "medication", RecordForm> = {
     },
 };
 
-export const recordForm = (kind: RecordKind, isNew: boolean) =>
-    (isNew && FORMS[kind].add) || FORMS[kind].edit;
+/**
+ * The dialog for one record. `askBoth` adds the other status to a mobility or
+ * cognition update: the API saves the two together, so one that was never
+ * recorded has to be chosen too.
+ */
+export function recordForm(
+    kind: RecordKind,
+    isNew: boolean,
+    { askBoth = false }: { askBoth?: boolean } = {},
+): RecordForm {
+    const form = (isNew && FORMS[kind].add) || FORMS[kind].edit;
+    if (!askBoth) return form;
+    const [own, ...rest] = form.fields;
+    return {
+        ...form,
+        fields: [own, kind === "mobility" ? COGNITION : MOBILITY, ...rest],
+    };
+}
+
+const applies = (field: RecordField, values: RecordValues) =>
+    !field.when || field.when(values);
 
 /**
  * One health profile dialog's form. `initial` fills an update; leave it out to
- * add. `onSave` runs the (stubbed) request with trimmed values.
+ * add. `onSave` runs the request with trimmed values.
  */
 export function useHealthRecordController({
     fields,
@@ -205,9 +255,18 @@ export function useHealthRecordController({
             Object.fromEntries(
                 fields.map(field => [
                     field.name,
-                    field.required
-                        ? Yup.string().trim().required(field.required)
-                        : Yup.string().nullable(),
+                    Yup.string()
+                        .nullable()
+                        .test("field", function (value) {
+                            const values = this.parent as RecordValues;
+                            if (!applies(field, values)) return true;
+                            const text = value?.trim() ?? "";
+                            const message =
+                                !text && field.required
+                                    ? field.required
+                                    : field.check?.(text, values);
+                            return !message || this.createError({ message });
+                        }),
                 ]),
             ),
         ),
@@ -222,7 +281,14 @@ export function useHealthRecordController({
             ),
     });
     const filled = fields.every(
-        field => !field.required || formik.values[field.name]?.trim(),
+        field =>
+            !field.required ||
+            !applies(field, formik.values) ||
+            formik.values[field.name]?.trim(),
     );
-    return { formik, filled };
+    return {
+        formik,
+        filled,
+        shown: fields.filter(field => applies(field, formik.values)),
+    };
 }

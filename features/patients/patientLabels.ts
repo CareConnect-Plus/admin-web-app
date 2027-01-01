@@ -2,72 +2,136 @@ import { differenceInYears, parseISO } from "date-fns";
 
 import type { StatusStyle } from "@/features/finance/components/FinanceBits";
 import type {
-    Author,
     CareNeed,
-    CarePlan,
     CareRequest,
     CareTask,
     CognitionLevel,
-    ConsentState,
-    DoseFrequency,
+    Consent,
+    DeviceType,
+    DischargeReason,
+    FamilyMember,
+    FamilyRelationship,
     Gender,
     MobilityLevel,
     MobilitySupport,
-    Patient,
     PatientStatus,
+    PlanStatus,
     Route,
     Severity,
     VisitDuration,
     VisitFrequency,
     Weekday,
+    WithdrawMethod,
 } from "@/features/patients/types";
-import type { ConsentType } from "@/features/compliance/stubs/consent";
+import { humanizeEnum } from "@/lib/format";
 
 /* The words and tones behind each patient value (spec 0031). */
+
+const plain = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/**
+ * The key a wire value stands for, or null. Many wire fields are open strings,
+ * so this takes the key or its words, in any case: "ORAL", "Oral".
+ */
+export const keyOf = <Key extends string>(
+    words: Record<Key, string | StatusStyle>,
+    value: string | null | undefined,
+): Key | null => {
+    if (!value) return null;
+    const keys = Object.keys(words) as Key[];
+    return (
+        keys.find(key => {
+            const word = words[key];
+            return [key, typeof word === "string" ? word : word.label]
+                .map(plain)
+                .includes(plain(value));
+        }) ?? null
+    );
+};
+/** A wire value's badge. One this file does not know still reads well. */
+export const styleOf = <Key extends string>(
+    styles: Record<Key, StatusStyle>,
+    value: string | null | undefined,
+): StatusStyle => {
+    const key = keyOf(styles, value);
+    if (key) return styles[key];
+    return { label: value ? humanizeEnum(value) : "Unknown", tone: "neutral" };
+};
+/** A wire value's words, or the value itself when it is free text. */
+export const wordOf = <Key extends string>(
+    words: Record<Key, string>,
+    value: string | null | undefined,
+): string => {
+    const key = keyOf(words, value);
+    return key ? words[key] : (value ?? "");
+};
 
 export const PATIENT_STATUS: Record<PatientStatus, StatusStyle> = {
     CARE_ACTIVE: { label: "Care Active", tone: "success" },
     AWAITING_ASSESSMENT: { label: "Awaiting Assessment", tone: "warning" },
     CARE_PLAN_REQUIRED: { label: "Care Plan Required", tone: "info" },
-    INACTIVE: { label: "Inactive Care", tone: "neutral" },
+    INACTIVE_CARE: { label: "Inactive Care", tone: "neutral" },
 };
-export const PLAN_STATUS: Record<CarePlan["status"], StatusStyle> = {
+export const PLAN_STATUS: Record<PlanStatus, StatusStyle> = {
     DRAFT: { label: "Draft", tone: "neutral" },
-    APPROVED: { label: "Approved", tone: "success" },
+    ACTIVE: { label: "Approved", tone: "success" },
+    SUPERSEDED: { label: "Superseded", tone: "neutral" },
+    ENDED: { label: "Ended", tone: "neutral" },
 };
-export const VISIT_STATUS: Record<"COMPLETED" | "MISSED", StatusStyle> = {
+/** ASSUMED: any status but the first two. The API sends every visit status. */
+export const VISIT_STATUS: Record<string, StatusStyle> = {
     COMPLETED: { label: "Completed", tone: "success" },
     MISSED: { label: "Missed", tone: "danger" },
+    SCHEDULED: { label: "Scheduled", tone: "info" },
+    IN_PROGRESS: { label: "In progress", tone: "info" },
+    CANCELLED: { label: "Cancelled", tone: "neutral" },
 };
-export const FAMILY_STATUS: Record<"REGISTERED" | "PENDING", StatusStyle> = {
+export const FAMILY_STATUS: Record<FamilyMember["status"], StatusStyle> = {
     REGISTERED: { label: "Registered", tone: "success" },
     PENDING: { label: "Pending", tone: "warning" },
+    REVOKED: { label: "Revoked", tone: "neutral" },
 };
-export const CONSENT_STATE: Record<ConsentState, StatusStyle> = {
+export const CONSENT_STATE: Record<Consent["status"], StatusStyle> = {
+    ACTIVE: { label: "Granted", tone: "success" },
+    WITHDRAWN: { label: "Withdrawn", tone: "danger" },
+    PENDING_REVIEW: { label: "Pending review", tone: "warning" },
+    NOT_CAPTURED: { label: "Pending", tone: "warning" },
+};
+/** What a history entry records. */
+export const CONSENT_EVENT: Record<"GRANTED" | "WITHDRAWN", StatusStyle> = {
     GRANTED: { label: "Granted", tone: "success" },
     WITHDRAWN: { label: "Withdrawn", tone: "danger" },
-    PENDING: { label: "Pending", tone: "warning" },
+};
+export const DOWNSTREAM: Record<"RUNNING" | "SUSPENDED", string> = {
+    RUNNING: "Running",
+    SUSPENDED: "Suspended",
+};
+export const WITHDRAW_METHODS: Record<WithdrawMethod, string> = {
+    DIGITAL: "Digital",
+    IN_PERSON: "In-person",
 };
 export const REQUEST_STATUS: Record<CareRequest["status"], StatusStyle> = {
     PENDING: { label: "Awaiting assessment", tone: "warning" },
     APPROVED: { label: "Approved", tone: "success" }, // ASSUMED: not drawn
     DECLINED: { label: "Declined", tone: "danger" }, // ASSUMED: not drawn
 };
+/** The Figma's words for the API's SEVERE and MILD. */
 export const SEVERITY: Record<Severity, StatusStyle> = {
-    HIGH: { label: "High severity", tone: "danger" },
+    SEVERE: { label: "High severity", tone: "danger" },
     MODERATE: { label: "Moderate severity", tone: "warning" },
-    LOW: { label: "Low severity", tone: "info" },
+    MILD: { label: "Low severity", tone: "info" },
 };
-export const severityStyle = (severity: Severity | null): StatusStyle =>
+export const severityStyle = (severity: string | null): StatusStyle =>
     severity
-        ? SEVERITY[severity]
+        ? styleOf(SEVERITY, severity)
         : { label: "Severity not recorded", tone: "neutral" };
 /** The short words the allergy form's select uses. */
 export const SEVERITY_LEVEL: Record<Severity, string> = {
-    HIGH: "High",
+    SEVERE: "High",
     MODERATE: "Moderate",
-    LOW: "Low",
+    MILD: "Low",
 };
+/* The health profile keeps these two as free text. ASSUMED: the words below. */
 export const MOBILITY_LEVEL: Record<MobilityLevel, StatusStyle> = {
     INDEPENDENT: { label: "Independent", tone: "success" },
     SOME: { label: "Requires some assistance", tone: "warning" },
@@ -85,16 +149,24 @@ export const GENDERS: Record<Gender, string> = {
     FEMALE: "Female",
     MALE: "Male",
 };
-export const AUTHORS: Record<Author, string> = {
-    CLINICIAN: "Clinician-authored",
-    PATIENT: "Patient-authored",
-};
 export const VISIT_FREQUENCY: Record<VisitFrequency, string> = {
     DAILY: "Daily",
     WEEKLY: "Weekly",
     TWICE_WEEKLY: "Twice a week",
     THREE_WEEKLY: "Three times a week",
     CUSTOM: "Custom frequency",
+};
+/** ASSUMED: what the API calls each one. Its only example is "Weekly". */
+export const WIRE_FREQUENCY: Record<VisitFrequency, string> = {
+    DAILY: "Daily",
+    WEEKLY: "Weekly",
+    TWICE_WEEKLY: "Twice weekly",
+    THREE_WEEKLY: "Three times weekly",
+    CUSTOM: "Custom",
+};
+export const visitFrequencyText = (value: string | undefined) => {
+    const key = keyOf(WIRE_FREQUENCY, value);
+    return key ? VISIT_FREQUENCY[key] : (value ?? "");
 };
 /** How many visit days each frequency takes. Null asks for at least one. */
 export const DAYS_NEEDED: Record<VisitFrequency, number | null> = {
@@ -151,37 +223,14 @@ export const taskNames = (
 ) => listText(tasks.flatMap(task => labels[task] ?? []));
 export const MOBILITY_SUPPORT: Record<MobilitySupport, string> = {
     INDEPENDENT: "Independent",
-    ASSISTANCE: "Requires assistance",
-    FULL: "Full mobility support",
+    REQUIRES_ASSISTANCE: "Requires assistance",
+    FULL_MOBILITY_SUPPORT: "Full mobility support",
     OTHER: "Other",
 };
 export const ROUTES: Record<Route, string> = {
     ORAL: "Oral",
     TOPICAL: "Topical",
     INHALATION: "Inhalation",
-};
-export const DOSE_FREQUENCY: Record<DoseFrequency, string> = {
-    ONCE: "Once daily",
-    TWICE: "Twice daily",
-    THREE_TIMES: "Three times daily",
-    AS_PRESCRIBED: "As prescribed",
-};
-export const PATIENT_CONSENTS: Record<
-    ConsentType,
-    { title: string; text: string }
-> = {
-    CARE: {
-        title: "Care Consent",
-        text: "Clinical care delivery & scheduled home visits",
-    },
-    NDPR_DATA_SHARING: {
-        title: "NDPR Data Sharing Consent",
-        text: "External laboratories, pharmacies & specialist referrals",
-    },
-    DEVICE_DATA: {
-        title: "Device / Data Integration Consent",
-        text: "Linked wearables & RPM telemetry feeds",
-    },
 };
 export const RELATIONSHIPS = [
     "Spouse",
@@ -194,6 +243,26 @@ export const RELATIONSHIPS = [
     "Friend",
     "Other",
 ]; // ASSUMED: the Figma lists the first of these only
+export const FAMILY_RELATIONSHIPS: Record<FamilyRelationship, string> = {
+    SPOUSE: "Spouse",
+    PARENT: "Parent",
+    SON: "Son",
+    DAUGHTER: "Daughter",
+    BROTHER: "Brother",
+    SISTER: "Sister",
+    GRANDCHILD: "Grandchild",
+    FRIEND: "Friend",
+    OTHER: "Other",
+};
+/** The API refuses a third person (`FAMILY_LIMIT_REACHED`). */
+export const FAMILY_LIMIT = 2;
+export const DEVICE_TYPES: Record<DeviceType, string> = {
+    BLOOD_PRESSURE_MONITOR: "Blood pressure monitor",
+    GLUCOSE_METER: "Glucose meter",
+    PULSE_OXIMETER: "Pulse oximeter",
+    THERMOMETER: "Thermometer",
+    WEIGHT_SCALE: "Weight scale",
+};
 export const NO_CONDITIONS = "No known medical conditions";
 export const CONDITIONS = [
     "Diabetes",
@@ -226,12 +295,38 @@ export const MOBILITY_AIDS = [
     "Assistance from another person",
     "Other",
 ];
-export const DISCHARGE_REASONS = [
-    "Care no longer required",
-    "Patient or family request",
-    "Transfer to another care provider",
-    "Patient deceased",
-    "Other",
+export const DISCHARGE_REASONS: Record<DischargeReason, string> = {
+    CARE_NO_LONGER_REQUIRED: "Care no longer required",
+    PATIENT_OR_FAMILY_REQUEST: "Patient or family request",
+    TRANSFER_TO_ANOTHER_PROVIDER: "Transfer to another care provider",
+    PATIENT_DECEASED: "Patient deceased",
+    OTHER: "Other",
+};
+
+const PLAN_FIELDS: Record<string, string> = {
+    needsSummary: "Care needs summary",
+    personalCare: "Personal care requirements",
+    personalCareNote: "Care tasks or personal care notes",
+    mobilitySupport: "Mobility support",
+    mobilityNotes: "Mobility notes",
+    dietaryRequirements: "Dietary requirements",
+    routine: "Visit routine",
+    medications: "Medication schedule",
+};
+/**
+ * What changed between two care plan versions: "Visit routine updated".
+ * ASSUMED: the API names the plan's own fields, maybe with a path after them.
+ */
+export const planChanges = (changedFields: readonly string[]) => [
+    ...new Set(
+        changedFields.map(field => {
+            const [name] = field.replace(/^plan\./, "").split(/[.[]/);
+            const words =
+                PLAN_FIELDS[name] ??
+                humanizeEnum(name.replace(/([a-z])([A-Z])/g, "$1 $2"));
+            return `${words} updated`;
+        }),
+    ),
 ];
 
 /** `{ MALE: "Male" }` as select, radio or checkbox options. */
@@ -256,81 +351,24 @@ export const listText = (items: readonly string[]) =>
         ? items.join("")
         : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 
-export const fullName = (p: Pick<Patient, "firstName" | "lastName">) =>
-    `${p.firstName} ${p.lastName}`;
-
 export const ageOf = (birthDate: string, now = new Date()) =>
     differenceInYears(now, parseISO(birthDate));
 
+/** The mask the API sends, in the Figma's groups. Only the last 4 are kept. */
 export const maskNin = (nin: string) => `**** **** ${nin.slice(-4)}`;
+
+/** Words for a value the record may not have. */
+export const orNotProvided = (value: string | null | undefined) =>
+    value?.trim() || "Not provided";
 
 /** "1 device", "2 devices". */
 export const plural = (n: number, one: string, many = `${one}s`) =>
     `${n} ${n === 1 ? one : many}`;
 
-export const consentState = (
-    patient: Pick<Patient, "consents">,
-    type: ConsentType,
-) => patient.consents.find(event => event.type === type) ?? null;
-
-export const visitDays = (plan: Pick<CarePlan, "frequency" | "days">) =>
-    plan.frequency === "DAILY"
-        ? "Every day"
-        : plan.days.map(day => WEEKDAYS[day]).join(", ");
-
 export const minutesOf = (time: string) => {
     const [hours, minutes] = time.split(":").map(Number);
     return hours * 60 + minutes;
 };
-
-/** What a draft changed from the version before it, as short lines. */
-export function planChanges(next: CarePlan, before: CarePlan): string[] {
-    const lines: string[] = [];
-    const compare = (label: string, from: string, to: string) => {
-        if (from !== to) lines.push(`${label}: ${from} → ${to}`);
-    };
-    const differs = (label: string, from: unknown, to: unknown) => {
-        if (JSON.stringify(from) !== JSON.stringify(to))
-            lines.push(`${label} updated`);
-    };
-    compare(
-        "Visit frequency",
-        VISIT_FREQUENCY[before.frequency].toLowerCase(),
-        VISIT_FREQUENCY[next.frequency].toLowerCase(),
-    );
-    compare("Visit days", visitDays(before), visitDays(next));
-    compare(
-        "Visit time",
-        `${before.startTime} to ${before.endTime}`,
-        `${next.startTime} to ${next.endTime}`,
-    );
-    differs(
-        "Care needs",
-        [
-            before.summary,
-            before.personalCare,
-            before.personalCareNotes,
-            before.dietary,
-        ],
-        [next.summary, next.personalCare, next.personalCareNotes, next.dietary],
-    );
-    differs("Care tasks", before.tasks, next.tasks);
-    differs(
-        "Mobility support",
-        [before.mobility, before.mobilityNotes],
-        [next.mobility, next.mobilityNotes],
-    );
-    differs(
-        "Care team",
-        [before.carers, before.supervisor],
-        [next.carers, next.supervisor],
-    );
-    // Ids are made when a medication is added, so only the content counts.
-    const doses = (plan: CarePlan) =>
-        plan.medications.map(dose => ({ ...dose, id: "" }));
-    differs("Medication schedule", doses(before), doses(next));
-    return lines;
-}
 
 /** "+2348101234567" as "+234 810 123 4567". */
 export const formatPhone = (phone: string) =>

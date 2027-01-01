@@ -1,23 +1,21 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { exportPatientRecord } from "@/features/patients/exportPatient";
 import {
     ageOf,
     formatPhone,
+    keyOf,
     listText,
     maskNin,
+    MOBILITY_LEVEL,
     planChanges,
-    visitDays,
+    ROUTES,
+    SEVERITY,
+    styleOf,
+    visitFrequencyText,
+    wordOf,
 } from "@/features/patients/patientLabels";
-import { PATIENTS_STUB } from "@/features/patients/stubs/patients";
-import { downloadCsv } from "@/lib/csv";
 
 // covers: spec 0031 AC-4 (masked details), AC-5 (what a version changed)
-
-vi.mock("@/lib/csv", () => ({ downloadCsv: vi.fn() }));
-
-const uche = PATIENTS_STUB.find(patient => patient.id === "pc-119")!;
-const [draft, approved] = uche.carePlans;
 
 describe("ageOf", () => {
     it("counts a year only once the birthday has come", () => {
@@ -28,6 +26,7 @@ describe("ageOf", () => {
 
 describe("patient details", () => {
     it("shows only the last four digits of a NIN", () => {
+        expect(maskNin("*******7438")).toBe("**** **** 7438");
         expect(maskNin("68714867438")).toBe("**** **** 7438");
     });
 
@@ -37,46 +36,39 @@ describe("patient details", () => {
     });
 });
 
-describe("visitDays", () => {
-    it("names each day, or says every day for a daily plan", () => {
-        expect(visitDays(approved)).toBe("Monday, Wednesday, Friday");
-        expect(visitDays(draft)).toBe("Every day");
+describe("open wire values", () => {
+    it("finds a value by its code or its words, in any case", () => {
+        expect(keyOf(MOBILITY_LEVEL, "bed bound")).toBe("BED_BOUND");
+        expect(keyOf(SEVERITY, "SEVERE")).toBe("SEVERE");
+        expect(keyOf(ROUTES, "Subcutaneous")).toBeNull();
+    });
+
+    it("still reads well for a value it does not know", () => {
+        expect(wordOf(ROUTES, "ORAL")).toBe("Oral");
+        expect(wordOf(ROUTES, "Subcutaneous")).toBe("Subcutaneous");
+        expect(styleOf(SEVERITY, "VERY_BAD")).toEqual({
+            label: "Very bad",
+            tone: "neutral",
+        });
+        expect(visitFrequencyText("Twice weekly")).toBe("Twice a week");
     });
 });
 
 describe("planChanges", () => {
-    it("lists what the draft changed from the version before", () => {
-        expect(planChanges(draft, approved)).toEqual([
-            "Visit frequency: three times a week → daily",
-            "Visit days: Monday, Wednesday, Friday → Every day",
-            "Care needs updated",
-        ]);
-    });
-
-    it("lists nothing when only the medication ids differ", () => {
-        const copy = {
-            ...approved,
-            medications: approved.medications.map(dose => ({
-                ...dose,
-                id: `new-${dose.id}`,
-            })),
-        };
-        expect(planChanges(copy, approved)).toEqual([]);
-    });
-
-    it("notices a changed task", () => {
-        const next = { ...approved, tasks: approved.tasks.slice(1) };
-        expect(planChanges(next, approved)).toEqual(["Care tasks updated"]);
-    });
-
-    it("notices a changed dose", () => {
-        const [first, ...rest] = approved.medications;
-        const next = {
-            ...approved,
-            medications: [{ ...first, dosage: "5 mg" }, ...rest],
-        };
-        expect(planChanges(next, approved)).toEqual([
+    it("names each changed part of the plan once", () => {
+        expect(
+            planChanges([
+                "needsSummary",
+                "routine.frequency",
+                "routine.days",
+                "medications[0].dosage",
+                "somethingNew",
+            ]),
+        ).toEqual([
+            "Care needs summary updated",
+            "Visit routine updated",
             "Medication schedule updated",
+            "Something new updated",
         ]);
     });
 });
@@ -88,19 +80,4 @@ describe("listText", () => {
         [["A", "B"], "A and B"],
         [["A", "B", "C"], "A, B and C"],
     ])("joins %j", (items, text) => expect(listText(items)).toBe(text));
-});
-
-describe("exportPatientRecord", () => {
-    beforeEach(() => vi.mocked(downloadCsv).mockClear());
-
-    it("names the approved plan and never the full NIN", () => {
-        exportPatientRecord(uche);
-
-        expect(downloadCsv).toHaveBeenCalledOnce();
-        const [file, , rows] = vi.mocked(downloadCsv).mock.calls[0];
-        expect(file).toBe("patient-PC-000119.csv");
-        expect(rows).toContainEqual(["NIN", "**** **** 7438"]);
-        expect(rows).toContainEqual(["Current care plan", "Version 1"]);
-        expect(JSON.stringify(rows)).not.toContain(uche.nin);
-    });
 });
