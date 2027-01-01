@@ -66,6 +66,7 @@ function list(query: URLSearchParams) {
     const status = query.get("status") ?? "ALL";
     if (status !== "ALL" && !VISIT_STATUSES.some(known => known === status))
         return apiError(400, "INVALID_STATUS", "Unknown visit status.");
+    const search = (query.get("search") ?? "").trim().toLowerCase();
     const from = query.get("from");
     const to = query.get("to");
     if (from && to && from > to)
@@ -81,6 +82,12 @@ function list(query: URLSearchParams) {
             const day = row.scheduledStart ? toIsoDate(row.scheduledStart) : "";
             return (
                 (status === "ALL" || row.status === status) &&
+                [
+                    row.patientName,
+                    row.patientCode,
+                    row.visitRef,
+                    row.carer?.name,
+                ].some(value => value?.toLowerCase().includes(search)) &&
                 (!from || day >= from) &&
                 (!to || day <= to)
             );

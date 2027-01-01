@@ -82,6 +82,7 @@ type Seed = {
     status: VisitStatus;
     rating?: { score: number; feedback: string | null };
     incident?: boolean;
+    cancelReason?: string;
     live?: {
         area: string;
         address: string;
@@ -134,7 +135,7 @@ function toVisit(seed: Seed): MockVisit {
             biometricReadingsRecorded: done,
             incidentFlagged: seed.incident ?? false,
             patientPinCaptured: done,
-            cancelReason: null,
+            cancelReason: seed.cancelReason ?? null,
             visitNote: done
                 ? "Assisted with morning hygiene and mobility. Medication administered as prescribed; readings recorded. Patient left comfortable with family present."
                 : null,
@@ -275,7 +276,7 @@ const OTHER_SEEDS: Seed[] = [
     { ref: "VIS-00154", patient: OLUWOLE, carer: ESTHER, day: "2026-11-25", slot: ["10:00", "11:00"], actual: ["10:01", "11:01"], status: "COMPLETED", rating: { score: 5, feedback: null } },
     { ref: "VIS-00153", patient: GRACE, carer: SOLA, day: "2026-11-11", slot: ["08:00", "09:00"], status: "MISSED" },
     { ref: "VIS-00152", patient: NGOZI, carer: GBEMI, day: "2026-11-06", slot: ["10:00", "11:00"], actual: ["10:02", "11:12"], status: "COMPLETED", incident: true },
-    { ref: "VIS-00151", patient: MUSA, carer: GBEMI, day: "2026-10-28", slot: ["10:00", "11:00"], status: "CANCELLED" },
+    { ref: "VIS-00151", patient: MUSA, carer: GBEMI, day: "2026-10-28", slot: ["10:00", "11:00"], status: "CANCELLED", cancelReason: "The patient was admitted to hospital the evening before the visit." },
     { ref: "VIS-00150", patient: NGOZI, carer: DANIEL, day: "2026-10-26", slot: ["10:00", "11:00"], actual: ["10:00", "11:10"], status: "COMPLETED" },
     { ref: "VIS-00149", patient: JOSEPH, carer: MARY, day: "2026-10-22", slot: ["10:00", "11:00"], status: "MISSED" },
     { ref: "VIS-00148", patient: JOSEPH, carer: MARY, day: "2026-10-20", slot: ["10:00", "11:00"], actual: ["09:58", "10:58"], status: "COMPLETED" },

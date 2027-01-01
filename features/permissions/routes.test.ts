@@ -713,3 +713,17 @@ describe("sign in routes by portal", () => {
         ).toBe("/");
     });
 });
+
+describe("the visits pages (spec 0017 AC-1)", () => {
+    it.each(["/visits", "/visits/some-id", "/visits/map"])(
+        "opens %s only to a tenant admin who may read visits",
+        path => {
+            const read = ["VISITS_OPERATIONS.read"] as const;
+            expect(resolveRouteAccess(path, read, "TENANT")).toBe("allow");
+            expect(resolveRouteAccess(path, TICKETS_ONLY, "TENANT")).toBe(
+                "deny",
+            );
+            expect(resolveRouteAccess(path, ALL, "PLATFORM")).toBe("deny");
+        },
+    );
+});

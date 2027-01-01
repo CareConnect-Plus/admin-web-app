@@ -17,6 +17,8 @@ const VISITS = "/api/v1/admin/tenant/visits";
 export type VisitListParams = {
     /** Leave out for every status. */
     status?: VisitStatus;
+    /** Matches patient name, patient code, visit ID or carer name. */
+    search?: string;
     /** Inclusive days. */
     from?: IsoDate;
     to?: IsoDate;

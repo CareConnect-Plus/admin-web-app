@@ -8,6 +8,7 @@ export { SegmentTabs } from "./segment-tabs";
 export type { SegmentTab } from "./segment-tabs";
 export { tableFilter } from "./table-filters";
 export type { DateRange, TableFilter } from "./table-filters";
+export { TableSearch, useTableSearch } from "./table-search";
 export { toTableStatus } from "./table-status";
 export type { TableStatus } from "./table-status";
 export { useTableParams } from "./use-table-params";

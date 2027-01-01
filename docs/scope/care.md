@@ -106,10 +106,10 @@ and biometric chart wait for the API.)
     - [x] The list and record, connected to the visits API (AC-1 to AC-4)
     - [ ] Live API pass with a tenant login, needed before release (AC-2, AC-4,
           AC-5)
-    - [ ] Overdue tab and search (AC-11, AC-12)
-    - [ ] Cancel reason (AC-13)
+    - [x] Overdue tab and search (AC-11, AC-12)
+    - [x] Cancel reason (AC-13)
 - [ ] Verify it: `/check verify visit record`
-- [ ] Test it: `/test visit record`
+- [x] Test it: `/test visit record`
 
 ### 38. Red Zone alerts · needs a decision
 

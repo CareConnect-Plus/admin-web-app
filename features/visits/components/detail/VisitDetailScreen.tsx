@@ -100,6 +100,21 @@ function VisitRecord({ visit }: { visit: VisitDetail }) {
                         <RatingCard rating={visit.rating} />
                     </div>
                     <div className="flex flex-col gap-6">
+                        {visit.status === "CANCELLED" && (
+                            <SectionCard title="Cancellation">
+                                <DetailGrid
+                                    columns={1}
+                                    items={[
+                                        {
+                                            label: "Cancel reason",
+                                            value:
+                                                visit.cancelReason?.trim() ||
+                                                "No reason recorded",
+                                        },
+                                    ]}
+                                />
+                            </SectionCard>
+                        )}
                         <SectionCard title="Care delivery information">
                             <DetailGrid
                                 columns={1}

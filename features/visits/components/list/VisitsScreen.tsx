@@ -9,8 +9,10 @@ import {
     FiltersPopover,
     SegmentTabs,
     tableFilter,
+    TableSearch,
     toTableStatus,
     useTableParams,
+    useTableSearch,
     type DataTableColumn,
 } from "@/components/patterns/data-table";
 import {
@@ -45,6 +47,7 @@ const TABS = [
     { value: "all", label: "All", status: undefined },
     tab("upcoming", "UPCOMING"),
     tab("active", "ACTIVE"),
+    tab("overdue", "OVERDUE"),
     tab("completed", "COMPLETED"),
     tab("missed", "MISSED"),
     tab("canceled", "CANCELLED"),
@@ -190,7 +193,7 @@ export function VisitsScreen() {
     );
 }
 
-/** The API filters and pages; the tab, dates and page live in the URL. */
+/** The API searches, filters and pages. All but the search live in the URL. */
 function VisitsTable() {
     const params = useTableParams({
         prefix: "visits",
@@ -200,9 +203,11 @@ function VisitsTable() {
     });
     const status = TABS.find(({ value }) => value === params.tab)?.status;
     const { range } = params.filters;
+    const { draft, search, onChange, clear } = useTableSearch(params);
     const query = useQuery(
         visitsQueries.list({
             ...(status ? { status } : {}),
+            ...(search ? { search } : {}),
             ...(range ? { from: range.from, to: range.to } : {}),
             page: params.page - 1,
             size: PAGE_SIZE,
@@ -223,24 +228,33 @@ function VisitsTable() {
             tabs={TABS}
             value={params.tab}
             onValueChange={params.setTab}
-            className="px-6"
+            // Seven tabs are wider than a phone, so they scroll in their strip.
+            className="px-6 **:data-[slot=tabs-list]:max-w-full **:data-[slot=tabs-list]:justify-start **:data-[slot=tabs-list]:overflow-x-auto **:data-[slot=tabs-list]:overflow-y-hidden **:data-[slot=tabs-trigger]:focus-visible:-outline-offset-2"
             actions={
-                <FiltersPopover
-                    values={params.filters}
-                    defaults={params.defaultFilters}
-                    activeCount={params.activeFilterCount}
-                    onApply={params.setFilters}
-                    title="Filter visits"
-                >
-                    {formik => (
-                        <DateRangeField
-                            label="Visit date"
-                            field={formik.getFieldProps("range")}
-                            meta={formik.getFieldMeta("range")}
-                            helpers={formik.getFieldHelpers("range")}
-                        />
-                    )}
-                </FiltersPopover>
+                <>
+                    <TableSearch
+                        label="Search visits"
+                        placeholder="Search by patient, visit ID or carer"
+                        value={draft}
+                        onChange={onChange}
+                    />
+                    <FiltersPopover
+                        values={params.filters}
+                        defaults={params.defaultFilters}
+                        activeCount={params.activeFilterCount}
+                        onApply={params.setFilters}
+                        title="Filter visits"
+                    >
+                        {formik => (
+                            <DateRangeField
+                                label="Visit date"
+                                field={formik.getFieldProps("range")}
+                                meta={formik.getFieldMeta("range")}
+                                helpers={formik.getFieldHelpers("range")}
+                            />
+                        )}
+                    </FiltersPopover>
+                </>
             }
         >
             <DataTable
@@ -265,9 +279,12 @@ function VisitsTable() {
                     title: "No visits yet",
                     text: "No visits have been scheduled yet. Visits will appear here once they are booked.",
                 }}
-                hasActiveFilters={params.hasActiveFilters}
-                onClearFilters={params.clearAll}
-                viewKey={params.viewKey}
+                hasActiveFilters={params.hasActiveFilters || search !== ""}
+                onClearFilters={() => {
+                    clear();
+                    void params.clearAll();
+                }}
+                viewKey={`${params.viewKey}|${search}`}
             />
         </SegmentTabs>
     );

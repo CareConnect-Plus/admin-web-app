@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { PlusIcon, SearchIcon } from "lucide-react";
+import { PlusIcon } from "lucide-react";
 
 import { SelectField } from "@/components/form/select-field";
 import {
@@ -11,8 +11,10 @@ import {
     FiltersPopover,
     SegmentTabs,
     tableFilter,
+    TableSearch,
     toTableStatus,
     useTableParams,
+    useTableSearch,
     type DataTableColumn,
 } from "@/components/patterns/data-table";
 import {
@@ -22,7 +24,6 @@ import {
 } from "@/components/patterns/page";
 import { QueryErrorState } from "@/components/patterns/states";
 import { buttonVariants } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UserGroupSolidIcon } from "@/features/dashboard/icons";
 import { NotYet, PersonCell } from "@/features/finance/components/FinanceBits";
@@ -49,7 +50,6 @@ import {
     HeaderText,
     LIST_HEADER,
 } from "@/features/training/components/TrainingBits";
-import { useDebounce } from "@/hooks/useDebounce";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -64,8 +64,6 @@ const FILTERS = { status: tableFilter.oneOf(PATIENT_STATUSES) };
 const STATUS_OPTIONS = styleOptions(PATIENT_STATUS);
 
 const PAGE_SIZE = 5; // as the Figma table
-const SEARCH_DELAY_MS = 300;
-const SEARCH_MAX = 100; // ASSUMED:
 
 const COLUMNS: DataTableColumn<PatientRow>[] = [
     {
@@ -242,10 +240,7 @@ function PatientsTable() {
     const status =
         params.filters.status ??
         (tab && "status" in tab ? tab.status : undefined);
-    // Names and phone numbers stay out of the URL (`table-filters.ts`).
-    const [draft, setDraft] = React.useState("");
-    const settled = useDebounce(draft.trim(), SEARCH_DELAY_MS);
-    const search = draft.trim() && settled; // Clearing the box acts at once.
+    const { draft, search, onChange, clear } = useTableSearch(params);
     const query = useQuery(
         patientsQueries.list({
             ...(status ? { status } : {}),
@@ -274,25 +269,12 @@ function PatientsTable() {
             className="px-6"
             actions={
                 <>
-                    <div className="relative w-full sm:w-80">
-                        <SearchIcon
-                            aria-hidden="true"
-                            className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
-                        />
-                        <Input
-                            type="search"
-                            aria-label="Search patients"
-                            placeholder="Search by name, ID, email or phone"
-                            autoComplete="off"
-                            maxLength={SEARCH_MAX}
-                            value={draft}
-                            onChange={event => {
-                                setDraft(event.target.value);
-                                if (params.page > 1) params.setPage(1);
-                            }}
-                            className="h-9 pl-9"
-                        />
-                    </div>
+                    <TableSearch
+                        label="Search patients"
+                        placeholder="Search by name, ID, email or phone"
+                        value={draft}
+                        onChange={onChange}
+                    />
                     <FiltersPopover
                         values={params.filters}
                         defaults={params.defaultFilters}
@@ -345,7 +327,7 @@ function PatientsTable() {
                 }}
                 hasActiveFilters={params.hasActiveFilters || search !== ""}
                 onClearFilters={() => {
-                    setDraft("");
+                    clear();
                     void params.clearAll();
                 }}
                 viewKey={`${params.viewKey}|${search}`}

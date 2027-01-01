@@ -7,7 +7,7 @@ import { setSession } from "@/lib/api/session";
 import { mockVisitId } from "@/mocks/fixtures/visits";
 import { createMockToken } from "@/mocks/tokens";
 
-// covers: spec 0017 AC-1 to AC-4, and the rules the screens rely on
+// covers: spec 0017 AC-1 to AC-4, AC-12, and the rules the screens rely on
 
 const signIn = async (email = "anyone@careconnect.test") =>
     setSession(
@@ -37,6 +37,25 @@ describe("the mock visits group", () => {
             ).items.map(({ visitRef }) => visitRef);
         expect((await refs())[0]).toBe("VIS-00167");
         expect((await refs("UPCOMING"))[0]).toBe("VIS-00164");
+    });
+
+    it("searches inside the status and dates, and counts only the matches", async () => {
+        await signIn();
+        const found = async (params: object) => {
+            const { items, totalItems, totalPages } = await visitsApi.list({
+                ...PAGE,
+                search: "sarah",
+                ...params,
+            });
+            return [items.length, totalItems, totalPages];
+        };
+        expect(await found({})).toEqual([4, 4, 1]);
+        expect(await found({ status: "COMPLETED" })).toEqual([2, 2, 1]);
+        expect(
+            await found({ status: "COMPLETED", from: "2026-11-28" }),
+        ).toEqual([1, 1, 1]);
+        expect(await found({ size: 3, page: 1 })).toEqual([1, 4, 2]);
+        expect(await found({ search: "nobody" })).toEqual([0, 0, 0]);
     });
 
     it("refuses a status it does not know, and dates the wrong way round", async () => {

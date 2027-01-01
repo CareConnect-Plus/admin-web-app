@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw/http";
+import type { OnUrlUpdateFunction } from "nuqs/adapters/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -18,8 +19,9 @@ import { apiUrl } from "@/lib/api/url";
 import { mockVisitId } from "@/mocks/fixtures/visits";
 import { server } from "@/mocks/node";
 import { apiError } from "@/mocks/respond";
+import { getMockStore } from "@/mocks/store";
 
-// covers: spec 0017 (AC-2 to AC-9), against the mock `visits` group. jsdom has
+// covers: spec 0017 (AC-1 to AC-9, AC-11 to AC-13), against the mock `visits` group. jsdom has
 // no WebGL, so the live map shows its plain list; the pins are tested alone.
 
 const VISITS_URL = apiUrl("/api/v1/admin/tenant/visits");
@@ -88,6 +90,104 @@ describe("VisitsScreen", () => {
             `?${dates}&page=1&size=6`,
             `?status=CANCELLED&${dates}&page=0&size=6`,
         ]);
+    });
+
+    it("has an Overdue tab between Active and Completed (AC-11)", async () => {
+        const user = await renderScreen(<VisitsScreen />);
+        await screen.findByText("VIS-00167");
+        expect(
+            screen.getAllByRole("tab").map(({ textContent }) => textContent),
+        ).toEqual([
+            "All",
+            "Upcoming",
+            "Active",
+            "Overdue",
+            "Completed",
+            "Missed",
+            "Canceled",
+        ]);
+
+        await user.click(screen.getByRole("tab", { name: "Overdue" }));
+        await waitFor(() => expect(bodyRows()).toHaveLength(1));
+        expect(bodyRows()[0]).toHaveTextContent("VIS-00157");
+        expect(searches(VISITS_URL).at(-1)).toBe(
+            "?status=OVERDUE&page=0&size=6",
+        );
+    });
+
+    it.each([
+        ["patient name", "ADEROMOYE", 2],
+        ["patient code", "PC-000125", 2],
+        ["visit ID", "vis-00156", 1],
+        ["carer name", "Daniel Obi", 2],
+    ])("finds visits by %s (AC-12)", async (_, text, count) => {
+        const user = await renderScreen(<VisitsScreen />);
+        await screen.findByText("VIS-00167");
+        await user.type(
+            screen.getByRole("searchbox", { name: "Search visits" }),
+            text,
+        );
+        await waitFor(() => expect(bodyRows()).toHaveLength(count));
+    });
+
+    it("searches with the tab and dates, from page 1, and keeps the text out of the URL (AC-12)", async () => {
+        const onUrlUpdate = vi.fn<OnUrlUpdateFunction>();
+        const user = await renderScreen(<VisitsScreen />, {
+            search: "?visits_tab=completed&visits_range=2026-10-01_2026-12-31&visits_page=2",
+            onUrlUpdate,
+        });
+        await screen.findByText("VIS-00148");
+        const box = screen.getByRole("searchbox");
+        await user.type(box, " sarah ");
+        await waitFor(() =>
+            expect(searches(VISITS_URL).at(-1)).toBe(
+                "?status=COMPLETED&search=sarah&from=2026-10-01&to=2026-12-31&page=0&size=6",
+            ),
+        );
+        await waitFor(() => expect(bodyRows()).toHaveLength(2));
+
+        await user.type(box, "zzz");
+        await user.click(await screen.findByRole("button", { name: /clear/i }));
+        expect(await screen.findByText("VIS-00167")).toBeInTheDocument();
+        expect(box).toHaveValue("");
+        expect(onUrlUpdate).toHaveBeenCalled();
+        for (const [{ queryString }] of onUrlUpdate.mock.calls)
+            expect(queryString).not.toContain("sarah");
+    });
+
+    it("says nothing matches a search, not that there are no visits (AC-12)", async () => {
+        const user = await renderScreen(<VisitsScreen />);
+        await screen.findByText("VIS-00167");
+        await user.type(screen.getByRole("searchbox"), "nobody");
+        expect(
+            await screen.findByText("No results match these filters"),
+        ).toBeInTheDocument();
+        expect(screen.queryByText("No visits yet")).not.toBeInTheDocument();
+    });
+
+    it("opens on the tab the URL names (AC-2, AC-11)", async () => {
+        await renderScreen(<VisitsScreen />, { search: "?visits_tab=overdue" });
+        expect(await screen.findByText("VIS-00157")).toBeInTheDocument();
+        expect(screen.getByRole("tab", { name: "Overdue" })).toHaveAttribute(
+            "aria-selected",
+            "true",
+        );
+    });
+
+    it("keeps the search when the list fails, and can try again (AC-12)", async () => {
+        const user = await renderScreen(<VisitsScreen />);
+        await screen.findByText("VIS-00167");
+        server.use(
+            http.get(
+                VISITS_URL,
+                () => apiError(400, "INVALID_STATUS", "Unknown."),
+                { once: true },
+            ),
+        );
+        await user.type(screen.getByRole("searchbox"), "sarah");
+        await user.click(await screen.findByRole("button", { name: "Retry" }));
+        await waitFor(() => expect(bodyRows()).toHaveLength(4));
+        expect(screen.getByRole("searchbox")).toHaveValue("sarah");
     });
 
     it("gives a visit that did not happen or is not over no duration", async () => {
@@ -198,6 +298,30 @@ describe("VisitDetailScreen", () => {
         expect(screen.queryByText("Not checked-in")).not.toBeInTheDocument();
     });
 
+    /** Opens VIS-00`n` with this cancel reason stored. */
+    async function openWithReason(n: number, cancelReason: string | null) {
+        const visit = getMockStore().visits.find(
+            ({ detail }) => detail.id === mockVisitId(n),
+        )!;
+        visit.detail = { ...visit.detail, cancelReason };
+        await renderScreen(<VisitDetailScreen visitId={mockVisitId(n)} />);
+        await screen.findByText("Visit timing");
+    }
+
+    it.each([
+        ["Patient in hospital", "Patient in hospital"],
+        [null, "No reason recorded"],
+        ["  ", "No reason recorded"],
+    ])("says why a visit was canceled: %j (AC-13)", async (reason, shown) => {
+        await openWithReason(151, reason);
+        expect(field("Cancel reason")).toHaveTextContent(shown);
+    });
+
+    it("shows a cancel reason only on a canceled visit (AC-13)", async () => {
+        await openWithReason(156, "Left over");
+        expect(screen.queryByText("Cancel reason")).not.toBeInTheDocument();
+    });
+
     it("says when no GPS was recorded and no medication was due", async () => {
         const visit = await (async () => {
             await renderScreen(null);
@@ -215,6 +339,89 @@ describe("VisitDetailScreen", () => {
         expect(field("Check-in latitude, longitude")).toHaveTextContent(
             "No GPS recorded",
         );
+    });
+
+    it("explains every value a bare record leaves out (AC-3)", async () => {
+        server.use(
+            http.get(`${VISITS_URL}/:id`, () =>
+                HttpResponse.json({
+                    id: mockVisitId(1),
+                    status: "COMPLETED",
+                    scheduledMinutes: 60,
+                    checkedIn: false,
+                    biometricReadingsRecorded: false,
+                    incidentFlagged: true,
+                    patientPinCaptured: false,
+                }),
+            ),
+        );
+        await renderScreen(<VisitDetailScreen visitId={mockVisitId(1)} />);
+
+        expect(
+            await screen.findByRole("heading", { level: 1, name: "Visit" }),
+        ).toBeInTheDocument();
+        expect(field("Patient")).toHaveTextContent("Unnamed patient");
+        expect(field("Carer")).toHaveTextContent("No carer assigned");
+        expect(field("Visit date")).toHaveTextContent("No date");
+        expect(field("Scheduled start time")).toHaveTextContent(
+            "Not scheduled",
+        );
+        expect(field("Check-in")).toHaveTextContent("Not checked in");
+        expect(field("Check-out")).toHaveTextContent("Not checked out");
+        expect(field("Incident flagged")).toHaveTextContent("Yes");
+        expect(field("Visit note")).toHaveTextContent("No note yet");
+    });
+
+    it("shows a rating without feedback (AC-3)", async () => {
+        await renderScreen(<VisitDetailScreen visitId={mockVisitId(154)} />);
+        await screen.findByText("Visit timing");
+        expect(field("Satisfaction rating")).toHaveTextContent("5.0");
+        expect(screen.queryByText("Patient feedback")).not.toBeInTheDocument();
+    });
+
+    it("says so when the record fails to load, and can try again (AC-3)", async () => {
+        server.use(
+            http.get(
+                `${VISITS_URL}/:id`,
+                () => apiError(500, "INTERNAL", "It broke."),
+                { once: true },
+            ),
+        );
+        const user = await renderScreen(
+            <VisitDetailScreen visitId={mockVisitId(156)} />,
+        );
+        expect(
+            await screen.findByText("We could not load this visit"),
+        ).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Retry" }));
+        expect(await screen.findByText("Visit timing")).toBeInTheDocument();
+    });
+
+    it("shows nothing of the visit when the API refuses access (AC-1)", async () => {
+        server.use(
+            http.get(`${VISITS_URL}/:id`, () =>
+                apiError(403, "FORBIDDEN", "No."),
+            ),
+        );
+        await renderScreen(<VisitDetailScreen visitId={mockVisitId(156)} />);
+        expect(
+            await screen.findByText("You don't have access to this."),
+        ).toBeInTheDocument();
+        expect(screen.queryByText("Visit timing")).not.toBeInTheDocument();
+        expect(
+            screen.queryByRole("button", { name: "Retry" }),
+        ).not.toBeInTheDocument();
+    });
+
+    it("sends an id the API cannot read to not found (AC-4)", async () => {
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        server.use(
+            http.get(`${VISITS_URL}/:id`, () =>
+                apiError(400, "BAD_REQUEST", "Not an id."),
+            ),
+        );
+        await renderScreen(<VisitDetailScreen visitId="not-a-visit" />);
+        expect(await notFoundPage()).toBeInTheDocument();
     });
 
     it("sends an unknown visit to not found", async () => {
