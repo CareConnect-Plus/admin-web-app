@@ -63,7 +63,7 @@ live API accepts every word the portal sends.
     - [x] Removal reasons, health history and clearer dialogs (AC-19 to AC-21)
     - [x] Export for writers only, and the search box (AC-17, AC-24)
 - [ ] Verify it: `/check verify people and care`
-- [ ] Test it: `/test people and care` spec
+- [x] Test it: `/test people and care` spec
       [0031](../specs/0031-people-care-ui/index.md) · code in
       `features/patients/`, `features/pickers/`, `app/(admin)/patients/`
 

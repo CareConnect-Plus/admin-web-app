@@ -2,7 +2,10 @@ import * as React from "react";
 import { configureStore } from "@reduxjs/toolkit";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
-import { NuqsTestingAdapter } from "nuqs/adapters/testing";
+import {
+    NuqsTestingAdapter,
+    type OnUrlUpdateFunction,
+} from "nuqs/adapters/testing";
 import { expect } from "vitest";
 
 import { authApi } from "@/features/auth/api/authApi";
@@ -43,7 +46,12 @@ export async function renderPatients(
     {
         search = "",
         email = "anyone@careconnect.test",
-    }: { search?: string; email?: string } = {},
+        onUrlUpdate,
+    }: {
+        search?: string;
+        email?: string;
+        onUrlUpdate?: OnUrlUpdateFunction;
+    } = {},
 ) {
     setSession(
         await authApi.refresh({
@@ -53,7 +61,11 @@ export async function renderPatients(
     const store = configureStore({ reducer: { auth: authReducer } });
     store.dispatch(login(stubAdminUser(email)));
     render(
-        <NuqsTestingAdapter hasMemory searchParams={search}>
+        <NuqsTestingAdapter
+            hasMemory
+            searchParams={search}
+            onUrlUpdate={onUrlUpdate}
+        >
             <TestProviders store={store}>
                 <Thrown>{ui}</Thrown>
             </TestProviders>

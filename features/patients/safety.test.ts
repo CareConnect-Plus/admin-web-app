@@ -1,7 +1,19 @@
 import { describe, expect, it } from "vitest";
 
-import { doseKey, planClash, planWarnings } from "@/features/patients/safety";
-import type { CarePlanVersion, Medication } from "@/features/patients/types";
+import {
+    doseKey,
+    draftChanged,
+    patientClash,
+    planClash,
+    planWarnings,
+    recordClash,
+} from "@/features/patients/safety";
+import type {
+    CarePlanDetail,
+    CarePlanVersion,
+    Medication,
+    PatientDetail,
+} from "@/features/patients/types";
 
 // covers: spec 0031 AC-18, AC-22, AC-23
 
@@ -28,6 +40,70 @@ describe("planWarnings", () => {
                 current,
             ),
         ).toEqual({ already, returning });
+    });
+
+    it("names a medication once, and skips one with no name", () => {
+        const draft = [{ name: "Ramipril" }, { name: " ramipril" }, {}];
+        expect(planWarnings(draft, [], [taken("Ramipril")]).already).toEqual([
+            "ramipril",
+        ]);
+    });
+
+    it("has nothing to say about a plan with no medication", () => {
+        expect(planWarnings(undefined, undefined, [taken("Aspirin")])).toEqual({
+            already: [],
+            returning: [],
+        });
+    });
+});
+
+describe("draftChanged", () => {
+    const seen = {
+        version: version("2", "DRAFT", "a"),
+        plan: { needsSummary: "Support" },
+    } as CarePlanDetail;
+    it.each([
+        ["nothing", {}, false],
+        ["its status", { version: version("2", "ACTIVE", "a") }, true],
+        ["its save time", { version: version("2", "DRAFT", "b") }, true],
+        ["only its words", { plan: { needsSummary: "More" } }, true],
+    ])("notices a change to %s", (_, change, expected) => {
+        const now = { ...seen, ...change } as CarePlanDetail;
+        expect(draftChanged(seen, now)).toBe(expected);
+    });
+});
+
+describe("patientClash", () => {
+    const opened = {
+        fullName: "Uche Okonkwo",
+        careStatus: "CARE_ACTIVE",
+        phone: "+2347012345678",
+        address: null,
+    } as PatientDetail;
+    it.each([
+        ["nothing changed", {}, "none"],
+        ["an empty answer is now left out", { address: undefined }, "none"],
+        ["only the care status moved", { careStatus: "ON_HOLD" }, "none"],
+        ["the phone changed", { phone: "+2348000000000" }, "ask"],
+        ["an empty answer was filled in", { address: "1 Road" }, "ask"],
+        ["the NIN changed", { ninMasked: "*******1111" }, "ask"],
+        ["they were discharged", { careStatus: "INACTIVE_CARE" }, "reload"],
+    ])("answers when %s", (_, change, expected) => {
+        const now = { ...opened, ...change } as PatientDetail;
+        expect(patientClash(opened, now)).toBe(expected);
+    });
+});
+
+describe("recordClash", () => {
+    const allergy = { name: "Latex", severity: "MILD", notes: null };
+    it.each([
+        ["nothing changed", { ...allergy }, "none"],
+        ["only the save time moved", { ...allergy, updatedAt: "b" }, "none"],
+        ["the severity changed", { ...allergy, severity: "SEVERE" }, "ask"],
+        ["a note was added", { ...allergy, notes: "Gloves" }, "ask"],
+        ["the record is gone", undefined, "reload"],
+    ])("answers when %s", (_, now, expected) => {
+        expect(recordClash(allergy, now)).toBe(expected);
     });
 });
 

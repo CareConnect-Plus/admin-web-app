@@ -22,7 +22,7 @@ import { getMockStore } from "@/mocks/store";
 
 import { EditPatientScreen, PatientFormScreen } from "./PatientFormScreen";
 
-// covers: spec 0031 AC-3, Figma 4676:99510, 4676:99639 and 4676:99817
+// covers: spec 0031 AC-3, AC-14, AC-15, AC-22, AC-23, Figma 4676:99510, 4676:99639 and 4676:99817
 
 const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", async original => ({
@@ -31,6 +31,7 @@ vi.mock("next/navigation", async original => ({
 }));
 const success = vi.spyOn(notify, "success");
 const warning = vi.spyOn(notify, "warning");
+const failure = vi.spyOn(notify, "error");
 const openEdit = async (n: number) => {
     const user = await renderPatients(
         <EditPatientScreen patientId={mockPatientId(n)} />,
@@ -117,6 +118,7 @@ beforeEach(() => {
     push.mockClear();
     success.mockClear();
     warning.mockClear();
+    failure.mockClear();
     return () => vi.useRealTimers();
 });
 
@@ -314,6 +316,25 @@ describe("Edit Patient", () => {
             await waitFor(() =>
                 expect(box("Home Address")).toHaveValue("9 Their Road"),
             );
+        });
+
+        it("saves nothing when it cannot check", async () => {
+            const user = await change();
+            server.use(
+                http.get(apiUrl("/api/v1/admin/tenant/patients/:id"), () =>
+                    apiError(403, "FORBIDDEN", "No."),
+                ),
+            );
+            await user.click(button("Save Changes"));
+            await waitFor(() =>
+                expect(failure).toHaveBeenCalledWith(
+                    "Nothing was saved",
+                    expect.any(String),
+                ),
+            );
+            expect(box("Home Address")).toHaveValue("2 New Road");
+            expect(patientNow(119).detail.address).not.toBe("2 New Road");
+            expect(push).not.toHaveBeenCalled();
         });
 
         it("offers only Reload for a discharged patient", async () => {

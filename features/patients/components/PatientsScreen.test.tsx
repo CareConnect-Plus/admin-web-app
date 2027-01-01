@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { http } from "msw";
-import { describe, expect, it } from "vitest";
+import type { OnUrlUpdateFunction } from "nuqs/adapters/testing";
+import { describe, expect, it, vi } from "vitest";
 
 import { a11yProblems } from "@/features/training/components/training.test-utils";
 import { apiUrl } from "@/lib/api/url";
@@ -16,7 +17,7 @@ import {
 } from "./patients.test-utils";
 import { PatientsScreen } from "./PatientsScreen";
 
-// covers: spec 0031 AC-2, AC-12, AC-13, Figma 4458:48014 and 4458:48125
+// covers: spec 0031 AC-2, AC-12, AC-13, AC-17, Figma 4458:48014 and 4458:48125
 
 /** The patients on this page, by the link that names each row. */
 const names = () =>
@@ -92,6 +93,38 @@ describe("PatientsScreen", () => {
         await user.click(await screen.findByRole("button", { name: /clear/i }));
         await shows(...FIRST_PAGE);
         expect(box).toHaveValue("");
+    });
+
+    it.each([
+        ["name", "HALIMA", "Halima Yusuf"],
+        ["patient code", "PC-000119", "Uche Okonkwo"],
+        ["phone", "7012345678", "Uche Okonkwo"],
+    ])("finds a patient by %s (AC-17)", async (_, text, found) => {
+        const user = await renderPatients(<PatientsScreen />);
+        await shows(...FIRST_PAGE);
+        await user.type(screen.getByRole("searchbox"), text);
+        await shows(found);
+    });
+
+    it("searches inside the chosen tab, and never puts the text in the URL (AC-17)", async () => {
+        const onUrlUpdate = vi.fn<OnUrlUpdateFunction>();
+        const user = await renderPatients(<PatientsScreen />, { onUrlUpdate });
+        await shows(...FIRST_PAGE);
+        await user.type(screen.getByRole("searchbox"), "grace");
+        await shows("Grace Eze");
+
+        await user.click(screen.getByRole("tab", { name: "Care Active" }));
+        expect(
+            await screen.findByText("No results match these filters"),
+        ).toBeVisible();
+        await user.click(screen.getByRole("tab", { name: "Inactive Care" }));
+        await shows("Grace Eze");
+
+        const urls = onUrlUpdate.mock.calls.map(([{ queryString }]) =>
+            queryString.toLowerCase(),
+        );
+        expect(urls.at(-1)).toContain("inactive");
+        expect(urls.filter(url => url.includes("grace"))).toEqual([]);
     });
 
     it("opens on the tab the URL names (AC-2)", async () => {

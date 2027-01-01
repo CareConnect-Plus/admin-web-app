@@ -16,7 +16,7 @@ import { mockPatientId } from "@/mocks/fixtures/patients";
 
 import { CarePlanFormScreen } from "./CarePlanFormScreen";
 
-// covers: spec 0031 AC-5, Figma 4676:102427, 4676:102550 and 4676:102725
+// covers: spec 0031 AC-5, AC-11, AC-22, Figma 4676:102427, 4676:102550 and 4676:102725
 
 const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", async original => ({
@@ -269,6 +269,46 @@ describe("Edit care plan", () => {
             expect(box("Dietary Requirements")).toHaveValue("No dairy"),
         );
         expect(push).not.toHaveBeenCalled();
+    });
+
+    it("saves over someone else's draft only when told to (AC-22)", async () => {
+        const user = await open(119);
+        await replace(user, "Dietary Requirements", "Low salt");
+        const [draft] = patientNow(119).plans;
+        draft.version.updatedAt = "2026-12-20T09:00:00Z";
+        await user.click(button("Save Care Plan"));
+        const anyway = await screen.findByRole("button", {
+            name: "Save anyway",
+        });
+        expect(patientNow(119).plans[0].plan.dietaryRequirements).not.toBe(
+            "Low salt",
+        );
+        await user.click(anyway);
+        await waitFor(() => expect(push).toHaveBeenCalled());
+        expect(patientNow(119).plans[0].plan.dietaryRequirements).toBe(
+            "Low salt",
+        );
+    });
+
+    it("adds no second draft when someone else began one (AC-22)", async () => {
+        const user = await open(128);
+        await replace(user, "Dietary Requirements", "Low salt");
+        const { plans } = patientNow(128);
+        plans.unshift({
+            ...plans[0],
+            version: {
+                ...plans[0].version,
+                id: "theirs",
+                version: 2,
+                status: "DRAFT",
+            },
+        });
+        await user.click(button("Save Care Plan"));
+        await screen.findByRole("button", { name: "Reload" });
+        expect(
+            screen.queryByRole("button", { name: "Save anyway" }),
+        ).not.toBeInTheDocument();
+        expect(patientNow(128).plans).toHaveLength(2);
     });
 
     it("offers only Reload when someone approved the draft (AC-22)", async () => {
