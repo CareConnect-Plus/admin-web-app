@@ -35,6 +35,34 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   it in mock mode: `access@careconnect.test` (holds the editable Access Admin
   role) and `viewer@careconnect.test` (read only).
 - `Avatar` and `AvatarStack` components, with an initials fallback.
+- Tenant management on the platform portal (see spec 0029), connected to the
+  API. Super Admins can find, provision, edit, configure, suspend, reactivate
+  and deactivate care organisations at `/tenants`, `/tenants/new`,
+  `/tenants/{id}` and `/tenants/edit/{id}`.
+- The tenant list has four figures, status tabs, a plan filter and a search by
+  name or tenant ID, five to a page. Search text never enters the URL.
+- Tenant details show the record, subscription and renewal in three tabs,
+  including the full Subscription History.
+- Provisioning needs both `TENANT_MANAGEMENT.write` and
+  `SUBSCRIPTION_BILLING.read`, because every new tenant needs a plan.
+- The Subscription Configuration panel changes a tenant's plan, limits, dates
+  and features. Choosing another plan brings in that plan's limits and features.
+- A save that takes a feature away, or sets a patient or carer limit below
+  current use, lists each loss and asks first.
+- Record Payment on every tenant that is not deactivated. If the answer is lost,
+  nothing is sent again by itself, and the admin must tick that they checked
+  Subscription History before recording again.
+- Editing or configuring a tenant that someone else changed meanwhile asks
+  whether to reload or save anyway. Saving anyway keeps their other changes. If
+  they changed the plan or deactivated the tenant, only Reload is offered.
+- Extend Renewal checks the renewal date again first, and sends nothing if it
+  moved.
+- Deactivating a tenant needs its name typed, and makes its record read only.
+- Admins with read only access to tenants see no actions. Without
+  `SUBSCRIPTION_BILLING.read`, the plan filter is hidden and a tenant's plan
+  cannot be changed.
+- Mock handlers for the tenant endpoints and the plan list.
+- Permission checks accept `allOf` (every permission listed) beside `anyOf`.
 
 ### Changed
 
@@ -50,3 +78,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `NoResults` takes a custom `clearLabel`.
 - Table filters gain a free text search kept in the URL.
 - Every `Button` now shows the pointer cursor, except while disabled or busy.
+
+### Fixed
+
+- The label of the selected tab no longer disappears on hover in pill style tabs
+  (tenant, patient and staff details).

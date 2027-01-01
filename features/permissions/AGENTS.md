@@ -7,7 +7,7 @@ module permission model comes from
 
 ## Files
 
-- `types.ts`: `PERMISSIONS` (42 `<MODULE>.<level>` names, every module crossed
+- `types.ts`: `PERMISSIONS` (51 `<MODULE>.<level>` names, every module crossed
   with every level, derived), `Permission`, `PermissionCheck`. `read` is view
   access; `write` and `configure` are write actions.
 - `modules.ts`: `PLATFORM_MODULES`, `TENANT_MODULES`, `MODULE_LABELS`,

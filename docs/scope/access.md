@@ -237,7 +237,7 @@ else is never overwritten without asking; a lost payment answer is checked, not
 sent again; an admin who may only view sees no action.
 
 - [x] Design it (spec): `/architect tenant management`
-- [ ] Build it: `/develop tenant management`
+- [x] Build it: `/develop tenant management`
     - [x] First build: list, record, provision, edit, configure, extend, suspend
           and deactivate, connected to the API (AC-1 to AC-3, AC-9 to AC-11)
     - [x] Safer saves: typed name, read only once deactivated, clash check, loss
@@ -247,9 +247,9 @@ sent again; an admin who may only view sees no action.
     - [x] Provision behind both permissions, needed fields on edit, search
           (AC-4, AC-5, AC-12)
 - [ ] Verify it: `/check verify tenant management`
-- [ ] Test it: `/test tenant management`
-- [ ] Review it (fresh model): `/check review tenant management`
-- [ ] Document it: `/document tenant management`
+- [x] Test it: `/test tenant management`
+- [x] Review it (fresh model): `/check review tenant management`
+- [x] Document it: `/document tenant management`
 - Spec: [0029](../specs/0029-tenant-management-ui/index.md) · code in
   `features/tenants/`, `app/(admin)/tenants/`
 

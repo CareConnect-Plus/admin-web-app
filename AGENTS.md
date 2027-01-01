@@ -23,6 +23,7 @@ Use the `@/` alias for project imports. App Router pages stay server components 
 - Design system: build all UI to `docs/design.md`; token values live in `app/globals.css`.
 - Show toasts only through `notify` from `lib/notify.ts`.
 - Build forms with the Formik fields in `components/form/`, driven by a controller hook in `features/<area>/hooks/use<Name>Controller.ts`.
+- Before a save that could overwrite someone else's change, read the record again with `readFresh`, then ask with `useClash` (`hooks/useClash.ts`) and `ClashDialog`. Save nothing if that read fails (specs 0029 and 0031).
 - Until the API exists, mark every stubbed line with a `// STUB:` comment so it is easy to find and replace.
 - Call the backend only through `apiClient` (`lib/api/client.ts`), from the browser; server components never call the API. Each feature keeps typed calls in `features/<area>/api/<area>Api.ts` and its key factory and query options in `<area>Queries.ts` (spec 0006).
 - Each endpoint group has MSW handlers in `mocks/handlers/<group>.ts`, switched to real by `NEXT_PUBLIC_API_REAL`. A handler gets its caller from `mockCaller` (`mocks/caller.ts`), never by checking the token itself, so it works with mocked and real `auth`. Mark error codes the backend has not confirmed with `// ASSUMED:`.
