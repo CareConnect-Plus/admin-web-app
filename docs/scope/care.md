@@ -71,33 +71,56 @@ live API accepts every word the portal sends.
 
 ### 18. Incident map & visit panel · in-progress
 
-A live map of every active visit and Red Zone alert, with a side panel to read
-and acknowledge. Builds on 17. **Done when:** In Progress visits show as pins
-with carer and patient on hover; Red Zone pins pulse red (respecting reduced
-motion), overdue pins show amber, acknowledged pins turn green; an
-unacknowledged Red Zone counter sits at the top; the map refreshes every 30
-seconds and has a manual refresh; view, status, acknowledgement, and date
-filters work (date defaults to today); the side panel shows biometrics and the
-acknowledgement chain; Acknowledge needs a 10 char note and is hidden for Read
-Only Viewer.
+A live map of every visit on site or checked out today, with a side panel to
+read and a way to call the carer. Builds on 17. **Done when:** visits show as
+pins with carer and patient; liveness concerns are marked, and a new one raises
+a notice in any area; the map refreshes on its own and by hand, and says clearly
+when it is out of date; the area filter works; Contact Carer is hidden for Read
+Only Viewer. (Red Zone alerts, acknowledgement and biometrics moved to feature
+38.)
 
-- [ ] Design it (spec): `/architect incident map & visit panel`
-- Spec: [0017](../specs/0017-visits-operations-ui/index.md), assumed decision
-  (spec 0017), built to the Figma model, owes ratification.
-- [x] Build it: `/develop incident map & visit panel`
-- Code in `features/visits/` and `app/(admin)/visits/`.
+- [x] Design it (spec): `/architect visits and live visit map`
+- Spec: [0017](../specs/0017-visits-operations-ui/index.md) · code in
+  `features/visits/` and `app/(admin)/visits/`.
+- [ ] Build it: `/develop incident map & visit panel`
+    - [x] The map and panel, connected to the visits API (AC-5, AC-6, AC-8 to
+          AC-10)
+    - [ ] Every area loaded once, figures counted from the pins (AC-7, AC-17)
+    - [ ] Liveness notices, hidden refresh and the tab title (AC-14, AC-15)
+    - [ ] Red banner when the map is out of date (AC-16)
+- [ ] Verify it: `/check verify incident map & visit panel`
+- [ ] Test it: `/test incident map & visit panel`
 
 ### 19. Visit record · in-progress
 
-The full record behind a map pin, for drilling into a visit. **Done when:** from
-the map you can open a visit showing GPS log, care notes, eMAR, supervisor
-approval status, and a biometric stream chart; everything is read only.
+The visits list and the full record of each visit, read only. **Done when:** an
+admin can find a visit by status (Overdue included), date or search, and open it
+from the list or the map to see timing, check in and out GPS, care delivery,
+note, rating and any cancel reason. (The GPS log, full eMAR, supervisor approval
+and biometric chart wait for the API.)
 
-- [ ] Design it (spec): `/architect visit record`
-- Spec: [0017](../specs/0017-visits-operations-ui/index.md), assumed decision
-  (spec 0017), built to the Figma model, owes ratification.
-- [x] Build it: `/develop visit record`
-- Code in `features/visits/` and `app/(admin)/visits/`.
+- [x] Design it (spec): `/architect visits and live visit map`
+- Spec: [0017](../specs/0017-visits-operations-ui/index.md) · code in
+  `features/visits/` and `app/(admin)/visits/`.
+- [ ] Build it: `/develop visit record`
+    - [x] The list and record, connected to the visits API (AC-1 to AC-4)
+    - [ ] Live API pass with a tenant login, needed before release (AC-2, AC-4,
+          AC-5)
+    - [ ] Overdue tab and search (AC-11, AC-12)
+    - [ ] Cancel reason (AC-13)
+- [ ] Verify it: `/check verify visit record`
+- [ ] Test it: `/test visit record`
+
+### 38. Red Zone alerts · needs a decision
+
+Clinical alerts on the live map, acknowledged with a note. From spec 0017. Waits
+for a real incident endpoint (today's returns sample data). **Done when:** Red
+Zone pins pulse red (respecting reduced motion) and turn green once
+acknowledged; an unacknowledged counter sits at the top; the panel shows
+biometrics and the acknowledgement chain; Acknowledge needs a 10 char note and
+is hidden for Read Only Viewer.
+
+- [ ] Design it (spec): `/architect red zone alerts`
 
 ### 21. Incident log management
 
