@@ -13,7 +13,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 
 import { buildMapStyle } from "@/features/visits/components/map/mapStyle";
 import { VisitPin } from "@/features/visits/components/map/VisitPin";
-import type { LiveVisit } from "@/features/visits/stubs/visits";
+import type { LocatedPin } from "@/features/visits/types";
 
 // MapLibre 6 needs its worker's address before the first map is made.
 maplibregl.setWorkerUrl(
@@ -39,9 +39,9 @@ const LABEL_MIN_ZOOM = 13;
 /** How long the streets may take before the map says so. */
 const SLOW_STREETS_MS = 10_000;
 
-function boundsOf(visits: readonly LiveVisit[]) {
-    const lngs = visits.map(v => v.live.position.longitude);
-    const lats = visits.map(v => v.live.position.latitude);
+function boundsOf(visits: readonly LocatedPin[]) {
+    const lngs = visits.map(v => v.longitude);
+    const lats = visits.map(v => v.latitude);
     return [
         [Math.min(...lngs), Math.min(...lats)],
         [Math.max(...lngs), Math.max(...lats)],
@@ -60,12 +60,12 @@ function readToken(name: string) {
  */
 export default function VisitMap({
     visits,
-    selectedRef,
+    selectedId,
     onSelect,
 }: {
-    visits: readonly LiveVisit[];
-    selectedRef: string | null;
-    onSelect: (ref: string) => void;
+    visits: readonly LocatedPin[];
+    selectedId: string | null;
+    onSelect: (visitId: string) => void;
 }) {
     const mapRef = React.useRef<MapRef>(null);
     const [mapStyle] = React.useState(() => buildMapStyle(readToken));
@@ -91,17 +91,17 @@ export default function VisitMap({
         const edge = map.getContainer().clientWidth - LABEL_ROOM;
         setLabels({
             above: visits
-                .filter(visit => {
-                    const { longitude, latitude } = visit.live.position;
-                    return map.project([longitude, latitude]).x > edge;
-                })
-                .map(visit => visit.ref),
+                .filter(
+                    ({ longitude, latitude }) =>
+                        map.project([longitude, latitude]).x > edge,
+                )
+                .map(visit => visit.visitId),
             compact: map.getZoom() < LABEL_MIN_ZOOM,
         });
     };
 
     // Refit only when the set of visits changes, never on a plain refresh.
-    const shown = visits.map(visit => visit.ref).join();
+    const shown = visits.map(visit => visit.visitId).join();
     const fit = React.useEffectEvent(() => {
         if (visits.length > 0) mapRef.current?.fitBounds(boundsOf(visits), FIT);
     });
@@ -133,12 +133,12 @@ export default function VisitMap({
             onResize={placeLabels}
         >
             {visits.map(visit => {
-                const selected = visit.ref === selectedRef;
+                const selected = visit.visitId === selectedId;
                 return (
                     <Marker
-                        key={visit.ref}
-                        longitude={visit.live.position.longitude}
-                        latitude={visit.live.position.latitude}
+                        key={visit.visitId}
+                        longitude={visit.longitude}
+                        latitude={visit.latitude}
                         anchor="bottom"
                         // The pin's tip sits 2px above its box.
                         offset={[0, 2]}
@@ -150,12 +150,12 @@ export default function VisitMap({
                             visit={visit}
                             selected={selected}
                             side={
-                                labels.above.includes(visit.ref)
+                                labels.above.includes(visit.visitId)
                                     ? "above"
                                     : "right"
                             }
                             compact={labels.compact}
-                            onSelect={() => onSelect(visit.ref)}
+                            onSelect={() => onSelect(visit.visitId)}
                         />
                     </Marker>
                 );

@@ -8,8 +8,8 @@ export const metadata: Metadata = {
 
 /** One visit's record (spec 0017). */
 export default async function VisitDetailPage(
-    props: PageProps<"/visits/[ref]">,
+    props: PageProps<"/visits/[visitId]">,
 ) {
-    const { ref } = await props.params;
-    return <VisitDetailScreen visitRef={decodeURIComponent(ref)} />;
+    const { visitId } = await props.params;
+    return <VisitDetailScreen visitId={decodeURIComponent(visitId)} />;
 }

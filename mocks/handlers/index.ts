@@ -7,6 +7,7 @@ import { patientsHandlers } from "@/mocks/handlers/patients";
 import { pickersHandlers } from "@/mocks/handlers/pickers";
 import { rolesHandlers } from "@/mocks/handlers/roles";
 import { sessionsHandlers } from "@/mocks/handlers/sessions";
+import { visitsHandlers } from "@/mocks/handlers/visits";
 
 /** Every group's handlers. A new group adds its entry here. */
 export const handlersByGroup: Record<ApiGroup, RequestHandler[]> = {
@@ -14,6 +15,7 @@ export const handlersByGroup: Record<ApiGroup, RequestHandler[]> = {
     roles: rolesHandlers,
     sessions: sessionsHandlers,
     patients: patientsHandlers,
+    visits: visitsHandlers,
     pickers: pickersHandlers,
 };
 

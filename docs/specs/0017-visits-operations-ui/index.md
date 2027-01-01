@@ -57,6 +57,28 @@ action. No spec settles which is right. The visit endpoints do not exist yet.
   text about pay bands. The page description is kept as drawn.
 - No frame designs a Missed or Canceled visit's detail; they reuse the Upcoming
   layout, and only Missed shows "Not checked-in".
+- **API integration (2027-01-01).** The live API now has the visit endpoints, so
+  they replace `features/visits/stubs/`. This overrides the points above where
+  they differ. Assumed while building, not yet decided by anyone:
+    - `GET /tenant/visits`, `/visits/summary`, `/visits/{visitId}` and
+      `/visits/live-map` feed the three pages. The API does the filtering,
+      paging and counting. The visit page's address holds the visit's id, not
+      its reference, because the API looks visits up by id.
+    - The API docs name only the status UPCOMING. The other words follow the
+      summary's counts: ACTIVE, COMPLETED, MISSED, CANCELLED, OVERDUE.
+    - The list sends no check in time, so an Active visit shows a dash for
+      Duration until check out.
+    - On the map, a visit counts as checked out when its status is COMPLETED or
+      its position comes from the check out. Only NEEDS_ATTENTION is a liveness
+      concern; PENDING and NOT_RECORDED are shown as such, never as verified.
+    - A position is where the carer checked in or out, not a moving one. The
+      panel says "GPS from check in" in place of "Live GPS".
+    - A visit with no position is listed under the map as "Not on the map".
+    - Areas come from the API, and the figures follow the chosen area. The map
+      refreshes as often as the API asks (`refreshSeconds`). When a refresh
+      fails, the last visits stay with a warning.
+    - Contact Carer calls the carer's phone number from the API (a `tel:` link,
+      with the number below it), still only with `VISITS_OPERATIONS.write`.
 
 ## Code area
 
@@ -64,6 +86,8 @@ action. No spec settles which is right. The visit endpoints do not exist yet.
 - `features/shell/nav.ts`, `features/shell/icons.tsx`
 - `app/globals.css` and `design/contrast-pairs.json` (the `map-*` tokens)
 - `lib/format.ts` (`formatClock`, `formatElapsed`)
+- `lib/api/groups.ts` (the `visits` group), `mocks/handlers/visits.ts`,
+  `mocks/fixtures/visits.ts`
 
 ## Requirements
 

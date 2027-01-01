@@ -11,26 +11,31 @@ import {
 
 import { EmptyState } from "@/components/patterns/states";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-    comingSoon,
-    plural,
-} from "@/features/clinical/components/ClinicalBits";
+import { buttonVariants } from "@/components/ui/button";
+import { plural } from "@/features/clinical/components/ClinicalBits";
+import { NotYet } from "@/features/finance/components/FinanceBits";
+import { formatPhone } from "@/features/patients/patientLabels";
 import { Can } from "@/features/permissions/components/Can";
-import type { LiveVisit } from "@/features/visits/stubs/visits";
-import { formatClock, formatElapsed, formatTime } from "@/lib/format";
+import type { MapPin } from "@/features/visits/types";
+import {
+    carerName,
+    isCheckedOut,
+    isLocated,
+    needsAttention,
+    patientName,
+} from "@/features/visits/visitLabels";
+import { formatElapsed, formatTime } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 /** The card beside the live map: the chosen visit, or how to choose one. */
 export function VisitDetailsPanel({
     visit,
     visitCount,
-    updatedAt,
     onClose,
 }: {
-    visit: LiveVisit | null;
+    visit: MapPin | null;
     /** How many visits the map shows. */
     visitCount: number;
-    updatedAt: number;
     onClose: () => void;
 }) {
     return (
@@ -58,10 +63,10 @@ export function VisitDetailsPanel({
             </div>
             <p role="status" className="sr-only">
                 {visit &&
-                    `Showing ${visit.carer.name}'s visit to ${visit.patient.name}`}
+                    `Showing the visit to ${patientName(visit)} by ${carerName(visit)}`}
             </p>
             {visit ? (
-                <VisitInformation visit={visit} updatedAt={updatedAt} />
+                <VisitInformation visit={visit} />
             ) : visitCount > 0 ? (
                 <EmptyState
                     icon={MapPinIcon}
@@ -89,81 +94,84 @@ export function VisitDetailsPanel({
     );
 }
 
-function VisitInformation({
-    visit,
-    updatedAt,
-}: {
-    visit: LiveVisit;
-    updatedAt: number;
-}) {
-    const { live, actualStart, actualEnd } = visit;
-    const until = actualEnd ? Date.parse(actualEnd) : updatedAt;
-    const elapsed = (until - Date.parse(actualStart)) / 1000;
-
+function VisitInformation({ visit }: { visit: MapPin }) {
+    const { address, carerPhone, elapsedSeconds, startedAt } = visit;
     return (
         <>
             <div className="flex flex-col gap-3.5">
                 <div className="flex items-center justify-between">
                     <Link
-                        href={`/visits/${encodeURIComponent(visit.ref)}`}
+                        href={`/visits/${encodeURIComponent(visit.visitId)}`}
                         className="text-muted-foreground hover:text-foreground focus-ring rounded-sm text-sm hover:underline"
                     >
-                        {visit.ref}
+                        {visit.visitRef ?? "Visit record"}
                     </Link>
-                    {actualEnd ? (
+                    {isCheckedOut(visit) ? (
                         <Badge tone="neutral">Checked out</Badge>
                     ) : (
                         <Badge tone="info">In progress</Badge>
                     )}
                 </div>
                 <dl className="flex flex-col gap-2.5 text-sm">
-                    <Row label="Carer" value={visit.carer.name} />
-                    <Row label="Patient" value={visit.patient.name} />
+                    <Row label="Carer" value={carerName(visit)} />
+                    <Row label="Patient" value={patientName(visit)} />
                 </dl>
-                <p className="text-muted-foreground flex items-center gap-2 text-sm">
-                    <MapPinIcon
-                        aria-hidden="true"
-                        className="size-5 shrink-0"
-                    />
-                    {live.address}
-                </p>
-                <dl className="bg-muted grid grid-cols-2 gap-5 rounded-sm p-3">
-                    <Timing label="Started" value={formatTime(actualStart)} />
-                    <Timing label="Elapsed" value={formatElapsed(elapsed)} />
-                </dl>
-                <Liveness liveness={live.liveness} />
-                {live.gps === "LIVE" ? (
-                    <p className="text-muted-foreground flex items-center gap-1.5 text-sm">
-                        <CheckIcon
+                {address && (
+                    <p className="text-muted-foreground flex items-center gap-2 text-sm">
+                        <MapPinIcon
                             aria-hidden="true"
-                            className="text-success size-4 shrink-0"
+                            className="size-5 shrink-0"
                         />
-                        {`Live GPS · Updated ${formatClock(updatedAt)}`}
-                    </p>
-                ) : (
-                    <p className="text-warning flex items-center gap-1.5 text-sm">
-                        <TriangleAlertIcon
-                            aria-hidden="true"
-                            className="size-4 shrink-0"
-                        />
-                        GPS unavailable · Showing patient address
+                        {address}
                     </p>
                 )}
+                <dl className="bg-muted grid grid-cols-2 gap-5 rounded-sm p-3">
+                    <Timing
+                        label="Started"
+                        value={
+                            startedAt ? (
+                                formatTime(startedAt)
+                            ) : (
+                                <NotYet label="Not recorded" />
+                            )
+                        }
+                    />
+                    <Timing
+                        label="Elapsed"
+                        value={
+                            typeof elapsedSeconds === "number" ? (
+                                formatElapsed(elapsedSeconds)
+                            ) : (
+                                <NotYet label="Not recorded" />
+                            )
+                        }
+                    />
+                </dl>
+                <Liveness visit={visit} />
+                <Location visit={visit} />
             </div>
             <Can permission="VISITS_OPERATIONS.write">
-                <Button
-                    size="lg"
-                    className="w-full text-base"
-                    // STUB: no frame designs how a carer is contacted yet.
-                    onClick={() => comingSoon("Contacting a carer")}
-                >
-                    <PhoneIcon
-                        data-icon="inline-start"
-                        aria-hidden="true"
-                        className="size-5"
-                    />
-                    Contact Carer
-                </Button>
+                {carerPhone ? (
+                    <div className="flex flex-col gap-2">
+                        <a
+                            href={`tel:${carerPhone.replace(/[^+\d]/g, "")}`}
+                            className={cn(
+                                buttonVariants({ size: "lg" }),
+                                "w-full text-base",
+                            )}
+                        >
+                            <PhoneIcon aria-hidden="true" className="size-5" />
+                            Contact Carer
+                        </a>
+                        <p className="text-muted-foreground text-center text-sm tabular-nums">
+                            {formatPhone(carerPhone)}
+                        </p>
+                    </div>
+                ) : (
+                    <p className="text-muted-foreground text-sm">
+                        No phone number is recorded for this carer.
+                    </p>
+                )}
             </Can>
         </>
     );
@@ -178,7 +186,7 @@ function Row({ label, value }: { label: string; value: string }) {
     );
 }
 
-function Timing({ label, value }: { label: string; value: string }) {
+function Timing({ label, value }: { label: string; value: React.ReactNode }) {
     return (
         <div className="flex flex-col gap-0.5">
             <dt className="text-muted-foreground text-sm">{label}</dt>
@@ -189,30 +197,70 @@ function Timing({ label, value }: { label: string; value: string }) {
     );
 }
 
-function Liveness({ liveness }: { liveness: LiveVisit["live"]["liveness"] }) {
-    const time = formatTime(liveness.checkedAt);
-    if (liveness.verified) {
+/** Where the pin comes from. It marks a check in or out, never a live GPS. */
+function Location({ visit }: { visit: MapPin }) {
+    const warning = !isLocated(visit)
+        ? "Location unavailable · Not on the map"
+        : visit.locationSource === "PATIENT_ADDRESS"
+          ? "GPS unavailable · Showing patient address"
+          : null;
+    if (warning)
+        return (
+            <p className="text-warning flex items-center gap-1.5 text-sm">
+                <TriangleAlertIcon
+                    aria-hidden="true"
+                    className="size-4 shrink-0"
+                />
+                {warning}
+            </p>
+        );
+    const event =
+        visit.locationSource === "CHECK_OUT" ? "check out" : "check in";
+    return (
+        <p className="text-muted-foreground flex items-center gap-1.5 text-sm">
+            <CheckIcon
+                aria-hidden="true"
+                className="text-success size-4 shrink-0"
+            />
+            {`GPS from ${event}`}
+            {visit.locationAt && ` · ${formatTime(visit.locationAt)}`}
+        </p>
+    );
+}
+
+function Liveness({ visit }: { visit: MapPin }) {
+    const time = visit.livenessAt && formatTime(visit.livenessAt);
+    if (needsAttention(visit))
+        return (
+            <div className="bg-danger-tint text-danger flex flex-col gap-1 rounded-sm p-3">
+                <p className="flex items-center gap-1.5 text-sm font-medium">
+                    <TriangleAlertIcon aria-hidden="true" className="size-5" />
+                    Liveness check needs attention
+                </p>
+                <p className="text-xs text-pretty">
+                    {`${time ? `Latest check was not verified at ${time}.` : "The carer has not passed a check since checking in."} Contact the carer to check in.`}
+                </p>
+            </div>
+        );
+    if (visit.livenessStatus === "VERIFIED")
         return (
             <div className="bg-muted flex flex-col gap-1 rounded-sm p-3">
                 <p className="text-success flex items-center gap-1.5 text-sm font-medium">
                     <CheckIcon aria-hidden="true" className="size-5" />
                     Liveness check verified
                 </p>
-                <p className="text-muted-foreground text-xs">
-                    {`Latest check verified at ${time}.`}
-                </p>
+                {time && (
+                    <p className="text-muted-foreground text-xs">
+                        {`Latest check verified at ${time}.`}
+                    </p>
+                )}
             </div>
         );
-    }
     return (
-        <div className="bg-danger-tint text-danger flex flex-col gap-1 rounded-sm p-3">
-            <p className="flex items-center gap-1.5 text-sm font-medium">
-                <TriangleAlertIcon aria-hidden="true" className="size-5" />
-                Liveness check needs attention
-            </p>
-            <p className="text-xs text-pretty">
-                {`Latest check was not verified at ${time}. Contact the carer to check in.`}
-            </p>
+        <div className="bg-muted text-muted-foreground rounded-sm p-3 text-sm font-medium">
+            {visit.livenessStatus === "PENDING"
+                ? "Liveness check pending"
+                : "No liveness check recorded"}
         </div>
     );
 }

@@ -1,76 +1,92 @@
 "use client";
 
-import type { DataTableColumn } from "@/components/patterns/data-table";
+import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
+
+import { DateRangeField } from "@/components/form/date-range-field";
+import {
+    DataTable,
+    FiltersPopover,
+    SegmentTabs,
+    tableFilter,
+    toTableStatus,
+    useTableParams,
+    type DataTableColumn,
+} from "@/components/patterns/data-table";
 import {
     MetricCard,
     MetricGroup,
     PageHeader,
 } from "@/components/patterns/page";
-import {
-    NotYet,
-    PersonCell,
-    StatusBadge,
-} from "@/features/finance/components/FinanceBits";
-import {
-    FinanceTable,
-    type FinanceTab,
-} from "@/features/finance/components/FinanceTable";
+import { QueryErrorState } from "@/components/patterns/states";
+import { Skeleton } from "@/components/ui/skeleton";
+import { NotYet, PersonCell } from "@/features/finance/components/FinanceBits";
 import { CalendarTickIcon } from "@/features/shell/icons";
-import { VISIT_STATUS } from "@/features/visits/components/visitStatus";
+import { visitsQueries } from "@/features/visits/api/visitsQueries";
+import { VisitStatusBadge } from "@/features/visits/components/VisitStatusBadge";
+import type {
+    VisitRow,
+    VisitStatus,
+    VisitSummary,
+} from "@/features/visits/types";
 import {
-    VISITS_NOW,
-    VISITS_STUB,
-    visitMinutes,
-    type Visit,
-    type VisitStatus,
-} from "@/features/visits/stubs/visits";
+    patientName,
+    VISIT_STATUS,
+    visitDuration,
+} from "@/features/visits/visitLabels";
 import { formatDate, formatDuration, formatTime } from "@/lib/format";
 
-const tab = (value: string, status: VisitStatus): FinanceTab<Visit> => ({
+const tab = (value: string, status: VisitStatus) => ({
     value,
     label: VISIT_STATUS[status].label,
-    match: visit => visit.status === status,
+    status,
 });
-
-const TABS: FinanceTab<Visit>[] = [
-    { value: "all", label: "All" },
+const TABS = [
+    { value: "all", label: "All", status: undefined },
     tab("upcoming", "UPCOMING"),
     tab("active", "ACTIVE"),
     tab("completed", "COMPLETED"),
     tab("missed", "MISSED"),
-    tab("canceled", "CANCELED"),
+    tab("canceled", "CANCELLED"),
 ];
+const FILTERS = { range: tableFilter.isoDateRange() };
+const PAGE_SIZE = 6; // as the Figma table
 
-const COLUMNS: DataTableColumn<Visit>[] = [
+const COLUMNS: DataTableColumn<VisitRow>[] = [
     {
         id: "patient",
         header: "Name",
-        cell: visit => visit.patient.name,
-        secondary: visit => visit.patient.code,
+        cell: patientName,
+        secondary: visit => visit.patientCode ?? undefined,
         rowLink: true,
         className: "whitespace-nowrap",
     },
     {
         id: "ref",
         header: "Visit ID",
-        cell: visit => visit.ref,
+        cell: visit => visit.visitRef ?? <NotYet label="No visit ID" />,
         className: "whitespace-nowrap",
     },
     {
         id: "date",
         header: "Date",
-        cell: visit => formatDate(visit.scheduledStart),
+        cell: visit =>
+            visit.scheduledStart ? (
+                formatDate(visit.scheduledStart)
+            ) : (
+                <NotYet label="No date" />
+            ),
         className: "whitespace-nowrap",
     },
     {
         id: "duration",
         header: "Duration",
         cell: visit => {
-            const minutes = visitMinutes(visit, VISITS_NOW);
-            return minutes === null ? (
-                <NotYet label="Did not take place" />
+            const duration = visitDuration(visit);
+            return "minutes" in duration ? (
+                formatDuration(duration.minutes)
             ) : (
-                formatDuration(minutes)
+                <NotYet label={duration.missing} />
             );
         },
         className: "whitespace-nowrap",
@@ -78,86 +94,193 @@ const COLUMNS: DataTableColumn<Visit>[] = [
     {
         id: "scheduled",
         header: "Scheduled Time",
-        cell: visit =>
-            `${formatTime(visit.scheduledStart)} – ${formatTime(visit.scheduledEnd)}`,
+        cell: ({ scheduledStart, scheduledEnd }) =>
+            scheduledStart && scheduledEnd ? (
+                `${formatTime(scheduledStart)} – ${formatTime(scheduledEnd)}`
+            ) : (
+                <NotYet label="No scheduled time" />
+            ),
         className: "whitespace-nowrap",
     },
     {
         id: "carer",
         header: "Carer",
-        cell: visit => (
-            <PersonCell
-                name={visit.carer.name}
-                avatarUrl={visit.carer.avatarUrl}
-            />
-        ),
+        cell: ({ carer }) =>
+            carer ? (
+                <PersonCell name={carer.name} avatarUrl={carer.avatarUrl} />
+            ) : (
+                <NotYet label="No carer assigned" />
+            ),
     },
     {
         id: "status",
         header: "Status",
-        cell: visit => (
-            <StatusBadge status={visit.status} styles={VISIT_STATUS} />
-        ),
+        cell: visit => <VisitStatusBadge status={visit.status} />,
     },
 ];
 
-/** Visits Management (spec 0017): the totals and every visit. UI only. */
-export function VisitsScreen({
-    visits = VISITS_STUB, // STUB: becomes the visits query
-}: {
-    visits?: readonly Visit[];
-}) {
-    const count = (status: VisitStatus) =>
-        visits.filter(visit => visit.status === status).length;
+const CARDS: { key: keyof VisitSummary; label: string; hint: string }[] = [
+    { key: "total", label: "Total visits", hint: "All visits recorded" },
+    {
+        key: "completed",
+        label: "Completed visits",
+        hint: "Visits successfully completed",
+    },
+    {
+        key: "upcoming",
+        label: "Upcoming visits",
+        hint: "Visits scheduled for a future date",
+    },
+    {
+        key: "missed",
+        label: "Missed visits",
+        hint: "Visits that were not attended",
+    },
+];
 
+function VisitFigures() {
+    const query = useQuery(visitsQueries.summary());
+    if (query.isError && !query.data)
+        return (
+            <section
+                aria-label="Visit figures"
+                className="border-border bg-card rounded-xl border"
+            >
+                <QueryErrorState
+                    error={query.error}
+                    onRetry={() => void query.refetch()}
+                    title="Could not load the visit figures"
+                    className="py-8"
+                />
+            </section>
+        );
+    return (
+        <MetricGroup className="lg:grid-cols-4">
+            {CARDS.map(({ key, label, hint }) => (
+                <MetricCard
+                    key={key}
+                    label={label}
+                    hint={hint}
+                    loading={query.isPending}
+                    value={query.data?.[key] ?? null}
+                />
+            ))}
+        </MetricGroup>
+    );
+}
+
+/** Visits Management (spec 0017): the totals and every visit. */
+export function VisitsScreen() {
     return (
         <div className="flex flex-col gap-8">
             <PageHeader
                 title="Visits Management"
                 description="Manage patient records, registration, assessments, and care status across your organization."
             />
+            <VisitFigures />
+            <section
+                aria-label="Visits"
+                className="border-border bg-card flex flex-col rounded-xl border pt-6 pb-4 shadow-sm"
+            >
+                <React.Suspense fallback={<TableFallback />}>
+                    <VisitsTable />
+                </React.Suspense>
+            </section>
+        </div>
+    );
+}
 
-            <MetricGroup className="lg:grid-cols-4">
-                <MetricCard
-                    label="Total visits"
-                    value={visits.length}
-                    hint="All visits recorded"
-                />
-                <MetricCard
-                    label="Completed visits"
-                    value={count("COMPLETED")}
-                    hint="Visits successfully completed"
-                />
-                <MetricCard
-                    label="Upcoming visits"
-                    value={count("UPCOMING")}
-                    hint="Visits scheduled for a future date"
-                />
-                <MetricCard
-                    label="Missed visits"
-                    value={count("MISSED")}
-                    hint="Visits that were not attended"
-                />
-            </MetricGroup>
+/** The API filters and pages; the tab, dates and page live in the URL. */
+function VisitsTable() {
+    const params = useTableParams({
+        prefix: "visits",
+        tabs: TABS.map(({ value }) => value),
+        sortableFields: [],
+        filters: FILTERS,
+    });
+    const status = TABS.find(({ value }) => value === params.tab)?.status;
+    const { range } = params.filters;
+    const query = useQuery(
+        visitsQueries.list({
+            ...(status ? { status } : {}),
+            ...(range ? { from: range.from, to: range.to } : {}),
+            page: params.page - 1,
+            size: PAGE_SIZE,
+        }),
+    );
 
-            <FinanceTable
+    const totalPages = query.data?.totalPages;
+    const clamp = React.useEffectEvent((total: number) =>
+        params.clampPage(total),
+    );
+    React.useEffect(() => {
+        if (totalPages !== undefined) clamp(totalPages);
+    }, [totalPages]);
+
+    return (
+        <SegmentTabs
+            label="Visits status"
+            tabs={TABS}
+            value={params.tab}
+            onValueChange={params.setTab}
+            className="px-6"
+            actions={
+                <FiltersPopover
+                    values={params.filters}
+                    defaults={params.defaultFilters}
+                    activeCount={params.activeFilterCount}
+                    onApply={params.setFilters}
+                    title="Filter visits"
+                >
+                    {formik => (
+                        <DateRangeField
+                            label="Visit date"
+                            field={formik.getFieldProps("range")}
+                            meta={formik.getFieldMeta("range")}
+                            helpers={formik.getFieldHelpers("range")}
+                        />
+                    )}
+                </FiltersPopover>
+            }
+        >
+            <DataTable
+                embedded
+                className="-mx-6"
                 label="Visits"
-                prefix="visits"
-                tabs={TABS}
                 columns={COLUMNS}
-                rows={visits}
-                pageSize={6}
-                getRowId={visit => visit.ref}
-                getRowHref={visit => `/visits/${encodeURIComponent(visit.ref)}`}
-                getRowLabel={visit => `${visit.patient.name}, ${visit.ref}`}
-                getDate={visit => visit.scheduledStart}
-                dateLabel="Visit date"
+                data={query.data?.items ?? []}
+                getRowId={visit => visit.id}
+                getRowHref={visit => `/visits/${encodeURIComponent(visit.id)}`}
+                page={params.page}
+                totalPages={totalPages ?? 0}
+                onPageChange={params.setPage}
+                pageSize={PAGE_SIZE}
+                alwaysShowPagination
+                sort={null}
+                onSortChange={() => {}}
+                status={toTableStatus(query)}
+                onRetry={() => void query.refetch()}
                 empty={{
                     icon: CalendarTickIcon,
                     title: "No visits yet",
                     text: "No visits have been scheduled yet. Visits will appear here once they are booked.",
                 }}
+                hasActiveFilters={params.hasActiveFilters}
+                onClearFilters={params.clearAll}
+                viewKey={params.viewKey}
             />
+        </SegmentTabs>
+    );
+}
+
+function TableFallback() {
+    return (
+        <div aria-busy="true" className="flex flex-col gap-5 px-6">
+            <span role="status" className="sr-only">
+                Loading visits
+            </span>
+            <Skeleton className="h-9 w-80" />
+            <Skeleton className="h-80 w-full" />
         </div>
     );
 }

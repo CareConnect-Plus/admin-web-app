@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import { RefreshCwIcon } from "lucide-react";
 
@@ -10,6 +11,7 @@ import {
     MetricGroup,
     PageHeader,
 } from "@/components/patterns/page";
+import { QueryErrorState } from "@/components/patterns/states";
 import { Button } from "@/components/ui/button";
 import {
     Select,
@@ -19,23 +21,19 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { plural } from "@/features/clinical/components/ClinicalBits";
+import {
+    LIVE_REFRESH_SECONDS,
+    visitsQueries,
+} from "@/features/visits/api/visitsQueries";
 import { VisitDetailsPanel } from "@/features/visits/components/map/VisitDetailsPanel";
 import {
     VisitLabel,
     visitPinId,
 } from "@/features/visits/components/map/VisitPin";
-import {
-    LIVE_REFRESH_SECONDS,
-    useLiveVisits,
-} from "@/features/visits/hooks/useLiveVisits";
-import {
-    VISIT_AREA_KEYS,
-    VISIT_AREAS,
-    livePhase,
-    type LivePhase,
-    type LiveVisit,
-    type VisitArea,
-} from "@/features/visits/stubs/visits";
+import type { LocatedPin, MapPin, MapSummary } from "@/features/visits/types";
+import { isLocated } from "@/features/visits/visitLabels";
+import { isAccessDenied } from "@/lib/api/errors";
 import { formatClock } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -45,99 +43,127 @@ const VisitMap = dynamic(
     { ssr: false, loading: () => <Skeleton className="size-full" /> },
 );
 
-const FILTERS = { area: tableFilter.oneOf(VISIT_AREA_KEYS) };
+/** Neighbourhoods, from the API. No personal data, so the URL may hold one. */
+const FILTERS = { area: tableFilter.text() };
+const ALL_AREAS = "__all";
 
-const ALL_AREAS = "all";
-const AREA_OPTIONS = [
-    { value: ALL_AREAS, label: "All areas" },
-    ...VISIT_AREA_KEYS.map(area => ({ value: area, label: VISIT_AREAS[area] })),
-];
-
-/** Live Visit Map (spec 0017): the visits in progress, on a map. UI only. */
-export function LiveVisitMapScreen({
-    visits,
-}: {
-    /** Defaults to the stub visits. */
-    visits?: readonly LiveVisit[];
-}) {
+/** Live Visit Map (spec 0017): on site now or checked out today, on a map. */
+export function LiveVisitMapScreen() {
     return (
         <div className="flex flex-col gap-8">
             <PageHeader
                 title="Live Visit Map"
                 description="Monitor active visits and carer deployment in real time."
             />
-            <React.Suspense
-                fallback={
-                    <div aria-busy="true">
-                        <span role="status" className="sr-only">
-                            Loading the live visit map
-                        </span>
-                        <Skeleton className="h-[720px] w-full" />
-                    </div>
-                }
-            >
-                <LiveVisitMapContent source={visits} />
+            <React.Suspense fallback={<MapFallback />}>
+                <LiveVisitMapContent />
             </React.Suspense>
         </div>
     );
 }
 
-function LiveVisitMapContent({ source }: { source?: readonly LiveVisit[] }) {
-    const { visits, updatedAt, isRefreshing, refresh } = useLiveVisits(source);
+const CARDS: { key: keyof MapSummary; label: string; hint: string }[] = [
+    {
+        key: "activeVisits",
+        label: "Active visits",
+        hint: "Visits currently in progress",
+    },
+    {
+        key: "checkedIn",
+        label: "Checked in",
+        hint: "Carers checked in successfully",
+    },
+    {
+        key: "checkedOut",
+        label: "Checked out",
+        hint: "Carers checked out successfully",
+    },
+    {
+        key: "livenessConcerns",
+        label: "Liveness concern",
+        hint: "Visits flagged for liveness review",
+    },
+];
+
+function LiveVisitMapContent() {
     const params = useTableParams({
         prefix: "map",
         sortableFields: [],
         filters: FILTERS,
     });
-    const [selectedRef, setSelectedRef] = React.useState<string | null>(null);
+    const area = params.filters.area || null;
+    const query = useQuery(visitsQueries.liveMap(area));
+    const [selectedId, setSelectedId] = React.useState<string | null>(null);
+    const [isRefreshing, setIsRefreshing] = React.useState(false);
 
-    const { area } = params.filters;
-    const shown = area ? visits.filter(v => v.live.area === area) : visits;
-    const selected = shown.find(v => v.ref === selectedRef) ?? null;
-    const count = (phase: LivePhase) =>
-        visits.filter(v => livePhase(v) === phase).length;
+    const { data, error, isPlaceholderData } = query;
+    // Access can be taken away while the page is open, so a refusal also
+    // replaces what is already on screen.
+    if (error && (!data || isAccessDenied(error)))
+        return (
+            <div className="border-border bg-card rounded-xl border">
+                <QueryErrorState
+                    error={error}
+                    onRetry={() => void query.refetch()}
+                    title="We could not load the live visit map"
+                />
+            </div>
+        );
+    if (!data) return <MapFallback />;
 
-    const chooseArea = (next: VisitArea | null) => {
+    // While a new area loads, the last answer is still the old area's.
+    const visits =
+        isPlaceholderData && area
+            ? data.visits.filter(visit => visit.area === area)
+            : data.visits;
+    const located = visits.filter(isLocated);
+    const unlocated = visits.filter(visit => !isLocated(visit));
+    const selected = visits.find(v => v.visitId === selectedId) ?? null;
+    const updated = formatClock(data.updatedAt ?? query.dataUpdatedAt);
+
+    const chooseArea = (next: string) => {
         params.setFilters({ area: next });
-        setSelectedRef(null);
+        setSelectedId(null);
     };
     const closeDetails = () => {
-        if (selectedRef) {
-            document.getElementById(visitPinId(selectedRef))?.focus();
-        }
-        setSelectedRef(null);
+        if (selectedId)
+            document.getElementById(visitPinId(selectedId))?.focus();
+        setSelectedId(null);
+    };
+    // The button spins for its own press, not for the silent refreshes.
+    const refresh = async () => {
+        setIsRefreshing(true);
+        await query.refetch();
+        setIsRefreshing(false);
+    };
+    const choice = {
+        selectedId: selected?.visitId ?? null,
+        onSelect: setSelectedId,
     };
 
     return (
         <div className="flex flex-col gap-6">
             <MetricGroup className="lg:grid-cols-4">
-                <MetricCard
-                    label="Active visits"
-                    value={visits.length}
-                    hint="Visits currently in progress"
-                />
-                <MetricCard
-                    label="Checked in"
-                    value={count("CHECKED_IN")}
-                    hint="Carers checked in successfully"
-                />
-                <MetricCard
-                    label="Checked out"
-                    value={count("CHECKED_OUT")}
-                    hint="Carers checked out successfully"
-                />
-                <MetricCard
-                    label="Liveness concern"
-                    value={count("CONCERN")}
-                    hint="Visits flagged for liveness review"
-                />
+                {CARDS.map(({ key, label, hint }) => (
+                    <MetricCard
+                        key={key}
+                        label={label}
+                        hint={hint}
+                        loading={isPlaceholderData}
+                        value={data.summary?.[key] ?? null}
+                    />
+                ))}
             </MetricGroup>
 
             <div className="flex flex-wrap items-end justify-between gap-4">
-                <AreaSelect value={area} onChange={chooseArea} />
+                <AreaSelect
+                    areas={data.areas}
+                    value={area ?? ""}
+                    onChange={chooseArea}
+                />
                 <div className="flex items-center gap-4">
                     <span className="bg-card text-subtle-foreground flex h-9 items-center rounded-sm px-2.5 text-xs font-medium">
-                        {`Live · ${LIVE_REFRESH_SECONDS}s refresh`}
+                        {`Live · ${data.refreshSeconds || LIVE_REFRESH_SECONDS}s refresh`}
                     </span>
                     <Button
                         variant="secondary"
@@ -154,34 +180,52 @@ function LiveVisitMapContent({ source }: { source?: readonly LiveVisit[] }) {
                 </div>
             </div>
 
+            {error && (
+                <p role="alert" className="text-warning text-sm font-medium">
+                    {`The map could not refresh, so it still shows ${updated}. It keeps trying.`}
+                </p>
+            )}
+
             <div className="flex flex-col gap-4 xl:flex-row">
-                <section
-                    aria-label="Active visit map"
-                    className="border-border bg-card relative h-[512px] min-w-0 overflow-hidden rounded-md border xl:flex-1"
-                >
-                    <MapOrList
-                        visits={shown}
-                        selectedRef={selected?.ref ?? null}
-                        onSelect={setSelectedRef}
-                    />
-                    <div className="border-border bg-card absolute top-3.5 left-3.5 z-10 flex items-center gap-2.5 rounded-sm border p-2.5">
-                        <span className="text-foreground text-sm font-medium">
-                            {area
-                                ? `${VISIT_AREAS[area]}, Ikeja`
-                                : "Ikeja, Lagos"}
-                        </span>
-                        <span className="text-muted-foreground text-xs">
-                            {shown.length === 0
-                                ? "0 active visits"
-                                : `${shown.length} of ${visits.length} visits`}
-                            {` · Updated ${formatClock(updatedAt)}`}
-                        </span>
-                    </div>
-                </section>
+                <div className="flex min-w-0 flex-col gap-4 xl:flex-1">
+                    <section
+                        aria-label="Active visit map"
+                        aria-busy={isPlaceholderData || undefined}
+                        className="border-border bg-card relative h-[512px] overflow-hidden rounded-md border"
+                    >
+                        <MapOrList visits={located} {...choice} />
+                        <div className="border-border bg-card absolute top-3.5 left-3.5 z-10 flex items-center gap-2.5 rounded-sm border p-2.5">
+                            <span className="text-foreground text-sm font-medium">
+                                {area ?? "All areas"}
+                            </span>
+                            <span className="text-muted-foreground text-xs">
+                                {plural(visits.length, "visit", "visits")}
+                                {` · Updated ${updated}`}
+                            </span>
+                        </div>
+                    </section>
+                    {unlocated.length > 0 && (
+                        <section
+                            aria-labelledby="unlocated-title"
+                            className="border-border bg-card flex flex-col gap-3 rounded-md border p-5"
+                        >
+                            <h2
+                                id="unlocated-title"
+                                className="text-foreground text-sm font-semibold"
+                            >
+                                Not on the map
+                            </h2>
+                            <VisitButtons
+                                label="Visits with no location"
+                                visits={unlocated}
+                                {...choice}
+                            />
+                        </section>
+                    )}
+                </div>
                 <VisitDetailsPanel
                     visit={selected}
-                    visitCount={shown.length}
-                    updatedAt={updatedAt}
+                    visitCount={visits.length}
                     onClose={closeDetails}
                 />
             </div>
@@ -190,29 +234,32 @@ function LiveVisitMapContent({ source }: { source?: readonly LiveVisit[] }) {
 }
 
 function AreaSelect({
+    areas,
     value,
     onChange,
 }: {
-    value: VisitArea | null;
-    onChange: (area: VisitArea | null) => void;
+    areas: readonly string[];
+    /** Empty for every area. */
+    value: string;
+    onChange: (area: string) => void;
 }) {
-    const labelOf = (v: unknown) =>
-        AREA_OPTIONS.find(option => option.value === v)?.label ?? "";
-
+    // An area in the URL stays listed when its last visit has ended.
+    const options = value && !areas.includes(value) ? [value, ...areas] : areas;
     return (
         <Select
-            value={value ?? ALL_AREAS}
+            value={value || ALL_AREAS}
             onValueChange={next =>
-                onChange(VISIT_AREA_KEYS.find(key => key === next) ?? null)
+                onChange(!next || next === ALL_AREAS ? "" : next)
             }
         >
             <SelectTrigger aria-label="Area" className="h-11 w-full sm:w-68">
-                <SelectValue>{labelOf}</SelectValue>
+                <SelectValue>{() => value || "All areas"}</SelectValue>
             </SelectTrigger>
             <SelectContent>
-                {AREA_OPTIONS.map(option => (
-                    <SelectItem key={option.value} value={option.value}>
-                        {option.label}
+                <SelectItem value={ALL_AREAS}>All areas</SelectItem>
+                {options.map(area => (
+                    <SelectItem key={area} value={area}>
+                        {area}
                     </SelectItem>
                 ))}
             </SelectContent>
@@ -220,11 +267,11 @@ function AreaSelect({
     );
 }
 
-type MapProps = {
-    visits: readonly LiveVisit[];
-    selectedRef: string | null;
-    onSelect: (ref: string) => void;
+type Choice = {
+    selectedId: string | null;
+    onSelect: (visitId: string) => void;
 };
+type MapProps = Choice & { visits: readonly LocatedPin[] };
 
 let webglSupport: boolean | undefined;
 function supportsWebgl() {
@@ -245,34 +292,54 @@ function MapOrList(props: MapProps) {
     return canDraw ? <VisitMap {...props} /> : <VisitList {...props} />;
 }
 
-function VisitList({ visits, selectedRef, onSelect }: MapProps) {
+function VisitList(props: MapProps) {
     return (
         <div className="flex h-full flex-col gap-4 overflow-y-auto p-5 pt-20">
             <p className="text-muted-foreground text-sm">
                 This browser cannot draw the map, so the visits are listed here.
             </p>
-            <ul
-                aria-label="Active visits"
-                className="grid gap-3 sm:grid-cols-2"
-            >
-                {visits.map(visit => (
-                    <li key={visit.ref}>
-                        <button
-                            type="button"
-                            id={visitPinId(visit.ref)}
-                            aria-pressed={visit.ref === selectedRef}
-                            onClick={() => onSelect(visit.ref)}
-                            className={cn(
-                                "border-border hover:border-input-hover focus-ring flex w-full cursor-pointer flex-col items-start gap-px rounded-sm border p-3 text-left transition-colors",
-                                visit.ref === selectedRef &&
-                                    "border-primary bg-brand-tint",
-                            )}
-                        >
-                            <VisitLabel visit={visit} />
-                        </button>
-                    </li>
-                ))}
-            </ul>
+            <VisitButtons label="Active visits" {...props} />
+        </div>
+    );
+}
+
+/** Visits as plain buttons, for the ones with no pin to press. */
+function VisitButtons({
+    label,
+    visits,
+    selectedId,
+    onSelect,
+}: Choice & { label: string; visits: readonly MapPin[] }) {
+    return (
+        <ul aria-label={label} className="grid gap-3 sm:grid-cols-2">
+            {visits.map(visit => (
+                <li key={visit.visitId}>
+                    <button
+                        type="button"
+                        id={visitPinId(visit.visitId)}
+                        aria-pressed={visit.visitId === selectedId}
+                        onClick={() => onSelect(visit.visitId)}
+                        className={cn(
+                            "border-border hover:border-input-hover focus-ring flex w-full cursor-pointer flex-col items-start gap-px rounded-sm border p-3 text-left transition-colors",
+                            visit.visitId === selectedId &&
+                                "border-primary bg-brand-tint",
+                        )}
+                    >
+                        <VisitLabel visit={visit} />
+                    </button>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+function MapFallback() {
+    return (
+        <div aria-busy="true">
+            <span role="status" className="sr-only">
+                Loading the live visit map
+            </span>
+            <Skeleton className="h-[720px] w-full" />
         </div>
     );
 }

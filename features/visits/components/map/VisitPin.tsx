@@ -1,22 +1,23 @@
 import { Avatar } from "@/components/ui/avatar";
-import { livePhase, type LiveVisit } from "@/features/visits/stubs/visits";
+import type { MapPin } from "@/features/visits/types";
+import {
+    carerName,
+    isCheckedOut,
+    isLocated,
+    needsAttention,
+    patientName,
+} from "@/features/visits/visitLabels";
 import { cn } from "@/lib/utils";
 
-export const visitPinId = (ref: string) => `visit-pin-${ref}`;
+export const visitPinId = (visitId: string) => `visit-pin-${visitId}`;
 
 const PIN_PATH =
     "M20 38C20 38 6 25 6 17C6 15.1615 6.36212 13.341 7.06569 11.6424C7.76925 9.94387 8.80048 8.40052 10.1005 7.1005C11.4005 5.80048 12.9439 4.76925 14.6424 4.06569C16.341 3.36212 18.1615 3 20 3C21.8385 3 23.659 3.36212 25.3576 4.06569C27.0561 4.76925 28.5995 5.80048 29.8995 7.1005C31.1995 8.40052 32.2307 9.94387 32.9343 11.6424C33.6379 13.341 34 15.1615 34 17C34 25 20 38 20 38Z";
 
 /** The Figma pin: green on site, blue checked out, a red dot for a concern. */
-function PinShape({
-    visit,
-    selected,
-}: {
-    visit: LiveVisit;
-    selected: boolean;
-}) {
-    const phase = livePhase(visit);
-    const noGps = visit.live.gps === "UNAVAILABLE";
+function PinShape({ visit, selected }: { visit: MapPin; selected: boolean }) {
+    const concern = needsAttention(visit);
+    const noGps = visit.locationSource === "PATIENT_ADDRESS";
     return (
         <svg
             width="40"
@@ -32,9 +33,7 @@ function PinShape({
                     cy="20"
                     r="20"
                     className={
-                        phase === "CONCERN"
-                            ? "fill-danger-border"
-                            : "fill-brand-tint"
+                        concern ? "fill-danger-border" : "fill-brand-tint"
                     }
                 />
             )}
@@ -43,12 +42,14 @@ function PinShape({
                 strokeWidth={noGps ? 3 : 2}
                 strokeDasharray={noGps ? "2 2" : undefined}
                 className={cn(
-                    visit.actualEnd ? "fill-map-pin-out" : "fill-map-pin-in",
+                    isCheckedOut(visit)
+                        ? "fill-map-pin-out"
+                        : "fill-map-pin-in",
                     noGps ? "stroke-warning" : "stroke-card",
                 )}
             />
             <circle cx="20" cy="17" r="5" className="fill-card" />
-            {phase === "CONCERN" && (
+            {concern && (
                 <circle
                     cx="32"
                     cy="6"
@@ -62,33 +63,39 @@ function PinShape({
 }
 
 /** The carer, patient and any warning. Shared by the pins and the plain list. */
-export function VisitLabel({ visit }: { visit: LiveVisit }) {
+export function VisitLabel({ visit }: { visit: MapPin }) {
     return (
         <>
             <span className="flex items-center gap-2">
                 <Avatar
-                    name={visit.carer.name}
-                    src={visit.carer.avatarUrl}
+                    name={carerName(visit)}
+                    src={visit.carer?.avatarUrl ?? null}
                     size="xs"
                     decorative
                     className="size-5"
                 />
                 <span className="text-foreground text-sm font-medium">
-                    {visit.carer.name}
+                    {carerName(visit)}
                 </span>
             </span>
             <span className="text-muted-foreground text-xs">
-                {visit.patient.name}
+                {patientName(visit)}
             </span>
-            {!visit.live.liveness.verified && (
+            {needsAttention(visit) && (
                 <span className="text-danger text-xs font-medium">
                     Liveness concern
                 </span>
             )}
-            {visit.live.gps === "UNAVAILABLE" && (
+            {!isLocated(visit) ? (
                 <span className="text-warning text-xs font-medium">
-                    GPS unavailable · Patient address
+                    Location unavailable
                 </span>
+            ) : (
+                visit.locationSource === "PATIENT_ADDRESS" && (
+                    <span className="text-warning text-xs font-medium">
+                        GPS unavailable · Patient address
+                    </span>
+                )
             )}
         </>
     );
@@ -102,7 +109,7 @@ export function VisitPin({
     compact,
     onSelect,
 }: {
-    visit: LiveVisit;
+    visit: MapPin;
     selected: boolean;
     /** Above when the label would run off the map's right edge. */
     side: "right" | "above";
@@ -113,7 +120,7 @@ export function VisitPin({
     return (
         <button
             type="button"
-            id={visitPinId(visit.ref)}
+            id={visitPinId(visit.visitId)}
             aria-pressed={selected}
             onClick={onSelect}
             className="group/pin focus-ring relative block size-10 cursor-pointer rounded-full"
@@ -127,9 +134,9 @@ export function VisitPin({
                         : "right-[-30px] bottom-full mb-0.5",
                     selected && [
                         "border-2",
-                        livePhase(visit) === "CONCERN"
+                        needsAttention(visit)
                             ? "border-danger"
-                            : visit.actualEnd
+                            : isCheckedOut(visit)
                               ? "border-map-pin-out"
                               : "border-success",
                     ],

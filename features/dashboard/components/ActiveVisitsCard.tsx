@@ -181,9 +181,7 @@ function ActiveVisitsTable() {
             columns={columns}
             data={query.data?.items ?? []}
             getRowId={row => row.id}
-            // The visit record page still runs on its own stubs and would answer
-            // "not found" for a real visit, so rows open the visits section.
-            getRowHref={() => "/visits"}
+            getRowHref={row => `/visits/${encodeURIComponent(row.id)}`}
             page={params.page}
             totalPages={totalPages ?? 0}
             onPageChange={params.setPage}

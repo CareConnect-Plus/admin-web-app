@@ -1,6 +1,6 @@
 "use client";
 
-import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
 import { notFound } from "next/navigation";
 
 import {
@@ -10,17 +10,15 @@ import {
     type BreadcrumbItem,
 } from "@/components/patterns/page";
 import { Badge } from "@/components/ui/badge";
-import { NotYet, StatusBadge } from "@/features/finance/components/FinanceBits";
+import { NotYet } from "@/features/finance/components/FinanceBits";
+import { Loaded } from "@/features/patients/components/PatientGate";
+import { styleOf } from "@/features/patients/patientLabels";
 import { Stars } from "@/features/reports/components/ReportBits";
 import { CalendarTickIcon } from "@/features/shell/icons";
-import { VISIT_STATUS } from "@/features/visits/components/visitStatus";
-import {
-    findVisit,
-    minutesBetween,
-    type Coordinates,
-    type EmarState,
-    type Visit,
-} from "@/features/visits/stubs/visits";
+import { visitsQueries } from "@/features/visits/api/visitsQueries";
+import { VisitStatusBadge } from "@/features/visits/components/VisitStatusBadge";
+import type { GpsPoint, VisitDetail } from "@/features/visits/types";
+import { EMAR_STATUS, patientName } from "@/features/visits/visitLabels";
 import { formatDate, formatTime } from "@/lib/format";
 
 const BREADCRUMB: BreadcrumbItem[] = [
@@ -29,11 +27,11 @@ const BREADCRUMB: BreadcrumbItem[] = [
     { label: "Visit detail" },
 ];
 
-const timeOrDash = (value: string | null, label: string) =>
+const timeOrDash = (value: string | null | undefined, label: string) =>
     value ? formatTime(value) : <NotYet label={label} />;
 
 /** "6.52441° N, 3.37921° E" */
-function formatCoordinates({ latitude, longitude }: Coordinates) {
+function formatCoordinates(latitude: number, longitude: number) {
     const part = (value: number, positive: string, negative: string) =>
         `${Math.abs(value).toFixed(5)}° ${value < 0 ? negative : positive}`;
     return `${part(latitude, "N", "S")}, ${part(longitude, "E", "W")}`;
@@ -42,18 +40,29 @@ function formatCoordinates({ latitude, longitude }: Coordinates) {
 const yesNo = (value: boolean) => (value ? "Yes" : "No");
 
 /** One visit's record (spec 0017). Read only. */
-export function VisitDetailScreen({ visitRef }: { visitRef: string }) {
-    const visit = findVisit(visitRef); // STUB: becomes the visit query
-    if (!visit) notFound();
+export function VisitDetailScreen({ visitId }: { visitId: string }) {
+    const query = useQuery(visitsQueries.detail(visitId));
+    const status = query.error?.status;
+    // ASSUMED: an id that is not a UUID answers 400. An unknown one is 404.
+    if (!query.data && (status === 404 || status === 400)) notFound();
+    return (
+        <Loaded query={query} label="this visit">
+            {visit => <VisitRecord visit={visit} />}
+        </Loaded>
+    );
+}
 
+function VisitRecord({ visit }: { visit: VisitDetail }) {
+    const day = visit.scheduledStart ?? visit.visitDate;
+    const date = day && formatDate(day);
     return (
         <div className="flex flex-col gap-8">
             <PageHeader
-                title={`Visit ${visit.ref}`}
-                titleAddon={
-                    <StatusBadge status={visit.status} styles={VISIT_STATUS} />
-                }
-                description={`${formatDate(visit.scheduledStart)} • ${visit.service}`}
+                title={visit.visitRef ? `Visit ${visit.visitRef}` : "Visit"}
+                titleAddon={<VisitStatusBadge status={visit.status} />}
+                description={[date, visit.serviceType]
+                    .filter(Boolean)
+                    .join(" • ")}
                 breadcrumb={BREADCRUMB}
             />
 
@@ -65,12 +74,20 @@ export function VisitDetailScreen({ visitRef }: { visitRef: string }) {
                     <DetailGrid
                         className="lg:grid-cols-4"
                         items={[
-                            { label: "Patient", value: visit.patient.name },
-                            { label: "Patient ID", value: visit.patient.code },
-                            { label: "Carer", value: visit.carer.name },
+                            { label: "Patient", value: patientName(visit) },
+                            {
+                                label: "Patient ID",
+                                value: visit.patientCode ?? <NotYet />,
+                            },
+                            {
+                                label: "Carer",
+                                value: visit.carer?.name ?? (
+                                    <NotYet label="No carer assigned" />
+                                ),
+                            },
                             {
                                 label: "Visit date",
-                                value: formatDate(visit.scheduledStart),
+                                value: date ?? <NotYet label="No date" />,
                             },
                         ]}
                     />
@@ -89,11 +106,15 @@ export function VisitDetailScreen({ visitRef }: { visitRef: string }) {
                                 items={[
                                     {
                                         label: "eMAR completion",
-                                        value: <Emar state={visit.emar} />,
+                                        value: (
+                                            <Emar status={visit.emarStatus} />
+                                        ),
                                     },
                                     {
                                         label: "Biometric readings recorded",
-                                        value: yesNo(visit.biometricsRecorded),
+                                        value: yesNo(
+                                            visit.biometricReadingsRecorded,
+                                        ),
                                     },
                                     {
                                         label: "Incident flagged",
@@ -112,7 +133,7 @@ export function VisitDetailScreen({ visitRef }: { visitRef: string }) {
                                 items={[
                                     {
                                         label: "Visit note",
-                                        value: visit.note ?? "No note yet",
+                                        value: visit.visitNote ?? "No note yet",
                                     },
                                 ]}
                             />
@@ -124,8 +145,8 @@ export function VisitDetailScreen({ visitRef }: { visitRef: string }) {
     );
 }
 
-function TimingCard({ visit }: { visit: Visit }) {
-    const { actualStart, actualEnd, scheduledStart, scheduledEnd } = visit;
+function TimingCard({ visit }: { visit: VisitDetail }) {
+    const { actualStart, actualEnd, actualMinutes } = visit;
     return (
         <SectionCard title="Visit timing">
             <DetailGrid
@@ -133,7 +154,10 @@ function TimingCard({ visit }: { visit: Visit }) {
                 items={[
                     {
                         label: "Scheduled start time",
-                        value: formatTime(scheduledStart),
+                        value: timeOrDash(
+                            visit.scheduledStart,
+                            "Not scheduled",
+                        ),
                     },
                     {
                         label: "Actual start time",
@@ -141,7 +165,7 @@ function TimingCard({ visit }: { visit: Visit }) {
                     },
                     {
                         label: "Scheduled end time",
-                        value: formatTime(scheduledEnd),
+                        value: timeOrDash(visit.scheduledEnd, "Not scheduled"),
                     },
                     {
                         label: "Actual end time",
@@ -149,13 +173,13 @@ function TimingCard({ visit }: { visit: Visit }) {
                     },
                     {
                         label: "Scheduled duration",
-                        value: `${minutesBetween(scheduledStart, scheduledEnd)} mins`,
+                        value: `${visit.scheduledMinutes} mins`,
                     },
                     {
                         label: "Actual duration",
                         value:
-                            actualStart && actualEnd ? (
-                                `${minutesBetween(actualStart, actualEnd)} mins`
+                            typeof actualMinutes === "number" ? (
+                                `${actualMinutes} mins`
                             ) : (
                                 <NotYet label="Not ended" />
                             ),
@@ -166,11 +190,17 @@ function TimingCard({ visit }: { visit: Visit }) {
     );
 }
 
-function GpsCard({ visit }: { visit: Visit }) {
-    const position = (value: Coordinates | null) =>
-        value ? formatCoordinates(value) : <NotYet label="No GPS recorded" />;
+function GpsCard({ visit }: { visit: VisitDetail }) {
+    const { checkIn, checkOut } = visit;
+    const position = (point: GpsPoint | null) =>
+        typeof point?.latitude === "number" &&
+        typeof point.longitude === "number" ? (
+            formatCoordinates(point.latitude, point.longitude)
+        ) : (
+            <NotYet label="No GPS recorded" />
+        );
     // A canceled visit was never due a check in.
-    const awaited = !visit.actualStart && visit.status !== "CANCELED";
+    const awaited = !visit.checkedIn && visit.status !== "CANCELLED";
 
     return (
         <SectionCard
@@ -182,19 +212,19 @@ function GpsCard({ visit }: { visit: Visit }) {
                 items={[
                     {
                         label: "Check-in",
-                        value: timeOrDash(visit.actualStart, "Not checked in"),
+                        value: timeOrDash(checkIn?.at, "Not checked in"),
                     },
                     {
                         label: "Check-in latitude, longitude",
-                        value: position(visit.checkInGps),
+                        value: position(checkIn),
                     },
                     {
                         label: "Check-out",
-                        value: timeOrDash(visit.actualEnd, "Not checked out"),
+                        value: timeOrDash(checkOut?.at, "Not checked out"),
                     },
                     {
                         label: "Check-out latitude, longitude",
-                        value: position(visit.checkOutGps),
+                        value: position(checkOut),
                     },
                 ]}
             />
@@ -202,16 +232,14 @@ function GpsCard({ visit }: { visit: Visit }) {
     );
 }
 
-function Emar({ state }: { state: EmarState }) {
-    if (state === "NOT_STARTED") return "Not yet";
-    return state === "COMPLETED" ? (
-        <Badge tone="success">Completed</Badge>
-    ) : (
-        <Badge tone="warning">Pending</Badge>
-    );
+/** A badge only once there is medication to follow, as in the Figma. */
+function Emar({ status }: { status: string | null }) {
+    if (!status) return <NotYet />;
+    const { label, tone } = styleOf(EMAR_STATUS, status);
+    return tone === "neutral" ? label : <Badge tone={tone}>{label}</Badge>;
 }
 
-function RatingCard({ rating }: { rating: Visit["rating"] }) {
+function RatingCard({ rating }: { rating: VisitDetail["rating"] }) {
     return (
         <SectionCard title="Rating">
             <div className="flex flex-col gap-2">

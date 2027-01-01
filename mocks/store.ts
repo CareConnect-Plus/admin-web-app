@@ -3,6 +3,7 @@ import type { SessionDetail } from "@/features/sessions/types";
 import type { Portal } from "@/lib/api/types";
 import { seedPatients, type MockPatient } from "@/mocks/fixtures/patients";
 import { seedRolesAndUsers } from "@/mocks/fixtures/roles";
+import { seedVisits, type MockVisit } from "@/mocks/fixtures/visits";
 
 /*
  * The in memory store the mock handlers read and write (spec 0006 AC-18). A
@@ -21,10 +22,20 @@ export type MockStore = {
     sessions: Record<Portal, SessionDetail[]> | null;
     /** The tenant's patients, newest first (spec 0031). */
     patients: MockPatient[];
+    /** The tenant's visits, latest scheduled first (spec 0017). */
+    visits: MockVisit[];
+    /** When the live map was first asked for; its clock runs from there. */
+    liveMapOpenedAt: number | null;
 };
 
 function seed(): MockStore {
-    return { ...seedRolesAndUsers(), sessions: null, patients: seedPatients() };
+    return {
+        ...seedRolesAndUsers(),
+        sessions: null,
+        patients: seedPatients(),
+        visits: seedVisits(),
+        liveMapOpenedAt: null,
+    };
 }
 
 let store: MockStore = seed();
