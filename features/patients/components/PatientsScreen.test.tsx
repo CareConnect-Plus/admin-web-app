@@ -78,6 +78,22 @@ describe("PatientsScreen", () => {
         await shows("Grace Eze");
     });
 
+    it("searches with the tab, from page 1, and clears (AC-17)", async () => {
+        const user = await renderPatients(<PatientsScreen />);
+        await shows(...FIRST_PAGE);
+        await user.click(button("Next"));
+        await shows("Uche Okonkwo", "Halima Yusuf", "Tunde Bakare");
+
+        const box = screen.getByRole("searchbox", { name: "Search patients" });
+        await user.type(box, " grace.eze@ ");
+        await shows("Grace Eze");
+
+        await user.click(screen.getByRole("tab", { name: "Care Active" }));
+        await user.click(await screen.findByRole("button", { name: /clear/i }));
+        await shows(...FIRST_PAGE);
+        expect(box).toHaveValue("");
+    });
+
     it("opens on the tab the URL names (AC-2)", async () => {
         await renderPatients(<PatientsScreen />, {
             search: "?patients_tab=inactive",

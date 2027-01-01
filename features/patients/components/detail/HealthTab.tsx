@@ -4,10 +4,11 @@ import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PlusIcon, TrashIcon } from "lucide-react";
 
-import { ConfirmDialog } from "@/components/patterns/dialogs";
+import { ConfirmDialog, ReasonDialog } from "@/components/patterns/dialogs";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { EditIcon } from "@/features/admins/icons";
+import { patientsApi } from "@/features/patients/api/patientsApi";
 import {
     patientsMutations,
     patientsQueries,
@@ -18,6 +19,8 @@ import {
 } from "@/features/patients/components/detail/HealthRecordDialog";
 import { LinkPatientDeviceDialog } from "@/features/patients/components/detail/LinkPatientDeviceDialog";
 import { ReviewUpdateSheet } from "@/features/patients/components/detail/ReviewUpdateSheet";
+import { ClashDialog } from "@/features/patients/components/ClashDialog";
+import { HealthHistory } from "@/features/patients/components/detail/HealthHistory";
 import { ChoicesDialog } from "@/features/patients/components/ChoicesDialog";
 import {
     AuthorBadge,
@@ -45,10 +48,13 @@ import {
     toStatusInput,
     type UpdateSide,
 } from "@/features/patients/healthRecords";
-import type {
-    RecordKind,
-    RecordValues,
+import { readFresh, useClash } from "@/features/patients/hooks/useClash";
+import {
+    NOTE_MAX,
+    type RecordKind,
+    type RecordValues,
 } from "@/features/patients/hooks/useHealthRecordController";
+import { recordClash } from "@/features/patients/safety";
 import {
     COGNITION_LEVEL,
     CONDITIONS,
@@ -78,7 +84,7 @@ import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 
 type ListKind = "medication" | "allergy";
-type Removal = { kind: ListKind | "diagnosis" | "device"; id: string };
+type Removal = { kind: ListKind | "diagnosis"; id: string };
 
 const LIST = {
     diagnosis: "conditions",
@@ -92,6 +98,44 @@ const NOUN: Record<RecordKind | "diagnosis", string> = {
     mobility: "Mobility status",
     cognition: "Cognitive status",
 };
+
+/**
+ * The dialog that updates one record, or null when the record is gone. `both`
+ * keeps asking for mobility and cognition together.
+ */
+function editTarget(
+    kind: RecordKind,
+    id: string,
+    { medications, allergies, status }: HealthProfile,
+    both = false,
+): RecordTarget | null {
+    if (kind === "medication") {
+        const before = medications.find(item => item.id === id);
+        return before
+            ? { kind, id, before, values: medicationValues(before) }
+            : null;
+    }
+    if (kind === "allergy") {
+        const before = allergies.find(item => item.id === id);
+        return before
+            ? { kind, id, before, values: allergyValues(before) }
+            : null;
+    }
+    const { mobilityStatus, cognitionStatus } = status;
+    const mobility = kind === "mobility";
+    const askBoth = both || !(mobility ? cognitionStatus : mobilityStatus);
+    return {
+        kind,
+        id,
+        askBoth,
+        values: statusValues(kind, status),
+        // The other status is sent as it is now, so its changes are no clash.
+        before: {
+            ...(mobility || askBoth ? { mobilityStatus } : {}),
+            ...(!mobility || askBoth ? { cognitionStatus } : {}),
+        },
+    };
+}
 
 /** Health profile (Figma nodes 4676:101434 and 4676:102168). */
 export function HealthTab({ patient }: { patient: PatientDetail }) {
@@ -113,6 +157,8 @@ function Profile({
     const devices = useQuery(patientsQueries.devices(patient.id));
     const record = useDialogItem<RecordTarget>();
     const removal = useDialogItem<Removal>();
+    const unlinking = useDialogItem<string>();
+    const clash = useClash();
     const conditions = useDialogItem<"add" | "edit">();
     const [linking, setLinking] = React.useState(false);
     const [reviewing, setReviewing] = React.useState(false);
@@ -149,13 +195,33 @@ function Profile({
 
     const save = async (target: RecordTarget, values: RecordValues) => {
         const { kind, id: recordId } = target;
+        let current = health;
+        if (recordId !== null) {
+            const fresh = await readFresh(() => patientsApi.health(id));
+            if (!fresh) return false;
+            current = fresh;
+            const now = editTarget(kind, recordId, fresh, target.askBoth);
+            const found = recordClash(target.before, now?.before);
+            const answer =
+                found === "none" ? "save" : await clash.ask(found === "ask");
+            if (answer === "cancel") return false;
+            if (answer === "reload") {
+                queryClient.setQueryData(
+                    patientsQueries.health(id).queryKey,
+                    fresh,
+                );
+                if (now) record.show({ ...now, turn: (target.turn ?? 0) + 1 });
+                else record.setOpen(false);
+                return false;
+            }
+        }
         if (kind === "medication")
             await saveRecord.mutateAsync({
                 list: "medications",
                 recordId,
                 input: toMedicationInput(
                     values,
-                    health.medications.find(item => item.id === recordId),
+                    current.medications.find(item => item.id === recordId),
                 ),
             });
         else if (kind === "allergy")
@@ -164,24 +230,20 @@ function Profile({
                 recordId,
                 input: toAllergyInput(
                     values,
-                    health.allergies.find(item => item.id === recordId),
+                    current.allergies.find(item => item.id === recordId),
                 ),
             });
-        else await saveStatus.mutateAsync(toStatusInput(values, health.status));
+        else
+            await saveStatus.mutateAsync(toStatusInput(values, current.status));
         notify.success(
             `${NOUN[kind]} ${recordId === null ? "added" : "updated"} successfully`,
             "The patient's health profile is up to date.",
         );
     };
-    const editStatus = (kind: "mobility" | "cognition") =>
-        record.show({
-            kind,
-            id: kind,
-            values: statusValues(kind, health.status),
-            askBoth: !(kind === "mobility"
-                ? health.status.cognitionStatus
-                : health.status.mobilityStatus),
-        });
+    const edit = (kind: RecordKind, recordId: string) => {
+        const target = editTarget(kind, recordId, health);
+        if (target) record.show(target);
+    };
 
     const recorded = health.conditions.map(item => item.name);
     // One the patient chose in the app has no id, so it cannot be changed here.
@@ -192,14 +254,16 @@ function Profile({
         item.id ? [] : [item.name],
     );
     const adding = conditions.item !== "edit";
-    const saveConditions = async (names: string[]) => {
+    const removedBy = (names: string[]) =>
+        editable.filter(({ name }) =>
+            adding ? name === NO_CONDITIONS : !names.includes(name),
+        );
+    const saveConditions = async (names: string[], reason: string) => {
         await changeConditions.mutateAsync({
             add: names.filter(name => !recorded.includes(name)),
-            removeIds: editable
-                .filter(({ name }) =>
-                    adding ? name === NO_CONDITIONS : !names.includes(name),
-                )
-                .map(item => item.id),
+            removeIds: removedBy(names).map(item => item.id),
+            // Only "No known medical conditions" goes without being asked.
+            reason: reason || "Replaced by a recorded condition",
         });
         notify.success(
             `Conditions ${adding ? "added" : "updated"} successfully`,
@@ -207,19 +271,18 @@ function Profile({
         );
     };
 
-    const remove = async ({ kind, id: recordId }: Removal) => {
-        if (kind === "device") {
-            await unlinkDevice.mutateAsync(recordId);
-            notify.success(
-                "Device removed successfully",
-                "The biometric device has been successfully unassigned from the patient.",
-            );
-            return;
-        }
-        await removeRecord.mutateAsync({ list: LIST[kind], recordId });
+    const remove = async ({ kind, id: recordId }: Removal, reason: string) => {
+        await removeRecord.mutateAsync({ list: LIST[kind], recordId, reason });
         notify.success(
             `${NOUN[kind]} removed successfully`,
-            `The ${kind} has been removed from the patient's current health profile. Its previous record remains available in the update history.`,
+            `The ${kind} is no longer on the patient's current health profile.`,
+        );
+    };
+    const unlink = async (deviceId: string) => {
+        await unlinkDevice.mutateAsync(deviceId);
+        notify.success(
+            "Device removed successfully",
+            "The biometric device has been successfully unassigned from the patient.",
         );
     };
 
@@ -270,7 +333,10 @@ function Profile({
         </PatientAction>
     );
 
-    const removing = removal.item?.kind ?? "diagnosis";
+    const removing =
+        !removal.item || removal.item.kind === "diagnosis"
+            ? "condition"
+            : removal.item.kind;
 
     return (
         <div
@@ -392,11 +458,7 @@ function Profile({
                                             )}
                                         </span>
                                         {rowActions("medication", item, () =>
-                                            record.show({
-                                                kind: "medication",
-                                                id: item.id,
-                                                values: medicationValues(item),
-                                            }),
+                                            edit("medication", item.id),
                                         )}
                                     </div>
                                 )}
@@ -438,11 +500,7 @@ function Profile({
                                             )}
                                         </span>
                                         {rowActions("allergy", item, () =>
-                                            record.show({
-                                                kind: "allergy",
-                                                id: item.id,
-                                                values: allergyValues(item),
-                                            }),
+                                            edit("allergy", item.id),
                                         )}
                                     </div>
                                 )}
@@ -461,7 +519,7 @@ function Profile({
                             value={health.status.mobilityStatus}
                             styles={MOBILITY_LEVEL}
                             notes={health.status.reason}
-                            onEdit={() => editStatus("mobility")}
+                            onEdit={() => edit("mobility", "mobility")}
                         />
                         <StatusCard
                             patient={patient}
@@ -470,7 +528,7 @@ function Profile({
                             value={health.status.cognitionStatus}
                             styles={COGNITION_LEVEL}
                             notes={health.status.reason}
-                            onEdit={() => editStatus("cognition")}
+                            onEdit={() => edit("cognition", "cognition")}
                         />
                     </>
                 }
@@ -535,10 +593,9 @@ function Profile({
                                                             label={`Remove ${deviceName(device)}`}
                                                             danger
                                                             onClick={() =>
-                                                                removal.show({
-                                                                    kind: "device",
-                                                                    id: device.id,
-                                                                })
+                                                                unlinking.show(
+                                                                    device.id,
+                                                                )
                                                             }
                                                         >
                                                             <TrashIcon
@@ -587,12 +644,15 @@ function Profile({
                 }
             />
 
+            <HealthHistory history={health.history} />
+
             <HealthRecordDialog
                 target={record.item}
                 open={record.open}
                 onOpenChange={record.setOpen}
                 onSave={save}
                 returnFocusTo={topRef}
+                nested={<ClashDialog {...clash.dialog} />}
             />
             <ChoicesDialog
                 open={conditions.open}
@@ -626,6 +686,9 @@ function Profile({
                 initial={adding ? [] : editable.map(item => item.name)}
                 settle={soleCondition}
                 needsChange={!adding}
+                needsReason={names =>
+                    removedBy(names).some(({ name }) => name !== NO_CONDITIONS)
+                }
                 submitLabel={adding ? "Save Conditions" : "Save Changes"}
                 onSave={saveConditions}
                 returnFocusTo={topRef}
@@ -635,24 +698,31 @@ function Profile({
                 onOpenChange={setLinking}
                 onSave={link}
             />
-            <ConfirmDialog
+            <ReasonDialog
                 open={removal.open}
                 onOpenChange={removal.setOpen}
                 tone="danger"
-                title={
-                    removing === "device"
-                        ? "Remove biometric device?"
-                        : `Remove ${removing === "diagnosis" ? "condition" : removing}?`
-                }
-                description={
-                    removing === "device"
-                        ? "Are you sure you want to unassign this device from this patient? The device will no longer be available for use during their visits."
-                        : `Are you sure you want to remove this ${removing === "diagnosis" ? "medical condition" : removing} from the patient's current health profile? ${removing === "diagnosis" ? "The" : "Its"} previous record will be retained in the update history.`
-                }
+                title={`Remove ${removing}?`}
+                description={`Are you sure you want to remove this ${removing === "condition" ? "medical condition" : removing} from the patient's current health profile?`}
+                reasonLabel="Reason for Removal"
+                min={1}
+                max={NOTE_MAX}
+                confirmLabel="Remove"
+                returnFocusTo={topRef}
+                onConfirm={async reason => {
+                    if (removal.item) await remove(removal.item, reason);
+                }}
+            />
+            <ConfirmDialog
+                open={unlinking.open}
+                onOpenChange={unlinking.setOpen}
+                tone="danger"
+                title="Remove biometric device?"
+                description="Are you sure you want to unassign this device from this patient? The device will no longer be available for use during their visits."
                 confirmLabel="Remove"
                 returnFocusTo={topRef}
                 onConfirm={async () => {
-                    if (removal.item) await remove(removal.item);
+                    if (unlinking.item) await unlink(unlinking.item);
                 }}
             />
             {update && compared && (

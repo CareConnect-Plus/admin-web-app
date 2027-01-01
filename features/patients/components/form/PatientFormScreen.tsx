@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 
@@ -10,7 +11,13 @@ import { SelectField } from "@/components/form/select-field";
 import { TextField } from "@/components/form/text-field";
 import { TextareaField } from "@/components/form/textarea-field";
 import { PageHeader } from "@/components/patterns/page";
-import { patientsMutations } from "@/features/patients/api/patientsQueries";
+import { patientsApi } from "@/features/patients/api/patientsApi";
+import {
+    patientsMutations,
+    patientsQueries,
+} from "@/features/patients/api/patientsQueries";
+import type { Registered } from "@/features/patients/api/registerPatient";
+import { ClashDialog } from "@/features/patients/components/ClashDialog";
 import {
     FormCard,
     FormFooter,
@@ -18,6 +25,7 @@ import {
     personOptions,
 } from "@/features/patients/components/form/FormBits";
 import { HealthProfileCard } from "@/features/patients/components/form/HealthProfileCard";
+import { UnsavedAnswers } from "@/features/patients/components/form/UnsavedAnswers";
 import {
     FILL_FIRST,
     NO_CHANGES,
@@ -36,14 +44,15 @@ import {
     SAVED_NOTES_MAX,
     usePatientFormController,
 } from "@/features/patients/hooks/usePatientFormController";
+import { readFresh, useClash } from "@/features/patients/hooks/useClash";
 import { usePeopleOptions } from "@/features/patients/hooks/usePeopleOptions";
 import {
     GENDERS,
-    listText,
     optionsOf,
     RELATIONSHIPS,
     textOptions,
 } from "@/features/patients/patientLabels";
+import { patientClash } from "@/features/patients/safety";
 import type {
     IntakeHealth,
     PatientDetail,
@@ -69,9 +78,16 @@ const GENDER_CLASS =
 
 /** Edit Patient (Figma node 4676:99817). */
 export function EditPatientScreen({ patientId }: { patientId: string }) {
+    const [turn, setTurn] = React.useState(0);
     return (
         <PatientGate patientId={patientId} editing>
-            {patient => <PatientFormScreen patient={patient} />}
+            {patient => (
+                <PatientFormScreen
+                    key={turn}
+                    patient={patient}
+                    onReload={() => setTurn(turn + 1)}
+                />
+            )}
         </PatientGate>
     );
 }
@@ -82,10 +98,18 @@ export function EditPatientScreen({ patientId }: { patientId: string }) {
  * answers live on the health profile tab.
  */
 export function PatientFormScreen({
-    patient = null,
+    patient: latest = null,
+    onReload,
 }: {
     patient?: PatientDetail | null;
+    /** Starts the form again from the newest record. */
+    onReload?: () => void;
 }) {
+    // As it was when the form opened. The query behind it refreshes, and
+    // comparing with that would miss someone else's change.
+    const [patient] = React.useState(latest);
+    const clash = useClash();
+    const [created, setCreated] = React.useState<Registered | null>(null);
     const router = useRouter();
     const queryClient = useQueryClient();
     const creating = useMutation(patientsMutations.create(queryClient));
@@ -108,12 +132,34 @@ export function PatientFormScreen({
     const save = async (input: PatientInput, health: IntakeHealth) => {
         const name = `${input.firstName} ${input.lastName}`;
         if (patient) {
+            const now = await readFresh(() => patientsApi.detail(patient.id));
+            if (!now) return;
+            const found = patientClash(patient, now);
+            const answer =
+                found === "none" ? "save" : await clash.ask(found === "ask");
+            if (answer === "cancel") return;
+            if (answer === "reload") {
+                const { queryKey } = patientsQueries.detail(patient.id);
+                if (now.careStatus === "INACTIVE_CARE") {
+                    // No form to go back to. Read again on the patient page,
+                    // because here it would show the not found page first.
+                    void queryClient.invalidateQueries({
+                        queryKey,
+                        refetchType: "none",
+                    });
+                    router.push(back);
+                } else {
+                    queryClient.setQueryData(queryKey, now);
+                    onReload?.();
+                }
+                return;
+            }
             await updating.mutateAsync(input);
             notify.success("Patient record updated", `${name} is up to date.`);
             router.push(back);
             return;
         }
-        const created = await creating.mutateAsync({ input, health });
+        const added = await creating.mutateAsync({ input, health });
         const supervisor =
             supervisors.people.find(({ id }) => id === input.supervisorId)
                 ?.name ?? "The supervisor";
@@ -121,17 +167,13 @@ export function PatientFormScreen({
             "Patient added successfully",
             `${name} has been registered. ${supervisor} has been asked to complete the assessment.`,
         );
-        if (!created.emailSent)
+        if (!added.emailSent)
             notify.warning(
                 "Invitation email not sent",
                 `We could not email ${input.email} the link to set a password.`,
             );
-        if (created.unsaved.length > 0) {
-            notify.warning(
-                "Some health details were not saved",
-                `Add ${listText(created.unsaved)} again on the health profile.`,
-            );
-            router.push(`${patientPath(created.patient.id)}?tab=health`);
+        if (added.unsaved.length > 0) {
+            setCreated(added);
             return;
         }
         router.push(back);
@@ -151,8 +193,10 @@ export function PatientFormScreen({
         helpers: formik.getFieldHelpers(name),
     });
 
+    if (created) return <UnsavedAnswers created={created} />;
     return (
         <div className="flex flex-col gap-8">
+            <ClashDialog {...clash.dialog} />
             <PageHeader
                 className={DETAIL_HEADER}
                 breadcrumb={patientBreadcrumb(

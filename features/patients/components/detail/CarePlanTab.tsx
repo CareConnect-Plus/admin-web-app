@@ -1,20 +1,17 @@
 "use client";
 
 import * as React from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { CheckIcon, EyeIcon, PlusIcon } from "lucide-react";
 
-import { ConfirmDialog } from "@/components/patterns/dialogs";
 import { DisabledReason } from "@/components/patterns/disabled-reason";
 import { SideSheet } from "@/components/patterns/side-sheet";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { EditIcon } from "@/features/admins/icons";
-import {
-    patientsMutations,
-    patientsQueries,
-} from "@/features/patients/api/patientsQueries";
+import { patientsQueries } from "@/features/patients/api/patientsQueries";
+import { ApprovePlanDialog } from "@/features/patients/components/detail/ApprovePlanDialog";
 import { EmptyCard } from "@/features/patients/components/detail/EmptyCard";
 import {
     DetailColumns,
@@ -57,7 +54,6 @@ import {
     type Detail,
 } from "@/features/training/components/TrainingBits";
 import { formatDateTime, formatDuration } from "@/lib/format";
-import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 
 const planPath = (patient: PatientDetail) =>
@@ -358,6 +354,7 @@ function Plan({
     detail: CarePlanDetail;
 }) {
     const [approving, setApproving] = React.useState(false);
+    const [approvals, setApprovals] = React.useState(0);
     const viewed = useDialogItem<CarePlanVersion>();
     const cardRef = React.useRef<HTMLDivElement>(null);
     const plan = detail.version;
@@ -365,19 +362,6 @@ function Plan({
     const draft = plan.status === "DRAFT";
     const changes = planChanges(detail.changedFields);
     const comparedWith = detail.comparedWithVersion ?? older[0]?.version;
-    const queryClient = useQueryClient();
-    const approval = useMutation(
-        patientsMutations.approveCarePlan(queryClient, patient.id),
-    );
-
-    const approve = async () => {
-        await approval.mutateAsync(plan.id);
-        notify.success(
-            "Care plan approved successfully",
-            `Version ${plan.version} is approved. Schedule visits using the frequency, duration and assignments recorded.`,
-        );
-    };
-
     const editLink = (
         <Link
             href={planPath(patient)}
@@ -472,9 +456,10 @@ function Plan({
                                                 variant="secondary"
                                                 size="sm"
                                                 className={cn(OUTLINE, "gap-2")}
-                                                onClick={() =>
-                                                    setApproving(true)
-                                                }
+                                                onClick={() => {
+                                                    setApprovals(approvals + 1);
+                                                    setApproving(true);
+                                                }}
                                             >
                                                 <CheckIcon
                                                     aria-hidden="true"
@@ -547,14 +532,12 @@ function Plan({
                     </>
                 }
             />
-            <ConfirmDialog
+            <ApprovePlanDialog
+                key={approvals}
+                patientId={patient.id}
+                detail={detail}
                 open={approving}
                 onOpenChange={setApproving}
-                tone="success"
-                title="Approve Care Plan?"
-                description="By approving, you confirm that this plan accurately reflects the patient’s clinical needs and is ready for care delivery."
-                confirmLabel="Approve Care Plan"
-                onConfirm={approve}
                 returnFocusTo={cardRef}
             />
             <SideSheet

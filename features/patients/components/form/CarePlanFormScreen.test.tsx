@@ -257,6 +257,31 @@ describe("Edit care plan", () => {
         ]);
     });
 
+    it("reloads the plan someone else changed meanwhile (AC-22)", async () => {
+        const user = await open(119);
+        await replace(user, "Dietary Requirements", "Low salt");
+        const [draft] = patientNow(119).plans;
+        draft.plan = { ...draft.plan, dietaryRequirements: "No dairy" };
+        draft.version.updatedAt = "2026-12-20T09:00:00Z";
+        await user.click(button("Save Care Plan"));
+        await user.click(await screen.findByRole("button", { name: "Reload" }));
+        await waitFor(() =>
+            expect(box("Dietary Requirements")).toHaveValue("No dairy"),
+        );
+        expect(push).not.toHaveBeenCalled();
+    });
+
+    it("offers only Reload when someone approved the draft (AC-22)", async () => {
+        const user = await open(119);
+        await replace(user, "Dietary Requirements", "Low salt");
+        patientNow(119).plans[0].version.status = "ACTIVE";
+        await user.click(button("Save Care Plan"));
+        await screen.findByRole("button", { name: "Reload" });
+        expect(
+            screen.queryByRole("button", { name: "Save anyway" }),
+        ).not.toBeInTheDocument();
+    });
+
     it("refuses visit days and an end time that do not fit (AC-5)", async () => {
         const user = await open(128);
         await tick(user, "Friday");

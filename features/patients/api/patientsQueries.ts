@@ -12,8 +12,18 @@ import {
     type PatientListParams,
     type RecordListParams,
 } from "@/features/patients/api/patientsApi";
-import { registerPatient } from "@/features/patients/api/registerPatient";
+import {
+    registerPatient,
+    retryAnswers,
+    type Answers,
+} from "@/features/patients/api/registerPatient";
+import {
+    draftChanged,
+    planWarnings,
+    type PlanWarnings,
+} from "@/features/patients/safety";
 import type {
+    CarePlanDetail,
     CarePlanInput,
     DeviceInput,
     DischargeInput,
@@ -38,6 +48,25 @@ export const patientsKeys = {
     part: (id: string, name: string, ...rest: unknown[]) =>
         [...patientsKeys.patient(id), name, ...rest] as const,
 };
+
+async function medicationCheck(
+    id: string,
+    draft: CarePlanDetail,
+    signal: AbortSignal,
+): Promise<PlanWarnings> {
+    const [profile, versions] = await Promise.all([
+        patientsApi.health(id, signal),
+        patientsApi.carePlans(id, signal),
+    ]);
+    const active = versions.find(({ status }) => status === "ACTIVE");
+    const replaced =
+        active && (await patientsApi.carePlan(id, active.id, signal));
+    return planWarnings(
+        draft.plan.medications,
+        replaced?.plan.medications,
+        profile.medications,
+    );
+}
 
 export const patientsQueries = {
     summary: () =>
@@ -71,6 +100,25 @@ export const patientsQueries = {
         queryOptions({
             queryKey: patientsKeys.part(id, "care-plans", planId),
             queryFn: ({ signal }) => patientsApi.carePlan(id, planId, signal),
+        }),
+    /**
+     * What to check before approving `draft`, always read fresh (AC-18). It
+     * fails only when the draft does not load. `warnings` is null when the
+     * medication lists do not.
+     */
+    approvalCheck: (id: string, draft: CarePlanDetail) =>
+        queryOptions({
+            queryKey: patientsKeys.part(id, "approval", draft.version.id),
+            queryFn: async ({ signal }) => {
+                const [now, warnings] = await Promise.all([
+                    patientsApi.carePlan(id, draft.version.id, signal),
+                    medicationCheck(id, draft, signal).catch(() => null),
+                ]);
+                return { changed: draftChanged(draft, now), warnings };
+            },
+            staleTime: 0,
+            gcTime: 0,
+            refetchOnWindowFocus: false,
         }),
     health: (id: string) =>
         queryOptions({
@@ -145,6 +193,13 @@ export const patientsMutations = {
             meta: { toast: false },
             onSuccess: () => refresh(queryClient),
         }),
+    /** The health answers that did not save with the patient (AC-23). */
+    retryAnswers: (queryClient: QueryClient, id: string) =>
+        mutationOptions({
+            mutationFn: (answers: Answers) => retryAnswers(id, answers),
+            meta: { toast: false },
+            onSettled: () => refresh(queryClient),
+        }),
     update: (queryClient: QueryClient, id: string) =>
         mutationOptions({
             mutationFn: (input: PatientInput) => patientsApi.update(id, input),
@@ -213,8 +268,15 @@ export const patientsMutations = {
         healthMutation(
             queryClient,
             id,
-            ({ list, recordId }: { list: HealthList; recordId: string }) =>
-                patientsApi.removeHealthRecord(id, list, recordId),
+            ({
+                list,
+                recordId,
+                reason,
+            }: {
+                list: HealthList;
+                recordId: string;
+                reason: string;
+            }) => patientsApi.removeHealthRecord(id, list, recordId, reason),
         ),
     /** The conditions dialog ticks several at once; the API takes one. */
     changeConditions: (queryClient: QueryClient, id: string) =>
@@ -224,9 +286,12 @@ export const patientsMutations = {
             async ({
                 add,
                 removeIds,
+                reason,
             }: {
                 add: string[];
                 removeIds: string[];
+                /** Why the removed ones go. Empty when none do. */
+                reason: string;
             }) => {
                 let profile: HealthProfile | undefined;
                 for (const recordId of removeIds)
@@ -234,6 +299,7 @@ export const patientsMutations = {
                         id,
                         "conditions",
                         recordId,
+                        reason,
                     );
                 for (const name of add)
                     profile = await patientsApi.addHealthRecord(

@@ -189,11 +189,16 @@ const assessmentView = ({
 });
 
 /** Writes a line of history and answers with the whole profile. */
-function logged({ health }: MockPatient, caller: Caller, event: string) {
+function logged(
+    { health }: MockPatient,
+    caller: Caller,
+    event: string,
+    reason?: string,
+) {
     health.history.unshift({
         id: newId(),
         event,
-        note: null,
+        note: reason ?? null, // ASSUMED: the reason is the note
         actorName: caller.fullName,
         at: now(),
     });
@@ -243,18 +248,19 @@ function recordHandlers<Input extends { reason?: string }>(
                 const record = write(input, before);
                 if (record instanceof Response) return record;
                 put(patient, record);
-                return logged(patient, caller, "RECORD_UPDATED");
+                return logged(patient, caller, "RECORD_UPDATED", input.reason);
             },
         ),
         onPatient(
             "post",
             `/health-profile/${list}/:recordId/remove`,
-            ({ params, patient, caller }) => {
+            async ({ request, params, patient, caller }) => {
                 const record = find(patient, params.recordId);
                 if (!record) return recordNotFound();
+                const { reason } = await readJson<Input>(request);
                 const records = patient.health[list] as unknown[];
                 records.splice(records.indexOf(record), 1);
-                return logged(patient, caller, "RECORD_REMOVED");
+                return logged(patient, caller, "RECORD_REMOVED", reason);
             },
         ),
     ];
@@ -290,14 +296,17 @@ export const patientsHandlers = [
         const status = params.get("status") ?? "ALL";
         const search = (params.get("search") ?? "").trim().toLowerCase();
         const rows = getMockStore()
-            .patients.map(toRow)
-            .filter(
-                row =>
-                    (status === "ALL" || row.careStatus === status) &&
-                    [row.fullName, row.patientCode, row.phone].some(value =>
-                        value?.toLowerCase().includes(search),
-                    ),
-            );
+            .patients.filter(
+                ({ detail }) =>
+                    (status === "ALL" || detail.careStatus === status) &&
+                    [
+                        detail.fullName,
+                        detail.patientCode,
+                        detail.phone,
+                        detail.email,
+                    ].some(value => value?.toLowerCase().includes(search)),
+            )
+            .map(toRow);
         return HttpResponse.json(pageOf(request, rows));
     }),
 
@@ -481,6 +490,24 @@ export const patientsHandlers = [
                 approvedAt: now(),
             });
             patient.detail.careStatus = "CARE_ACTIVE";
+            // ASSUMED: one already on the list is not added again.
+            const { medications } = patient.health;
+            for (const dose of plan.plan.medications ?? [])
+                if (!medications.some(({ name }) => name === dose.name))
+                    medications.push({
+                        id: newId(),
+                        name: dose.name ?? "",
+                        dosage: dose.dosage ?? null,
+                        route: dose.route ?? null,
+                        frequency: dose.frequency ?? null,
+                        doseTimes: dose.times?.join(", ") ?? null,
+                        daysOfWeek: dose.daysOfWeek?.join(",") || null,
+                        instructions: dose.instructions || null,
+                        status: "ACTIVE",
+                        startDate: null,
+                        endDate: null,
+                        authoredBy: "CLINICIAN",
+                    });
             return plan;
         },
     ),
@@ -540,7 +567,7 @@ export const patientsHandlers = [
                     "Choose both statuses.",
                 ); // ASSUMED: error code
             Object.assign(patient.health.status, input);
-            return logged(patient, caller, "STATUS_UPDATED");
+            return logged(patient, caller, "STATUS_UPDATED", input.reason);
         },
     ),
     onPatient(

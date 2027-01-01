@@ -32,6 +32,7 @@ import {
     PATIENTS_PATH,
 } from "@/features/patients/components/PatientBits";
 import { PatientGate } from "@/features/patients/components/PatientGate";
+import { Can } from "@/features/permissions/components/Can";
 import type { PatientDetail } from "@/features/patients/types";
 import { downloadBlob } from "@/lib/csv";
 import { notify } from "@/lib/notify";
@@ -105,43 +106,46 @@ function PatientRecord({ patient }: { patient: PatientDetail }) {
                                 Edit
                             </Link>
                         </PatientAction>
-                        <DropdownMenu>
-                            <DropdownMenuTrigger
-                                render={
-                                    <Button
-                                        variant="secondary"
-                                        size="lg"
-                                        className="w-9 px-0"
-                                        aria-label="More actions"
-                                    >
-                                        <MoreIcon className="size-5" />
-                                    </Button>
-                                }
-                            />
-                            <DropdownMenuContent align="end">
-                                <DropdownMenuItem
-                                    disabled={exporting.isPending}
-                                    onClick={exportRecord}
-                                >
-                                    <DownloadIcon
-                                        aria-hidden="true"
-                                        className="text-muted-foreground size-5"
-                                    />
-                                    Export patient record
-                                </DropdownMenuItem>
-                                <PatientAction patient={patient}>
+                        {/* Also for a discharged patient, so not a PatientAction. */}
+                        <Can permission="PATIENT_CARE.write">
+                            <DropdownMenu>
+                                <DropdownMenuTrigger
+                                    render={
+                                        <Button
+                                            variant="secondary"
+                                            size="lg"
+                                            className="w-9 px-0"
+                                            aria-label="More actions"
+                                        >
+                                            <MoreIcon className="size-5" />
+                                        </Button>
+                                    }
+                                />
+                                <DropdownMenuContent align="end">
                                     <DropdownMenuItem
-                                        onClick={() => setDischarging(true)}
+                                        disabled={exporting.isPending}
+                                        onClick={exportRecord}
                                     >
-                                        <UserRoundXIcon
+                                        <DownloadIcon
                                             aria-hidden="true"
                                             className="text-muted-foreground size-5"
                                         />
-                                        Discharge patient
+                                        Export patient record
                                     </DropdownMenuItem>
-                                </PatientAction>
-                            </DropdownMenuContent>
-                        </DropdownMenu>
+                                    <PatientAction patient={patient}>
+                                        <DropdownMenuItem
+                                            onClick={() => setDischarging(true)}
+                                        >
+                                            <UserRoundXIcon
+                                                aria-hidden="true"
+                                                className="text-muted-foreground size-5"
+                                            />
+                                            Discharge patient
+                                        </DropdownMenuItem>
+                                    </PatientAction>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        </Can>
                     </div>
                 }
             />

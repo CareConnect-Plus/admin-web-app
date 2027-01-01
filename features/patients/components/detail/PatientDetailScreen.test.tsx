@@ -47,6 +47,36 @@ const rows = () =>
 const gone = (role: "dialog" | "alertdialog") =>
     waitFor(() => expect(screen.queryByRole(role)).not.toBeInTheDocument());
 
+/** A dialog's button, once its check is done. */
+const ready = async (
+    within: Awaited<ReturnType<typeof dialog>>,
+    name: string,
+) => {
+    const found = await within.findByRole("button", { name });
+    await waitFor(() => expect(found).toBeEnabled());
+    return found;
+};
+/** Removes a health record with a reason. */
+const removeFor = async (
+    user: Awaited<ReturnType<typeof open>>,
+    title: string,
+    reason: string,
+) => {
+    const form = await dialogNamed(title);
+    expect(form.getByRole("button", { name: "Remove" })).toBeDisabled();
+    await user.type(form.getByLabelText("Reason for Removal"), reason);
+    await user.click(form.getByRole("button", { name: "Remove" }));
+    await gone("dialog");
+};
+const dialogNamed = async (name: string) =>
+    within(await screen.findByRole("dialog", { name }));
+const clashDialog = async () =>
+    within(
+        await screen.findByRole("alertdialog", {
+            name: "Someone else changed this record",
+        }),
+    );
+
 const TABS = [
     "overview",
     "assessment",
@@ -137,17 +167,19 @@ describe("the patient page", () => {
         },
     );
 
-    it("offers a read only user the export but not the discharge (AC-12)", async () => {
-        const user = await open(119, "overview", READ_ONLY);
+    it("offers a read only user no export and no empty menu (AC-24)", async () => {
+        await open(119, "overview", READ_ONLY);
+        expect(
+            screen.queryByRole("button", { name: "More actions" }),
+        ).not.toBeInTheDocument();
+    });
+
+    it("still exports a discharged patient, and nothing else (AC-24)", async () => {
+        const user = await open(126);
         await user.click(button("More actions"));
         expect(
-            await screen.findByRole("menuitem", {
-                name: "Export patient record",
-            }),
-        ).toBeVisible();
-        expect(
-            screen.queryByRole("menuitem", { name: "Discharge patient" }),
-        ).not.toBeInTheDocument();
+            (await screen.findAllByRole("menuitem")).map(i => i.textContent),
+        ).toEqual(["Export patient record"]);
     });
 });
 
@@ -178,9 +210,7 @@ describe("Care plan", () => {
         const user = await open(119, "care-plan");
         await user.click(button("Approve"));
         const confirm = await dialog("Approve Care Plan?");
-        await user.click(
-            confirm.getByRole("button", { name: "Approve Care Plan" }),
-        );
+        await user.click(await ready(confirm, "Approve Care Plan"));
 
         await gone("alertdialog");
         expect(
@@ -205,9 +235,7 @@ describe("Care plan", () => {
         const user = await open(124, "care-plan");
         await user.click(button("Approve"));
         const confirm = await dialog("Approve Care Plan?");
-        await user.click(
-            confirm.getByRole("button", { name: "Approve Care Plan" }),
-        );
+        await user.click(await ready(confirm, "Approve Care Plan"));
         await waitFor(() =>
             expect(patientNow(124).detail.careStatus).toBe("CARE_ACTIVE"),
         );
@@ -218,6 +246,201 @@ describe("Care plan", () => {
         await user.click(button("View version 1"));
         const sheet = await dialog("Care Plan — Version 1");
         expect(await sheet.findByText("Three times a week")).toBeVisible();
+    });
+});
+
+describe("Approving safely (AC-18)", () => {
+    const start = async (n = 119) => {
+        const user = await open(n, "care-plan");
+        await user.click(button("Approve"));
+        return { user, confirm: await dialog("Approve Care Plan?") };
+    };
+
+    it("does not warn about the medication of the plan it replaces", async () => {
+        const { confirm } = await start();
+        await ready(confirm, "Approve Care Plan");
+        expect(confirm.queryByRole("status")).not.toBeInTheDocument();
+    });
+
+    it("names one already taken, and one that would come back", async () => {
+        const { plans, health } = patientNow(119);
+        // A new list: the mock's two versions share one.
+        plans[0].plan.medications = [
+            ...(plans[0].plan.medications ?? []),
+            { name: " metformin " },
+        ];
+        health.medications[0].name = "Metformin"; // It was Ramipril.
+        const { user, confirm } = await start();
+        const approve = await ready(confirm, "Approve Care Plan");
+        expect(
+            confirm.getByText("metformin. Approving may add it twice."),
+        ).toBeVisible();
+        expect(
+            confirm.getByText("Ramipril. Approving adds it again."),
+        ).toBeVisible();
+        await user.click(approve);
+        await gone("alertdialog");
+        expect(patientNow(119).plans[0].version.status).toBe("ACTIVE");
+    });
+
+    it("says when it could not check, and still approves", async () => {
+        const { user, confirm } = await (async () => {
+            const user = await open(119, "care-plan");
+            server.use(
+                http.get(
+                    apiUrl("/api/v1/admin/tenant/patients/:id/health-profile"),
+                    () => apiError(403, "FORBIDDEN", "No."),
+                ),
+            );
+            await user.click(button("Approve"));
+            return { user, confirm: await dialog("Approve Care Plan?") };
+        })();
+        const approve = await ready(confirm, "Approve Care Plan");
+        expect(confirm.getByText("Medication list not checked")).toBeVisible();
+        await user.click(approve);
+        await gone("alertdialog");
+        expect(patientNow(119).plans[0].version.status).toBe("ACTIVE");
+    });
+
+    it.each(["before the dialog opens", "while it is open"])(
+        "never approves a draft that changed %s",
+        async when => {
+            const change = () => {
+                const [draft] = patientNow(119).plans;
+                draft.version.updatedAt = "2026-12-20T09:00:00Z";
+            };
+            const user = await open(119, "care-plan");
+            if (when.startsWith("before")) change();
+            await user.click(button("Approve"));
+            const confirm = await dialog("Approve Care Plan?");
+            if (when.startsWith("while")) {
+                const approve = await ready(confirm, "Approve Care Plan");
+                change();
+                await user.click(approve);
+            }
+            await user.click(
+                await confirm.findByRole("button", { name: "Reload" }),
+            );
+            await gone("alertdialog");
+            expect(patientNow(119).plans[0].version.status).toBe("DRAFT");
+        },
+    );
+});
+
+describe("Health profile changed by someone else (AC-22)", () => {
+    const editRamipril = async () => {
+        const user = await open(128, "health");
+        await user.click(button("Edit Ramipril"));
+        const form = await dialog("Update Medication");
+        await user.type(form.getByLabelText("Reason for Update"), "Review");
+        return { user, form };
+    };
+
+    it("reloads the new dose, or saves over it when asked", async () => {
+        const { user, form } = await editRamipril();
+        const [ramipril] = patientNow(128).health.medications;
+        ramipril.dosage = "5 mg";
+        await user.click(form.getByRole("button", { name: "Save Changes" }));
+        await user.click(
+            (await clashDialog()).getByRole("button", { name: "Reload" }),
+        );
+        await gone("alertdialog");
+        expect(ramipril.dosage).toBe("5 mg");
+        await waitFor(() =>
+            expect(form.getByLabelText("Dosage")).toHaveValue("5 mg"),
+        );
+
+        ramipril.dosage = "7.5 mg";
+        await user.type(form.getByLabelText("Reason for Update"), "Again");
+        await user.click(form.getByRole("button", { name: "Save Changes" }));
+        await user.click(
+            (await clashDialog()).getByRole("button", { name: "Save anyway" }),
+        );
+        await gone("dialog");
+        expect(patientNow(128).health.medications[0].dosage).toBe("5 mg");
+    }, 15_000);
+
+    it("offers only Reload when the record is gone", async () => {
+        const { user, form } = await editRamipril();
+        patientNow(128).health.medications.shift();
+        await user.click(form.getByRole("button", { name: "Save Changes" }));
+        const clash = await clashDialog();
+        expect(
+            clash.queryByRole("button", { name: "Save anyway" }),
+        ).not.toBeInTheDocument();
+        await user.click(clash.getByRole("button", { name: "Reload" }));
+        await gone("dialog");
+        expect(screen.queryByText("Ramipril")).not.toBeInTheDocument();
+    });
+
+    it("saves nothing when the check fails", async () => {
+        const { user, form } = await editRamipril();
+        server.use(
+            http.get(
+                apiUrl("/api/v1/admin/tenant/patients/:id/health-profile"),
+                () => apiError(403, "FORBIDDEN", "No."),
+            ),
+        );
+        await user.click(form.getByRole("button", { name: "Save Changes" }));
+        await waitFor(() =>
+            expect(failure).toHaveBeenCalledWith(
+                "Nothing was saved",
+                expect.any(String),
+            ),
+        );
+        expect(form.getByLabelText("Reason for Update")).toHaveValue("Review");
+    });
+
+    it("sends the other status as it is now, not as it was", async () => {
+        const user = await open(128, "health");
+        await user.click(button(/^Edit mobility/i));
+        const form = await dialog("Update Mobility Status");
+        patientNow(128).health.status.cognitionStatus = "Fully oriented";
+        await choose(user, "Mobility Status", "Independent");
+        await user.type(form.getByLabelText("Reason for Update"), "Recovered");
+        await user.click(form.getByRole("button", { name: "Save Changes" }));
+        await gone("dialog");
+        expect(patientNow(128).health.status).toMatchObject({
+            mobilityStatus: "Independent",
+            cognitionStatus: "Fully oriented",
+        });
+    });
+});
+
+describe("Health history (AC-21)", () => {
+    it("lists ten changes, newest first, then all of them", async () => {
+        patientNow(128).health.history = Array.from({ length: 12 }, (_, i) => ({
+            id: `h-${i}`,
+            event: i === 11 ? "UPDATE_REVIEWED" : "RECORD_ADDED",
+            note: i === 11 ? "Checked by phone" : null,
+            actorName: "Ngozi Nwosu",
+            at: `2026-12-${i + 10}T09:00:00Z`,
+        }));
+        const user = await open(128, "health");
+        const items = () =>
+            screen
+                .getAllByRole("listitem")
+                .filter(i => i.textContent?.includes("Ngozi Nwosu"));
+        expect(items()).toHaveLength(10);
+        expect(items()[0]).toHaveTextContent("Update reviewed");
+        expect(items()[0]).toHaveTextContent("Checked by phone");
+        await user.click(button("Show all 12"));
+        expect(items()).toHaveLength(12);
+    });
+});
+
+describe("What an action also does (AC-19)", () => {
+    it("says that withdrawing device consent unlinks the devices", async () => {
+        const user = await open(119, "consents");
+        const [, , device] = screen.getAllByRole("button", {
+            name: /withdraw/i,
+        });
+        await user.click(device);
+        expect(
+            (await dialogNamed("Record Consent Withdrawal")).getByText(
+                /also unlinks the patient's devices/,
+            ),
+        ).toBeVisible();
     });
 });
 
@@ -242,14 +465,25 @@ describe("Health profile", () => {
         ).toHaveAttribute("aria-disabled", "true");
         await user.click(edit.getByRole("checkbox", { name: "Asthma" }));
         await user.click(edit.getByRole("checkbox", { name: "Stroke" }));
+        // Unticking one removes it, so it needs a reason (AC-20).
+        expect(
+            edit.getByRole("button", { name: "Save Changes" }),
+        ).toHaveAttribute("aria-disabled", "true");
+        await user.type(
+            edit.getByLabelText("Reason for Removal"),
+            "Wrong diagnosis",
+        );
         await user.click(edit.getByRole("button", { name: "Save Changes" }));
         await gone("dialog");
         expect(screen.queryByText("Asthma")).not.toBeInTheDocument();
 
         await user.click(button("Remove Stroke"));
-        const remove = await dialog("Remove condition?");
-        await user.click(remove.getByRole("button", { name: "Remove" }));
-        await gone("alertdialog");
+        await removeFor(user, "Remove condition?", "Added by mistake");
+        expect(
+            patientNow(128)
+                .health.history.filter(h => h.event === "RECORD_REMOVED")
+                .map(h => h.note),
+        ).toEqual(["Added by mistake", "Wrong diagnosis"]);
         expect(patientNow(128).health.conditions).toMatchObject([
             {
                 name: "Hypertension",

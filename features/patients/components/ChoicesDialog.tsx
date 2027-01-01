@@ -4,14 +4,18 @@ import * as React from "react";
 import type { FieldHelperProps } from "formik";
 
 import { PillsField } from "@/components/form/pills-field";
+import { TextareaField } from "@/components/form/textarea-field";
 import {
+    DIALOG_FIELD,
     DialogForm,
     FILL_FIRST,
     FormDialog,
     NO_CHANGES,
 } from "@/features/patients/components/FormDialog";
 import { useChoicesController } from "@/features/patients/hooks/useChoicesController";
+import { NOTE_MAX } from "@/features/patients/hooks/useHealthRecordController";
 import { textOptions } from "@/features/patients/patientLabels";
+import { cn } from "@/lib/utils";
 
 type FieldsProps = {
     label: string;
@@ -24,7 +28,9 @@ type FieldsProps = {
     needsChange?: boolean;
     /** Settles choices that cannot go together. */
     settle?: (next: string[], before: string[]) => string[];
-    onSave: (values: string[]) => void | Promise<void>;
+    /** When the choice has to be explained, such as removing a condition. */
+    needsReason?: (choices: string[]) => boolean;
+    onSave: (values: string[], reason: string) => void | Promise<void>;
 };
 
 /** Pick conditions or mobility aids from pills (Figma nodes 4676:103545 and 103656). */
@@ -53,8 +59,8 @@ export function ChoicesDialog({
         >
             <ChoicesFields
                 {...fields}
-                onSave={async values => {
-                    await onSave(values);
+                onSave={async (values, reason) => {
+                    await onSave(values, reason);
                     onOpenChange(false);
                 }}
             />
@@ -70,9 +76,14 @@ function ChoicesFields({
     submitLabel,
     needsChange = false,
     settle = next => next,
+    needsReason,
     onSave,
 }: FieldsProps) {
-    const { formik, filled } = useChoicesController({ initial, onSave });
+    const { formik, filled, changed, asksReason } = useChoicesController({
+        initial,
+        needsReason,
+        onSave,
+    });
     const helpers = formik.getFieldHelpers("choices") as FieldHelperProps<
         string[]
     >;
@@ -81,10 +92,10 @@ function ChoicesFields({
             formik={formik}
             submitLabel={submitLabel}
             blocked={
-                !filled
-                    ? FILL_FIRST
-                    : needsChange && !formik.dirty
-                      ? NO_CHANGES
+                needsChange && !changed
+                    ? NO_CHANGES
+                    : !filled
+                      ? FILL_FIRST
                       : null
             }
         >
@@ -102,6 +113,20 @@ function ChoicesFields({
                         helpers.setValue(settle(next, formik.values.choices)),
                 }}
             />
+            {asksReason && (
+                <TextareaField
+                    label="Reason for Removal"
+                    placeholder="Explain why a condition is being removed"
+                    rows={2}
+                    maxLength={NOTE_MAX}
+                    className={cn(
+                        DIALOG_FIELD,
+                        "**:data-[slot=textarea]:min-h-20",
+                    )}
+                    field={formik.getFieldProps("reason")}
+                    meta={formik.getFieldMeta("reason")}
+                />
+            )}
         </DialogForm>
     );
 }

@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SelectField } from "@/components/form/select-field";
 import { TextField } from "@/components/form/text-field";
 import { TextareaField } from "@/components/form/textarea-field";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { EditIcon } from "@/features/admins/icons";
 import {
@@ -56,6 +57,9 @@ import { DetailCard } from "@/features/training/components/TrainingBits";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
+
+/** Withdrawing this one also unlinks the devices (API docs). */
+const DEVICE_CONSENT = "DEVICE_DATA_INTEGRATION";
 
 /** Consents (Figma node 4458:50508). */
 export function ConsentsTab({ patient }: { patient: PatientDetail }) {
@@ -279,6 +283,12 @@ function WithdrawFields({
                     </span>
                 )}
             </div>
+            {consent.code === DEVICE_CONSENT && (
+                <Alert tone="warning">
+                    Withdrawing this also unlinks the patient&apos;s devices, so
+                    new readings stop.
+                </Alert>
+            )}
             <TextField
                 label="Requested By"
                 placeholder="Enter the person's full name"

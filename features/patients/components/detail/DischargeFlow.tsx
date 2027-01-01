@@ -118,7 +118,7 @@ export function DischargeFlow({
                 onOpenChange={setConfirming}
                 tone="danger"
                 title="Confirm patient discharge"
-                description="Are you sure you want to discharge this patient? This will close their current care cycle, prevent new visits from being scheduled and revoke family app access. Historical records will be retained according to the platform's data retention policy."
+                description="Are you sure you want to discharge this patient? This cancels their upcoming visits, ends their care plan and medications, and removes family app access. It cannot be undone. Their past records are kept."
                 confirmLabel="Yes, Discharge Patient"
                 onConfirm={discharge}
                 returnFocusTo={returnFocusTo}

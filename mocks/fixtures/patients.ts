@@ -369,7 +369,7 @@ const CONSENTS: Consent[] = (
             "Allows care records to be shared with the people who need them.",
         ],
         [
-            "DEVICE_DATA",
+            "DEVICE_DATA_INTEGRATION",
             "Device Data Consent",
             "Allows readings from linked devices to be collected.",
         ],

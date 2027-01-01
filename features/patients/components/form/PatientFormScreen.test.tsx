@@ -164,28 +164,52 @@ describe("Add New Patient", () => {
         expect(warning).not.toHaveBeenCalled();
     }, 30_000);
 
-    it("keeps the patient and names what did not save (AC-3)", async () => {
-        server.use(
-            http.post(
-                apiUrl(
-                    "/api/v1/admin/tenant/patients/:id/health-profile/allergies",
-                ),
-                () => apiError(500, "INTERNAL", "Try later."),
-            ),
+    it("keeps what did not save, and never adds an answer twice (AC-23)", async () => {
+        const url = apiUrl(
+            "/api/v1/admin/tenant/patients/:id/health-profile/allergies",
         );
+        server.use(http.post(url, () => apiError(500, "INTERNAL", "Later.")));
         const user = await renderPatients(<PatientFormScreen />);
         await fillNew(user);
         await fillHealth(user);
         await user.click(button("Add Patient"));
 
-        await waitFor(() =>
-            expect(warning).toHaveBeenCalledWith(
-                "Some health details were not saved",
-                "Add Latex allergy again on the health profile.",
+        expect(
+            await screen.findByRole("heading", {
+                name: "Some health details were not saved",
+            }),
+        ).toHaveFocus();
+        expect(screen.getByText("Latex allergy")).toBeVisible();
+        expect(screen.queryByText(/Metformin/)).not.toBeInTheDocument();
+        expect(await a11yProblems()).toEqual([]);
+
+        await user.click(button("Leave"));
+        const leave = await dialog("Leave without saving these?");
+        await user.click(leave.getByRole("button", { name: "Cancel" }));
+        expect(push).not.toHaveBeenCalled();
+
+        await user.click(button("Try again"));
+        expect(
+            await screen.findByText(
+                "Some details still did not save. Try again.",
             ),
-        );
-        const [{ detail, health }] = getMockStore().patients;
-        expect(push).toHaveBeenCalledWith(`/patients/${detail.id}?tab=health`);
+        ).toBeVisible();
+
+        // The server kept it although the call failed.
+        const [{ health }] = getMockStore().patients;
+        health.allergies.push({
+            id: "late",
+            name: "Latex",
+            reaction: "Hives",
+            severity: "MODERATE",
+            notes: null,
+            authoredBy: "CLINICIAN",
+            updatedAt: null,
+        });
+        await user.click(button("Try again"));
+        await waitFor(() => expect(push).toHaveBeenCalledWith("/patients"));
+        expect(getMockStore().patients).toHaveLength(9);
+        expect(health.allergies).toHaveLength(1);
         expect(health.medications).toHaveLength(1);
     }, 30_000);
 
@@ -248,6 +272,63 @@ describe("Edit Patient", () => {
             "Patient record updated",
             "Uche Okonkwo is up to date.",
         );
+    });
+
+    describe("when someone else saved meanwhile (AC-22)", () => {
+        const change = async () => {
+            const user = await openEdit(119);
+            await replace(user, box("Home Address"), "2 New Road");
+            return user;
+        };
+        const clash = () =>
+            screen.findByRole("alertdialog", {
+                name: "Someone else changed this record",
+            });
+
+        it("keeps the form when closed, then saves anyway", async () => {
+            const user = await change();
+            patientNow(119).detail.phone = "+2348099999999";
+            await user.click(button("Save Changes"));
+            await clash();
+            await user.keyboard("{Escape}");
+            await waitFor(() =>
+                expect(screen.queryByRole("alertdialog")).toBeNull(),
+            );
+            expect(box("Home Address")).toHaveValue("2 New Road");
+            expect(patientNow(119).detail.address).not.toBe("2 New Road");
+
+            await user.click(button("Save Changes"));
+            await clash();
+            await user.click(button("Save anyway"));
+            await waitFor(() =>
+                expect(patientNow(119).detail.address).toBe("2 New Road"),
+            );
+        });
+
+        it("reloads the form with their change", async () => {
+            const user = await change();
+            patientNow(119).detail.address = "9 Their Road";
+            await user.click(button("Save Changes"));
+            await clash();
+            await user.click(button("Reload"));
+            await waitFor(() =>
+                expect(box("Home Address")).toHaveValue("9 Their Road"),
+            );
+        });
+
+        it("offers only Reload for a discharged patient", async () => {
+            const user = await change();
+            patientNow(119).detail.careStatus = "INACTIVE_CARE";
+            await user.click(button("Save Changes"));
+            await clash();
+            expect(
+                screen.queryByRole("button", { name: "Save anyway" }),
+            ).not.toBeInTheDocument();
+            await user.click(button("Reload"));
+            expect(push).toHaveBeenCalledWith(
+                `/patients/${mockPatientId(119)}`,
+            );
+        });
     });
 
     it("locks the email and leaves health to the health profile tab (AC-15)", async () => {

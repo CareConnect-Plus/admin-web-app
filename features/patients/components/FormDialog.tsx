@@ -56,7 +56,7 @@ export function FormDialog({
     return (
         <Dialog open={open} onOpenChange={next => !busy && onOpenChange(next)}>
             <DialogContent
-                className="gap-6"
+                className="gap-6 data-nested-dialog-open:brightness-50"
                 finalFocus={() => !keepFocus && finalFocus()}
             >
                 <DialogHeader className="gap-0.5">

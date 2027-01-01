@@ -41,6 +41,8 @@ const path = (patientId: string, ...rest: string[]) =>
 
 export type PatientListParams = {
     status?: PatientStatus;
+    /** Matches name, patient code, email or phone. */
+    search?: string;
     /** 0 based, as the API counts. */
     page: number;
     size: number;
@@ -133,10 +135,16 @@ export const patientsApi = {
         recordId: string,
         input: HealthInputs[List],
     ) => put<HealthProfile>(path(id, "health-profile", list, recordId), input),
-    removeHealthRecord: (id: string, list: HealthList, recordId: string) =>
+    /** The API takes a removal without a reason; this portal always asks. */
+    removeHealthRecord: (
+        id: string,
+        list: HealthList,
+        recordId: string,
+        reason: string,
+    ) =>
         post<HealthProfile>(
             path(id, "health-profile", list, recordId, "remove"),
-            {},
+            { reason },
         ),
     /** Mobility and cognition are always saved together. */
     updateHealthStatus: (id: string, input: HealthStatusInput) =>

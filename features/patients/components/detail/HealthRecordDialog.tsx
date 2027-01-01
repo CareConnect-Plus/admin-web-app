@@ -30,6 +30,10 @@ export type RecordTarget = {
     values?: RecordValues;
     /** Ask for mobility and cognition together. */
     askBoth?: boolean;
+    /** The record as it was when the dialog opened, to spot a clash. */
+    before?: object;
+    /** Changes when the dialog starts again from a newer record. */
+    turn?: number;
 };
 
 /**
@@ -42,7 +46,7 @@ export function HealthRecordDialog({
     ...dialog
 }: DialogProps & {
     target: RecordTarget | null;
-    onSave: (target: RecordTarget, values: RecordValues) => Promise<void>;
+    onSave: SaveRecord<[RecordTarget, RecordValues]>;
 }) {
     if (!target) return null;
     return (
@@ -50,15 +54,23 @@ export function HealthRecordDialog({
             {...dialog}
             form={recordForm(target.kind, target.id === null, target)}
             values={target.values}
+            turn={target.turn}
             onSave={values => onSave(target, values)}
         />
     );
 }
 
+/** Resolves to false to keep the dialog open with nothing saved. */
+type SaveRecord<Args extends unknown[]> = (
+    ...args: Args
+) => void | Promise<void | boolean>;
+
 type DialogProps = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     returnFocusTo?: React.RefObject<HTMLElement | null>;
+    /** A dialog that can open on top of this one. */
+    nested?: React.ReactNode;
 };
 
 /** One record's fields in a dialog. It closes once `onSave` is done. */
@@ -66,12 +78,15 @@ export function RecordDialog({
     form,
     values,
     onSave,
+    turn,
+    nested,
     onOpenChange,
     ...dialog
 }: DialogProps & {
     form: RecordForm;
     values?: RecordValues;
-    onSave: (values: RecordValues) => void | Promise<void>;
+    turn?: number;
+    onSave: SaveRecord<[RecordValues]>;
 }) {
     return (
         <FormDialog
@@ -81,13 +96,14 @@ export function RecordDialog({
             description={form.text}
         >
             <RecordFields
+                key={turn}
                 form={form}
                 initial={values}
                 onSave={async next => {
-                    await onSave(next);
-                    onOpenChange(false);
+                    if ((await onSave(next)) !== false) onOpenChange(false);
                 }}
             />
+            {nested}
         </FormDialog>
     );
 }

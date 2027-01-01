@@ -44,6 +44,29 @@ versions.
 - Code in `features/plans/`, `app/(admin)/plans/`, `features/billing/` and
   `app/(admin)/billing/`.
 
+### 37. People & Care · in-progress · from spec 0031
+
+Tenant admins register patients, plan their care, keep their health profile and
+discharge them, to the Figma frames and the live patients API. **Done when:** an
+admin who may write can add, edit, plan, approve and discharge, and a reader
+sees no controls; approving a plan names medications that could be given twice;
+health answers that did not save can be retried; nobody silently overwrites
+someone else's change; removals need a reason; the list can be searched; and the
+live API accepts every word the portal sends.
+
+- [x] Design it (spec): `/architect people and care`
+- [ ] Build it: `/develop people and care`
+    - [x] The screens, connected to the patients API (AC-1 to AC-16)
+    - [ ] Live API pass with a tenant login, needed before release (AC-25)
+    - [x] Medication and save safety: approval warning, retry screen, edit clash
+          check (AC-18, AC-22, AC-23)
+    - [x] Removal reasons, health history and clearer dialogs (AC-19 to AC-21)
+    - [x] Export for writers only, and the search box (AC-17, AC-24)
+- [ ] Verify it: `/check verify people and care`
+- [ ] Test it: `/test people and care` spec
+      [0031](../specs/0031-people-care-ui/index.md) · code in
+      `features/patients/`, `features/pickers/`, `app/(admin)/patients/`
+
 ## Slice 6: Clinical command center
 
 ### 18. Incident map & visit panel · in-progress

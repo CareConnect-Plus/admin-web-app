@@ -68,14 +68,11 @@ function ReasonDialog({
 
     const length = lengthOf(reason);
     const underMin = length < min;
+    const minText = min === 1 ? "Enter a reason" : `At least ${min} characters`;
     // Changes only when the hint appears or clears, so it is announced
     // once each way. The counter itself is not live.
     const announcement =
-        min === 0
-            ? ""
-            : underMin
-              ? `At least ${min} characters`
-              : "Minimum length reached";
+        min === 0 ? "" : underMin ? minText : "Minimum length reached";
 
     const submit = (event: React.FormEvent) => {
         event.preventDefault();
@@ -118,7 +115,7 @@ function ReasonDialog({
                     />
                     <div className="flex items-start justify-between gap-3 text-sm">
                         <p id={hintId} className="text-muted-foreground">
-                            {underMin ? `At least ${min} characters` : ""}
+                            {underMin ? minText : ""}
                         </p>
                         <p className="text-muted-foreground shrink-0 tabular-nums">
                             {length} / {max}
