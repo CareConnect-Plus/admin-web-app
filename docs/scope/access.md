@@ -226,6 +226,33 @@ belongs here.
 - Spec: [0028](../specs/0028-admin-management-ui/index.md), assumed decision,
   owes ratification · code in `features/admins/`
 
+### 39. Tenant management · in-progress · GA · from spec 0029
+
+Super Admins provision care organisations and manage their records,
+subscriptions, payments and access, on the platform portal only. **Done when:**
+a Super Admin can find, provision and edit a tenant, change its plan, limits and
+features, extend its renewal, record a payment, and suspend, reactivate or
+deactivate it; a save that takes something away asks first; a change by someone
+else is never overwritten without asking; a lost payment answer is checked, not
+sent again; an admin who may only view sees no action.
+
+- [x] Design it (spec): `/architect tenant management`
+- [ ] Build it: `/develop tenant management`
+    - [x] First build: list, record, provision, edit, configure, extend, suspend
+          and deactivate, connected to the API (AC-1 to AC-3, AC-9 to AC-11)
+    - [ ] Safer saves: typed name, read only once deactivated, clash check, loss
+          dialog (AC-7, AC-8, AC-13 to AC-15, AC-18)
+    - [ ] Plan change in the configuration panel (AC-6)
+    - [ ] Record Payment, with the lost answer check (AC-16, AC-17)
+    - [ ] Provision behind both permissions, needed fields on edit, search
+          (AC-4, AC-5, AC-12)
+- [ ] Verify it: `/check verify tenant management`
+- [ ] Test it: `/test tenant management`
+- [ ] Review it (fresh model): `/check review tenant management`
+- [ ] Document it: `/document tenant management`
+- Spec: [0029](../specs/0029-tenant-management-ui/index.md) · code in
+  `features/tenants/`, `app/(admin)/tenants/`
+
 ### 34. Role editing extras · needs a decision · from spec 0007
 
 The parts of role management that the Figma and the API do not cover yet: clone
