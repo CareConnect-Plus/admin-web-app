@@ -1,35 +1,108 @@
 import { configureStore } from "@reduxjs/toolkit";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw/http";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { authApi } from "@/features/auth/api/authApi";
 import authReducer, { login } from "@/features/auth/reducer/authSlice";
 import { HomeScreen } from "@/features/dashboard/components/HomeScreen";
-import {
-    EMPTY_PLATFORM_DASHBOARD,
-    EMPTY_TENANT_OVERVIEW,
-    PLATFORM_DASHBOARD_STUB,
-    TENANT_OVERVIEW_STUB,
-} from "@/features/dashboard/stubs/platformDashboard";
 import type {
+    PlatformDashboard,
     PlatformTenant,
     TenantOverviewRow,
 } from "@/features/dashboard/types";
+import { setSession } from "@/lib/api/session";
+import type { Page } from "@/lib/api/types";
+import { apiUrl } from "@/lib/api/url";
 import { TestProviders } from "@/lib/test/TestProviders";
+import {
+    PLATFORM_DASHBOARD_STUB,
+    TENANT_OVERVIEW_STUB,
+} from "@/mocks/fixtures/platformDashboard";
 import { stubAdminUser } from "@/mocks/fixtures/stubMe";
+import { mockTenantId } from "@/mocks/fixtures/tenants";
+import { server } from "@/mocks/node";
+import { getMockStore } from "@/mocks/store";
+import { createMockToken } from "@/mocks/tokens";
 
-import { PlatformDashboardScreen } from "./PlatformDashboardScreen";
+// covers: the Super Admin dashboard on `GET /sys/dashboard` and
+// `GET /sys/dashboard/tenants` (no spec yet), Figma 4604:119033 (filled) and
+// 4604:118917 (empty). The mock groups answer unless a test says otherwise.
 
-// covers: the Super Admin dashboard UI, Figma 4604:119033 (filled) and
-// 4604:118917 (empty)
+const DASHBOARD_URL = apiUrl("/api/v1/admin/sys/dashboard");
+const TENANTS_URL = `${DASHBOARD_URL}/tenants`;
 
-function renderAs(ui: React.ReactElement, email = "platform@careconnect.test") {
+const COUNTS = {
+    total: 128,
+    active: 96,
+    inactive: 20,
+    suspended: 12,
+    deactivated: 0,
+};
+const dashboard: PlatformDashboard = {
+    ...PLATFORM_DASHBOARD_STUB,
+    tenants: COUNTS,
+};
+const emptyDashboard: PlatformDashboard = {
+    ...dashboard,
+    tenants: { ...COUNTS, total: 0, active: 0, inactive: 0, suspended: 0 },
+    patientsWithoutVisitToday: 0,
+    carersOnShift: 0,
+    carersOffShift: 0,
+    onShiftPercent: null,
+    expiringSoon: [],
+};
+
+const answerDashboard = (body: object) =>
+    server.use(http.get(DASHBOARD_URL, () => HttpResponse.json(body)));
+const answerTenants = (items: TenantOverviewRow[]) =>
+    server.use(
+        http.get(TENANTS_URL, () =>
+            HttpResponse.json({
+                items,
+                page: 0,
+                size: 5,
+                totalItems: items.length,
+                totalPages: items.length > 0 ? 1 : 0,
+            } satisfies Page<TenantOverviewRow>),
+        ),
+    );
+const fail = (status: number, error: string) => () =>
+    HttpResponse.json({ error, message: "It broke." }, { status });
+
+let requests: URL[] = [];
+const searches = (url: string) =>
+    requests
+        .filter(({ origin, pathname }) => origin + pathname === url)
+        .map(({ search }) => search);
+
+beforeEach(() => {
+    requests = [];
+    server.events.on("request:start", ({ request }) => {
+        requests.push(new URL(request.url));
+    });
+});
+
+afterEach(() => {
+    server.events.removeAllListeners();
+    vi.useRealTimers();
+});
+
+async function renderHome(email = "platform@careconnect.test", search = "") {
+    setSession(
+        await authApi.refresh({
+            refreshToken: createMockToken("refresh", email),
+        }),
+    );
     const store = configureStore({ reducer: { auth: authReducer } });
     store.dispatch(login(stubAdminUser(email)));
     render(
-        <NuqsTestingAdapter hasMemory>
-            <TestProviders store={store}>{ui}</TestProviders>
+        <NuqsTestingAdapter searchParams={search} hasMemory>
+            <TestProviders store={store}>
+                <HomeScreen />
+            </TestProviders>
         </NuqsTestingAdapter>,
     );
 }
@@ -37,31 +110,39 @@ function renderAs(ui: React.ReactElement, email = "platform@careconnect.test") {
 const region = (name: string) => screen.getByRole("region", { name });
 const figure = (label: string) =>
     screen.getByText(label, { selector: "dt" }).nextElementSibling;
+const table = () => screen.getByRole("table", { name: "Tenant overview" });
 
 describe("Super Admin dashboard", () => {
-    it("is the platform admin's home, with every section filled", () => {
-        renderAs(<HomeScreen />);
-
+    it("shows loading first, then every section from the API", async () => {
+        answerDashboard(dashboard);
+        await renderHome();
         expect(
             screen.getByRole("heading", { level: 1, name: "Dashboard" }),
         ).toBeInTheDocument();
-        expect(figure("Total tenants")).toHaveTextContent("128");
+        expect(figure("Total tenants")).toHaveTextContent("Loading");
+
+        await waitFor(() =>
+            expect(figure("Total tenants")).toHaveTextContent("128"),
+        );
+        expect(figure("Active tenants")).toHaveTextContent("96");
+        expect(figure("Inactive tenants")).toHaveTextContent("20");
         expect(figure("Suspended tenants")).toHaveTextContent("12");
+        expect(figure("Patients with no visit today")).toHaveTextContent("4");
 
         const alerts = region("Subscription Expiry Alerts");
         expect(within(alerts).getAllByRole("listitem")).toHaveLength(3);
         expect(alerts).toHaveTextContent("2 days left");
         expect(alerts).toHaveTextContent("Renews 22 Dec 2026");
 
-        expect(region("Carers On shift vs Off shift")).toHaveTextContent(
-            "24 (63.2%)",
-        );
-        expect(screen.getByText("Page 1 of 10")).toBeInTheDocument();
+        const carers = region("Carers On shift vs Off shift");
+        expect(carers).toHaveTextContent("38 Active Staff");
+        expect(carers).toHaveTextContent("24 (63.2%)");
+        expect(await screen.findByText("Page 1 of 10")).toBeInTheDocument();
     });
 
     // covers: spec 0021
-    it("opens Subscription Renewals from the expiry alerts", () => {
-        renderAs(<HomeScreen />);
+    it("opens Subscription Renewals from the expiry alerts", async () => {
+        await renderHome();
         expect(
             screen.getByRole("link", {
                 // jsdom drops the space before the hidden words.
@@ -70,113 +151,292 @@ describe("Super Admin dashboard", () => {
         ).toHaveAttribute("href", "/renewals");
     });
 
-    it("filters the tenants by tab and turns the page", async () => {
-        const user = userEvent.setup();
-        renderAs(<HomeScreen />);
-
-        await user.click(screen.getByRole("button", { name: "Next" }));
-        expect(screen.getByText("Page 2 of 10")).toBeInTheDocument();
-        expect(screen.queryByText("Bright Care")).not.toBeInTheDocument();
-
-        await user.click(screen.getByRole("tab", { name: "Suspended" }));
-        const table = screen.getByRole("table", { name: "Tenant overview" });
-        expect(table).toHaveTextContent("HavenCare Services");
-        expect(within(table).queryByText("Active")).not.toBeInTheDocument();
-        expect(screen.getByText(/^Page 1 of/)).toBeInTheDocument();
-    });
-
-    it("shows both empty states when there are no tenants", () => {
-        renderAs(
-            <PlatformDashboardScreen
-                dashboard={EMPTY_PLATFORM_DASHBOARD}
-                tenants={EMPTY_TENANT_OVERVIEW}
-            />,
-        );
+    it("shows both empty states when there are no tenants", async () => {
+        answerDashboard(emptyDashboard);
+        answerTenants([]);
+        await renderHome();
 
         expect(
-            screen.getByText("No subscription expiry alerts"),
+            await screen.findByText("No subscription expiry alerts"),
         ).toBeInTheDocument();
-        expect(screen.getByText("No tenants yet")).toBeInTheDocument();
+        expect(await screen.findByText("No tenants yet")).toBeInTheDocument();
         expect(
             screen.getByRole("link", { name: "Provision Tenant" }),
-        ).toBeInTheDocument();
+        ).toHaveAttribute("href", "/tenants/new");
         expect(screen.getAllByText("0 (0%)")).toHaveLength(2);
         expect(screen.getByText("Page 1 of 1")).toBeInTheDocument();
     });
 
-    it("hides the links an admin may not follow", () => {
-        renderAs(
-            <PlatformDashboardScreen
-                dashboard={EMPTY_PLATFORM_DASHBOARD}
-                tenants={EMPTY_TENANT_OVERVIEW}
-            />,
-            "viewer@careconnect.test",
-        );
+    it("hides what an admin may not follow, and does not ask for plans", async () => {
+        answerTenants([]);
+        await renderHome("viewer@careconnect.test");
+        await screen.findByText("No tenants yet");
 
+        for (const name of [/view all/i, "Provision Tenant"])
+            expect(
+                screen.queryByRole("link", { name }),
+            ).not.toBeInTheDocument();
         expect(
-            screen.queryByRole("link", { name: /view all/i }),
+            screen.queryByRole("button", { name: "Filters" }),
         ).not.toBeInTheDocument();
-        expect(
-            screen.queryByRole("link", { name: "Provision Tenant" }),
-        ).not.toBeInTheDocument();
+        expect(searches(apiUrl("/api/v1/admin/sys/plans"))).toEqual([]);
+    });
+
+    it("shows unknown, never 0, when the tenant counts are left out", async () => {
+        answerDashboard({ ...dashboard, tenants: undefined });
+        await renderHome();
+        await waitFor(() =>
+            expect(figure("Total tenants")).toHaveTextContent("Not available"),
+        );
     });
 });
 
-describe("tenant plan filter", () => {
-    const plansShown = () => {
-        const table = screen.getByRole("table", { name: "Tenant overview" });
-        const [, ...rows] = within(table).getAllByRole("row");
-        return rows.map(row => within(row).getAllByRole("cell")[2].textContent);
-    };
+describe("when a call fails", () => {
+    it("keeps the tenants when the figures fail, and retries them", async () => {
+        server.use(http.get(DASHBOARD_URL, fail(500, "INTERNAL")));
+        await renderHome();
+        const panel = await screen.findByRole("region", {
+            name: "Dashboard figures",
+        });
+        expect(await screen.findByText("Bright Care")).toBeInTheDocument();
 
-    it("applies a plan from page 1, then resets to every plan", async () => {
+        answerDashboard(dashboard);
+        await userEvent.click(within(panel).getByRole("button"));
+        await waitFor(() =>
+            expect(figure("Total tenants")).toHaveTextContent("128"),
+        );
+    });
+
+    it("keeps the figures when the tenants fail, and retries them", async () => {
+        server.use(
+            http.get(TENANTS_URL, fail(500, "INTERNAL"), { once: true }),
+        );
+        await renderHome();
+        await userEvent.click(
+            await screen.findByRole("button", { name: /try again|retry/i }),
+        );
+        expect(await screen.findByText("Bright Care")).toBeInTheDocument();
+        expect(region("Subscription Expiry Alerts")).toBeInTheDocument();
+    });
+
+    it("shows access denied alone on a 403", async () => {
+        server.use(http.get(DASHBOARD_URL, fail(403, "PERMISSION_DENIED")));
+        await renderHome();
+        expect(
+            await screen.findByText("You don't have access to this."),
+        ).toBeInTheDocument();
+        expect(screen.queryByText("Tenant Overview")).not.toBeInTheDocument();
+    });
+
+    it("shows access denied in the table when only the tenants are refused", async () => {
+        server.use(http.get(TENANTS_URL, fail(403, "PERMISSION_DENIED")));
+        await renderHome();
+        expect(
+            await within(region("Tenant Overview")).findByText(
+                "You don't have access to this.",
+            ),
+        ).toBeInTheDocument();
+        expect(
+            within(region("Tenant Overview")).queryByRole("button"),
+        ).not.toBeInTheDocument();
+        await waitFor(() =>
+            expect(figure("Total tenants")).toHaveTextContent("50"),
+        );
+    });
+
+    it("leaves out a row the backend sent without its tenant", async () => {
+        const [first] = TENANT_OVERVIEW_STUB;
+        answerTenants([
+            { ...first, tenant: undefined } as unknown as TenantOverviewRow,
+            first,
+        ]);
+        await renderHome();
+        await screen.findByRole("link", { name: /Lagos HomeCare/ });
+        // The header row and the one good row.
+        expect(within(table()).getAllByRole("row")).toHaveLength(2);
+    });
+});
+
+describe("tenant table", () => {
+    it("asks the API for each tab, plan and page, counting pages from 0", async () => {
         const user = userEvent.setup();
-        renderAs(<HomeScreen />);
+        await renderHome();
+        await screen.findByText("Bright Care");
+
         await user.click(screen.getByRole("button", { name: "Next" }));
-        expect(screen.getByText("Page 2 of 10")).toBeInTheDocument();
+        expect(await screen.findByText("Page 2 of 10")).toBeInTheDocument();
+        await waitFor(() =>
+            expect(screen.queryByText("Bright Care")).not.toBeInTheDocument(),
+        );
+
+        await user.click(screen.getByRole("tab", { name: "Suspended" }));
+        expect(
+            await within(table()).findByText("HavenCare Services"),
+        ).toBeInTheDocument();
+        await waitFor(() =>
+            expect(
+                within(table()).queryByText("Active"),
+            ).not.toBeInTheDocument(),
+        );
 
         await user.click(screen.getByRole("button", { name: "Filters" }));
         await user.click(await screen.findByRole("combobox", { name: "Plan" }));
         await user.click(
             await screen.findByRole("option", { name: "Starter" }),
         );
-        // Nothing changes until Apply.
-        expect(screen.getByText("Page 2 of 10")).toBeInTheDocument();
         await user.click(screen.getByRole("button", { name: "Apply" }));
-
-        // 1 Figma row and 15 generated rows are on Starter: 16 in pages of 5.
-        expect(await screen.findByText("Page 1 of 4")).toBeInTheDocument();
-        expect(plansShown()).toEqual(Array(5).fill("Starter"));
-
-        // jsdom drops the spaces between the count badge's spans.
-        await user.click(
-            await screen.findByRole("button", { name: /Filters.*1\s*active/ }),
+        await waitFor(() =>
+            expect(searches(TENANTS_URL)).toEqual([
+                "?page=0&size=5",
+                "?page=1&size=5",
+                "?status=SUSPENDED&page=0&size=5",
+                "?status=SUSPENDED&plan=STARTER&page=0&size=5",
+            ]),
         );
-        await user.click(await screen.findByRole("button", { name: "Reset" }));
+    });
 
-        expect(await screen.findByText("Page 1 of 10")).toBeInTheDocument();
-        expect(new Set(plansShown()).size).toBeGreaterThan(1);
+    it("moves a page past the end back to the last page", async () => {
+        await renderHome(undefined, "?tenants_page=99");
+        expect(await screen.findByText("Page 10 of 10")).toBeInTheDocument();
+    });
+
+    it("offers to clear the tab, not to provision, when a tab has no tenants", async () => {
+        answerTenants([]);
+        await renderHome(undefined, "?tenants_tab=suspended");
         expect(
-            await screen.findByRole("button", { name: "Filters" }),
+            await screen.findByRole("button", { name: /clear/i }),
         ).toBeInTheDocument();
+        expect(
+            screen.queryByRole("link", { name: "Provision Tenant" }),
+        ).not.toBeInTheDocument();
+    });
+
+    it("links a row to its tenant, only for an admin who may open it", async () => {
+        await renderHome();
+        expect(
+            await screen.findByRole("link", { name: /Bright Care/ }),
+        ).toHaveAttribute("href", `/tenants/${mockTenantId(1002)}`);
+    });
+
+    it("leaves rows unlinked without Read on Tenant Management", async () => {
+        await renderHome("viewer@careconnect.test");
+        expect(await screen.findByText("Bright Care")).toBeInTheDocument();
+        expect(
+            screen.queryByRole("link", { name: /Bright Care/ }),
+        ).not.toBeInTheDocument();
+    });
+
+    it("reads a missing plan, renewal and activity as not available", async () => {
+        const [first] = TENANT_OVERVIEW_STUB;
+        answerTenants([
+            {
+                ...first,
+                tenant: { ...first.tenant, planName: null, renewalDate: null },
+                lastActivityAt: null,
+            },
+        ]);
+        await renderHome();
+        await screen.findByRole("link", { name: /Lagos HomeCare/ });
+
+        const cells = within(table()).getAllByRole("cell");
+        // Plan, Renewal and Last Activity.
+        for (const index of [2, 6, 7])
+            expect(cells[index]).toHaveTextContent("Not available");
+        expect(within(table()).getAllByText("Not available")).toHaveLength(3);
     });
 });
 
-describe("expiry alert badge", () => {
-    function renderAlert(fields: Partial<PlatformTenant>) {
-        const tenant = {
-            ...PLATFORM_DASHBOARD_STUB.expiringSoon[0],
-            ...fields,
-        };
-        renderAs(
-            <PlatformDashboardScreen
-                dashboard={{
-                    ...PLATFORM_DASHBOARD_STUB,
-                    expiringSoon: [tenant],
-                }}
-            />,
+describe("refreshing", () => {
+    it("polls both calls as often as the API says", async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        answerDashboard({ ...dashboard, refreshMinutes: 2 });
+        await renderHome();
+        await waitFor(() =>
+            expect(figure("Total tenants")).toHaveTextContent("128"),
         );
-        return within(region("Subscription Expiry Alerts")).getByRole(
+        await screen.findByText("Bright Care");
+        const calls = () => [
+            searches(DASHBOARD_URL).length,
+            searches(TENANTS_URL).length,
+        ];
+
+        await act(() => vi.advanceTimersByTimeAsync(60_000));
+        expect(calls()).toEqual([1, 1]);
+
+        getMockStore().tenants[0].tenant.name = "Renamed Care";
+        await act(() => vi.advanceTimersByTimeAsync(61_000));
+        expect(calls()).toEqual([2, 2]);
+        expect(await screen.findByText("Renamed Care")).toBeInTheDocument();
+    });
+
+    it("keeps the figures and the rows when a refresh fails", async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        answerDashboard(dashboard);
+        await renderHome();
+        await screen.findByText("Bright Care");
+        await waitFor(() =>
+            expect(figure("Total tenants")).toHaveTextContent("128"),
+        );
+
+        server.use(
+            http.get(DASHBOARD_URL, fail(500, "INTERNAL")),
+            http.get(TENANTS_URL, fail(500, "INTERNAL")),
+        );
+        await act(() => vi.advanceTimersByTimeAsync(5 * 60_000 + 1000));
+        await waitFor(() => expect(searches(TENANTS_URL)).toHaveLength(2));
+        await act(() => vi.advanceTimersByTimeAsync(1000));
+
+        expect(screen.getByText("Bright Care")).toBeInTheDocument();
+        expect(figure("Total tenants")).toHaveTextContent("128");
+        expect(
+            screen.queryByRole("button", { name: /try again|retry/i }),
+        ).not.toBeInTheDocument();
+    });
+
+    it("stops asking once refused", async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        server.use(http.get(DASHBOARD_URL, fail(403, "PERMISSION_DENIED")));
+        await renderHome();
+        await screen.findByText("You don't have access to this.");
+        const before = requests.length;
+
+        await act(() => vi.advanceTimersByTimeAsync(11 * 60_000));
+        expect(requests).toHaveLength(before);
+        expect(
+            screen.getByText("You don't have access to this."),
+        ).toBeInTheDocument();
+    });
+
+    it("keeps the same table while the figures are retried", async () => {
+        server.use(http.get(DASHBOARD_URL, fail(500, "INTERNAL")));
+        await renderHome();
+        const panel = await screen.findByRole("region", {
+            name: "Dashboard figures",
+        });
+        await screen.findByText("Bright Care");
+        const before = table();
+
+        answerDashboard(dashboard);
+        await userEvent.click(within(panel).getByRole("button"));
+        await waitFor(() =>
+            expect(figure("Total tenants")).toHaveTextContent("128"),
+        );
+        expect(table()).toBe(before);
+    });
+});
+
+describe("expiry alerts", () => {
+    async function renderAlerts(...fields: object[]) {
+        answerDashboard({
+            ...dashboard,
+            expiringSoon: fields.map((field, index) => ({
+                ...PLATFORM_DASHBOARD_STUB.expiringSoon[0],
+                id: `tenant-${index}`,
+                ...field,
+            })),
+        });
+        await renderHome();
+        return within(region("Subscription Expiry Alerts")).findAllByRole(
             "listitem",
         );
     }
@@ -187,38 +447,35 @@ describe("expiry alert badge", () => {
         [1, "1 day left", "danger"],
         [7, "7 days left", "danger"],
         [8, "8 days left", "warning"],
-    ])("reads %i days as %s in the %s tone", (daysLeft, text, tone) => {
-        const badge = within(renderAlert({ daysLeft })).getByText(text);
-        expect(badge).toHaveAttribute("data-tone", tone);
+    ])("reads %i days as %s in the %s tone", async (daysLeft, text, tone) => {
+        const [alert] = await renderAlerts({ daysLeft });
+        expect(within(alert).getByText(text)).toHaveAttribute(
+            "data-tone",
+            tone,
+        );
     });
 
-    it("leaves out what the backend sends as null", () => {
-        const alert = renderAlert({
-            daysLeft: null,
-            planName: null,
-            monthlyFee: null,
-            renewalDate: null,
-        });
-        expect(alert).toHaveTextContent(/^HavenCare ServicesTen-1003$/);
+    it("shows the three nearest, whatever order the API sends", async () => {
+        const alerts = await renderAlerts(
+            ...[null, 20, 3, 9, 1].map(daysLeft => ({ daysLeft })),
+        );
+        expect(
+            alerts.map(
+                alert => alert.textContent?.match(/\d+ days? left/)?.[0],
+            ),
+        ).toEqual(["1 day left", "3 days left", "9 days left"]);
     });
-});
 
-describe("tenant table missing values", () => {
-    it("reads a missing plan, renewal and activity as not available", () => {
-        const [first] = TENANT_OVERVIEW_STUB;
-        const row: TenantOverviewRow = {
-            ...first,
-            tenant: { ...first.tenant, planName: null, renewalDate: null },
-            lastActivityAt: null,
-        };
-        renderAs(<PlatformDashboardScreen tenants={[row]} />);
-
-        const table = screen.getByRole("table", { name: "Tenant overview" });
-        const cells = within(table).getAllByRole("cell");
-        // Plan, Renewal and Last Activity.
-        for (const index of [2, 6, 7]) {
-            expect(cells[index]).toHaveTextContent("Not available");
-        }
-        expect(within(table).getAllByText("Not available")).toHaveLength(3);
-    });
+    it.each([null, undefined])(
+        "leaves out what the backend sends as %s",
+        async gone => {
+            const [alert] = await renderAlerts({
+                daysLeft: gone,
+                planName: gone,
+                monthlyFee: gone,
+                renewalDate: gone,
+            } satisfies { [K in keyof PlatformTenant]?: unknown });
+            expect(alert).toHaveTextContent(/^HavenCare ServicesTen-1003$/);
+        },
+    );
 });

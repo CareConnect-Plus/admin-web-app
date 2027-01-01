@@ -1,4 +1,4 @@
-import { TENANT_OVERVIEW_STUB } from "@/features/dashboard/stubs/platformDashboard";
+import { TENANT_OVERVIEW_STUB } from "@/mocks/fixtures/platformDashboard";
 import { PLAN_FEATURES } from "@/features/plans/features";
 import { PLANS_STUB } from "@/features/plans/stubs/plans";
 import type {

@@ -7,7 +7,7 @@ import { useAppSelector } from "@/redux/hook";
 
 /**
  * The home page at "/". Tenant admins get the Operational Dashboard, and
- * Platform admins the cross tenant one (UI only until its endpoints exist).
+ * Platform admins the cross tenant one.
  */
 export function HomeScreen() {
     const portal = useAppSelector(selectPortal);

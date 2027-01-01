@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { PlusIcon } from "lucide-react";
 
@@ -11,13 +12,15 @@ import {
     Pagination,
     SegmentTabs,
     tableFilter,
+    toTableStatus,
     useTableParams,
     type DataTableColumn,
 } from "@/components/patterns/data-table";
-import { EmptyState } from "@/components/patterns/states";
+import { AccessDeniedState, EmptyState } from "@/components/patterns/states";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { platformDashboardQueries } from "@/features/dashboard/api/platformDashboardQueries";
 import {
     DashboardPanel,
     ViewAllLink,
@@ -28,6 +31,10 @@ import type {
     TenantOverviewRow,
 } from "@/features/dashboard/types";
 import { Can } from "@/features/permissions/components/Can";
+import { useCan } from "@/features/permissions/hooks/useCan";
+import type { PermissionCheck } from "@/features/permissions/types";
+import { usePlans } from "@/features/plans/hooks/usePlans";
+import { isAccessDenied } from "@/lib/api/errors";
 import {
     formatActivityTime,
     formatDate,
@@ -40,21 +47,20 @@ import { cn } from "@/lib/utils";
 const PAGE_SIZE = 5;
 
 const TABS = [
-    { value: "all", label: "All" },
+    { value: "all", label: "All", status: undefined },
     { value: "active", label: "Active", status: "ACTIVE" },
     { value: "suspended", label: "Suspended", status: "SUSPENDED" },
 ] as const;
 
 type TenantTab = (typeof TABS)[number]["value"];
 
-const PLAN_CODES = ["STARTER", "PROFESSIONAL", "ENTERPRISE"] as const; // STUB: becomes the configured plans
+/** A plan code. */
+const FILTERS = { plan: tableFilter.id() };
 
-const FILTERS = { plan: tableFilter.oneOf(PLAN_CODES) };
-
-const PLAN_OPTIONS = PLAN_CODES.map(code => ({
-    value: code,
-    label: humanizeEnum(code),
-}));
+/** What `/tenants/new` needs: provisioning chooses a plan, so it reads them. */
+const PROVISION: PermissionCheck = {
+    allOf: ["TENANT_MANAGEMENT.write", "SUBSCRIPTION_BILLING.read"],
+};
 
 /** Tones follow docs/design.md (Tone meanings), not the Figma colours. */
 const STATUS_TONE: Record<PlatformTenantStatus, BadgeTone> = {
@@ -156,12 +162,15 @@ const COLUMNS: DataTableColumn<TenantOverviewRow>[] = [
     },
 ];
 
+type TenantOverviewPanelProps = {
+    /** The dashboard's refresh interval, once the API has sent it. */
+    refreshMinutes: number | undefined;
+};
+
 /** Every tenant with its plan, size and activity. */
 export function TenantOverviewPanel({
-    rows,
-}: {
-    rows: readonly TenantOverviewRow[];
-}) {
+    refreshMinutes,
+}: TenantOverviewPanelProps) {
     return (
         <DashboardPanel
             title="Tenant Overview"
@@ -173,19 +182,18 @@ export function TenantOverviewPanel({
             className="pb-3.75 shadow-none"
         >
             <React.Suspense fallback={<TableFallback />}>
-                <TenantOverviewTable rows={rows} />
+                <TenantOverviewTable refreshMinutes={refreshMinutes} />
             </React.Suspense>
         </DashboardPanel>
     );
 }
 
 /**
- * Reads tab, filter and page from the URL, so it sits inside Suspense.
- *
- * STUB: rows are filtered and paged here; the endpoint takes `status`, `plan`,
- * `page` and `size` instead.
+ * Reads tab, filter and page from the URL, so it sits inside Suspense. The API
+ * filters and pages.
  */
-function TenantOverviewTable({ rows }: { rows: readonly TenantOverviewRow[] }) {
+function TenantOverviewTable({ refreshMinutes }: TenantOverviewPanelProps) {
+    const canOpenTenants = useCan("TENANT_MANAGEMENT.read");
     const params = useTableParams<typeof FILTERS, TenantTab>({
         prefix: "tenants",
         tabs: TABS.map(tab => tab.value),
@@ -193,21 +201,49 @@ function TenantOverviewTable({ rows }: { rows: readonly TenantOverviewRow[] }) {
         filters: FILTERS,
     });
 
-    const tab = TABS.find(t => t.value === params.tab);
-    const { plan } = params.filters;
-    const visible = rows.filter(({ tenant }) => {
-        if (tab && "status" in tab && tenant.status !== tab.status) {
-            return false;
-        }
-        return !plan || tenant.planCode === plan;
-    });
+    const tab = TABS.find(({ value }) => value === params.tab);
+    const { allowed: canFilter, plans } = usePlans();
+    // A shared link may hold a plan for an admin who cannot see that filter.
+    const plan = canFilter ? params.filters.plan : undefined;
+    const hasActiveFilters = canFilter
+        ? params.hasActiveFilters
+        : params.tab !== "all";
+    const query = useQuery(
+        platformDashboardQueries.tenants(
+            {
+                ...(tab?.status ? { status: tab.status } : {}),
+                ...(plan ? { plan } : {}),
+                page: params.page - 1,
+                size: PAGE_SIZE,
+            },
+            refreshMinutes,
+        ),
+    );
 
-    const totalPages = Math.ceil(visible.length / PAGE_SIZE);
+    const totalPages = query.data?.totalPages;
     const clamp = React.useEffectEvent((total: number) =>
         params.clampPage(total),
     );
-    React.useEffect(() => clamp(totalPages), [totalPages]);
-    const start = (params.page - 1) * PAGE_SIZE;
+    React.useEffect(() => {
+        if (totalPages !== undefined) clamp(totalPages);
+    }, [totalPages]);
+
+    // A failed refresh keeps the rows already shown, as the figures do. The
+    // busy bar marks a new page, not the silent refresh.
+    const status = toTableStatus({
+        ...query,
+        isError: query.isError && query.data === undefined,
+        isFetching:
+            query.isFetching &&
+            (query.isPlaceholderData || query.data === undefined),
+    });
+    const none =
+        query.data?.totalItems === 0 &&
+        !query.isPlaceholderData && // Those may be the last tab's rows.
+        !hasActiveFilters;
+
+    if (query.isError && isAccessDenied(query.error))
+        return <AccessDeniedState />;
 
     return (
         <SegmentTabs
@@ -217,26 +253,30 @@ function TenantOverviewTable({ rows }: { rows: readonly TenantOverviewRow[] }) {
             onValueChange={params.setTab}
             className="[&_[data-slot=tabs-list]]:h-9!"
             actions={
-                <FiltersPopover
-                    values={params.filters}
-                    defaults={params.defaultFilters}
-                    activeCount={params.activeFilterCount}
-                    onApply={params.setFilters}
-                >
-                    {formik => (
-                        <SelectField
-                            label="Plan"
-                            placeholder="All plans"
-                            options={PLAN_OPTIONS}
-                            field={formik.getFieldProps("plan")}
-                            meta={formik.getFieldMeta("plan")}
-                            helpers={formik.getFieldHelpers("plan")}
-                        />
-                    )}
-                </FiltersPopover>
+                canFilter && (
+                    <FiltersPopover
+                        values={params.filters}
+                        defaults={params.defaultFilters}
+                        activeCount={params.activeFilterCount}
+                        onApply={params.setFilters}
+                    >
+                        {formik => (
+                            <SelectField
+                                label="Plan"
+                                placeholder="All plans"
+                                options={plans.flatMap(({ code, name }) =>
+                                    code ? [{ value: code, label: name }] : [],
+                                )}
+                                field={formik.getFieldProps("plan")}
+                                meta={formik.getFieldMeta("plan")}
+                                helpers={formik.getFieldHelpers("plan")}
+                            />
+                        )}
+                    </FiltersPopover>
+                )
             }
         >
-            {rows.length === 0 ? (
+            {none ? (
                 <NoTenants />
             ) : (
                 <DataTable
@@ -244,24 +284,28 @@ function TenantOverviewTable({ rows }: { rows: readonly TenantOverviewRow[] }) {
                     className="-mx-5.75"
                     label="Tenant overview"
                     columns={COLUMNS}
-                    data={visible.slice(start, start + PAGE_SIZE)}
+                    data={query.data?.items ?? []}
                     getRowId={row => row.tenant.id}
-                    // STUB: opens the section until the tenant detail page exists.
-                    getRowHref={() => "/tenants"}
+                    getRowHref={
+                        canOpenTenants
+                            ? row =>
+                                  `/tenants/${encodeURIComponent(row.tenant.id)}`
+                            : undefined
+                    }
                     page={params.page}
-                    totalPages={totalPages}
+                    totalPages={totalPages ?? 0}
                     onPageChange={params.setPage}
                     pageSize={PAGE_SIZE}
                     alwaysShowPagination
                     sort={null}
                     onSortChange={() => {}}
-                    status="success" // STUB: becomes toTableStatus(query)
-                    onRetry={() => {}} // STUB: becomes the query's refetch
+                    status={status}
+                    onRetry={() => void query.refetch()}
                     empty={{
                         icon: UserGroupSolidIcon,
                         title: "No tenants yet",
                     }}
-                    hasActiveFilters={params.hasActiveFilters}
+                    hasActiveFilters={hasActiveFilters}
                     onClearFilters={params.clearAll}
                     viewKey={params.viewKey}
                 />
@@ -280,10 +324,9 @@ function NoTenants() {
                 title="No tenants yet"
                 text="Tenant organisations will appear here once they have been provisioned on the CareConnect platform."
                 action={
-                    <Can permission="TENANT_MANAGEMENT.write">
-                        {/* STUB: becomes the Provision Tenant page once it exists. */}
+                    <Can permission={PROVISION}>
                         <Link
-                            href="/tenants"
+                            href="/tenants/new"
                             className={cn(
                                 buttonVariants({
                                     variant: "secondary",

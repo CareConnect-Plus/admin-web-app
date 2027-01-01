@@ -5,6 +5,7 @@ import type { ApiGroup } from "@/lib/api/groups";
 import { authHandlers } from "@/mocks/handlers/auth";
 import { patientsHandlers } from "@/mocks/handlers/patients";
 import { pickersHandlers } from "@/mocks/handlers/pickers";
+import { platformDashboardHandlers } from "@/mocks/handlers/platformDashboard";
 import { plansHandlers } from "@/mocks/handlers/plans";
 import { rolesHandlers } from "@/mocks/handlers/roles";
 import { sessionsHandlers } from "@/mocks/handlers/sessions";
@@ -21,6 +22,7 @@ export const handlersByGroup: Record<ApiGroup, RequestHandler[]> = {
     pickers: pickersHandlers,
     tenants: tenantsHandlers,
     plans: plansHandlers,
+    platformDashboard: platformDashboardHandlers,
 };
 
 /** The handlers of the groups that are not real (spec 0006 AC-15). */

@@ -81,11 +81,11 @@ export type PlatformTenant = Domain<
     | "lastPaymentOn"
 >;
 
-/** Everything above the Tenant Overview table. */
+/** Everything above the Tenant Overview table. The contract may leave out `tenants`. */
 export type PlatformDashboard = Domain<
     Schema<"PlatformDashboard">,
     "onShiftPercent" | "asOf",
-    { tenants: TenantCounts; expiringSoon: PlatformTenant[] }
+    { tenants: TenantCounts | null; expiringSoon: PlatformTenant[] }
 >;
 
 /** One row of the Tenant Overview table. */

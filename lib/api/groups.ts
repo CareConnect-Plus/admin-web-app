@@ -7,8 +7,8 @@
  * A new feature adds its group here, with both portal prefixes where the
  * backend has both.
  *
- * The Tenant Dashboard (`features/dashboard/api/`) is left out on purpose: it
- * has no mock data and always calls the real backend.
+ * The Tenant Dashboard (`features/dashboard/api/dashboardApi.ts`) is left out
+ * on purpose: it has no mock data and always calls the real backend.
  */
 
 export const API_GROUPS = {
@@ -20,6 +20,7 @@ export const API_GROUPS = {
     pickers: ["/api/v1/admin/tenant/options"],
     tenants: ["/api/v1/admin/sys/tenants"],
     plans: ["/api/v1/admin/sys/plans"],
+    platformDashboard: ["/api/v1/admin/sys/dashboard"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type ApiGroup = keyof typeof API_GROUPS;

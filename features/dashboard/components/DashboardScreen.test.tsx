@@ -324,12 +324,19 @@ describe("who sees the dashboard", () => {
         expect(requests).toEqual([]);
     });
 
-    it("shows a platform admin their own dashboard and calls nothing", () => {
+    it("shows a platform admin their own dashboard, without the tenant calls", async () => {
         renderHome("platform@careconnect.test");
         expect(
             screen.getByRole("heading", { level: 1, name: "Dashboard" }),
         ).toBeInTheDocument();
         expect(region("Tenant Overview")).toBeInTheDocument();
-        expect(requests).toEqual([]);
+        await waitFor(() =>
+            expect(requests.map(({ pathname }) => pathname)).toContainEqual(
+                expect.stringMatching(/\/sys\/dashboard$/),
+            ),
+        );
+        expect(
+            requests.filter(url => url.href.startsWith(OVERVIEW_URL)),
+        ).toEqual([]);
     });
 });

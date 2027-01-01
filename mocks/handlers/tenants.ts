@@ -126,21 +126,23 @@ function log(
     });
 }
 
-const directory: Answer = ({ request }) => {
+/**
+ * One page of the store's tenants, by the query both tenant lists take.
+ * ASSUMED: the search looks at the name and the reference.
+ */
+export function tenantPage(request: Request): Page<MockTenant> {
     const query = new URL(request.url).searchParams;
     const status = query.get("status") ?? "ALL";
     const plan = query.get("plan");
     const search = (query.get("search") ?? "").trim().toLowerCase();
-    const rows = getMockStore()
-        .tenants.map(({ tenant }) => tenant)
-        .filter(
-            tenant =>
-                (status === "ALL" || tenant.status === status) &&
-                (!plan || tenant.planCode === plan) &&
-                [tenant.name, tenant.reference].some(text =>
-                    text.toLowerCase().includes(search),
-                ),
-        );
+    const rows = getMockStore().tenants.filter(
+        ({ tenant }) =>
+            (status === "ALL" || tenant.status === status) &&
+            (!plan || tenant.planCode === plan) &&
+            [tenant.name, tenant.reference].some(text =>
+                text.toLowerCase().includes(search),
+            ),
+    );
     const page = Math.max(0, Number(query.get("page")) || 0);
     const size = Math.max(1, Number(query.get("size")) || 10);
     return {
@@ -149,10 +151,19 @@ const directory: Answer = ({ request }) => {
         size,
         totalItems: rows.length,
         totalPages: Math.ceil(rows.length / size),
+    };
+}
+
+const directory: Answer = ({ request }) => {
+    const page = tenantPage(request);
+    return {
+        ...page,
+        items: page.items.map(({ tenant }) => tenant),
     } satisfies Page<Tenant>;
 };
 
-const summary: Answer = () => {
+/** How many tenants have each status now. */
+export function tenantCounts(): TenantCounts {
     const { tenants } = getMockStore();
     const count = (status: PlatformTenantStatus) =>
         tenants.filter(({ tenant }) => tenant.status === status).length;
@@ -162,8 +173,8 @@ const summary: Answer = () => {
         inactive: count("INACTIVE"),
         suspended: count("SUSPENDED"),
         deactivated: count("DEACTIVATED"),
-    } satisfies TenantCounts;
-};
+    };
+}
 
 const provision: Answer = async ({ request, caller }) => {
     const input = await readJson<ProvisionTenantInput>(request);
@@ -362,7 +373,7 @@ async function setStatus(
 // The fixed paths come before `/:id`, which would also match them.
 export const tenantsHandlers = [
     on("get", "/directory", directory),
-    on("get", "/summary", summary),
+    on("get", "/summary", tenantCounts),
     on("post", "/provision", provision),
     on("get", "/:id", ({ id }) => {
         const record = find(id);

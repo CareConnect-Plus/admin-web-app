@@ -2,6 +2,7 @@
 
 import { EmptyState } from "@/components/patterns/states";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
     DashboardPanel,
     ViewAllLink,
@@ -23,11 +24,11 @@ function daysLeftText(days: number) {
     return `${days} ${days === 1 ? "day" : "days"} left`;
 }
 
-/** The tenants whose subscription renews soon, nearest first. */
+/** The tenants whose subscription renews soon. Undefined `tenants` are still loading. */
 export function ExpiryAlertsPanel({
     tenants,
 }: {
-    tenants: readonly PlatformTenant[];
+    tenants: readonly PlatformTenant[] | undefined;
 }) {
     return (
         <DashboardPanel
@@ -39,7 +40,9 @@ export function ExpiryAlertsPanel({
                 </Can>
             }
         >
-            {tenants.length === 0 ? (
+            {tenants === undefined ? (
+                <AlertsFallback />
+            ) : tenants.length === 0 ? (
                 <EmptyState
                     size="panel"
                     icon={CalendarTickSolidIcon}
@@ -48,12 +51,36 @@ export function ExpiryAlertsPanel({
                 />
             ) : (
                 <ul className="flex flex-col gap-5">
-                    {tenants.slice(0, MAX_ALERTS).map(tenant => (
-                        <ExpiryAlert key={tenant.id} tenant={tenant} />
-                    ))}
+                    {nearestFirst(tenants)
+                        .slice(0, MAX_ALERTS)
+                        .map(tenant => (
+                            <ExpiryAlert key={tenant.id} tenant={tenant} />
+                        ))}
                 </ul>
             )}
         </DashboardPanel>
+    );
+}
+
+/** The contract promises no order, and only the first few show. */
+function nearestFirst(tenants: readonly PlatformTenant[]) {
+    return [...tenants].sort(
+        (a, b) =>
+            (a.daysLeft ?? Number.MAX_SAFE_INTEGER) -
+            (b.daysLeft ?? Number.MAX_SAFE_INTEGER),
+    );
+}
+
+function AlertsFallback() {
+    return (
+        <div aria-busy="true" className="flex flex-col gap-5">
+            <span role="status" className="sr-only">
+                Loading subscription expiry alerts
+            </span>
+            {Array.from({ length: MAX_ALERTS }, (_, index) => (
+                <Skeleton key={index} className="h-22 w-full rounded-xl" />
+            ))}
+        </div>
     );
 }
 
@@ -67,7 +94,7 @@ function ExpiryAlert({ tenant }: { tenant: PlatformTenant }) {
                 <p className="text-foreground min-w-0 text-lg leading-5.75 font-bold break-words">
                     {name}
                 </p>
-                {daysLeft !== null && (
+                {typeof daysLeft === "number" && (
                     <Badge
                         tone={daysLeft <= URGENT_DAYS ? "danger" : "warning"}
                         className="font-semibold"
@@ -84,7 +111,8 @@ function ExpiryAlert({ tenant }: { tenant: PlatformTenant }) {
                         <strong className="font-bold">{planName}</strong>
                     </>
                 )}
-                {monthlyFee !== null && ` (${formatMoney(monthlyFee)}/mo)`}
+                {typeof monthlyFee === "number" &&
+                    ` (${formatMoney(monthlyFee)}/mo)`}
                 {renewalDate && ` • Renews ${formatDate(renewalDate)}`}
             </p>
         </li>

@@ -5,13 +5,9 @@ import type {
 } from "@/features/dashboard/types";
 
 /*
- * STUB: the Super Admin dashboard until `GET /sys/dashboard` and
- * `GET /sys/dashboard/tenants` can be used. Shapes follow the wire schemas and
- * figures follow the Figma (node 4604:119033). Replace this module with the
- * two queries.
- *
- * To see the empty dashboard (node 4604:118917), point the two STUB exports at
- * the bottom at their EMPTY versions.
+ * STUB: what the mock `platformDashboard` group answers. Shapes follow the wire
+ * schemas and figures follow the Figma (node 4604:119033). The rows also seed
+ * the mock `tenants` group, and the tenant counts come from there.
  */
 
 type StubTenant = Pick<
@@ -53,14 +49,8 @@ function tenant(fields: StubTenant): PlatformTenant {
 const minutesAgo = (minutes: number) =>
     new Date(Date.now() - minutes * 60_000).toISOString();
 
-const FILLED_DASHBOARD: PlatformDashboard = {
-    tenants: {
-        total: 128, // STUB:
-        active: 96, // STUB:
-        inactive: 20, // STUB:
-        suspended: 12, // STUB:
-        deactivated: 0, // STUB:
-    },
+/** STUB: everything but the tenant counts, which the handler adds. */
+export const PLATFORM_DASHBOARD_STUB: Omit<PlatformDashboard, "tenants"> = {
     patientsWithoutVisitToday: 4, // STUB:
     activePatients: 1799, // STUB:
     carersOnShift: 24, // STUB:
@@ -191,25 +181,4 @@ const MORE_ROWS: TenantOverviewRow[] = Array.from({ length: 45 }, (_, n) => {
     };
 });
 
-export const EMPTY_PLATFORM_DASHBOARD: PlatformDashboard = {
-    tenants: {
-        total: 0, // STUB:
-        active: 0, // STUB:
-        inactive: 0, // STUB:
-        suspended: 0, // STUB:
-        deactivated: 0, // STUB:
-    },
-    patientsWithoutVisitToday: 0, // STUB:
-    activePatients: 0, // STUB:
-    carersOnShift: 0, // STUB:
-    carersOffShift: 0, // STUB:
-    onShiftPercent: null, // STUB:
-    expiringSoon: [], // STUB:
-    refreshMinutes: 5, // STUB:
-    asOf: null, // STUB:
-};
-
-export const EMPTY_TENANT_OVERVIEW: TenantOverviewRow[] = []; // STUB:
-
-export const PLATFORM_DASHBOARD_STUB = FILLED_DASHBOARD; // STUB: or EMPTY_PLATFORM_DASHBOARD
-export const TENANT_OVERVIEW_STUB = [...FIGMA_ROWS, ...MORE_ROWS]; // STUB: or EMPTY_TENANT_OVERVIEW
+export const TENANT_OVERVIEW_STUB = [...FIGMA_ROWS, ...MORE_ROWS]; // STUB:
