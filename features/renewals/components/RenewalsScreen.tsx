@@ -1,14 +1,16 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+
 import {
     MetricCard,
     MetricGroup,
     PageHeader,
 } from "@/components/patterns/page";
+import { QueryErrorState } from "@/components/patterns/states";
+import { renewalsQueries } from "@/features/renewals/api/renewalsQueries";
 import { RenewalsPanel } from "@/features/renewals/components/RenewalsPanel";
-import {
-    RENEWAL_COUNTS_STUB,
-    RENEWALS_STUB,
-} from "@/features/renewals/stubs/renewals";
-import type { RenewalCounts, RenewalRow } from "@/features/renewals/types";
+import { isAccessDenied } from "@/lib/api/errors";
 
 /** The Figma card: 20px padding with its border, a 16px label, natural line heights. */
 const CARD = {
@@ -18,20 +20,60 @@ const CARD = {
     hintClassName: "leading-[normal]",
 };
 
-type RenewalsScreenProps = {
-    counts?: RenewalCounts;
-    renewals?: readonly RenewalRow[];
-};
+const FIGURES = [
+    {
+        key: "active",
+        label: "Active subscriptions",
+        hint: "Currently active",
+    },
+    { key: "expiringSoon", label: "Expiring soon", hint: "Within 30 days" },
+    { key: "gracePeriod", label: "In grace period", hint: "Awaiting renewal" },
+    {
+        key: "expiredOrSuspended",
+        label: "Expired / Suspended",
+        hint: "Requires attention",
+    },
+] as const;
+
+/** A failed refresh keeps the figures already shown, unless access was taken away. */
+function RenewalFigures() {
+    const query = useQuery(renewalsQueries.summary());
+    if (query.isError && (!query.data || isAccessDenied(query.error)))
+        return (
+            <section
+                aria-label="Renewal figures"
+                className="border-border bg-card rounded-xl border"
+            >
+                <QueryErrorState
+                    error={query.error}
+                    onRetry={() => void query.refetch()}
+                    title="Could not load the renewal figures"
+                    className="py-8"
+                />
+            </section>
+        );
+    return (
+        <MetricGroup className="lg:grid-cols-4">
+            {FIGURES.map(({ key, label, hint }) => (
+                <MetricCard
+                    key={key}
+                    label={label}
+                    hint={hint}
+                    loading={query.isPending}
+                    value={query.data?.[key] ?? null}
+                    {...CARD}
+                />
+            ))}
+        </MetricGroup>
+    );
+}
 
 /**
  * Every tenant's subscription: how many are active, expiring, in grace or
- * expired, and the renewals table. UI only (spec 0021, Figma nodes
- * 4604:117408 filled and 4604:117341 empty).
+ * expired, and the renewals table (spec 0021, Figma nodes 4604:117408 filled
+ * and 4604:117341 empty).
  */
-export function RenewalsScreen({
-    counts = RENEWAL_COUNTS_STUB, // STUB: becomes the renewal summary query
-    renewals = RENEWALS_STUB, // STUB: becomes the renewals query
-}: RenewalsScreenProps) {
+export function RenewalsScreen() {
     return (
         <div className="flex flex-col gap-8">
             <PageHeader
@@ -45,33 +87,8 @@ export function RenewalsScreen({
                 }
             />
             <div className="flex flex-col gap-6">
-                <MetricGroup className="lg:grid-cols-4">
-                    <MetricCard
-                        label="Active subscriptions"
-                        value={counts.active}
-                        hint="Currently active"
-                        {...CARD}
-                    />
-                    <MetricCard
-                        label="Expiring soon"
-                        value={counts.expiringSoon}
-                        hint="Within 30 days"
-                        {...CARD}
-                    />
-                    <MetricCard
-                        label="In grace period"
-                        value={counts.gracePeriod}
-                        hint="Awaiting renewal"
-                        {...CARD}
-                    />
-                    <MetricCard
-                        label="Expired / Suspended"
-                        value={counts.expiredOrSuspended}
-                        hint="Requires attention"
-                        {...CARD}
-                    />
-                </MetricGroup>
-                <RenewalsPanel rows={renewals} />
+                <RenewalFigures />
+                <RenewalsPanel />
             </div>
         </div>
     );

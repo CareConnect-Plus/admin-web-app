@@ -20,6 +20,7 @@ export const API_GROUPS = {
     pickers: ["/api/v1/admin/tenant/options"],
     tenants: ["/api/v1/admin/sys/tenants"],
     plans: ["/api/v1/admin/sys/plans"],
+    renewals: ["/api/v1/admin/sys/renewals"],
     platformDashboard: ["/api/v1/admin/sys/dashboard"],
 } as const satisfies Record<string, readonly string[]>;
 

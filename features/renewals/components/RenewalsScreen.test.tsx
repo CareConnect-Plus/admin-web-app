@@ -1,38 +1,45 @@
-import { configureStore } from "@reduxjs/toolkit";
-import { render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { NuqsTestingAdapter } from "nuqs/adapters/testing";
-import { describe, expect, it } from "vitest";
+import { screen, waitFor, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+import { afterEach, describe, expect, it } from "vitest";
 
-import authReducer, { login } from "@/features/auth/reducer/authSlice";
-import {
-    EMPTY_RENEWAL_COUNTS,
-    EMPTY_RENEWALS,
-    RENEWALS_STUB,
-} from "@/features/renewals/stubs/renewals";
 import { resolveRouteAccess } from "@/features/permissions/routes";
 import type { RenewalRow } from "@/features/renewals/types";
 import { buildVisibleNav } from "@/features/shell/nav";
-import { TestProviders } from "@/lib/test/TestProviders";
+import {
+    goTo,
+    Pages,
+    renderTenants,
+    tenantNow,
+} from "@/features/tenants/components/tenants.test-utils";
 import { stubAdminUser } from "@/mocks/fixtures/stubMe";
+import { server } from "@/mocks/node";
+import { getMockStore } from "@/mocks/store";
 
 import { RenewalsScreen } from "./RenewalsScreen";
 
 // covers: spec 0021, Figma 4604:117408 (filled) and 4604:117341 (empty)
 
-function renderScreen(
-    props: React.ComponentProps<typeof RenewalsScreen> = {},
-    searchParams = "",
-) {
-    const store = configureStore({ reducer: { auth: authReducer } });
-    store.dispatch(login(stubAdminUser("platform@careconnect.test")));
-    render(
-        <NuqsTestingAdapter hasMemory searchParams={searchParams}>
-            <TestProviders store={store}>
-                <RenewalsScreen {...props} />
-            </TestProviders>
-        </NuqsTestingAdapter>,
+const RENEWALS_URL = "*/api/v1/admin/sys/renewals";
+
+const settled = () =>
+    waitFor(() =>
+        expect(document.querySelector('[aria-busy="true"]')).toBeNull(),
     );
+
+async function renderScreen(search = "") {
+    const user = await renderTenants(<RenewalsScreen />, { search });
+    await screen.findByText(/^Page \d+ of/);
+    await settled();
+    return user;
+}
+
+/** Leaves only these tenants in the mock API, changed as given. */
+function onlyTenants(changes: Record<number, Partial<RenewalRow>>) {
+    getMockStore().tenants = Object.entries(changes).map(([n, change]) => {
+        const record = tenantNow(Number(n));
+        record.tenant = { ...record.tenant, ...change };
+        return record;
+    });
 }
 
 const table = () =>
@@ -45,152 +52,305 @@ const namesShown = () =>
     );
 const figure = (label: string) =>
     screen.getByText(label, { selector: "dt" }).nextElementSibling;
+const fail = (status: number, message: string) =>
+    HttpResponse.json({ error: "OOPS", message }, { status });
+
+/** Coming back to the browser tab asks for both reads again. */
+const comeBack = () => window.dispatchEvent(new Event("visibilitychange"));
 
 describe("RenewalsScreen", () => {
-    it("shows the four figures and the Figma rows", () => {
-        renderScreen();
+    afterEach(() => server.events.removeAllListeners());
+
+    it("shows the API's figures and its rows, soonest renewal first", async () => {
+        onlyTenants({
+            1001: { renewalDate: null, subscriptionStatus: "GRACE_PERIOD" },
+            1002: {
+                renewalDate: "2027-03-01",
+                subscriptionStatus: "SUSPENDED",
+            },
+            1003: { renewalDate: "2027-01-05", subscriptionStatus: "EXPIRED" },
+            1004: {
+                renewalDate: "2027-02-01",
+                subscriptionStatus: "EXPIRING_SOON",
+            },
+            1005: { renewalDate: "2027-04-01", subscriptionStatus: "ACTIVE" },
+        });
+        await renderScreen();
 
         expect(
             screen.getByRole("heading", {
                 level: 1,
                 name: "Subscription Renewal & Expiry Management",
             }),
-        ).toBeInTheDocument();
-        expect(figure("Active subscriptions")).toHaveTextContent("89");
-        expect(figure("Expiring soon")).toHaveTextContent("18");
-        expect(figure("In grace period")).toHaveTextContent("6");
-        expect(figure("Expired / Suspended")).toHaveTextContent("4");
-
-        expect(rowsShown()).toHaveLength(5);
-        expect(
-            within(rowsShown()[2])
-                .getAllByRole("cell")
-                .map(cell => cell.textContent),
-        ).toEqual([
-            "HavenCare ServicesTen-1003",
-            "Starter",
-            "Auto-renew",
-            "18 Dec 2026",
-            "Overdue",
-            "Grace period",
+        ).toBeVisible();
+        expect(figure("Active subscriptions")).toHaveTextContent("1");
+        expect(figure("Expiring soon")).toHaveTextContent("1");
+        expect(figure("In grace period")).toHaveTextContent("1");
+        expect(figure("Expired / Suspended")).toHaveTextContent("2");
+        expect(namesShown()).toEqual([
+            "HavenCare Services",
+            "Abuja Nursing Group",
+            "Bright Care",
+            "Lagos HomeCare Specialists",
+            "Grace Specialist Care",
         ]);
-        expect(screen.getByText("Page 1 of 1")).toBeInTheDocument();
-    });
-
-    it("has no row links, since there is no detail page", () => {
-        renderScreen();
-        expect(within(table()).queryByRole("link")).not.toBeInTheDocument();
+        expect(screen.getByText("Page 1 of 1")).toBeVisible();
+        // No detail page exists, so rows open nothing.
+        expect(within(table()).queryByRole("link")).toBeNull();
     });
 
     it.each([
-        ["Active", ["Lagos HomeCare Specialists"]],
-        ["Pending", ["Abuja Nursing Group"]],
-        [
-            "Overdue",
-            ["HavenCare Services", "Bright Care", "Grace Specialist Care"],
-        ],
-        ["Expiring soon", ["Abuja Nursing Group"]],
-    ])("shows only matching rows on the %s tab", async (tab, names) => {
-        const user = userEvent.setup();
-        renderScreen();
-        await user.click(screen.getByRole("tab", { name: tab }));
-        expect(namesShown()).toEqual(names);
+        ["Active", "ACTIVE"],
+        ["Pending", "PENDING"],
+        ["Overdue", "OVERDUE"],
+        ["Expiring soon", "EXPIRING_SOON"],
+    ])("asks the API for the %s tab, from page 1", async (label, tab) => {
+        const asked: URLSearchParams[] = [];
+        server.events.on("request:start", ({ request }) => {
+            const url = new URL(request.url);
+            if (url.pathname.endsWith("/sys/renewals"))
+                asked.push(url.searchParams);
+        });
+        const user = await renderScreen("?page=2");
+        await user.click(screen.getByRole("tab", { name: label }));
+        await settled();
+
+        expect(Object.fromEntries(asked[0])).toEqual({
+            tab: "ALL",
+            page: "1",
+            size: "5",
+        });
+        expect(Object.fromEntries(asked.at(-1)!)).toEqual({
+            tab,
+            page: "0",
+            size: "5",
+        });
     });
 
-    it("filters by plan and renewal method, and clears when nothing matches", async () => {
-        const user = userEvent.setup();
-        renderScreen({}, "?plan=PROFESSIONAL&method=MANUAL");
-        expect(namesShown()).toEqual([
-            "Abuja Nursing Group",
-            "Grace Specialist Care",
-        ]);
-
-        await user.click(screen.getByRole("tab", { name: "Active" }));
-        expect(
-            screen.getByText("No results match these filters"),
-        ).toBeInTheDocument();
-        await user.click(screen.getByRole("button", { name: "Clear filters" }));
-        expect(rowsShown()).toHaveLength(5);
-    });
-
-    it("applies a filter from the popover", async () => {
-        const user = userEvent.setup();
-        renderScreen();
-        await user.click(screen.getByRole("button", { name: "Filters" }));
-        await user.click(
-            await screen.findByRole("combobox", { name: "Renewal method" }),
+    it("shows only the tab's rows", async () => {
+        onlyTenants({
+            1003: { paymentStatus: "OVERDUE" },
+            1004: { paymentStatus: "PENDING" },
+        });
+        const user = await renderScreen();
+        await user.click(screen.getByRole("tab", { name: "Overdue" }));
+        await waitFor(() =>
+            expect(namesShown()).toEqual(["HavenCare Services"]),
         );
-        await user.click(
-            await screen.findByRole("option", { name: "Auto-renew" }),
-        );
-        await user.click(screen.getByRole("button", { name: "Apply" }));
-        expect(namesShown()).toEqual([
-            "Lagos HomeCare Specialists",
-            "HavenCare Services",
-        ]);
     });
 
     it("pages five rows at a time", async () => {
-        const user = userEvent.setup();
-        const renewals = Array.from({ length: 7 }, (_, n) => ({
-            ...RENEWALS_STUB[0],
-            id: `row-${n}`,
-            name: `Tenant ${n + 1}`,
-        }));
-        renderScreen({ renewals });
-        expect(rowsShown()).toHaveLength(5);
+        const user = await renderScreen();
+        const first = namesShown();
+        expect(first).toHaveLength(5);
+        expect(screen.getByText("Page 1 of 10")).toBeVisible();
+
         await user.click(screen.getByRole("button", { name: "Next" }));
-        expect(namesShown()).toEqual(["Tenant 6", "Tenant 7"]);
-        expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
+        await waitFor(() => expect(namesShown()).not.toEqual(first));
+        expect(screen.getByText("Page 2 of 10")).toBeVisible();
     });
 
-    it("returns to page 1 when the tab changes", async () => {
-        const user = userEvent.setup();
-        // Seven active rows, so page 2 exists on both tabs.
-        const renewals = Array.from({ length: 7 }, (_, n) => ({
-            ...RENEWALS_STUB[0],
-            id: `row-${n}`,
-            name: `Tenant ${n + 1}`,
-        }));
-        renderScreen({ renewals }, "?page=2");
-        expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
-
-        await user.click(screen.getByRole("tab", { name: "Active" }));
-        expect(screen.getByText("Page 1 of 2")).toBeInTheDocument();
-        expect(rowsShown()).toHaveLength(5);
+    it("goes back to the last page when the URL names one past it", async () => {
+        await renderScreen("?page=99");
+        expect(await screen.findByText("Page 10 of 10")).toBeVisible();
     });
 
-    it("reads missing values as not available or not set", () => {
-        const row: RenewalRow = {
-            ...RENEWALS_STUB[0],
-            planName: null,
-            renewalMethod: null,
-            renewalDate: null,
-            paymentStatus: null,
-            subscriptionStatus: null,
-        };
-        renderScreen({ renewals: [row] });
+    it("searches every page, and clears when nothing matches", async () => {
+        const user = await renderScreen();
+        const box = screen.getByRole("searchbox", { name: "Search renewals" });
+        await user.type(box, "ten-1002");
+        await waitFor(() => expect(namesShown()).toEqual(["Bright Care"]));
+
+        await user.type(box, "zzz");
+        expect(
+            await screen.findByText("No results match these filters"),
+        ).toBeVisible();
+        expect(screen.queryByText("No subscription renewals yet")).toBeNull();
+        await user.click(screen.getByRole("button", { name: "Clear filters" }));
+        expect(box).toHaveValue("");
+        await waitFor(() => expect(rowsShown()).toHaveLength(5));
+    });
+
+    it("never says there are no renewals while a cleared search reloads", async () => {
+        // The All tab was never loaded, so the empty search stays until it is.
+        const user = await renderScreen("?tab=active");
+        await user.type(
+            screen.getByRole("searchbox", { name: "Search renewals" }),
+            "zzz",
+        );
+        const clear = await screen.findByRole("button", {
+            name: "Clear filters",
+        });
+        let answer = () => {};
+        const held = new Promise<void>(resolve => (answer = resolve));
+        let asked = false;
+        server.use(
+            http.get(RENEWALS_URL, async () => {
+                asked = true;
+                await held; // Then the usual handler answers.
+            }),
+        );
+        await user.click(clear);
+        await waitFor(() => expect(asked).toBe(true));
+        expect(screen.queryByText("No subscription renewals yet")).toBeNull();
+
+        answer();
+        await waitFor(() => expect(rowsShown()).toHaveLength(5));
+    });
+
+    it("reads missing values as not available or not set", async () => {
+        onlyTenants({
+            1005: {
+                planName: null,
+                renewalMethod: null,
+                renewalDate: null,
+                paymentStatus: null,
+                subscriptionStatus: null,
+            },
+        });
+        await renderScreen();
         expect(within(table()).getAllByText("Not available")).toHaveLength(3);
         expect(within(table()).getAllByText("Not set")).toHaveLength(2);
     });
 
-    it("shows the empty state with zero figures", () => {
-        renderScreen({
-            counts: EMPTY_RENEWAL_COUNTS,
-            renewals: EMPTY_RENEWALS,
-        });
-        expect(
-            screen.getByText("No subscription renewals yet"),
-        ).toBeInTheDocument();
+    it("shows the empty state with zero figures", async () => {
+        getMockStore().tenants = [];
+        await renderScreen();
+        expect(screen.getByText("No subscription renewals yet")).toBeVisible();
         expect(figure("Active subscriptions")).toHaveTextContent("0");
-        expect(screen.queryByRole("table")).not.toBeInTheDocument();
-        expect(screen.getByText("Page 1 of 1")).toBeInTheDocument();
+        expect(screen.queryByRole("table")).toBeNull();
+        expect(screen.getByText("Page 1 of 1")).toBeVisible();
+    });
+
+    it("asks for both again when the page reopens, so changes show", async () => {
+        onlyTenants({
+            1005: { paymentStatus: "OVERDUE", subscriptionStatus: "ACTIVE" },
+        });
+        await renderTenants(
+            <Pages
+                pages={{
+                    renewals: <RenewalsScreen />,
+                    payments: <p>Payments</p>,
+                }}
+            />,
+        );
+        expect(
+            await screen.findByText("Overdue", {
+                selector: "[data-slot=badge]",
+            }),
+        ).toBeVisible();
+
+        await waitFor(() =>
+            expect(figure("Active subscriptions")).toHaveTextContent("1"),
+        );
+
+        await goTo("payments");
+        onlyTenants({
+            1005: { paymentStatus: "PAID", subscriptionStatus: "EXPIRED" },
+        });
+        await goTo("renewals");
+        expect(await screen.findByText("Paid")).toBeVisible();
+        await waitFor(() =>
+            expect(figure("Active subscriptions")).toHaveTextContent("0"),
+        );
+        expect(figure("Expired / Suspended")).toHaveTextContent("1");
+    });
+});
+
+describe("when renewals do not load", () => {
+    it("keeps the table when only the figures fail, and retries them", async () => {
+        server.use(
+            http.get(
+                `${RENEWALS_URL}/summary`,
+                () => fail(409, "Figures are down."),
+                { once: true },
+            ),
+        );
+        const user = await renderScreen();
+        expect(rowsShown()).toHaveLength(5);
+        const figures = within(
+            await screen.findByRole("region", { name: "Renewal figures" }),
+        );
+        expect(figures.getByText("Figures are down.")).toBeVisible();
+        await user.click(figures.getByRole("button", { name: "Retry" }));
+        expect(await screen.findByText("Active subscriptions")).toBeVisible();
+    });
+
+    it("says so when the list fails, and retries it", async () => {
+        server.use(
+            http.get(RENEWALS_URL, () => fail(409, "Not today."), {
+                once: true,
+            }),
+        );
+        const user = await renderTenants(<RenewalsScreen />);
+        await user.click(await screen.findByRole("button", { name: "Retry" }));
+        await waitFor(() => expect(rowsShown()).toHaveLength(5));
+    });
+
+    it("keeps the rows when a later refresh fails", async () => {
+        await renderScreen();
+        const before = namesShown();
+        let refused = 0;
+        server.use(
+            http.get(RENEWALS_URL, () => {
+                refused++;
+                return fail(409, "Not today.");
+            }),
+        );
+        comeBack();
+        await waitFor(() => expect(refused).toBe(1));
+        await settled();
+        expect(namesShown()).toEqual(before);
+    });
+
+    it("keeps the figures when a later refresh fails", async () => {
+        await renderScreen();
+        const active = figure("Active subscriptions")?.textContent;
+        let failed = 0;
+        server.use(
+            http.get(`${RENEWALS_URL}/summary`, () => {
+                failed++;
+                return fail(409, "Figures are down.");
+            }),
+        );
+        comeBack();
+        await waitFor(() => expect(failed).toBe(1));
+        // Time for the failure to reach the screen.
+        await new Promise(resolve => setTimeout(resolve, 100));
+        expect(figure("Active subscriptions")).toHaveTextContent(active!);
+        expect(screen.queryByText("Figures are down.")).toBeNull();
+    });
+
+    it("takes the figures away when a later refresh is refused", async () => {
+        await renderScreen();
+        expect(figure("Active subscriptions")).toBeVisible();
+        server.use(http.get(`${RENEWALS_URL}/summary`, () => fail(403, "No.")));
+        comeBack();
+        expect(
+            await screen.findByText("You don't have access to this."),
+        ).toBeVisible();
+        expect(screen.queryByText("Active subscriptions")).toBeNull();
+    });
+
+    it("shows access denied, with no retry, once access is refused", async () => {
+        server.use(
+            http.get(RENEWALS_URL, () => fail(403, "No.")),
+            http.get(`${RENEWALS_URL}/summary`, () => fail(403, "No.")),
+        );
+        await renderTenants(<RenewalsScreen />);
+        await waitFor(() =>
+            expect(
+                screen.getAllByText("You don't have access to this."),
+            ).toHaveLength(2),
+        );
+        expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
     });
 });
 
 describe("renewal status badges", () => {
-    const badgeIn = (row: Partial<RenewalRow>, column: number) => {
-        renderScreen({ renewals: [{ ...RENEWALS_STUB[0], ...row }] });
+    const badgeIn = async (row: Partial<RenewalRow>, column: number) => {
+        onlyTenants({ 1005: row });
+        await renderScreen();
         const cell = within(rowsShown()[0]).getAllByRole("cell")[column];
         return cell.querySelector("[data-slot=badge]");
     };
@@ -200,8 +360,8 @@ describe("renewal status badges", () => {
         ["PENDING", "Pending", "warning"],
         ["OVERDUE", "Overdue", "danger"],
         ["NOT_SET", "Not set", "neutral"],
-    ] as const)("shows payment %s as %s in %s", (value, text, tone) => {
-        const badge = badgeIn({ paymentStatus: value }, 4);
+    ] as const)("shows payment %s as %s in %s", async (value, text, tone) => {
+        const badge = await badgeIn({ paymentStatus: value }, 4);
         expect(badge).toHaveTextContent(text);
         expect(badge).toHaveAttribute("data-tone", tone);
     });
@@ -214,11 +374,14 @@ describe("renewal status badges", () => {
         ["SUSPENDED", "Suspended", "danger"],
         ["DEACTIVATED", "Deactivated", "neutral"],
         ["NOT_SET", "Not set", "neutral"],
-    ] as const)("shows subscription %s as %s in %s", (value, text, tone) => {
-        const badge = badgeIn({ subscriptionStatus: value }, 5);
-        expect(badge).toHaveTextContent(text);
-        expect(badge).toHaveAttribute("data-tone", tone);
-    });
+    ] as const)(
+        "shows subscription %s as %s in %s",
+        async (value, text, tone) => {
+            const badge = await badgeIn({ subscriptionStatus: value }, 5);
+            expect(badge).toHaveTextContent(text);
+            expect(badge).toHaveAttribute("data-tone", tone);
+        },
+    );
 });
 
 // covers: spec 0021 AC-1

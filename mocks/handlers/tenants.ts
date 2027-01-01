@@ -127,15 +127,18 @@ function log(
 }
 
 /**
- * One page of the store's tenants, by the query both tenant lists take.
+ * One page of `records`, by the query the tenant and renewal lists take.
  * ASSUMED: the search looks at the name and the reference.
  */
-export function tenantPage(request: Request): Page<MockTenant> {
+export function tenantPage(
+    request: Request,
+    records: readonly MockTenant[] = getMockStore().tenants,
+): Page<MockTenant> {
     const query = new URL(request.url).searchParams;
     const status = query.get("status") ?? "ALL";
     const plan = query.get("plan");
     const search = (query.get("search") ?? "").trim().toLowerCase();
-    const rows = getMockStore().tenants.filter(
+    const rows = records.filter(
         ({ tenant }) =>
             (status === "ALL" || tenant.status === status) &&
             (!plan || tenant.planCode === plan) &&

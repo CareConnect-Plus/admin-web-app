@@ -50,7 +50,7 @@ const slugOf = (name: string) =>
 // prettier-ignore
 const FIGMA: Record<string, Partial<Tenant>> = {
     "Ten-1005": { organizationType: "DOMICILIARY_CARE", subdomain: "lagos-homecare", contactName: "Amina Okafor", contactEmail: "amina@lagoshomecare.ng", contactPhone: "+2348012345678", startDate: "2026-02-28", renewalDate: "2027-01-28", lastPaymentOn: "2026-12-28" },
-    "Ten-1004": { organizationType: "NURSING", subdomain: "abuja-nursing", contactName: "Dr. Ibrahim Musa" },
+    "Ten-1004": { organizationType: "NURSING", subdomain: "abuja-nursing", contactName: "Dr. Ibrahim Musa", paymentStatus: "PENDING", subscriptionStatus: "EXPIRING_SOON" },
     "Ten-1003": { organizationType: "DOMICILIARY_CARE", subdomain: "havencare", contactName: "Folake Adeyemi", paymentStatus: "OVERDUE" },
     "Ten-1002": { organizationType: "NURSING", subdomain: "bright-care", contactName: "Dr. Obinna Ejike" },
     "Ten-1001": { organizationType: "SPECIALIST", subdomain: "gracepoint", contactName: "Dayo Ogundimu" },

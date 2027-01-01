@@ -18,13 +18,18 @@ grace periods and extensions, but no control for them is drawn.
 - "Subscription Renewals" follows "Subscriptions & Billing" in the sidebar, with
   the Figma icon. The rest of the Figma sidebar is not part of this work. "View
   all" on the dashboard's expiry alerts now opens this page.
-- UI only. Data comes from `features/renewals/stubs/`, marked `// STUB:`, in the
-  shape of `RenewalCards` and `TenantRow` from the API snapshot, which already
-  lists `GET /sys/renewals` and `GET /sys/renewals/summary`.
-- Active and Expiring soon read the subscription status. Pending and Overdue
-  read the payment status.
-- Filters holds Plan and Renewal method. The Figma draws only the button, and
-  the endpoint has no parameter for either yet.
+- Connected on 2027-01-01. The figures come from `GET /sys/renewals/summary` and
+  the rows from `GET /sys/renewals`, which takes `tab`, `search`, `page` and
+  `size`, and answers soonest renewal first.
+- The API decides which rows each tab holds. The contract only names the tabs.
+  The mock API assumes Active and Expiring soon read the subscription status,
+  and Pending and Overdue read the payment status.
+- A search box takes the place of the Figma's Filters button (chosen by
+  Oluwaseun Jayeoba, 2027-01-01), because the endpoint has no parameter for plan
+  or renewal method. Filters can return once the backend adds them. The search
+  is assumed to look at the name and the tenant ID.
+- Both reads are asked for again each time the page opens, since payments,
+  extensions and suspensions are made on the tenant's own page.
 - Rows open nothing, since no detail screen is drawn.
 - The fourth card reads "Expired / Suspended". The Figma's "Expire / Suspended"
   is taken as a typing slip.
@@ -35,6 +40,7 @@ grace periods and extensions, but no control for them is drawn.
 ## Code area
 
 - `app/(admin)/renewals/`, `features/renewals/**`
+- `mocks/handlers/renewals.ts`, and the `renewals` group in `lib/api/groups.ts`
 - `features/shell/nav.ts`, `features/permissions/routes.ts`
 - `components/patterns/data-table/data-table.tsx` (`getRowHref` is optional)
 
@@ -47,7 +53,7 @@ Seeds only, to be replaced when `/architect` designs the feature:
 - AC-2: The page shows the four figures and a table of organisation, plan,
   renewal method, renewal date, payment status and subscription status.
 - AC-3: Each tab shows only its rows, and changing tab returns to page 1.
-- AC-4: Filters narrows by plan and renewal method. When nothing matches, Clear
+- AC-4: Search narrows the tab by name or tenant ID. When nothing matches, Clear
   filters brings every row back.
 - AC-5: With no renewals, the Figma empty state shows and the figures read 0.
 - AC-6: A missing value reads as not available or not set, never blank.

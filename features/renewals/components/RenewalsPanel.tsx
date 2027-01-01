@@ -1,20 +1,23 @@
 "use client";
 
 import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
 
-import { SelectField } from "@/components/form/select-field";
 import {
     DataTable,
-    FiltersPopover,
     Pagination,
     SegmentTabs,
-    tableFilter,
+    TableSearch,
+    toTableStatus,
     useTableParams,
+    useTableSearch,
     type DataTableColumn,
 } from "@/components/patterns/data-table";
-import { EmptyState } from "@/components/patterns/states";
+import { AccessDeniedState, EmptyState } from "@/components/patterns/states";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { RenewalTab } from "@/features/renewals/api/renewalsApi";
+import { renewalsQueries } from "@/features/renewals/api/renewalsQueries";
 import { CalendarAltSolidIcon } from "@/features/renewals/icons";
 import {
     PAYMENT_STATUS,
@@ -22,70 +25,39 @@ import {
     SUBSCRIPTION_STATUS,
 } from "@/features/renewals/status";
 import type { RenewalRow } from "@/features/renewals/types";
-import { formatDate, humanizeEnum } from "@/lib/format";
+import { isAccessDenied } from "@/lib/api/errors";
+import { formatDate } from "@/lib/format";
 
 /** Five rows per page, as in the Figma. */
 const PAGE_SIZE = 5;
 
-type Tab = {
+/** `tab` is the API's name for it. The API decides which rows each one holds. */
+const TABS = [
+    { value: "all", label: "All", tab: "ALL" },
+    { value: "active", label: "Active", tab: "ACTIVE" },
+    { value: "pending", label: "Pending", tab: "PENDING" },
+    { value: "overdue", label: "Overdue", tab: "OVERDUE" },
+    { value: "expiring-soon", label: "Expiring soon", tab: "EXPIRING_SOON" },
+] as const satisfies readonly {
     value: string;
     label: string;
-    match: (row: RenewalRow) => boolean;
-};
+    tab: RenewalTab;
+}[];
 
-// ASSUMED: which status each tab reads. The endpoint takes the tab by name.
-const TABS = [
-    { value: "all", label: "All", match: () => true },
-    {
-        value: "active",
-        label: "Active",
-        match: row => row.subscriptionStatus === "ACTIVE",
-    },
-    {
-        value: "pending",
-        label: "Pending",
-        match: row => row.paymentStatus === "PENDING",
-    },
-    {
-        value: "overdue",
-        label: "Overdue",
-        match: row => row.paymentStatus === "OVERDUE",
-    },
-    {
-        value: "expiring-soon",
-        label: "Expiring soon",
-        match: row => row.subscriptionStatus === "EXPIRING_SOON",
-    },
-] as const satisfies readonly Tab[];
-
-type RenewalTab = (typeof TABS)[number]["value"];
-
-const PLAN_CODES = ["STARTER", "PROFESSIONAL", "ENTERPRISE", "LEGACY"] as const; // STUB: becomes the configured plans
-const RENEWAL_METHODS = ["AUTO", "MANUAL"] as const;
-
-const FILTERS = {
-    plan: tableFilter.oneOf(PLAN_CODES),
-    method: tableFilter.oneOf(RENEWAL_METHODS),
-};
-
-const PLAN_OPTIONS = PLAN_CODES.map(code => ({
-    value: code,
-    label: humanizeEnum(code),
-}));
-
-const METHOD_OPTIONS = RENEWAL_METHODS.map(method => ({
-    value: method,
-    label: RENEWAL_METHOD_LABEL[method],
-}));
+type TabValue = (typeof TABS)[number]["value"];
 
 /** The Figma sets this table's cells at 16px. */
 function CellText({ children }: { children: React.ReactNode }) {
     return <span className="block text-base leading-[normal]">{children}</span>;
 }
 
-/** The Figma's tabs fill their 36px track, with 12px sides and semibold text. */
+/**
+ * The Figma's tabs fill their 36px track, with 12px sides and semibold text. On
+ * a phone they scroll inside the card. The track clips, so the focus outline
+ * sits 3px inside: each tab is 1px taller than the track at both ends.
+ */
 const FIGMA_TABS =
-    "[&_[data-slot=tabs-list]]:h-9! [&_[data-slot=tabs-list]]:p-0 [&_[data-slot=tabs-trigger]]:-my-px [&_[data-slot=tabs-trigger]]:h-9 [&_[data-slot=tabs-trigger]]:px-2.75 [&_[data-slot=tabs-trigger]]:font-semibold";
+    "[&_[data-slot=tabs-list]]:h-9! [&_[data-slot=tabs-list]]:max-w-full [&_[data-slot=tabs-list]]:justify-start [&_[data-slot=tabs-list]]:overflow-x-auto [&_[data-slot=tabs-list]]:overflow-y-hidden [&_[data-slot=tabs-list]]:p-0 [&_[data-slot=tabs-trigger]]:-my-px [&_[data-slot=tabs-trigger]]:h-9 [&_[data-slot=tabs-trigger]]:px-2.75 [&_[data-slot=tabs-trigger]]:font-semibold [&_[data-slot=tabs-trigger]]:focus-visible:-outline-offset-3";
 
 const missing = (
     <>
@@ -173,8 +145,8 @@ function StatusBadge({
     );
 }
 
-/** The renewals card: tabs, filters and the table. */
-export function RenewalsPanel({ rows }: { rows: readonly RenewalRow[] }) {
+/** The renewals card: tabs, search and the table. */
+export function RenewalsPanel() {
     return (
         // The padding is 23px and 15px because the Figma's includes the border.
         <section
@@ -182,40 +154,57 @@ export function RenewalsPanel({ rows }: { rows: readonly RenewalRow[] }) {
             className="border-border bg-card rounded-xl border p-5.75 pb-3.75"
         >
             <React.Suspense fallback={<TableFallback />}>
-                <RenewalsTable rows={rows} />
+                <RenewalsTable />
             </React.Suspense>
         </section>
     );
 }
 
 /**
- * Reads tab, filters and page from the URL, so it sits inside Suspense.
- *
- * STUB: rows are filtered and paged here; the endpoint takes `tab`, `page` and
- * `size` instead. It has no plan or renewal method parameter yet.
+ * Reads tab and page from the URL, so it sits inside Suspense. The API filters,
+ * sorts and pages. It takes no plan or renewal method, so the Figma's Filters
+ * button is a search box here (spec 0021).
  */
-function RenewalsTable({ rows }: { rows: readonly RenewalRow[] }) {
-    const params = useTableParams<typeof FILTERS, RenewalTab>({
-        tabs: TABS.map(tab => tab.value),
+function RenewalsTable() {
+    const params = useTableParams<Record<never, never>, TabValue>({
+        tabs: TABS.map(({ value }) => value),
         sortableFields: [],
-        filters: FILTERS,
     });
-
-    const tab = TABS.find(t => t.value === params.tab) ?? TABS[0];
-    const { plan, method } = params.filters;
-    const visible = rows.filter(
-        row =>
-            tab.match(row) &&
-            (!plan || row.planCode === plan) &&
-            (!method || row.renewalMethod === method),
+    const { draft, search, onChange, clear } = useTableSearch(params);
+    const query = useQuery(
+        renewalsQueries.list({
+            tab: TABS.find(({ value }) => value === params.tab)?.tab ?? "ALL",
+            ...(search ? { search } : {}),
+            page: params.page - 1,
+            size: PAGE_SIZE,
+        }),
     );
 
-    const totalPages = Math.ceil(visible.length / PAGE_SIZE);
+    const totalPages = query.data?.totalPages;
     const clamp = React.useEffectEvent((total: number) =>
         params.clampPage(total),
     );
-    React.useEffect(() => clamp(totalPages), [totalPages]);
-    const start = (params.page - 1) * PAGE_SIZE;
+    React.useEffect(() => {
+        if (totalPages !== undefined) clamp(totalPages);
+    }, [totalPages]);
+
+    // A failed refresh keeps the rows already shown, as the figures do. The
+    // busy bar marks a new page, not the silent refresh.
+    const status = toTableStatus({
+        ...query,
+        isError: query.isError && query.data === undefined,
+        isFetching:
+            query.isFetching &&
+            (query.isPlaceholderData || query.data === undefined),
+    });
+    const none =
+        query.data?.totalItems === 0 &&
+        !query.isPlaceholderData && // Those may be the last search's rows.
+        !params.hasActiveFilters &&
+        !search;
+
+    if (query.isError && isAccessDenied(query.error))
+        return <AccessDeniedState />;
 
     return (
         <SegmentTabs
@@ -225,36 +214,16 @@ function RenewalsTable({ rows }: { rows: readonly RenewalRow[] }) {
             onValueChange={params.setTab}
             className={FIGMA_TABS}
             actions={
-                <FiltersPopover
-                    values={params.filters}
-                    defaults={params.defaultFilters}
-                    activeCount={params.activeFilterCount}
-                    onApply={params.setFilters}
-                >
-                    {formik => (
-                        <>
-                            <SelectField
-                                label="Plan"
-                                placeholder="All plans"
-                                options={PLAN_OPTIONS}
-                                field={formik.getFieldProps("plan")}
-                                meta={formik.getFieldMeta("plan")}
-                                helpers={formik.getFieldHelpers("plan")}
-                            />
-                            <SelectField
-                                label="Renewal method"
-                                placeholder="All methods"
-                                options={METHOD_OPTIONS}
-                                field={formik.getFieldProps("method")}
-                                meta={formik.getFieldMeta("method")}
-                                helpers={formik.getFieldHelpers("method")}
-                            />
-                        </>
-                    )}
-                </FiltersPopover>
+                // ASSUMED: what the API's search looks at.
+                <TableSearch
+                    label="Search renewals"
+                    placeholder="Search by name or tenant ID"
+                    value={draft}
+                    onChange={onChange}
+                />
             }
         >
-            {rows.length === 0 ? (
+            {none ? (
                 <NoRenewals />
             ) : (
                 <DataTable
@@ -263,17 +232,23 @@ function RenewalsTable({ rows }: { rows: readonly RenewalRow[] }) {
                     className="-mx-5.75"
                     label="Subscription renewals"
                     columns={COLUMNS}
-                    data={visible.slice(start, start + PAGE_SIZE)}
+                    data={query.data?.items ?? []}
                     getRowId={row => row.id}
-                    totalPages={totalPages}
+                    totalPages={totalPages ?? 0}
                     pageSize={PAGE_SIZE}
                     alwaysShowPagination
-                    status="success" // STUB: becomes toTableStatus(query)
-                    onRetry={() => {}} // STUB: becomes the query's refetch
+                    status={status}
+                    onRetry={() => void query.refetch()}
                     empty={{
                         icon: CalendarAltSolidIcon,
                         title: "No subscription renewals yet",
                     }}
+                    hasActiveFilters={params.hasActiveFilters || search !== ""}
+                    onClearFilters={() => {
+                        clear();
+                        void params.clearAll();
+                    }}
+                    viewKey={`${params.viewKey}|${search}`}
                 />
             )}
         </SegmentTabs>

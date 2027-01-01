@@ -9,19 +9,8 @@ import type { Domain, Schema } from "@/lib/api/types";
 /** The four figures above the table. */
 export type RenewalCounts = Domain<Schema<"RenewalCards">>;
 
-/** One tenant's subscription: the `TenantRow` fields this screen shows. */
-export type RenewalRow = Pick<
-    PlatformTenant,
-    | "id"
-    | "reference"
-    | "name"
-    | "planCode"
-    | "planName"
-    | "renewalMethod"
-    | "renewalDate"
-    | "paymentStatus"
-    | "subscriptionStatus"
->;
+/** One tenant's subscription: the same `TenantRow` the tenant lists use. */
+export type RenewalRow = PlatformTenant;
 
 export type RenewalMethod = NonNullable<RenewalRow["renewalMethod"]>;
 export type PaymentStatus = NonNullable<RenewalRow["paymentStatus"]>;

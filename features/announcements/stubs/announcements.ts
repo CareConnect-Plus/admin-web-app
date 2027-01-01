@@ -5,7 +5,6 @@ import type {
     AnnouncementInput,
 } from "@/features/announcements/types";
 import { PLANS_STUB } from "@/features/plans/stubs/plans";
-import { RENEWALS_STUB } from "@/features/renewals/stubs/renewals";
 
 /*
  * STUB: platform announcements until the `/sys/announcements` endpoints can be
@@ -25,10 +24,13 @@ export const PLAN_OPTIONS_STUB = PLANS_STUB.map(plan => ({
 }));
 
 /** STUB: becomes the tenant list query. The value is the organisation id. */
-export const TENANT_OPTIONS_STUB = RENEWALS_STUB.map(({ id, name }) => ({
-    value: id,
-    label: name,
-}));
+export const TENANT_OPTIONS_STUB = [
+    { value: "stub-Ten-1005", label: "Lagos HomeCare Specialists" }, // STUB:
+    { value: "stub-Ten-1004", label: "Abuja Nursing Group" }, // STUB:
+    { value: "stub-Ten-1003", label: "HavenCare Services" }, // STUB:
+    { value: "stub-Ten-1002", label: "Bright Care" }, // STUB:
+    { value: "stub-Ten-1001", label: "Grace Specialist Care" }, // STUB:
+];
 
 const AMINA = ["Amina Okafor", "Platform owner"] as const; // STUB:
 const CHINEDU = ["Chinedu Eze", "Operations admin"] as const; // STUB:
