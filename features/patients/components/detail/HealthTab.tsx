@@ -681,7 +681,15 @@ function Profile({
                                   ...editable.map(item => item.name),
                                   ...CONDITIONS,
                               ]),
-                          ].filter(name => !fixed.includes(name))
+                          ].filter(
+                              name =>
+                                  !fixed.includes(name) &&
+                                  // Nor replace one that only the patient can
+                                  // remove. One already there can still go.
+                                  (name !== NO_CONDITIONS ||
+                                      fixed.length === 0 ||
+                                      recorded.includes(name)),
+                          )
                 }
                 initial={adding ? [] : editable.map(item => item.name)}
                 settle={soleCondition}

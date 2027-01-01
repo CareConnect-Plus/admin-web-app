@@ -23,7 +23,7 @@ import { apiError } from "@/mocks/respond";
 import { CareRequestTab } from "./CareRequestTab";
 import { PatientDetailScreen } from "./PatientDetailScreen";
 
-// covers: spec 0031 AC-4 to AC-14, Figma 4676:99995 to 4676:112290
+// covers: spec 0031 AC-4 to AC-14, AC-16, AC-18 to AC-22, AC-24, Figma 4676:99995 to 4676:112290
 
 vi.mock("@/lib/csv", async original => ({
     ...(await original<object>()),
@@ -90,6 +90,7 @@ const TABS = [
 
 beforeEach(() => {
     success.mockClear();
+    failure.mockClear();
 });
 
 describe("the patient page", () => {
@@ -302,6 +303,43 @@ describe("Approving safely (AC-18)", () => {
         expect(patientNow(119).plans[0].version.status).toBe("ACTIVE");
     });
 
+    it("shows a warning that came up while it was open before approving", async () => {
+        const { user, confirm } = await start();
+        const approve = await ready(confirm, "Approve Care Plan");
+        patientNow(119).health.medications[0].name = "Metformin"; // It was Ramipril.
+        await user.click(approve);
+        expect(
+            await confirm.findByText("Ramipril. Approving adds it again."),
+        ).toBeVisible();
+        expect(patientNow(119).plans[0].version.status).toBe("DRAFT");
+
+        await user.click(await ready(confirm, "Approve Care Plan"));
+        await gone("alertdialog");
+        expect(patientNow(119).plans[0].version.status).toBe("ACTIVE");
+    });
+
+    it("offers no approval until the draft loads", async () => {
+        const user = await open(119, "care-plan");
+        server.use(
+            http.get(
+                apiUrl("/api/v1/admin/tenant/patients/:id/care-plans/:planId"),
+                () => apiError(403, "FORBIDDEN", "No."),
+            ),
+        );
+        await user.click(button("Approve"));
+        const confirm = await dialog("Approve Care Plan?");
+        expect(
+            await confirm.findByText("We could not load this draft"),
+        ).toBeVisible();
+        expect(
+            confirm.queryByRole("button", { name: "Approve Care Plan" }),
+        ).not.toBeInTheDocument();
+
+        server.resetHandlers();
+        await user.click(confirm.getByRole("button", { name: "Try again" }));
+        await ready(confirm, "Approve Care Plan");
+    });
+
     it.each(["before the dialog opens", "while it is open"])(
         "never approves a draft that changed %s",
         async when => {
@@ -391,6 +429,23 @@ describe("Health profile changed by someone else (AC-22)", () => {
         expect(form.getByLabelText("Reason for Update")).toHaveValue("Review");
     });
 
+    it("asks before replacing someone else's allergy change", async () => {
+        const user = await open(128, "health");
+        await user.click(button("Edit Penicillin"));
+        const form = await dialog("Update Allergy");
+        await user.type(form.getByLabelText("Reason for Update"), "Review");
+        const [penicillin] = patientNow(128).health.allergies;
+        penicillin.reaction = "Anaphylaxis";
+        await user.click(form.getByRole("button", { name: "Save Changes" }));
+        await clashDialog();
+        await user.keyboard("{Escape}");
+        await gone("alertdialog");
+        expect(form.getByLabelText("Reason for Update")).toHaveValue("Review");
+        expect(patientNow(128).health.allergies[0].reaction).toBe(
+            "Anaphylaxis",
+        );
+    });
+
     it("sends the other status as it is now, not as it was", async () => {
         const user = await open(128, "health");
         await user.click(button(/^Edit mobility/i));
@@ -407,7 +462,108 @@ describe("Health profile changed by someone else (AC-22)", () => {
     });
 });
 
+describe("Reasons for removal (AC-20)", () => {
+    it("asks for one when no known conditions replaces the list", async () => {
+        const { health } = patientNow(128);
+        health.conditions = health.conditions.slice(0, 1);
+        const user = await open(128, "health");
+        await user.click(button("Edit Hypertension"));
+        const form = await dialog("Update Medical Conditions");
+        await user.click(
+            form.getByRole("checkbox", { name: "No known medical conditions" }),
+        );
+        const save = () => form.getByRole("button", { name: "Save Changes" });
+        await user.type(form.getByLabelText("Reason for Removal"), "   ");
+        expect(save()).toHaveAttribute("aria-disabled", "true");
+        await user.type(form.getByLabelText("Reason for Removal"), "Mistake");
+        await user.click(save());
+        await gone("dialog");
+
+        const { conditions, history } = patientNow(128).health;
+        expect(conditions).toMatchObject([
+            { name: "No known medical conditions" },
+        ]);
+        expect(history.map(({ note }) => note)).toContain("Mistake");
+    });
+
+    it("never offers no known conditions beside one the patient reported", async () => {
+        const user = await open(128, "health"); // They reported hip recovery.
+        await user.click(button("Edit Hypertension"));
+        const form = await dialog("Update Medical Conditions");
+        expect(form.getByRole("checkbox", { name: "Stroke" })).toBeVisible();
+        expect(
+            form.queryByRole("checkbox", {
+                name: "No known medical conditions",
+            }),
+        ).not.toBeInTheDocument();
+    });
+
+    it("can still remove no known conditions saved beside one the patient reported", async () => {
+        const { health } = patientNow(128);
+        health.conditions[0].name = "No known medical conditions";
+        const user = await open(128, "health");
+        await user.click(button("Edit No known medical conditions"));
+        const form = await dialog("Update Medical Conditions");
+        await user.click(form.getByRole("checkbox", { name: "Stroke" }));
+        await user.click(form.getByRole("button", { name: "Save Changes" }));
+        await gone("dialog");
+        expect(
+            patientNow(128).health.conditions.map(({ name }) => name),
+        ).toEqual(["Post-operative hip recovery", "Stroke"]);
+    });
+
+    it("does not ask when a condition replaces no known conditions", async () => {
+        const { health } = patientNow(128);
+        health.conditions = [
+            { ...health.conditions[0], name: "No known medical conditions" },
+        ];
+        const user = await open(128, "health");
+        await user.click(button("Add diagnosis"));
+        const form = await dialog("Add New Conditions");
+        await user.click(form.getByRole("checkbox", { name: "Asthma" }));
+        expect(
+            form.queryByLabelText("Reason for Removal"),
+        ).not.toBeInTheDocument();
+        await user.click(form.getByRole("button", { name: "Save Conditions" }));
+        await gone("dialog");
+
+        expect(patientNow(128).health.conditions).toMatchObject([
+            { name: "Asthma" },
+        ]);
+        expect(
+            health.history.find(h => h.event === "RECORD_REMOVED")?.note,
+        ).toBe("Replaced by a recorded condition");
+    });
+
+    it("keeps the record and the reason when the removal fails", async () => {
+        const user = await open(128, "health");
+        server.use(
+            http.post(
+                apiUrl(
+                    "/api/v1/admin/tenant/patients/:id/health-profile/allergies/:recordId/remove",
+                ),
+                () => apiError(500, "INTERNAL", "Later."),
+            ),
+        );
+        await user.click(button("Remove Penicillin"));
+        const form = await dialogNamed("Remove allergy?");
+        const reason = form.getByLabelText("Reason for Removal");
+        await user.type(reason, "Tested negative");
+        await user.click(form.getByRole("button", { name: "Remove" }));
+        await waitFor(() => expect(failure).toHaveBeenCalled());
+        expect(reason).toHaveValue("Tested negative");
+        expect(success).not.toHaveBeenCalled();
+        expect(patientNow(128).health.allergies).toHaveLength(1);
+    });
+});
+
 describe("Health history (AC-21)", () => {
+    it("says so when nothing has changed yet", async () => {
+        patientNow(128).health.history = [];
+        await open(128, "health");
+        expect(screen.getByText("No changes recorded yet.")).toBeVisible();
+    });
+
     it("lists ten changes, newest first, then all of them", async () => {
         patientNow(128).health.history = Array.from({ length: 12 }, (_, i) => ({
             id: `h-${i}`,
@@ -858,6 +1014,12 @@ describe("Discharge", () => {
 
         const confirm = await dialog("Confirm patient discharge");
         expect(patientNow(119).detail.careStatus).toBe("CARE_ACTIVE");
+        // What else it does (AC-19).
+        expect(
+            confirm.getByText(
+                /cancels their upcoming visits, ends their care plan and medications, and removes family app access\. It cannot be undone/,
+            ),
+        ).toBeVisible();
         await waitFor(() =>
             expect(
                 screen
