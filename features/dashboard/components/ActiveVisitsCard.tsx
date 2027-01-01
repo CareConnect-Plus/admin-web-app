@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { dashboardQueries } from "@/features/dashboard/api/dashboardQueries";
 import type { ActiveVisitRow } from "@/features/dashboard/types";
+import { isAccessDenied } from "@/lib/api/errors";
 import {
     formatDate,
     formatDuration,
@@ -166,9 +167,14 @@ function ActiveVisitsTable() {
         if (totalPages !== undefined) clamp(totalPages);
     }, [totalPages]);
 
-    // The busy bar marks a new page, not the silent 30 second refresh.
+    // A failed refresh keeps the rows already shown, as the figures do, unless
+    // access was refused. The busy bar marks a new page, not the silent 30
+    // second refresh.
     const status = toTableStatus({
         ...query,
+        isError:
+            query.isError &&
+            (query.data === undefined || isAccessDenied(query.error)),
         isFetching:
             query.isFetching &&
             (query.isPlaceholderData || query.data === undefined),

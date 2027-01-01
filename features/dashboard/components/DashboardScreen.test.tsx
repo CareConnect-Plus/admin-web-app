@@ -283,6 +283,55 @@ describe("while the page stays open", () => {
         expect(screen.queryByText("Patient 1")).not.toBeInTheDocument();
     });
 
+    it("keeps the figures and the visits when a refresh fails", async () => {
+        answer();
+        renderHome();
+        await screen.findByText("Patient 1");
+        await screen.findByText("14 Active Visits");
+
+        const broken = () =>
+            HttpResponse.json(
+                { error: "INTERNAL", message: "It broke." },
+                { status: 500 },
+            );
+        server.use(
+            http.get(OVERVIEW_URL, broken),
+            http.get(VISITS_URL, broken),
+        );
+        const visitCalls = () =>
+            requests.filter(url => url.href.startsWith(VISITS_URL)).length;
+        const before = visitCalls();
+        await passOneRefresh();
+        await waitFor(() => expect(visitCalls()).toBeGreaterThan(before));
+        await act(() => vi.advanceTimersByTimeAsync(1000));
+
+        expect(screen.getByText("Patient 1")).toBeInTheDocument();
+        expect(screen.getByText("14 Active Visits")).toBeInTheDocument();
+
+        answer(overview, [visit(99)]);
+        await passOneRefresh();
+        expect(await screen.findByText("Patient 99")).toBeInTheDocument();
+    });
+
+    it("removes the visits when only they are refused", async () => {
+        answer();
+        renderHome();
+        await screen.findByText("Patient 1");
+
+        server.use(
+            http.get(VISITS_URL, () =>
+                HttpResponse.json(
+                    { error: "PERMISSION_DENIED", message: "Not allowed." },
+                    { status: 403 },
+                ),
+            ),
+        );
+        await passOneRefresh();
+        await waitFor(() =>
+            expect(screen.queryByText("Patient 1")).not.toBeInTheDocument(),
+        );
+    });
+
     it("replaces everything with access denied when the server starts answering 403", async () => {
         answer();
         renderHome();
