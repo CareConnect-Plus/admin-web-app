@@ -18,6 +18,8 @@ export const API_GROUPS = {
     patients: ["/api/v1/admin/tenant/patients"],
     visits: ["/api/v1/admin/tenant/visits"],
     pickers: ["/api/v1/admin/tenant/options"],
+    tenants: ["/api/v1/admin/sys/tenants"],
+    plans: ["/api/v1/admin/sys/plans"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type ApiGroup = keyof typeof API_GROUPS;

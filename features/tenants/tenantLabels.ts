@@ -2,11 +2,7 @@ import type { BadgeTone } from "@/components/ui/badge";
 import type { PlatformTenantStatus } from "@/features/dashboard/types";
 import { PLAN_FEATURES } from "@/features/plans/features";
 import type { Plan } from "@/features/plans/types";
-import type {
-    OrganizationType,
-    SubscriptionEvent,
-    Tenant,
-} from "@/features/tenants/types";
+import type { OrganizationType, Tenant } from "@/features/tenants/types";
 import { formatNumber, humanizeEnum } from "@/lib/format";
 
 /** Tones follow docs/design.md, as on the dashboard's Tenant Overview. */
@@ -19,11 +15,6 @@ export const TENANT_STATUS: Record<
     SUSPENDED: { label: "Suspended", tone: "danger" },
     DEACTIVATED: { label: "Deactivated", tone: "neutral" },
 };
-
-export const EVENT_STATUS: Record<
-    NonNullable<SubscriptionEvent["status"]>,
-    string
-> = { SUCCESSFUL: "Successful", DELIVERED: "Delivered" };
 
 export const ORGANIZATION_TYPE: Record<OrganizationType, string> = {
     DOMICILIARY_CARE: "Domiciliary Care",
@@ -42,17 +33,16 @@ export const SUBDOMAIN_SUFFIX = ".careconnect.ng";
 export const hostOf = ({ subdomain }: Pick<Tenant, "subdomain">) =>
     subdomain && `${subdomain}${SUBDOMAIN_SUFFIX}`;
 
-/** ASSUMED: when expiry emails go out. Not in the contract, drawn in the Figma. */
-export const EXPIRY_NOTICE_DAYS: readonly number[] = [14, 7, 1];
-
 export const daysText = (days: number) =>
     `${formatNumber(days)} ${days === 1 ? "day" : "days"}`;
 
 export const hoursText = (hours: number) =>
     `${formatNumber(hours)} ${hours === 1 ? "hr" : "hrs"}`;
 
+/** The name of a feature, or its key tidied when it is not one we know. */
 export const featureLabel = (key: string) =>
-    PLAN_FEATURES.find(feature => feature.key === key)?.label ?? key;
+    PLAN_FEATURES.find(feature => feature.key === key)?.label ??
+    humanizeEnum(key);
 
 /** "Includes up to 250 active patients · 100 carers · 4-hour visit cap." */
 export function planLimitsText({
@@ -61,15 +51,15 @@ export function planLimitsText({
     visitHoursCap,
 }: Pick<Plan, "maxPatients" | "maxCarers" | "visitHoursCap">) {
     const patients =
-        maxPatients === null
+        maxPatients == null
             ? "Includes unlimited active patients"
             : `Includes up to ${formatNumber(maxPatients)} active patients`;
     const carers =
-        maxCarers === null
+        maxCarers == null
             ? "unlimited carers"
             : `${formatNumber(maxCarers)} carers`;
     const visits =
-        visitHoursCap === null
+        visitHoursCap == null
             ? "no visit cap"
             : `${formatNumber(visitHoursCap)}-hour visit cap`;
     return `${patients} · ${carers} · ${visits}.`;

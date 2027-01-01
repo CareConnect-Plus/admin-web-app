@@ -3,7 +3,11 @@
 import { useFormik } from "formik";
 import * as Yup from "yup";
 
-import type { SubscriptionInput, TenantRecord } from "@/features/tenants/types";
+import type {
+    Subscription,
+    SubscriptionInput,
+    Tenant,
+} from "@/features/tenants/types";
 
 type SubscriptionValues = {
     visitHoursCap: string;
@@ -14,19 +18,18 @@ type SubscriptionValues = {
     disabledFeatures: string[];
 };
 
-const limit = (message: string) =>
-    Yup.string()
-        .trim()
-        .required(message)
-        .test(
-            "whole",
-            "Enter a whole number, 1 or more",
-            value => !value || (/^\d+$/.test(value) && Number(value) > 0),
-        );
+/** Blank is allowed: the API then uses the plan's own limit. */
+const limit = Yup.string()
+    .trim()
+    .test(
+        "whole",
+        "Enter a whole number, 1 or more",
+        value => !value || (/^\d+$/.test(value) && Number(value) > 0),
+    );
 
 const schema = Yup.object({
-    visitHoursCap: limit("Enter the visit duration cap in hours"),
-    maxPatients: limit("Enter the maximum active patients"),
+    visitHoursCap: limit,
+    maxPatients: limit,
     startDate: Yup.string().nullable().required("Choose the start date"),
     renewalDate: Yup.string()
         .nullable()
@@ -39,17 +42,22 @@ const schema = Yup.object({
         ),
 });
 
-const toText = (value: number | null) => (value === null ? "" : String(value));
+/** The API may also leave a limit out. */
+const toText = (value: number | null | undefined) =>
+    value == null ? "" : String(value);
+const toLimit = (text: string) => (text.trim() ? Number(text) : undefined);
 
 /**
  * Subscription Configuration for one tenant: its own limits, dates and
- * features. `onSave` runs the (stubbed) request; reject to keep the edits.
+ * features. Reject from `onSave` to keep the edits.
  */
 export function useSubscriptionController({
-    record: { tenant, subscription },
+    tenant,
+    subscription,
     onSave,
 }: {
-    record: TenantRecord;
+    tenant: Tenant;
+    subscription: Subscription;
     onSave: (input: SubscriptionInput) => Promise<void>;
 }) {
     const formik = useFormik<SubscriptionValues>({
@@ -67,11 +75,12 @@ export function useSubscriptionController({
         enableReinitialize: true,
         validationSchema: schema,
         onSubmit: async values => {
-            if (!values.startDate || !values.renewalDate) return;
+            if (!tenant.planCode || !values.startDate || !values.renewalDate)
+                return;
             await onSave({
-                planCode: tenant.planCode ?? "",
-                visitHoursCap: Number(values.visitHoursCap.trim()),
-                maxPatients: Number(values.maxPatients.trim()),
+                planCode: tenant.planCode,
+                visitHoursCap: toLimit(values.visitHoursCap),
+                maxPatients: toLimit(values.maxPatients),
                 // Not on this form, so what is set stays.
                 maxCarers: subscription.maxCarers ?? undefined,
                 renewalMethod: tenant.renewalMethod ?? undefined,

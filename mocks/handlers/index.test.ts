@@ -6,8 +6,10 @@ import { authHandlers } from "@/mocks/handlers/auth";
 import { handlersByGroup, mockedHandlers } from "@/mocks/handlers";
 import { patientsHandlers } from "@/mocks/handlers/patients";
 import { pickersHandlers } from "@/mocks/handlers/pickers";
+import { plansHandlers } from "@/mocks/handlers/plans";
 import { rolesHandlers } from "@/mocks/handlers/roles";
 import { sessionsHandlers } from "@/mocks/handlers/sessions";
+import { tenantsHandlers } from "@/mocks/handlers/tenants";
 import { visitsHandlers } from "@/mocks/handlers/visits";
 
 // covers: spec 0006 AC-15 (only the mocked groups get handlers)
@@ -34,6 +36,8 @@ describe("mockedHandlers", () => {
             ...patientsHandlers,
             ...visitsHandlers,
             ...pickersHandlers,
+            ...tenantsHandlers,
+            ...plansHandlers,
         ]);
     });
 
@@ -44,6 +48,8 @@ describe("mockedHandlers", () => {
             ...patientsHandlers,
             ...visitsHandlers,
             ...pickersHandlers,
+            ...tenantsHandlers,
+            ...plansHandlers,
         ]);
     });
 

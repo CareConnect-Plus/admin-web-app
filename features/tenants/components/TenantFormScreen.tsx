@@ -1,8 +1,9 @@
 "use client";
 
 import * as React from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { notFound, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 
 import { Form } from "@/components/form/form";
 import { SelectField } from "@/components/form/select-field";
@@ -11,9 +12,10 @@ import { TextField } from "@/components/form/text-field";
 import { DisabledReason } from "@/components/patterns/disabled-reason";
 import { PageHeader } from "@/components/patterns/page";
 import { buttonVariants } from "@/components/ui/button";
-import { selectUser } from "@/features/auth/reducer/authSlice";
 import { UserGroupIcon } from "@/features/shell/icons";
+import { tenantsMutations } from "@/features/tenants/api/tenantsQueries";
 import { PlanField } from "@/features/tenants/components/PlanOption";
+import { TenantGate } from "@/features/tenants/components/TenantGate";
 import {
     EMAIL_MAX,
     NAME_MAX,
@@ -22,18 +24,12 @@ import {
     type TenantFormInput,
 } from "@/features/tenants/hooks/useTenantFormController";
 import {
-    provisionTenantStub,
-    updateTenantStub,
-    useTenantsStub,
-} from "@/features/tenants/stubs/tenants";
-import {
     ORGANIZATION_TYPE,
     SUBDOMAIN_SUFFIX,
 } from "@/features/tenants/tenantLabels";
 import type { Tenant } from "@/features/tenants/types";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
-import { useAppSelector } from "@/redux/hook";
 
 const LIST = "/tenants";
 
@@ -50,15 +46,17 @@ const SELECT_CLASS = `${FIELD} **:data-[slot=select-trigger]:h-12 **:data-[slot=
 
 /** Edit Tenant Record. The Figma draws the button but not the form. */
 export function EditTenantScreen({ tenantId }: { tenantId: string }) {
-    const record = useTenantsStub().find(r => r.tenant.id === tenantId); // STUB: becomes the tenant detail query
-    if (!record) notFound();
-    return <TenantFormScreen tenant={record.tenant} />;
+    return (
+        <TenantGate tenantId={tenantId}>
+            {({ tenant }) => <TenantFormScreen tenant={tenant} />}
+        </TenantGate>
+    );
 }
 
 /**
  * Provision New Tenant (spec 0029, Figma nodes 4604:118569 and 4604:118629),
  * or Edit Tenant Record when `tenant` is given: the same fields without the
- * plan, which Subscription configuration covers. UI only.
+ * plan, which Subscription configuration covers.
  */
 export function TenantFormScreen({
     tenant = null,
@@ -66,27 +64,22 @@ export function TenantFormScreen({
     tenant?: Tenant | null;
 }) {
     const router = useRouter();
-    const user = useAppSelector(selectUser);
+    const queryClient = useQueryClient();
+    const provisioning = useMutation(tenantsMutations.provision(queryClient));
+    const updating = useMutation(
+        tenantsMutations.update(queryClient, tenant?.id ?? ""),
+    );
     const back = tenant ? `${LIST}/${tenant.id}` : LIST;
 
-    const update = async (
-        current: Tenant,
-        { record: input }: TenantFormInput,
-    ) => {
-        const result = await updateTenantStub(current.id, input); // STUB: becomes the edit tenant mutation
-        if (result === "saved") {
+    const save = async ({ record: input, planCode }: TenantFormInput) => {
+        if (tenant) {
+            await updating.mutateAsync(input);
             notify.success(
                 "Tenant record updated",
                 `${input.name} is up to date.`,
             );
-            router.push(back);
-        }
-        return result;
-    };
-
-    const provision = async ({ record: input, planCode }: TenantFormInput) => {
-        const result = await provisionTenantStub(
-            {
+        } else {
+            await provisioning.mutateAsync({
                 organizationName: input.name,
                 organizationSlug: input.subdomain, // ASSUMED: the form has no separate slug
                 organizationType: input.organizationType,
@@ -95,22 +88,18 @@ export function TenantFormScreen({
                 adminFullName: input.contactName,
                 adminEmail: input.contactEmail,
                 adminPhone: input.contactPhone,
-            },
-            user?.fullName ?? "Platform admin",
-        ); // STUB: becomes the provision tenant mutation
-        if (result === "saved") {
+            });
             notify.success(
                 "Tenant provisioned successfully!",
                 `${input.name} has been successfully added to CareConnect. An invitation link has been sent to the primary contact.`,
             );
-            router.push(back);
         }
-        return result;
+        router.push(back);
     };
 
     const { formik, filled, isLoading } = useTenantFormController({
         tenant,
-        onSave: input => (tenant ? update(tenant, input) : provision(input)),
+        onSave: save,
     });
 
     const blocked = !filled

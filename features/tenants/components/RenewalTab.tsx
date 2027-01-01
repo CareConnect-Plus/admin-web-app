@@ -21,12 +21,12 @@ import {
     DetailCard,
     Field,
 } from "@/features/tenants/components/TenantBits";
-import {
-    daysText,
-    EVENT_STATUS,
-    EXPIRY_NOTICE_DAYS,
-} from "@/features/tenants/tenantLabels";
-import type { SubscriptionEvent, TenantRecord } from "@/features/tenants/types";
+import { daysText } from "@/features/tenants/tenantLabels";
+import type {
+    Subscription,
+    SubscriptionEvent,
+    Tenant,
+} from "@/features/tenants/types";
 import { formatDateTime } from "@/lib/format";
 
 const PAGE_SIZE = 5;
@@ -59,24 +59,19 @@ const COLUMNS: DataTableColumn<SubscriptionEvent>[] = [
         cell: event => <CellText>{event.initiatedBy ?? missing}</CellText>,
         className: CELL,
     },
-    {
-        id: "status",
-        header: "Status",
-        cell: event =>
-            event.status ? (
-                <Badge tone="success" dot className="font-semibold">
-                    {EVENT_STATUS[event.status]}
-                </Badge>
-            ) : (
-                missing
-            ),
-        className: CELL,
-    },
 ];
 
-/** Renewal Details (Figma node 4604:118320). */
-export function RenewalTab({ record }: { record: TenantRecord }) {
-    const { tenant, subscription } = record;
+/**
+ * Renewal Details (Figma node 4604:118320), without the two things the contract
+ * does not send: when expiry emails go out, and a status for each event.
+ */
+export function RenewalTab({
+    tenant,
+    subscription,
+}: {
+    tenant: Tenant;
+    subscription: Subscription;
+}) {
     const payment =
         tenant.paymentStatus && PAYMENT_STATUS[tenant.paymentStatus];
     const status =
@@ -131,30 +126,20 @@ export function RenewalTab({ record }: { record: TenantRecord }) {
                         <Field label="Primary contact’s email address">
                             {tenant.contactEmail}
                         </Field>
-                        <Field label="Expiry notifications">
-                            <span className="flex flex-wrap gap-3">
-                                {EXPIRY_NOTICE_DAYS.map(days => (
-                                    <Badge
-                                        key={days}
-                                        tone="neutral"
-                                        className="font-semibold"
-                                    >
-                                        {daysText(days)}
-                                    </Badge>
-                                ))}
-                            </span>
-                        </Field>
                     </dl>
                 </DetailCard>
             </div>
-            <RenewalEvents
-                events={subscription.events.filter(e => e.kind === "RENEWAL")}
-            />
+            <SubscriptionHistory events={subscription.events} />
         </div>
     );
 }
 
-function RenewalEvents({ events }: { events: readonly SubscriptionEvent[] }) {
+/** Every event, newest first: the API sends them all at once. */
+function SubscriptionHistory({
+    events,
+}: {
+    events: readonly SubscriptionEvent[];
+}) {
     const titleId = React.useId();
     const [page, setPage] = React.useState(1);
     const totalPages = Math.max(1, Math.ceil(events.length / PAGE_SIZE));
@@ -170,12 +155,12 @@ function RenewalEvents({ events }: { events: readonly SubscriptionEvent[] }) {
                 id={titleId}
                 className="text-foreground px-6 text-lg leading-[normal] font-bold"
             >
-                Renewal &amp; Expiry Events
+                Subscription History
             </h2>
             <DataTable
                 embedded
                 className="[&>nav]:pt-5.5"
-                label="Renewal and expiry events"
+                label="Subscription history"
                 columns={COLUMNS}
                 data={events.slice(start, start + PAGE_SIZE)}
                 getRowId={event => event.id}
@@ -186,14 +171,14 @@ function RenewalEvents({ events }: { events: readonly SubscriptionEvent[] }) {
                 alwaysShowPagination
                 sort={null}
                 onSortChange={() => {}}
-                status="success" // STUB: becomes toTableStatus(query)
-                onRetry={() => {}} // STUB: becomes the query's refetch
+                status="success"
+                onRetry={() => {}}
                 hasActiveFilters={false}
                 onClearFilters={() => {}}
                 empty={{
                     icon: CalendarTickIcon,
-                    title: "No renewal events yet",
-                    text: "Renewals, reminders and extensions will appear here.",
+                    title: "No subscription events yet",
+                    text: "Renewals, extensions and configuration changes will appear here.",
                 }}
             />
         </section>

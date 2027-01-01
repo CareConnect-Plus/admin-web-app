@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 
 import { SelectField } from "@/components/form/select-field";
@@ -10,6 +11,7 @@ import {
     Pagination,
     SegmentTabs,
     tableFilter,
+    toTableStatus,
     useTableParams,
     type DataTableColumn,
 } from "@/components/patterns/data-table";
@@ -18,19 +20,16 @@ import {
     MetricGroup,
     PageHeader,
 } from "@/components/patterns/page";
-import { EmptyState } from "@/components/patterns/states";
+import { EmptyState, QueryErrorState } from "@/components/patterns/states";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CellText, missing } from "@/features/billing/components/rateColumns";
 import { PlusIcon } from "@/features/communication/components/icons";
 import { UserGroupSolidIcon } from "@/features/dashboard/icons";
 import { Can } from "@/features/permissions/components/Can";
-import { PLANS_STUB } from "@/features/plans/stubs/plans";
+import { usePlans } from "@/features/plans/hooks/usePlans";
+import { tenantsQueries } from "@/features/tenants/api/tenantsQueries";
 import { TenantStatusBadge } from "@/features/tenants/components/TenantBits";
-import {
-    tenantCountsStub,
-    useTenantsStub,
-} from "@/features/tenants/stubs/tenants";
 import { hostOf, organizationTypeLabel } from "@/features/tenants/tenantLabels";
 import type { Tenant } from "@/features/tenants/types";
 import { cn } from "@/lib/utils";
@@ -39,7 +38,7 @@ const PAGE_SIZE = 5;
 
 /** The Figma's two list frames each leave one status out, so all four are here. */
 const TABS = [
-    { value: "all", label: "All", status: null },
+    { value: "all", label: "All", status: undefined },
     { value: "active", label: "Active", status: "ACTIVE" },
     { value: "inactive", label: "Inactive", status: "INACTIVE" },
     { value: "suspended", label: "Suspended", status: "SUSPENDED" },
@@ -147,34 +146,89 @@ const COLUMNS: DataTableColumn<Tenant>[] = [
     },
 ];
 
+const FIGURES = [
+    {
+        key: "total",
+        label: "Total tenants",
+        hint: "All registered organizations",
+    },
+    {
+        key: "active",
+        label: "Active tenants",
+        hint: "Currently using the platform",
+    },
+    { key: "inactive", label: "Inactive tenants", hint: "Not yet activated" },
+    {
+        key: "suspended",
+        label: "Suspended tenants",
+        hint: "Access currently restricted",
+    },
+] as const;
+
+function TenantFigures() {
+    const query = useQuery(tenantsQueries.summary());
+    if (query.isError && !query.data)
+        return (
+            <section
+                aria-label="Tenant figures"
+                className="border-border bg-card rounded-xl border"
+            >
+                <QueryErrorState
+                    error={query.error}
+                    onRetry={() => void query.refetch()}
+                    title="Could not load the tenant figures"
+                    className="py-8"
+                />
+            </section>
+        );
+    return (
+        <MetricGroup className="lg:grid-cols-2 xl:grid-cols-4">
+            {FIGURES.map(({ key, label, hint }) => (
+                <MetricCard
+                    key={key}
+                    label={label}
+                    hint={hint}
+                    loading={query.isPending}
+                    value={query.data?.[key] ?? null}
+                    {...CARD}
+                />
+            ))}
+        </MetricGroup>
+    );
+}
+
 /**
  * Tenant Management, on the platform portal (spec 0029, Figma nodes
  * 4604:117913 filled and 4604:118019 empty): every organisation on
- * CareConnect. UI only. Reads the URL, so it sits inside Suspense.
+ * CareConnect. The API filters and pages. Reads the URL, so it sits inside
+ * Suspense.
  */
 export function TenantsScreen() {
-    const records = useTenantsStub(); // STUB: becomes the tenant directory query
-    const counts = tenantCountsStub(records); // STUB: becomes the tenant summary query
-    const tenants = records.map(record => record.tenant);
     const params = useTableParams<typeof FILTERS, TenantTab>({
         tabs: TABS.map(tab => tab.value),
         sortableFields: [],
         filters: FILTERS,
     });
-
-    const status = TABS.find(tab => tab.value === params.tab)?.status ?? null;
+    const status = TABS.find(tab => tab.value === params.tab)?.status;
     const { plan } = params.filters;
-    const visible = tenants.filter(
-        tenant =>
-            (!status || tenant.status === status) &&
-            (!plan || tenant.planCode === plan),
-    ); // STUB: the endpoint takes `status`, `plan` and the page
-    const totalPages = Math.ceil(visible.length / PAGE_SIZE);
+    const query = useQuery(
+        tenantsQueries.list({
+            ...(status ? { status } : {}),
+            ...(plan ? { plan } : {}),
+            page: params.page - 1,
+            size: PAGE_SIZE,
+        }),
+    );
+    const { allowed: canFilter, plans } = usePlans();
+
+    const totalPages = query.data?.totalPages;
     const clamp = React.useEffectEvent((total: number) =>
         params.clampPage(total),
     );
-    React.useEffect(() => clamp(totalPages), [totalPages]);
-    const start = (params.page - 1) * PAGE_SIZE;
+    React.useEffect(() => {
+        if (totalPages !== undefined) clamp(totalPages);
+    }, [totalPages]);
+    const none = query.data?.totalItems === 0 && !params.hasActiveFilters;
 
     return (
         <div className="flex flex-col gap-8">
@@ -203,32 +257,7 @@ export function TenantsScreen() {
                 }
             />
             <div className="flex flex-col gap-6">
-                <MetricGroup className="lg:grid-cols-2 xl:grid-cols-4">
-                    <MetricCard
-                        label="Total tenants"
-                        value={counts.total}
-                        hint="All registered organizations"
-                        {...CARD}
-                    />
-                    <MetricCard
-                        label="Active tenants"
-                        value={counts.active}
-                        hint="Currently using the platform"
-                        {...CARD}
-                    />
-                    <MetricCard
-                        label="Inactive tenants"
-                        value={counts.inactive}
-                        hint="Not yet activated"
-                        {...CARD}
-                    />
-                    <MetricCard
-                        label="Suspended tenants"
-                        value={counts.suspended}
-                        hint="Access currently restricted"
-                        {...CARD}
-                    />
-                </MetricGroup>
+                <TenantFigures />
                 {/* 23px and 15px, because the Figma's padding includes the border. */}
                 <section
                     aria-label="Tenants"
@@ -241,36 +270,40 @@ export function TenantsScreen() {
                         onValueChange={params.setTab}
                         className={`px-5.75 ${FIGMA_TABS}`}
                         actions={
-                            <FiltersPopover
-                                values={params.filters}
-                                defaults={params.defaultFilters}
-                                activeCount={params.activeFilterCount}
-                                onApply={params.setFilters}
-                            >
-                                {formik => (
-                                    <SelectField
-                                        label="Subscription plan"
-                                        placeholder="Any plan"
-                                        options={PLANS_STUB.flatMap(
-                                            ({ code, name }) =>
-                                                code
-                                                    ? [
-                                                          {
-                                                              value: code,
-                                                              label: name,
-                                                          },
-                                                      ]
-                                                    : [],
-                                        )} // STUB: becomes the plans query
-                                        field={formik.getFieldProps("plan")}
-                                        meta={formik.getFieldMeta("plan")}
-                                        helpers={formik.getFieldHelpers("plan")}
-                                    />
-                                )}
-                            </FiltersPopover>
+                            canFilter && (
+                                <FiltersPopover
+                                    values={params.filters}
+                                    defaults={params.defaultFilters}
+                                    activeCount={params.activeFilterCount}
+                                    onApply={params.setFilters}
+                                >
+                                    {formik => (
+                                        <SelectField
+                                            label="Subscription plan"
+                                            placeholder="Any plan"
+                                            options={plans.flatMap(
+                                                ({ code, name }) =>
+                                                    code
+                                                        ? [
+                                                              {
+                                                                  value: code,
+                                                                  label: name,
+                                                              },
+                                                          ]
+                                                        : [],
+                                            )}
+                                            field={formik.getFieldProps("plan")}
+                                            meta={formik.getFieldMeta("plan")}
+                                            helpers={formik.getFieldHelpers(
+                                                "plan",
+                                            )}
+                                        />
+                                    )}
+                                </FiltersPopover>
+                            )
                         }
                     >
-                        {tenants.length === 0 ? (
+                        {none ? (
                             <NoTenants />
                         ) : (
                             <DataTable
@@ -279,14 +312,16 @@ export function TenantsScreen() {
                                 className="-mx-5.75"
                                 label="Tenants"
                                 columns={COLUMNS}
-                                data={visible.slice(start, start + PAGE_SIZE)}
+                                data={query.data?.items ?? []}
                                 getRowId={tenant => tenant.id}
-                                getRowHref={tenant => `/tenants/${tenant.id}`}
-                                totalPages={totalPages}
+                                getRowHref={tenant =>
+                                    `/tenants/${encodeURIComponent(tenant.id)}`
+                                }
+                                totalPages={totalPages ?? 0}
                                 pageSize={PAGE_SIZE}
                                 alwaysShowPagination
-                                status="success" // STUB: becomes toTableStatus(query)
-                                onRetry={() => {}} // STUB: becomes the query's refetch
+                                status={toTableStatus(query)}
+                                onRetry={() => void query.refetch()}
                                 empty={EMPTY}
                             />
                         )}

@@ -14,14 +14,17 @@ import { AssignedPlanCard } from "@/features/tenants/components/PlanOption";
 import { useSubscriptionController } from "@/features/tenants/hooks/useSubscriptionController";
 import { featureLabel } from "@/features/tenants/tenantLabels";
 import type {
+    Subscription,
     SubscriptionInput,
+    Tenant,
     TenantFeature,
-    TenantRecord,
 } from "@/features/tenants/types";
 
 /** This Figma frame draws 48px controls with a 6px radius, 4px under the label. */
 const FIELD_CLASS =
     "gap-1 [&>label]:leading-4.5 [&>button]:h-12 [&>button]:rounded-sm [&>button]:px-2.75 **:data-[slot=input]:h-12 **:data-[slot=input]:rounded-sm **:data-[slot=input]:px-2.75";
+
+const LIMIT_HINT = "Leave blank to use the plan’s limit.";
 
 /** The Figma lists the first four features on the left, the rest on the right. */
 const LEFT_COLUMN = 4;
@@ -34,20 +37,22 @@ const LEFT_COLUMN = 4;
 export function SubscriptionSheet({
     open,
     onOpenChange,
-    record,
+    tenant,
+    subscription,
     onSave,
     returnFocusTo,
 }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    record: TenantRecord;
+    tenant: Tenant;
+    subscription: Subscription;
     onSave: (input: SubscriptionInput) => Promise<void>;
     returnFocusTo: React.RefObject<HTMLElement | null>;
 }) {
-    const { tenant, subscription } = record;
     const formId = React.useId();
     const { formik, setFeature, dirty, isLoading } = useSubscriptionController({
-        record,
+        tenant,
+        subscription,
         onSave: async input => {
             await onSave(input);
             onOpenChange(false);
@@ -60,6 +65,11 @@ export function SubscriptionSheet({
         if (!next) formik.resetForm();
     };
 
+    const blocked = !tenant.planCode
+        ? "No plan is assigned"
+        : dirty
+          ? null
+          : "No changes yet";
     const submit = (
         <SubmitButton
             formik={formik}
@@ -96,25 +106,26 @@ export function SubscriptionSheet({
                     >
                         Cancel
                     </Button>
-                    {dirty ? (
-                        submit
-                    ) : (
-                        <DisabledReason reason="No changes yet">
+                    {blocked ? (
+                        <DisabledReason reason={blocked}>
                             {submit}
                         </DisabledReason>
+                    ) : (
+                        submit
                     )}
                 </>
             }
         >
             <Form id={formId} formik={formik} className="gap-6">
                 <Section title="Assigned Subscription Plan">
-                    <AssignedPlanCard planCode={tenant.planCode} />
+                    <AssignedPlanCard tenant={tenant} />
                 </Section>
                 <Section title="Subscription Plan">
                     <div className="grid items-start gap-6 sm:grid-cols-2">
                         <TextField
                             label="Visit Duration Cap"
                             placeholder="Enter visit duration cap"
+                            hint={LIMIT_HINT}
                             inputMode="numeric"
                             autoComplete="off"
                             maxLength={3}
@@ -125,6 +136,7 @@ export function SubscriptionSheet({
                         <TextField
                             label="Maximum Active Patients"
                             placeholder="Enter maximum active patients"
+                            hint={LIMIT_HINT}
                             inputMode="numeric"
                             autoComplete="off"
                             maxLength={7}

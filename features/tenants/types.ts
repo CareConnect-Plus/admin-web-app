@@ -9,21 +9,26 @@ import type { Domain, Input, Schema } from "@/lib/api/types";
 
 /** From the suspend and activate endpoints. */
 export const TENANT_STATUSES = [
-    "ACTIVE", // ASSUMED: tenant status value
-    "SUSPENDED", // ASSUMED: tenant status value
-] as const;
+    "ACTIVE",
+    "SUSPENDED",
+] as const satisfies readonly Schema<"TenantSummary">["status"][];
 
 export type TenantStatus = (typeof TENANT_STATUSES)[number];
 
 export type TenantSummary = Domain<
     Schema<"TenantSummary">,
     "payoutBankCode" | "payoutAccountMasked",
-    // The wire now lists BASIC, STANDARD and PREMIUM; kept a string on purpose.
     { status: TenantStatus; subscriptionTier: string }
 >;
 
 export type ProvisionTenantInput = Input<
     Schema<"SystemTenantProvisioningRequest">
+>;
+
+/** What provisioning answers. `devInviteLink` comes on dev only; never show it. */
+export type TenantProvisioned = Domain<
+    Schema<"TenantProvisioned">,
+    "adminInviteId" | "adminInviteExpiresAt" | "devInviteLink"
 >;
 
 /*
@@ -49,17 +54,13 @@ export type TenantDetail = Domain<
 export type TenantFeature = Domain<Schema<"Feature">, "key">;
 
 /**
- * One entry of a tenant's subscription history. ASSUMED: `kind` and `status`.
- * The Figma draws two lists and a Status column, and the contract has one list
- * without either field.
+ * One entry of a tenant's subscription history. The contract gives no kind and
+ * no status, so the Figma's two lists and Status column are left out.
  */
 export type SubscriptionEvent = Domain<
     Schema<"Event">,
     "description" | "initiatedBy"
-> & {
-    kind: "CONFIGURATION" | "RENEWAL";
-    status: "SUCCESSFUL" | "DELIVERED" | null;
-};
+>;
 
 export type Subscription = Domain<
     Schema<"Subscription">,
@@ -71,21 +72,6 @@ export type Subscription = Domain<
         events: SubscriptionEvent[];
     }
 >;
-
-/** Everything the detail page shows: the detail and subscription responses. */
-export type TenantRecord = TenantDetail & {
-    subscription: Pick<
-        Subscription,
-        | "visitHoursCap"
-        | "maxPatients"
-        | "maxCarers"
-        | "features"
-        | "gracePeriodDays"
-        | "updatedBy"
-        | "updatedAt"
-        | "events"
-    >;
-};
 
 /** What Edit Tenant Record sends. */
 export type TenantInput = Input<Schema<"TenantInput">>;

@@ -19,7 +19,7 @@ export function OperationalMetrics({
     planName: string | null;
 }) {
     const slots =
-        usage.maxPatients === null
+        usage.maxPatients == null
             ? "No patient limit"
             : `${left(usage.maxPatients, usage.activePatients)} slots remaining`;
 
@@ -37,7 +37,7 @@ export function OperationalMetrics({
                     value={usage.activeCarers}
                     limit={usage.maxCarers}
                     hint={
-                        usage.maxCarers === null
+                        usage.maxCarers == null
                             ? "No carer limit"
                             : `${left(usage.maxCarers, usage.activeCarers)} carer seats available`
                     }
@@ -80,7 +80,7 @@ function MetricTile({
                     {formatNumber(value)}
                 </span>
                 <span className="text-muted-foreground pb-2 text-sm leading-[normal] font-medium">
-                    {limit === null ? (
+                    {limit == null ? (
                         unit
                     ) : (
                         <>

@@ -85,7 +85,7 @@ describe("ApiProvider", () => {
         expect(await screen.findByText("The app")).toBeInTheDocument();
         expect(info).toHaveBeenCalledTimes(1);
         expect(info).toHaveBeenCalledWith(
-            "MSW is answering: auth, roles, sessions, patients, visits, pickers. Real: none.",
+            "MSW is answering: auth, roles, sessions, patients, visits, pickers, tenants, plans. Real: none.",
         );
         info.mockRestore();
     });

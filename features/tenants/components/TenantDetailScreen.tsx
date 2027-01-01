@@ -1,12 +1,13 @@
 "use client";
 
 import * as React from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 
 import { ConfirmDialog } from "@/components/patterns/dialogs";
 import { PageHeader, type BreadcrumbItem } from "@/components/patterns/page";
+import { SideSheet } from "@/components/patterns/side-sheet";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
     DropdownMenu,
@@ -15,14 +16,18 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { selectUser } from "@/features/auth/reducer/authSlice";
 import { PencilIcon } from "@/features/notification-templates/icons";
+import { Loaded } from "@/features/patients/components/PatientGate";
 import { Can } from "@/features/permissions/components/Can";
 import {
     CalendarAltIcon,
     SettingsIcon,
     UserGroupIcon,
 } from "@/features/shell/icons";
+import {
+    tenantsMutations,
+    tenantsQueries,
+} from "@/features/tenants/api/tenantsQueries";
 import { OverviewTab } from "@/features/tenants/components/OverviewTab";
 import { RenewalTab } from "@/features/tenants/components/RenewalTab";
 import { SubscriptionSheet } from "@/features/tenants/components/SubscriptionSheet";
@@ -32,29 +37,22 @@ import {
     EndAccessDialog,
     ExtendRenewalDialog,
 } from "@/features/tenants/components/TenantDialogs";
+import { TenantGate } from "@/features/tenants/components/TenantGate";
 import {
     DotsVerticalIcon,
     UserCrossIcon,
     UserRemoveIcon,
 } from "@/features/tenants/icons";
-import {
-    endAccessStub,
-    extendRenewalStub,
-    reactivateTenantStub,
-    saveSubscriptionStub,
-    useTenantsStub,
-} from "@/features/tenants/stubs/tenants";
 import { hostOf, organizationTypeLabel } from "@/features/tenants/tenantLabels";
 import type {
     ExtendRenewalInput,
     SubscriptionInput,
-    TenantRecord,
+    TenantDetail,
     TenantStatusInput,
 } from "@/features/tenants/types";
 import { formatDate } from "@/lib/format";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
-import { useAppSelector } from "@/redux/hook";
 
 const BREADCRUMB: BreadcrumbItem[] = [
     { label: "Tenant Management", href: "/tenants", icon: UserGroupIcon },
@@ -76,19 +74,36 @@ type Dialog =
 
 /**
  * One tenant (spec 0029, Figma nodes 4604:118085, 4604:118207 and
- * 4604:118320): its three tabs, Edit, and the menu its status allows. UI only.
+ * 4604:118320): its three tabs, Edit, and the menu its status allows.
  * Reads the URL, so it sits inside Suspense.
  */
 export function TenantDetailScreen({ tenantId }: { tenantId: string }) {
-    const record = useTenantsStub().find(r => r.tenant.id === tenantId); // STUB: becomes the tenant detail and subscription queries
-    if (!record) notFound();
-    return <TenantDetailView record={record} />;
+    return (
+        <TenantGate tenantId={tenantId}>
+            {detail => <TenantDetailView detail={detail} />}
+        </TenantGate>
+    );
 }
 
-function TenantDetailView({ record }: { record: TenantRecord }) {
-    const { tenant } = record;
-    const user = useAppSelector(selectUser);
-    const by = user?.fullName ?? "Platform admin";
+function TenantDetailView({ detail }: { detail: TenantDetail }) {
+    const { tenant } = detail;
+    const queryClient = useQueryClient();
+    const subscription = useQuery(tenantsQueries.subscription(tenant.id));
+    const configuring = useMutation(
+        tenantsMutations.configure(queryClient, tenant.id),
+    );
+    const extending = useMutation(
+        tenantsMutations.extendRenewal(queryClient, tenant.id),
+    );
+    const suspending = useMutation(
+        tenantsMutations.suspend(queryClient, tenant.id),
+    );
+    const deactivating = useMutation(
+        tenantsMutations.deactivate(queryClient, tenant.id),
+    );
+    const activating = useMutation(
+        tenantsMutations.activate(queryClient, tenant.id),
+    );
     const [tab, setTab] = useQueryState("tab", tabParam);
     const [dialog, setDialog] = React.useState<Dialog>(null);
     const titleRef = React.useRef<HTMLHeadingElement>(null);
@@ -99,7 +114,7 @@ function TenantDetailView({ record }: { record: TenantRecord }) {
     });
 
     const configure = async (input: SubscriptionInput) => {
-        await saveSubscriptionStub(tenant.id, input, by); // STUB: becomes the edit subscription mutation
+        await configuring.mutateAsync(input);
         notify.success(
             "Subscription configuration saved",
             `The limits, dates and features for ${tenant.name} are up to date.`,
@@ -107,7 +122,7 @@ function TenantDetailView({ record }: { record: TenantRecord }) {
     };
 
     const extend = async (input: ExtendRenewalInput) => {
-        await extendRenewalStub(tenant.id, input, by); // STUB: becomes the extend renewal mutation
+        await extending.mutateAsync(input);
         notify.success(
             "Renewal extended successfully",
             `The subscription for ${tenant.name} now renews on ${formatDate(input.renewalDate)}.`,
@@ -115,7 +130,7 @@ function TenantDetailView({ record }: { record: TenantRecord }) {
     };
 
     const suspend = async (input: TenantStatusInput) => {
-        await endAccessStub(tenant.id, "SUSPENDED", input); // STUB: becomes the suspend mutation
+        await suspending.mutateAsync(input);
         notify.success(
             "Tenant suspended successfully",
             "The tenant's access has been restricted. Its data remains intact and accessible to authorized Super Admins.",
@@ -123,7 +138,7 @@ function TenantDetailView({ record }: { record: TenantRecord }) {
     };
 
     const deactivate = async (input: TenantStatusInput) => {
-        await endAccessStub(tenant.id, "DEACTIVATED", input); // STUB: becomes the deactivate mutation
+        await deactivating.mutateAsync(input);
         notify.success(
             "Tenant deactivated successfully",
             "The tenant's access has been revoked, and its data retention period has been initiated.",
@@ -131,7 +146,7 @@ function TenantDetailView({ record }: { record: TenantRecord }) {
     };
 
     const reactivate = async () => {
-        await reactivateTenantStub(tenant.id); // STUB: becomes the activate mutation
+        await activating.mutateAsync();
         notify.success(
             "Tenant reactivated successfully",
             `Users at ${tenant.name} can access CareConnect again.`,
@@ -264,23 +279,47 @@ function TenantDetailView({ record }: { record: TenantRecord }) {
                     ))}
                 </TabsList>
                 <TabsContent value="overview">
-                    <OverviewTab record={record} />
+                    <OverviewTab detail={detail} />
                 </TabsContent>
                 <TabsContent value="subscription">
-                    <SubscriptionTab record={record} />
+                    <Loaded query={subscription} label="the subscription">
+                        {data => (
+                            <SubscriptionTab
+                                tenant={tenant}
+                                subscription={data}
+                            />
+                        )}
+                    </Loaded>
                 </TabsContent>
                 <TabsContent value="renewal">
-                    <RenewalTab record={record} />
+                    <Loaded query={subscription} label="the renewal details">
+                        {data => (
+                            <RenewalTab tenant={tenant} subscription={data} />
+                        )}
+                    </Loaded>
                 </TabsContent>
             </Tabs>
 
             <Can permission="TENANT_MANAGEMENT.write">
-                <SubscriptionSheet
-                    {...dialogProps("configure")}
-                    returnFocusTo={titleRef}
-                    record={record}
-                    onSave={configure}
-                />
+                {subscription.data ? (
+                    <SubscriptionSheet
+                        {...dialogProps("configure")}
+                        returnFocusTo={titleRef}
+                        tenant={tenant}
+                        subscription={subscription.data}
+                        onSave={configure}
+                    />
+                ) : (
+                    <SideSheet
+                        {...dialogProps("configure")}
+                        returnFocusTo={titleRef}
+                        title="Subscription Configuration"
+                    >
+                        <Loaded query={subscription} label="the subscription">
+                            {() => null}
+                        </Loaded>
+                    </SideSheet>
+                )}
                 {tenant.renewalDate && (
                     <ExtendRenewalDialog
                         {...dialogProps("extend")}

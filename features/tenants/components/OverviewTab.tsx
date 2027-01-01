@@ -12,11 +12,11 @@ import {
     organizationTypeLabel,
     TENANT_STATUS,
 } from "@/features/tenants/tenantLabels";
-import type { TenantRecord } from "@/features/tenants/types";
+import type { TenantDetail } from "@/features/tenants/types";
 
 /** Overview (Figma nodes 4604:118085 filled and 4604:118447 with no activity). */
-export function OverviewTab({ record }: { record: TenantRecord }) {
-    const { tenant, usage } = record;
+export function OverviewTab({ detail }: { detail: TenantDetail }) {
+    const { tenant, usage } = detail;
     return (
         <div className={`${DETAIL_GRID} items-start`}>
             <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-6">
@@ -37,7 +37,7 @@ export function OverviewTab({ record }: { record: TenantRecord }) {
                 <OperationalMetrics usage={usage} planName={tenant.planName} />
             </div>
             <div className="flex min-w-0 flex-col gap-6">
-                {record.statusReason && <StatusChange record={record} />}
+                {detail.statusReason && <StatusChange detail={detail} />}
                 <DetailCard title="Primary contact details">
                     <dl className="flex flex-col gap-5">
                         <Field label="Full name">{tenant.contactName}</Field>
@@ -52,7 +52,7 @@ export function OverviewTab({ record }: { record: TenantRecord }) {
                 <DetailCard title="Provisioning details">
                     <dl className="flex flex-col gap-5">
                         <Field label="Provisioned by">
-                            <PersonName name={record.provisionedByName} />
+                            <PersonName name={detail.provisionedByName} />
                         </Field>
                         <Field label="Provisioned date">
                             {dateTimeText(tenant.createdAt)}
@@ -65,21 +65,21 @@ export function OverviewTab({ record }: { record: TenantRecord }) {
 }
 
 /** Not drawn in the Figma: why a tenant was suspended or deactivated. */
-function StatusChange({ record }: { record: TenantRecord }) {
-    const { label } = TENANT_STATUS[record.tenant.status];
+function StatusChange({ detail }: { detail: TenantDetail }) {
+    const { label } = TENANT_STATUS[detail.tenant.status];
     return (
         <DetailCard title={`${label} access`}>
             <dl className="flex flex-col gap-5">
-                <Field label="Reason">{record.statusReason}</Field>
-                {record.statusDetails && (
+                <Field label="Reason">{detail.statusReason}</Field>
+                {detail.statusDetails && (
                     <Field label="Additional details">
                         <span className="whitespace-pre-line">
-                            {record.statusDetails}
+                            {detail.statusDetails}
                         </span>
                     </Field>
                 )}
                 <Field label={`${label} on`}>
-                    {dateTimeText(record.statusChangedAt)}
+                    {dateTimeText(detail.statusChangedAt)}
                 </Field>
             </dl>
         </DetailCard>

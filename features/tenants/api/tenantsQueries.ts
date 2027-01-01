@@ -1,0 +1,110 @@
+import {
+    keepPreviousData,
+    mutationOptions,
+    queryOptions,
+    type QueryClient,
+} from "@tanstack/react-query";
+
+import {
+    tenantsApi,
+    type TenantListParams,
+} from "@/features/tenants/api/tenantsApi";
+import type {
+    ExtendRenewalInput,
+    ProvisionTenantInput,
+    SubscriptionInput,
+    TenantInput,
+    TenantStatusInput,
+} from "@/features/tenants/types";
+
+/** Query keys for Tenant Management, rooted at `["tenants"]`. */
+export const tenantsKeys = {
+    all: ["tenants"] as const,
+    summary: () => [...tenantsKeys.all, "summary"] as const,
+    list: (params: TenantListParams) =>
+        [...tenantsKeys.all, "list", params] as const,
+    detail: (id: string) => [...tenantsKeys.all, "detail", id] as const,
+    subscription: (id: string) =>
+        [...tenantsKeys.all, "subscription", id] as const,
+};
+
+export const tenantsQueries = {
+    summary: () =>
+        queryOptions({
+            queryKey: tenantsKeys.summary(),
+            queryFn: ({ signal }) => tenantsApi.summary(signal),
+        }),
+    /** Keeps the previous page on screen while the next one loads. */
+    list: (params: TenantListParams) =>
+        queryOptions({
+            queryKey: tenantsKeys.list(params),
+            queryFn: ({ signal }) => tenantsApi.list(params, signal),
+            placeholderData: keepPreviousData,
+        }),
+    detail: (id: string) =>
+        queryOptions({
+            queryKey: tenantsKeys.detail(id),
+            queryFn: ({ signal }) => tenantsApi.detail(id, signal),
+        }),
+    subscription: (id: string) =>
+        queryOptions({
+            queryKey: tenantsKeys.subscription(id),
+            queryFn: ({ signal }) => tenantsApi.subscription(id, signal),
+        }),
+};
+
+/**
+ * Every change reaches the list, the figures and both detail responses, so
+ * each one refetches them all. Returned, so a dialog closes on fresh data.
+ */
+const refresh = (queryClient: QueryClient) =>
+    queryClient.invalidateQueries({ queryKey: tenantsKeys.all });
+
+/**
+ * One mutation for each action. A failed one toasts the server's message,
+ * except on the two forms, which put a taken subdomain beside its field.
+ */
+export const tenantsMutations = {
+    provision: (queryClient: QueryClient) =>
+        mutationOptions({
+            mutationFn: (input: ProvisionTenantInput) =>
+                tenantsApi.provision(input),
+            meta: { toast: false },
+            onSuccess: () => refresh(queryClient),
+        }),
+    update: (queryClient: QueryClient, id: string) =>
+        mutationOptions({
+            mutationFn: (input: TenantInput) => tenantsApi.update(id, input),
+            meta: { toast: false },
+            onSuccess: () => refresh(queryClient),
+        }),
+    configure: (queryClient: QueryClient, id: string) =>
+        mutationOptions({
+            mutationFn: (input: SubscriptionInput) =>
+                tenantsApi.configure(id, input),
+            onSuccess: () => refresh(queryClient),
+        }),
+    extendRenewal: (queryClient: QueryClient, id: string) =>
+        mutationOptions({
+            mutationFn: (input: ExtendRenewalInput) =>
+                tenantsApi.extendRenewal(id, input),
+            onSuccess: () => refresh(queryClient),
+        }),
+    suspend: (queryClient: QueryClient, id: string) =>
+        mutationOptions({
+            mutationFn: (input: TenantStatusInput) =>
+                tenantsApi.suspend(id, input),
+            onSuccess: () => refresh(queryClient),
+        }),
+    activate: (queryClient: QueryClient, id: string) =>
+        mutationOptions({
+            mutationFn: () => tenantsApi.activate(id),
+            onSuccess: () => refresh(queryClient),
+        }),
+    deactivate: (queryClient: QueryClient, id: string) =>
+        mutationOptions({
+            mutationFn: (input: TenantStatusInput) =>
+                tenantsApi.deactivate(id, input),
+            onSuccess: () => refresh(queryClient),
+        }),
+};

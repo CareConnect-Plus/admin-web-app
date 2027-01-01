@@ -3,12 +3,13 @@
 import { useFormik } from "formik";
 import * as Yup from "yup";
 
-import type { SaveTenantResult } from "@/features/tenants/stubs/tenants";
 import type {
     OrganizationType,
     Tenant,
     TenantInput,
 } from "@/features/tenants/types";
+import { toApiClientError } from "@/lib/api/errors";
+import { notify } from "@/lib/notify";
 
 export const NAME_MAX = 100; // ASSUMED: the contract gives no limit
 export const EMAIL_MAX = 254;
@@ -71,15 +72,15 @@ export type TenantFormInput = {
 
 /**
  * Provision New Tenant, or Edit Tenant Record when `tenant` is given, which
- * leaves the plan out. `onSave` runs the (stubbed) request; a subdomain that is
- * in use shows under its field.
+ * leaves the plan out. A subdomain that is in use shows under its field; any
+ * other failure is a toast, and the form keeps what was typed.
  */
 export function useTenantFormController({
     tenant,
     onSave,
 }: {
     tenant: Tenant | null;
-    onSave: (input: TenantFormInput) => Promise<SaveTenantResult>;
+    onSave: (input: TenantFormInput) => Promise<void>;
 }) {
     const formik = useFormik<TenantFormValues>({
         initialValues: {
@@ -99,22 +100,33 @@ export function useTenantFormController({
         validationSchema: tenant ? schema : provisionSchema,
         onSubmit: async (values, helpers) => {
             if (!values.organizationType) return;
-            const result = await onSave({
-                record: {
-                    name: values.name.trim(),
-                    organizationType: values.organizationType,
-                    subdomain: values.subdomain.trim().toLowerCase(),
-                    contactName: values.contactName.trim(),
-                    contactEmail: values.contactEmail.trim(),
-                    contactPhone: `${DIAL_CODE}${localPhone(values.contactPhone)}`,
-                },
-                planCode: tenant ? null : values.planCode,
-            });
-            if (result === "subdomain-in-use") {
-                helpers.setFieldError(
-                    "subdomain",
-                    "Another tenant uses this subdomain",
-                );
+            try {
+                await onSave({
+                    record: {
+                        name: values.name.trim(),
+                        organizationType: values.organizationType,
+                        subdomain: values.subdomain.trim().toLowerCase(),
+                        contactName: values.contactName.trim(),
+                        contactEmail: values.contactEmail.trim(),
+                        contactPhone: `${DIAL_CODE}${localPhone(values.contactPhone)}`,
+                    },
+                    planCode: tenant ? null : values.planCode,
+                });
+            } catch (thrown) {
+                const error = toApiClientError(thrown);
+                // ASSUMED: provisioning answers it too. Documented for editing.
+                if (error.code === "SUBDOMAIN_IN_USE")
+                    helpers.setFieldError(
+                        "subdomain",
+                        "Another tenant uses this subdomain",
+                    );
+                else if (error.code !== "SESSION_ENDED")
+                    notify.error(
+                        tenant
+                            ? "Tenant not updated"
+                            : "Tenant not provisioned",
+                        error.message,
+                    );
             }
         },
     });

@@ -10,14 +10,25 @@ import {
     PersonName,
 } from "@/features/tenants/components/TenantBits";
 import { featureLabel, hoursText } from "@/features/tenants/tenantLabels";
-import type { TenantFeature, TenantRecord } from "@/features/tenants/types";
-import { formatDateTime, formatNumber } from "@/lib/format";
+import type {
+    Subscription,
+    Tenant,
+    TenantFeature,
+} from "@/features/tenants/types";
+import { formatNumber } from "@/lib/format";
 
-/** Subscription (Figma node 4604:118207). */
-export function SubscriptionTab({ record }: { record: TenantRecord }) {
-    const { tenant, subscription } = record;
-    const log = subscription.events.filter(e => e.kind === "CONFIGURATION");
-
+/**
+ * Subscription (Figma node 4604:118207). Its configuration log is left out: the
+ * contract does not tell a configuration change from a renewal, so Renewal
+ * Details lists every event.
+ */
+export function SubscriptionTab({
+    tenant,
+    subscription,
+}: {
+    tenant: Tenant;
+    subscription: Subscription;
+}) {
     return (
         <div className={`${DETAIL_GRID} items-start`}>
             <div className="flex min-w-0 flex-col gap-6">
@@ -30,12 +41,12 @@ export function SubscriptionTab({ record }: { record: TenantRecord }) {
                             {dateText(tenant.renewalDate)}
                         </Field>
                         <Field label="Visit duration cap">
-                            {subscription.visitHoursCap === null
+                            {subscription.visitHoursCap == null
                                 ? "No limit"
                                 : hoursText(subscription.visitHoursCap)}
                         </Field>
                         <Field label="Maximum active patient count">
-                            {subscription.maxPatients === null
+                            {subscription.maxPatients == null
                                 ? "No limit"
                                 : formatNumber(subscription.maxPatients)}
                         </Field>
@@ -45,46 +56,16 @@ export function SubscriptionTab({ record }: { record: TenantRecord }) {
                     <FeatureTable features={subscription.features} />
                 </DetailCard>
             </div>
-            <div className="flex min-w-0 flex-col gap-6">
-                <DetailCard title="Subscription configuration details">
-                    <dl className="flex flex-col gap-5">
-                        <Field label="Last updated by">
-                            <PersonName name={subscription.updatedBy} />
-                        </Field>
-                        <Field label="Last updated at">
-                            {dateTimeText(subscription.updatedAt)}
-                        </Field>
-                    </dl>
-                </DetailCard>
-                <DetailCard title="Subscription configuration log">
-                    {log.length === 0 ? (
-                        <p className="text-muted-foreground text-sm">
-                            No configuration changes yet.
-                        </p>
-                    ) : (
-                        <ol className="flex flex-col gap-5">
-                            {log.map(entry => (
-                                <li
-                                    key={entry.id}
-                                    className="flex flex-col gap-1.5"
-                                >
-                                    <span className="text-foreground text-base leading-5.25 font-medium break-words">
-                                        {entry.event}
-                                    </span>
-                                    <span className="text-muted-foreground text-sm leading-4.5">
-                                        {[
-                                            entry.initiatedBy,
-                                            formatDateTime(entry.at),
-                                        ]
-                                            .filter(Boolean)
-                                            .join(" · ")}
-                                    </span>
-                                </li>
-                            ))}
-                        </ol>
-                    )}
-                </DetailCard>
-            </div>
+            <DetailCard title="Subscription configuration details">
+                <dl className="flex flex-col gap-5">
+                    <Field label="Last updated by">
+                        <PersonName name={subscription.updatedBy} />
+                    </Field>
+                    <Field label="Last updated at">
+                        {dateTimeText(subscription.updatedAt)}
+                    </Field>
+                </dl>
+            </DetailCard>
         </div>
     );
 }

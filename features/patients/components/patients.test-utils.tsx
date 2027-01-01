@@ -21,7 +21,7 @@ import { createMockToken } from "@/mocks/tokens";
 export const READ_ONLY = "readonly@careconnect.test";
 
 /** Shows what a screen throws while rendering, such as `notFound()`. */
-class Thrown extends React.Component<
+export class Thrown extends React.Component<
     { children: React.ReactNode },
     { error: Error | null }
 > {

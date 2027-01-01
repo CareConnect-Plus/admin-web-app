@@ -51,9 +51,32 @@ under `/sys/tenants`. Neither settles the rules below.
   follow `docs/design.md`. People show initials, because the contract has no
   photo.
 
+### Connected to the API (2027-01-01)
+
+Settled by Oluwaseun Jayeoba during /develop. Where these differ from the list
+above, these win.
+
+- The screens use the real `/sys/tenants` endpoints, through the `tenants` API
+  group. Plans come from `GET /sys/plans`, through the `plans` group. Both are
+  mocked unless `NEXT_PUBLIC_API_REAL` names them or is `all`.
+- The contract has one list of subscription events, so Renewal Details shows all
+  of it as Subscription History, with no Status column. The configuration log on
+  the Subscription tab is removed.
+- Expiry notification days are removed, because no endpoint returns them.
+- Recording a payment and setting an admin's password stay out.
+- Plans need `SUBSCRIPTION_BILLING.read`. Without it, the plan filter is hidden
+  and the provision form says why no plan can be chosen.
+- A limit left blank is not sent, so the plan's limit applies.
+- Still to confirm with the backend: that `subdomain` is the first part only,
+  the `.careconnect.ng` ending, the feature keys, the code provisioning answers
+  for a taken subdomain, and whether the limits returned are the tenant's own or
+  the plan's. If they are the plan's, saving the form fixes them on the tenant.
+
 ## Code area
 
 - `features/tenants/**`, `app/(admin)/tenants/**`
+- `features/plans/api/**`, `mocks/handlers/tenants.ts`,
+  `mocks/handlers/plans.ts`
 - `features/permissions/routes.ts` (the two form pages)
 - Shares the plan stubs, renewal labels and dashboard rows of their features.
 

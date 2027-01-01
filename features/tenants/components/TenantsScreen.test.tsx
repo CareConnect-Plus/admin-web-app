@@ -1,36 +1,22 @@
-import { configureStore } from "@reduxjs/toolkit";
-import { render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { NuqsTestingAdapter } from "nuqs/adapters/testing";
-import { beforeEach, describe, expect, it } from "vitest";
+import { screen, waitFor, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+import { describe, expect, it } from "vitest";
 
-import authReducer, { login } from "@/features/auth/reducer/authSlice";
-import { setTenantsStub, TENANTS_STUB } from "@/features/tenants/stubs/tenants";
-import { TestProviders } from "@/lib/test/TestProviders";
-import { stubAdminUser } from "@/mocks/fixtures/stubMe";
+import { server } from "@/mocks/node";
+import { getMockStore } from "@/mocks/store";
 
+import { renderTenants, TENANTS_URL } from "./tenants.test-utils";
 import { TenantsScreen } from "./TenantsScreen";
 
 // covers: spec 0029, Figma 4604:117913 (filled) and 4604:118019 (empty)
 
-function renderScreen({ searchParams = "", readOnly = false } = {}) {
-    const admin = stubAdminUser("platform@careconnect.test");
-    const store = configureStore({ reducer: { auth: authReducer } });
-    store.dispatch(
-        login(
-            readOnly
-                ? { ...admin, permissions: ["TENANT_MANAGEMENT.read"] }
-                : admin,
-        ),
+async function renderScreen(options?: Parameters<typeof renderTenants>[1]) {
+    const user = await renderTenants(<TenantsScreen />, options);
+    await screen.findByText(/^Page \d+ of/);
+    await waitFor(() =>
+        expect(document.querySelector('[aria-busy="true"]')).toBeNull(),
     );
-    render(
-        <NuqsTestingAdapter hasMemory searchParams={searchParams}>
-            <TestProviders store={store}>
-                <TenantsScreen />
-            </TestProviders>
-        </NuqsTestingAdapter>,
-    );
-    return userEvent.setup();
+    return user;
 }
 
 const names = () =>
@@ -40,16 +26,23 @@ const names = () =>
 const figure = (label: string) =>
     screen.getByText(label, { selector: "dt" }).nextElementSibling;
 
-beforeEach(() => setTenantsStub(TENANTS_STUB));
-
 describe("TenantsScreen", () => {
     it("shows the figures and five tenants to a page", async () => {
-        const user = renderScreen();
+        const user = await renderScreen();
 
-        expect(figure("Total tenants")).toHaveTextContent("128");
-        expect(figure("Active tenants")).toHaveTextContent("96");
-        expect(figure("Inactive tenants")).toHaveTextContent("20");
-        expect(figure("Suspended tenants")).toHaveTextContent("12");
+        expect(figure("Total tenants")).toHaveTextContent("50");
+        // The API's own counts, not a count of the rows on this page.
+        for (const [label, status] of [
+            ["Active tenants", "ACTIVE"],
+            ["Inactive tenants", "INACTIVE"],
+            ["Suspended tenants", "SUSPENDED"],
+        ]) {
+            const count = getMockStore().tenants.filter(
+                ({ tenant }) => tenant.status === status,
+            ).length;
+            expect(count).toBeGreaterThan(0);
+            expect(figure(label)).toHaveTextContent(String(count));
+        }
         expect(names()).toEqual([
             "Lagos HomeCare Specialists",
             "Abuja Nursing Group",
@@ -61,11 +54,12 @@ describe("TenantsScreen", () => {
 
         await user.click(screen.getByRole("button", { name: "Next" }));
         expect(screen.getByText("Page 2 of 10")).toBeVisible();
-        expect(names()).not.toContain("Bright Care");
+        await waitFor(() => expect(names()).not.toContain("Bright Care"));
+        expect(names()).toHaveLength(5);
     });
 
-    it("links a row to its tenant and shows its address", () => {
-        renderScreen();
+    it("links a row to its tenant and shows its address", async () => {
+        await renderScreen();
         const row = screen.getByRole("row", { name: /Lagos HomeCare/ });
 
         expect(within(row).getByRole("link")).toHaveAttribute(
@@ -77,14 +71,14 @@ describe("TenantsScreen", () => {
     });
 
     it("narrows by status and by plan", async () => {
-        const user = renderScreen({ searchParams: "?plan=ENTERPRISE" });
+        const user = await renderScreen({ search: "?plan=ENTERPRISE" });
         await user.click(screen.getByRole("tab", { name: "Deactivated" }));
 
-        expect(names()).toEqual(["Bright Care"]);
+        await waitFor(() => expect(names()).toEqual(["Bright Care"]));
     });
 
     it("applies the plan picked in Filters, and resets it", async () => {
-        const user = renderScreen();
+        const user = await renderScreen();
         await user.click(screen.getByRole("button", { name: /Filters/ }));
         await user.click(await screen.findByLabelText("Subscription plan"));
         await user.click(
@@ -107,20 +101,20 @@ describe("TenantsScreen", () => {
     });
 
     it("lists tenants nobody has signed in to under Inactive", async () => {
-        const user = renderScreen();
+        const user = await renderScreen();
         await user.click(screen.getByRole("tab", { name: "Inactive" }));
 
-        for (const badge of screen.getAllByText("Inactive", {
-            selector: "[data-slot=badge]",
-        })) {
-            expect(badge).toBeVisible();
-        }
-        expect(names()).not.toContain("Lagos HomeCare Specialists");
+        await waitFor(() =>
+            expect(names()).not.toContain("Lagos HomeCare Specialists"),
+        );
+        const [, ...rows] = screen.getAllByRole("row");
+        expect(rows.length).toBeGreaterThan(0);
+        for (const row of rows) expect(row).toHaveTextContent("Inactive");
     });
 
-    it("shows the empty state and zeros with no tenants", () => {
-        setTenantsStub([]);
-        renderScreen();
+    it("shows the empty state and zeros with no tenants", async () => {
+        getMockStore().tenants = [];
+        await renderScreen();
 
         expect(screen.getByText("No tenants yet")).toBeVisible();
         expect(figure("Total tenants")).toHaveTextContent("0");
@@ -130,12 +124,53 @@ describe("TenantsScreen", () => {
         expect(screen.getByText("Page 1 of 1")).toBeVisible();
     });
 
-    it("hides provisioning from a reader", () => {
-        renderScreen({ readOnly: true });
+    it("hides provisioning from a reader", async () => {
+        await renderScreen({ permissions: ["TENANT_MANAGEMENT.read"] });
 
         expect(names()).toHaveLength(5);
         expect(
             screen.queryByRole("link", { name: /Provision/ }),
         ).not.toBeInTheDocument();
+    });
+
+    it("leaves the plan filter out without access to plans", async () => {
+        await renderScreen({ permissions: ["TENANT_MANAGEMENT.read"] });
+        expect(screen.queryByRole("button", { name: /Filters/ })).toBeNull();
+    });
+
+    it("says no results, not no tenants, when a tab is empty", async () => {
+        getMockStore().tenants = getMockStore().tenants.filter(
+            ({ tenant }) => tenant.status !== "DEACTIVATED",
+        );
+        const user = await renderScreen();
+        await user.click(screen.getByRole("tab", { name: "Deactivated" }));
+
+        await waitFor(() =>
+            expect(screen.queryByText("Lagos HomeCare Specialists")).toBeNull(),
+        );
+        expect(screen.queryByText("No tenants yet")).toBeNull();
+    });
+
+    it("keeps the table when only the figures fail, and retries them", async () => {
+        server.use(
+            http.get(
+                `${TENANTS_URL}/summary`,
+                () =>
+                    HttpResponse.json(
+                        { error: "OOPS", message: "Figures are down." },
+                        { status: 500 },
+                    ),
+                { once: true },
+            ),
+        );
+        const user = await renderScreen();
+
+        expect(names()).toHaveLength(5);
+        const figures = within(
+            await screen.findByRole("region", { name: "Tenant figures" }),
+        );
+        expect(figures.getByText("Figures are down.")).toBeVisible();
+        await user.click(figures.getByRole("button"));
+        expect(await screen.findByText("Total tenants")).toBeVisible();
     });
 });

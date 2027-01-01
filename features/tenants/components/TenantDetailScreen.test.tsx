@@ -1,54 +1,36 @@
-import { configureStore } from "@reduxjs/toolkit";
-import { render, screen, waitFor, within } from "@testing-library/react";
-import userEvent, { type UserEvent } from "@testing-library/user-event";
-import { NuqsTestingAdapter } from "nuqs/adapters/testing";
+import { screen, waitFor, within } from "@testing-library/react";
+import type { UserEvent } from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import authReducer, { login } from "@/features/auth/reducer/authSlice";
-import { setTenantsStub, TENANTS_STUB } from "@/features/tenants/stubs/tenants";
-import type { TenantRecord } from "@/features/tenants/types";
+import { notFoundPage } from "@/features/patients/components/patients.test-utils";
 import { notify } from "@/lib/notify";
-import { TestProviders } from "@/lib/test/TestProviders";
-import { stubAdminUser } from "@/mocks/fixtures/stubMe";
+import { server } from "@/mocks/node";
 
+import { renderTenants, tenantNow, TENANTS_URL } from "./tenants.test-utils";
 import { TenantDetailScreen } from "./TenantDetailScreen";
 
 // covers: spec 0029, Figma 4604:118085 (overview), 4604:118447 (no activity),
 // 4604:118207 (subscription), 4604:118320 (renewal), the menu, the sheet and
 // the extend, suspend and deactivate dialogs
 
-const notFound = vi.hoisted(() =>
-    vi.fn(() => {
-        throw new Error("NOT_FOUND");
-    }),
-);
-vi.mock("next/navigation", async original => ({
-    ...(await original<typeof import("next/navigation")>()),
-    notFound,
-}));
-
 const ACTIVE = "stub-Ten-1005";
 const SUSPENDED = "stub-Ten-1003";
 const DEACTIVATED = "stub-Ten-1002";
 
-function renderScreen(id: string, { tab = "overview", readOnly = false } = {}) {
-    const admin = stubAdminUser("platform@careconnect.test");
-    const store = configureStore({ reducer: { auth: authReducer } });
-    store.dispatch(
-        login(
-            readOnly
-                ? { ...admin, permissions: ["TENANT_MANAGEMENT.read"] }
-                : admin,
-        ),
+async function renderScreen(
+    id: string,
+    { tab = "overview", readOnly = false } = {},
+) {
+    const user = await renderTenants(<TenantDetailScreen tenantId={id} />, {
+        search: `?tab=${tab}`,
+        permissions: readOnly ? ["TENANT_MANAGEMENT.read"] : undefined,
+    });
+    await screen.findByRole("heading", { level: 1 });
+    await waitFor(() =>
+        expect(document.querySelector('[aria-busy="true"]')).toBeNull(),
     );
-    render(
-        <NuqsTestingAdapter hasMemory searchParams={`?tab=${tab}`}>
-            <TestProviders store={store}>
-                <TenantDetailScreen tenantId={id} />
-            </TestProviders>
-        </NuqsTestingAdapter>,
-    );
-    return userEvent.setup();
+    return user;
 }
 
 const value = (label: string) =>
@@ -73,40 +55,25 @@ async function pickDay(user: UserEvent, label: string, day: RegExp) {
 }
 
 /** Changes the active tenant. Its dates are far off, so the real day never matters. */
-function changeActive(
-    dates: { startDate?: string; renewalDate?: string },
-    events?: TenantRecord["subscription"]["events"],
-) {
-    setTenantsStub(
-        TENANTS_STUB.map(record =>
-            record.tenant.id === ACTIVE
-                ? {
-                      ...record,
-                      tenant: { ...record.tenant, ...dates },
-                      subscription: {
-                          ...record.subscription,
-                          events: events ?? record.subscription.events,
-                      },
-                  }
-                : record,
-        ),
-    );
+function changeActive(dates: { startDate?: string; renewalDate?: string }) {
+    Object.assign(tenantNow(1005).tenant, dates);
 }
 
 const success = vi.spyOn(notify, "success");
+const failure = vi.spyOn(notify, "error");
 const toast = (heading: string) =>
     waitFor(() =>
         expect(success).toHaveBeenCalledWith(heading, expect.any(String)),
     );
 
 beforeEach(() => {
-    setTenantsStub(TENANTS_STUB);
     success.mockClear();
+    failure.mockClear();
 });
 
 describe("the tabs", () => {
-    it("shows the record and its use against the limits", () => {
-        renderScreen(ACTIVE);
+    it("shows the record and its use against the limits", async () => {
+        await renderScreen(ACTIVE);
 
         expect(title()).toHaveTextContent("Lagos HomeCare Specialists");
         expect(value("Email address")).toHaveTextContent(
@@ -120,8 +87,8 @@ describe("the tabs", () => {
         expect(screen.getByText("+4.2%")).toBeVisible();
     });
 
-    it("says so when there are no visits yet", () => {
-        renderScreen(SUSPENDED);
+    it("says so when there are no visits yet", async () => {
+        await renderScreen(SUSPENDED);
 
         expect(screen.getByText("No daily visits recorded yet")).toBeVisible();
         expect(value("Reason")).toHaveTextContent(
@@ -129,15 +96,15 @@ describe("the tabs", () => {
         );
     });
 
-    it("shows a fall in visits since yesterday", () => {
-        renderScreen("stub-Ten-1004");
+    it("shows a fall in visits since yesterday", async () => {
+        await renderScreen("stub-Ten-1004");
 
         expect(value("Visits today")).toHaveTextContent("82");
         expect(screen.getByText("−8.9%")).toBeVisible();
     });
 
-    it("shows which features the plan and the tenant have", () => {
-        renderScreen(SUSPENDED, { tab: "subscription" });
+    it("shows which features the plan and the tenant have", async () => {
+        await renderScreen(SUSPENDED, { tab: "subscription" });
 
         const row = (name: string) => screen.getByRole("row", { name });
         expect(row("eMAR Included On")).toBeInTheDocument();
@@ -146,35 +113,33 @@ describe("the tabs", () => {
         expect(value("Maximum active patient count")).toHaveTextContent("250");
     });
 
-    it("shows the renewal, its payment and its events", () => {
-        renderScreen(ACTIVE, { tab: "renewal" });
+    it("shows the renewal, its payment and every event", async () => {
+        await renderScreen(ACTIVE, { tab: "renewal" });
 
         expect(value("Payment status")).toHaveTextContent("Paid");
         expect(value("Renewal method")).toHaveTextContent("Auto-renew");
-        expect(value("Expiry notifications")).toHaveTextContent(
-            "14 days7 days1 day",
-        );
-        const events = region("Renewal & Expiry Events").getAllByRole("row");
+        const events = region("Subscription History").getAllByRole("row");
         expect(events).toHaveLength(6);
         expect(events[1]).toHaveTextContent("Subscription Renewed");
-        // Configuration changes belong to the Subscription tab.
-        expect(screen.queryByText("Enabled IoT Integration")).toBeNull();
+        // The contract has neither of these, so they are not made up.
+        expect(screen.queryByText("Expiry notifications")).toBeNull();
+        expect(
+            screen.queryByRole("columnheader", { name: "Status" }),
+        ).toBeNull();
     });
 });
 
 describe("the renewal events", () => {
     it("pages after five", async () => {
-        const [first] = TENANTS_STUB[0].subscription.events;
-        changeActive(
-            {},
-            Array.from({ length: 6 }, (_, n) => ({
-                ...first,
-                id: `event-${n + 1}`,
-                event: `Event ${n + 1}`,
-            })),
-        );
-        const user = renderScreen(ACTIVE, { tab: "renewal" });
-        const events = region("Renewal & Expiry Events");
+        const { subscription } = tenantNow(1005);
+        const [first] = subscription.events;
+        subscription.events = Array.from({ length: 6 }, (_, n) => ({
+            ...first,
+            id: `event-${n + 1}`,
+            event: `Event ${n + 1}`,
+        }));
+        const user = await renderScreen(ACTIVE, { tab: "renewal" });
+        const events = region("Subscription History");
 
         expect(events.getByText("Page 1 of 2")).toBeVisible();
         expect(events.getByText("Event 5")).toBeVisible();
@@ -189,7 +154,7 @@ describe("the renewal events", () => {
 
 describe("the actions", () => {
     it("suspends with a reason, then offers to reactivate", async () => {
-        const user = renderScreen(ACTIVE);
+        const user = await renderScreen(ACTIVE);
         const dialog = within(await choose(user, "Suspend tenant"));
         const confirm = () =>
             dialog.getByRole("button", { name: "Suspend Tenant" });
@@ -219,7 +184,7 @@ describe("the actions", () => {
     });
 
     it("deactivates for good, which leaves no menu", async () => {
-        const user = renderScreen(ACTIVE);
+        const user = await renderScreen(ACTIVE);
         const dialog = within(await choose(user, "Deactivate tenant"));
         await pick(user, "Deactivation Type", "Voluntary");
         await pick(user, "Reason for Deactivation", "Non-payment");
@@ -234,8 +199,8 @@ describe("the actions", () => {
         ).toBeNull();
     });
 
-    it("saves limits and features, and logs what changed", async () => {
-        const user = renderScreen(ACTIVE, { tab: "subscription" });
+    it("saves limits and features", async () => {
+        const user = await renderScreen(ACTIVE, { tab: "subscription" });
         const sheet = within(await choose(user, "Subscription configuration"));
         const save = () =>
             sheet.getByRole("button", { name: "Save Configuration" });
@@ -254,16 +219,15 @@ describe("the actions", () => {
         expect(
             screen.getByRole("row", { name: "eMAR Included Off" }),
         ).toBeInTheDocument();
-        const log = region("Subscription configuration log")
-            .getAllByRole("listitem")
-            .map(item => item.textContent);
-        expect(log).toHaveLength(3);
-        expect(log[0]).toContain("Disabled eMAR");
-        expect(log[1]).toContain("Updated subscription limits");
+        // What is not on the form is sent back as it was.
+        expect(tenantNow(1005)).toMatchObject({
+            tenant: { planCode: "ENTERPRISE", billingCycle: "MONTHLY" },
+            subscription: { visitHoursCap: 8, maxCarers: 600 },
+        });
     });
 
     it("blocks the switch of a feature the plan does not include", async () => {
-        const user = renderScreen(SUSPENDED);
+        const user = await renderScreen(SUSPENDED);
         const sheet = within(await choose(user, "Subscription configuration"));
         const reporting = sheet.getByRole("switch", {
             name: "Advanced Reporting",
@@ -277,7 +241,7 @@ describe("the actions", () => {
     });
 
     it("will not extend a renewal without a new date", async () => {
-        const user = renderScreen(ACTIVE);
+        const user = await renderScreen(ACTIVE);
         const dialog = within(await choose(user, "Extend renewal"));
         await pick(user, "Reason for Extension", "Service credit");
 
@@ -290,10 +254,93 @@ describe("the actions", () => {
     });
 });
 
+describe("when the API refuses or fails", () => {
+    const refuse = (message: string) =>
+        HttpResponse.json({ error: "REFUSED", message }, { status: 409 });
+
+    it("toasts once, and keeps the dialog and its answers", async () => {
+        server.use(
+            http.post(`${TENANTS_URL}/:id/suspend`, () =>
+                refuse("This tenant is being billed."),
+            ),
+        );
+        const user = await renderScreen(ACTIVE);
+        const dialog = within(await choose(user, "Suspend tenant"));
+        await pick(user, "Reason for Suspension", "Policy Violation");
+        await user.click(
+            dialog.getByRole("button", { name: "Suspend Tenant" }),
+        );
+
+        await waitFor(() =>
+            expect(failure).toHaveBeenCalledWith(
+                "This tenant is being billed.",
+            ),
+        );
+        expect(failure).toHaveBeenCalledTimes(1);
+        expect(success).not.toHaveBeenCalled();
+        expect(
+            dialog.getByLabelText("Reason for Suspension"),
+        ).toHaveTextContent("Policy Violation");
+        expect(tenantNow(1005).tenant.status).toBe("ACTIVE");
+    });
+
+    it("still shows the record when the subscription does not load", async () => {
+        server.use(
+            http.get(
+                `${TENANTS_URL}/:id/subscription`,
+                () => refuse("No subscription today."),
+                { once: true },
+            ),
+        );
+        const user = await renderScreen(ACTIVE);
+        expect(value("Tenant ID")).toHaveTextContent("Ten-1005");
+
+        // The sheet says so, and opens on the form once a retry works.
+        const sheet = within(await choose(user, "Subscription configuration"));
+        expect(sheet.getByText("No subscription today.")).toBeVisible();
+        await user.click(sheet.getByRole("button", { name: /again|retry/i }));
+        expect(
+            await screen.findByLabelText("Maximum Active Patients"),
+        ).toHaveValue("1500");
+    });
+});
+
+describe("subscription limits", () => {
+    it("leaves a blank limit to the plan", async () => {
+        const bodies: unknown[] = [];
+        server.events.on("request:start", async ({ request }) => {
+            if (request.method === "PUT")
+                bodies.push(await request.clone().json());
+        });
+        const user = await renderScreen(ACTIVE, { tab: "subscription" });
+        const sheet = within(await choose(user, "Subscription configuration"));
+        await user.clear(sheet.getByLabelText("Maximum Active Patients"));
+        await user.click(
+            sheet.getByRole("button", { name: "Save Configuration" }),
+        );
+
+        await toast("Subscription configuration saved");
+        server.events.removeAllListeners();
+        expect(bodies).toHaveLength(1);
+        expect(bodies[0]).not.toHaveProperty("maxPatients");
+        expect(value("Maximum active patient count")).toHaveTextContent(
+            "2,000",
+        );
+    });
+
+    it("reads a limit the API leaves out as no limit", async () => {
+        Object.assign(tenantNow(1005).subscription, { maxPatients: undefined });
+        await renderScreen(ACTIVE, { tab: "subscription" });
+        expect(value("Maximum active patient count")).toHaveTextContent(
+            "No limit",
+        );
+    });
+});
+
 describe("subscription dates", () => {
     it("extends a renewal to a later day and records it", async () => {
         changeActive({ renewalDate: "2099-03-10" });
-        const user = renderScreen(ACTIVE, { tab: "renewal" });
+        const user = await renderScreen(ACTIVE, { tab: "renewal" });
         const dialog = within(await choose(user, "Extend renewal"));
 
         await user.click(dialog.getByLabelText("New Renewal Date"));
@@ -317,7 +364,7 @@ describe("subscription dates", () => {
             expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
         );
         expect(value("Next payment date")).toHaveTextContent("20 Mar 2099");
-        const newest = region("Renewal & Expiry Events").getAllByRole("row")[1];
+        const newest = region("Subscription History").getAllByRole("row")[1];
         expect(newest).toHaveTextContent("Subscription Extended");
         expect(newest).toHaveTextContent(
             "Renewal date extended to 20 Mar 2099.",
@@ -326,7 +373,7 @@ describe("subscription dates", () => {
 
     it("refuses a renewal on or before the start, then saves a later one", async () => {
         changeActive({ startDate: "2099-03-05", renewalDate: "2099-03-20" });
-        const user = renderScreen(ACTIVE, { tab: "subscription" });
+        const user = await renderScreen(ACTIVE, { tab: "subscription" });
         const sheet = within(await choose(user, "Subscription configuration"));
         const save = () =>
             sheet.getByRole("button", { name: "Save Configuration" });
@@ -348,17 +395,12 @@ describe("subscription dates", () => {
         );
         expect(value("Start date")).toHaveTextContent("9 Mar 2099");
         expect(value("Renewal date")).toHaveTextContent("25 Mar 2099");
-        expect(
-            region("Subscription configuration log").getAllByRole(
-                "listitem",
-            )[0],
-        ).toHaveTextContent("Updated subscription dates");
     });
 });
 
 describe("who sees what", () => {
-    it("shows a reader the record and none of the actions", () => {
-        renderScreen(ACTIVE, { readOnly: true });
+    it("shows a reader the record and none of the actions", async () => {
+        await renderScreen(ACTIVE, { readOnly: true });
 
         expect(value("Tenant ID")).toHaveTextContent("Ten-1005");
         expect(
@@ -369,8 +411,8 @@ describe("who sees what", () => {
         ).toBeNull();
     });
 
-    it("keeps Edit but no menu on a deactivated tenant", () => {
-        renderScreen(DEACTIVATED);
+    it("keeps Edit but no menu on a deactivated tenant", async () => {
+        await renderScreen(DEACTIVATED);
 
         expect(
             screen.getByRole("link", { name: "Edit Tenant Record" }),
@@ -380,9 +422,8 @@ describe("who sees what", () => {
         ).toBeNull();
     });
 
-    it("shows not found for a tenant that does not exist", () => {
-        const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
-        expect(() => renderScreen("nope")).toThrow("NOT_FOUND");
-        quiet.mockRestore();
+    it("shows not found for a tenant that does not exist", async () => {
+        await renderTenants(<TenantDetailScreen tenantId="nope" />);
+        expect(await notFoundPage()).toBeVisible();
     });
 });

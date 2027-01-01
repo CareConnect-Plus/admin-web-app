@@ -5,8 +5,10 @@ import type { ApiGroup } from "@/lib/api/groups";
 import { authHandlers } from "@/mocks/handlers/auth";
 import { patientsHandlers } from "@/mocks/handlers/patients";
 import { pickersHandlers } from "@/mocks/handlers/pickers";
+import { plansHandlers } from "@/mocks/handlers/plans";
 import { rolesHandlers } from "@/mocks/handlers/roles";
 import { sessionsHandlers } from "@/mocks/handlers/sessions";
+import { tenantsHandlers } from "@/mocks/handlers/tenants";
 import { visitsHandlers } from "@/mocks/handlers/visits";
 
 /** Every group's handlers. A new group adds its entry here. */
@@ -17,6 +19,8 @@ export const handlersByGroup: Record<ApiGroup, RequestHandler[]> = {
     patients: patientsHandlers,
     visits: visitsHandlers,
     pickers: pickersHandlers,
+    tenants: tenantsHandlers,
+    plans: plansHandlers,
 };
 
 /** The handlers of the groups that are not real (spec 0006 AC-15). */

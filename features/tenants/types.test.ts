@@ -5,7 +5,9 @@ import type { Schema } from "@/lib/api/types";
 import {
     TENANT_STATUSES,
     type Subscription,
+    type SubscriptionEvent,
     type TenantDetail,
+    type TenantProvisioned,
     type TenantSummary,
 } from "./types";
 
@@ -21,6 +23,12 @@ describe("tenants domain types", () => {
         >();
         expectTypeOf<keyof Subscription>().toEqualTypeOf<
             keyof Schema<"Subscription">
+        >();
+        expectTypeOf<keyof SubscriptionEvent>().toEqualTypeOf<
+            keyof Schema<"Event">
+        >();
+        expectTypeOf<keyof TenantProvisioned>().toEqualTypeOf<
+            keyof Schema<"TenantProvisioned">
         >();
         expect(true).toBe(true);
     });
