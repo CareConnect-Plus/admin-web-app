@@ -231,7 +231,7 @@ describe("LiveVisitMapScreen", () => {
     /** Answers with the mock map, changed by `change`. */
     async function changeMap(change: (map: LiveMap) => LiveMap) {
         await renderScreen(null);
-        const map = change(await visitsApi.liveMap(null));
+        const map = change(await visitsApi.liveMap());
         server.use(http.get(MAP_URL, () => HttpResponse.json(map)));
     }
     const changePin = (name: string, changes: Partial<MapPin>) =>
@@ -242,13 +242,13 @@ describe("LiveVisitMapScreen", () => {
             ),
         }));
 
-    it("shows the API's figures and update time", async () => {
+    it("counts the figures from the pins, and shows the update time", async () => {
         await renderScreen(<LiveVisitMapScreen />);
 
         expect(
             await screen.findByText(/^6 visits · Updated 10:32:0\d/),
         ).toBeInTheDocument();
-        expect(figure("Active visits")).toHaveTextContent("6");
+        expect(figure("Active visits")).toHaveTextContent("4");
         expect(figure("Checked in")).toHaveTextContent("3");
         expect(figure("Checked out")).toHaveTextContent("2");
         expect(figure("Liveness concern")).toHaveTextContent("1");
@@ -298,7 +298,7 @@ describe("LiveVisitMapScreen", () => {
         });
         expect(
             within(
-                screen.getByRole("region", { name: "Active visit map" }),
+                screen.getByRole("region", { name: "Visit map" }),
             ).getAllByRole("listitem"),
         ).toHaveLength(5);
         await user.click(
@@ -325,26 +325,41 @@ describe("LiveVisitMapScreen", () => {
         ).not.toBeInTheDocument();
     });
 
-    it("asks the API for an area and drops a selection it hides", async () => {
+    it("filters an area on screen and drops a selection it hides", async () => {
         const user = await renderScreen(<LiveVisitMapScreen />);
         await user.click(await pin(/Sarah Eze/));
         await user.click(screen.getByRole("combobox", { name: "Area" }));
         await user.click(await screen.findByRole("option", { name: "Opebi" }));
 
-        expect(await screen.findByText(/^2 visits/)).toBeInTheDocument();
-        await waitFor(() =>
-            expect(figure("Active visits")).toHaveTextContent("2"),
-        );
+        expect(await screen.findByText(/^2 visits ·/)).toBeInTheDocument();
+        expect(figure("Active visits")).toHaveTextContent("2");
+        expect(figure("Checked out")).toHaveTextContent("0");
         expect(screen.queryByText("Sarah Eze")).not.toBeInTheDocument();
         expect(screen.getByText("Select a visit pin")).toBeInTheDocument();
-        expect(searches(MAP_URL)).toEqual(["", "?area=Opebi"]);
+        expect(searches(MAP_URL)).toEqual([""]);
     });
 
-    it("shows the empty panel with no active visits", async () => {
+    it("counts a checked out visit once, whatever its last check said", async () => {
+        await changePin("Gbemi Olatunde", {
+            livenessStatus: "NEEDS_ATTENTION",
+        });
+        const user = await renderScreen(<LiveVisitMapScreen />);
+        await user.click(await pin(/Gbemi Olatunde/));
+
+        expect(figure("Checked out")).toHaveTextContent("2");
+        expect(figure("Liveness concern")).toHaveTextContent("1");
+        expect(
+            panel().getByText("Checked out without a verified liveness check"),
+        ).toBeInTheDocument();
+    });
+
+    it("shows the empty panel with no visits", async () => {
         await changeMap(map => ({ ...map, visits: [], areas: [] }));
         await renderScreen(<LiveVisitMapScreen />);
 
-        expect(await screen.findByText("No active visits")).toBeInTheDocument();
+        expect(
+            await screen.findByText("No visits to show"),
+        ).toBeInTheDocument();
         expect(screen.getByText(/^0 visits/)).toBeInTheDocument();
     });
 
@@ -455,7 +470,7 @@ describe("LiveVisitMapScreen", () => {
 describe("VisitPin", () => {
     it("is one button that names the carer, patient and warning", async () => {
         await renderScreen(null);
-        const { visits } = await visitsApi.liveMap(null);
+        const { visits } = await visitsApi.liveMap();
         const sarah = visits.find(v => v.carer?.name === "Sarah Eze")!;
         const onSelect = vi.fn();
         render(

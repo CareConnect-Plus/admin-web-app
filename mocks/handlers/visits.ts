@@ -12,7 +12,11 @@ import type { Page } from "@/lib/api/types";
 import { apiUrl } from "@/lib/api/url";
 import { toIsoDate } from "@/lib/format";
 import { mockCaller, requirePermission } from "@/mocks/caller";
-import { MOCK_VISITS_NOW, type MockVisit } from "@/mocks/fixtures/visits";
+import {
+    LATE_CONCERN,
+    MOCK_VISITS_NOW,
+    type MockVisit,
+} from "@/mocks/fixtures/visits";
 import { apiError, mockLatency } from "@/mocks/respond";
 import { getMockStore } from "@/mocks/store";
 
@@ -109,17 +113,23 @@ function summary(): VisitSummary {
     };
 }
 
-function liveMap(query: URLSearchParams): LiveMap {
+function liveMap(): LiveMap {
     const store = getMockStore();
     store.liveMapOpenedAt ??= Date.now();
     const now = MOCK_VISITS_NOW + Date.now() - store.liveMapOpenedAt;
 
-    const all = store.visits.flatMap(({ detail, live }): MapPin[] => {
+    const lateAt = MOCK_VISITS_NOW + LATE_CONCERN.afterMs;
+    const visits = store.visits.flatMap(({ detail, live }): MapPin[] => {
         if (!live || !detail.actualStart) return [];
         const until = detail.actualEnd ? Date.parse(detail.actualEnd) : now;
         return [
             {
                 ...live,
+                ...(detail.visitRef === LATE_CONCERN.ref &&
+                    now >= lateAt && {
+                        livenessStatus: "NEEDS_ATTENTION",
+                        livenessAt: new Date(lateAt).toISOString(),
+                    }),
                 visitId: detail.id,
                 visitRef: detail.visitRef,
                 visitStatus: detail.status,
@@ -133,8 +143,6 @@ function liveMap(query: URLSearchParams): LiveMap {
             },
         ];
     });
-    const area = query.get("area");
-    const visits = area ? all.filter(pin => pin.area === area) : all;
     const concerns = visits.filter(
         pin => pin.livenessStatus === "NEEDS_ATTENTION",
     ).length;
@@ -148,7 +156,7 @@ function liveMap(query: URLSearchParams): LiveMap {
             checkedOut,
             livenessConcerns: concerns,
         },
-        areas: [...new Set(all.flatMap(pin => pin.area ?? []))].sort(),
+        areas: [...new Set(visits.flatMap(pin => pin.area ?? []))].sort(),
         visits,
         refreshSeconds: 30,
         updatedAt: new Date(now).toISOString(),

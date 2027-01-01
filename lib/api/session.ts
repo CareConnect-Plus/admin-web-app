@@ -21,6 +21,7 @@ type StoredSession = {
 
 let accessToken: string | null = null;
 let accessExpiresAt: number | null = null;
+let idleTimeoutMinutes: number | null = null;
 let generation = 0;
 let pendingRefresh: Promise<string> | null = null;
 
@@ -59,6 +60,11 @@ export function getAccessExpiresAt(): number | null {
     return accessExpiresAt;
 }
 
+/** Minutes without activity before the server ends this session. */
+export function getIdleTimeoutMinutes(): number | null {
+    return idleTimeoutMinutes;
+}
+
 export function getRefreshToken(): string | null {
     return readStored()?.refreshToken ?? null;
 }
@@ -67,6 +73,7 @@ export function getRefreshToken(): string | null {
 export function setSession(tokens: Tokens): void {
     accessToken = tokens.accessToken;
     accessExpiresAt = Date.now() + tokens.expiresInSeconds * 1000;
+    idleTimeoutMinutes = tokens.idleTimeoutMinutes;
     const stored: StoredSession = {
         refreshToken: tokens.refreshToken,
         refreshExpiresAt: tokens.refreshExpiresAt,
@@ -80,6 +87,7 @@ export function setSession(tokens: Tokens): void {
 export function clearSession(): void {
     accessToken = null;
     accessExpiresAt = null;
+    idleTimeoutMinutes = null;
     storage()?.removeItem(STORAGE_KEY);
     pendingRefresh = null;
     generation += 1;

@@ -5,6 +5,7 @@ import {
     clearSession,
     getAccessExpiresAt,
     getAccessToken,
+    getIdleTimeoutMinutes,
     getPendingRefresh,
     getRefreshToken,
     hasStoredSession,
@@ -41,6 +42,20 @@ describe("setSession", () => {
         expect(getAccessExpiresAt()).toBeGreaterThanOrEqual(
             before + 900 * 1000,
         );
+    });
+
+    it("keeps the idle limit in memory, and clearSession forgets it", () => {
+        setSession(tokens);
+        expect(getIdleTimeoutMinutes()).toBe(30);
+
+        clearSession();
+        expect(getIdleTimeoutMinutes()).toBeNull();
+    });
+
+    it("takes a changed idle limit from a token refresh", () => {
+        setSession(tokens);
+        setSession({ ...tokens, idleTimeoutMinutes: 5 });
+        expect(getIdleTimeoutMinutes()).toBe(5);
     });
 
     it("stores exactly the refresh token, its expiry and the session id", () => {

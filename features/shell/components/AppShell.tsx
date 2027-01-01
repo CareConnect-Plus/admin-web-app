@@ -11,6 +11,7 @@ import { PageFade } from "@/features/shell/components/PageFade";
 import { SectionTabs } from "@/features/shell/components/SectionTabs";
 import { Sidebar } from "@/features/shell/components/Sidebar";
 import { useShellNav } from "@/features/shell/hooks/useShellNav";
+import { startActivityTracking } from "@/lib/activity";
 
 /** Matches Tailwind's `lg`, where the sidebar stops being a drawer. */
 const DESKTOP_QUERY = "(min-width: 1024px)";
@@ -49,6 +50,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         query.addEventListener("change", onChange);
         return () => query.removeEventListener("change", onChange);
     }, []);
+
+    // Every portal tab reports clicks and keys (spec 0017 AC-15).
+    React.useEffect(() => startActivityTracking(), []);
 
     return (
         <>

@@ -82,14 +82,14 @@ Only Viewer. (Red Zone alerts, acknowledgement and biometrics moved to feature
 - [x] Design it (spec): `/architect visits and live visit map`
 - Spec: [0017](../specs/0017-visits-operations-ui/index.md) · code in
   `features/visits/` and `app/(admin)/visits/`.
-- [ ] Build it: `/develop incident map & visit panel`
+- [x] Build it: `/develop incident map & visit panel`
     - [x] The map and panel, connected to the visits API (AC-5, AC-6, AC-8 to
           AC-10)
-    - [ ] Every area loaded once, figures counted from the pins (AC-7, AC-17)
-    - [ ] Liveness notices, hidden refresh and the tab title (AC-14, AC-15)
-    - [ ] Red banner when the map is out of date (AC-16)
+    - [x] Every area loaded once, figures counted from the pins (AC-7, AC-17)
+    - [x] Liveness notices, hidden refresh and the tab title (AC-14, AC-15)
+    - [x] Red banner when the map is out of date (AC-16)
 - [ ] Verify it: `/check verify incident map & visit panel`
-- [ ] Test it: `/test incident map & visit panel`
+- [x] Test it: `/test incident map & visit panel`
 
 ### 19. Visit record · in-progress
 

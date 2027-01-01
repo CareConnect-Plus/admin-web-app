@@ -10,6 +10,7 @@ import { expect } from "vitest";
 
 import { authApi } from "@/features/auth/api/authApi";
 import authReducer, { login } from "@/features/auth/reducer/authSlice";
+import liveMapReducer from "@/features/visits/reducer/liveMapSlice";
 import { setSession } from "@/lib/api/session";
 import { TestProviders } from "@/lib/test/TestProviders";
 import { mockPatientId } from "@/mocks/fixtures/patients";
@@ -58,7 +59,9 @@ export async function renderPatients(
             refreshToken: createMockToken("refresh", email),
         }),
     );
-    const store = configureStore({ reducer: { auth: authReducer } });
+    const store = configureStore({
+        reducer: { auth: authReducer, liveMap: liveMapReducer },
+    });
     store.dispatch(login(stubAdminUser(email)));
     render(
         <NuqsTestingAdapter

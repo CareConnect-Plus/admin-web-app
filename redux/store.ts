@@ -4,10 +4,12 @@ import {
     type ThunkAction,
 } from "@reduxjs/toolkit";
 import authReducer from "@/features/auth/reducer/authSlice";
+import liveMapReducer from "@/features/visits/reducer/liveMapSlice";
 
 export const store = configureStore({
     reducer: {
         auth: authReducer,
+        liveMap: liveMapReducer,
     },
     middleware: getDefaultMiddleware => getDefaultMiddleware(),
 });

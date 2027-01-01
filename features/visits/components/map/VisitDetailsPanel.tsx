@@ -27,6 +27,8 @@ import {
 import { formatElapsed, formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
+export const VISIT_DETAILS_TITLE_ID = "visit-details-title";
+
 /** The card beside the live map: the chosen visit, or how to choose one. */
 export function VisitDetailsPanel({
     visit,
@@ -40,13 +42,15 @@ export function VisitDetailsPanel({
 }) {
     return (
         <section
-            aria-labelledby="visit-details-title"
+            aria-labelledby={VISIT_DETAILS_TITLE_ID}
             className="border-border bg-card flex min-h-[512px] flex-col gap-6 rounded-md border p-5 xl:w-[340px] xl:shrink-0"
         >
             <div className="flex items-center justify-between">
                 <h2
-                    id="visit-details-title"
-                    className="text-foreground text-base font-semibold"
+                    id={VISIT_DETAILS_TITLE_ID}
+                    // Takes the focus when a notice opens a visit.
+                    tabIndex={-1}
+                    className="text-foreground text-base font-semibold outline-none"
                 >
                     Visit details
                 </h2>
@@ -76,7 +80,7 @@ export function VisitDetailsPanel({
                             Choose a pin on the map to view the carer, patient,
                             visit timing and liveness status.
                             <span className="mt-3 block text-xs">
-                                {`${plural(visitCount, "active visit", "active visits")} on the map`}
+                                {`${plural(visitCount, "visit", "visits")} on the map`}
                             </span>
                         </>
                     }
@@ -85,7 +89,7 @@ export function VisitDetailsPanel({
             ) : (
                 <EmptyState
                     icon={MapPinIcon}
-                    title="No active visits"
+                    title="No visits to show"
                     text="When a visit appears on the map, select its pin to see the details."
                     className="flex-1 px-0"
                 />
@@ -260,7 +264,9 @@ function Liveness({ visit }: { visit: MapPin }) {
         <div className="bg-muted text-muted-foreground rounded-sm p-3 text-sm font-medium">
             {visit.livenessStatus === "PENDING"
                 ? "Liveness check pending"
-                : "No liveness check recorded"}
+                : visit.livenessStatus === "NEEDS_ATTENTION"
+                  ? "Checked out without a verified liveness check"
+                  : "No liveness check recorded"}
         </div>
     );
 }

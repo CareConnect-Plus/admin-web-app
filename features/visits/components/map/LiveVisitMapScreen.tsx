@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useQuery } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import { RefreshCwIcon } from "lucide-react";
 
@@ -12,6 +11,7 @@ import {
     PageHeader,
 } from "@/components/patterns/page";
 import { QueryErrorState } from "@/components/patterns/states";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
     Select,
@@ -22,19 +22,20 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { plural } from "@/features/clinical/components/ClinicalBits";
+import { LIVE_REFRESH_SECONDS } from "@/features/visits/api/visitsQueries";
+import { LivenessNotices } from "@/features/visits/components/map/LivenessNotices";
 import {
-    LIVE_REFRESH_SECONDS,
-    visitsQueries,
-} from "@/features/visits/api/visitsQueries";
-import { VisitDetailsPanel } from "@/features/visits/components/map/VisitDetailsPanel";
+    VISIT_DETAILS_TITLE_ID,
+    VisitDetailsPanel,
+} from "@/features/visits/components/map/VisitDetailsPanel";
 import {
     VisitLabel,
     visitPinId,
 } from "@/features/visits/components/map/VisitPin";
-import type { LocatedPin, MapPin, MapSummary } from "@/features/visits/types";
-import { isLocated } from "@/features/visits/visitLabels";
-import { isAccessDenied } from "@/lib/api/errors";
-import { formatClock } from "@/lib/format";
+import { useLiveMap } from "@/features/visits/hooks/useLiveMap";
+import type { LocatedPin, MapPin } from "@/features/visits/types";
+import { countVisits, isLocated } from "@/features/visits/visitLabels";
+import { formatClock, formatDuration } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 // MapLibre needs the browser, and its code loads only on this page.
@@ -53,7 +54,7 @@ export function LiveVisitMapScreen() {
         <div className="flex flex-col gap-8">
             <PageHeader
                 title="Live Visit Map"
-                description="Monitor active visits and carer deployment in real time."
+                description="See every visit on site or checked out today, and where the carer checked in or out."
             />
             <React.Suspense fallback={<MapFallback />}>
                 <LiveVisitMapContent />
@@ -62,9 +63,13 @@ export function LiveVisitMapScreen() {
     );
 }
 
-const CARDS: { key: keyof MapSummary; label: string; hint: string }[] = [
+const CARDS: {
+    key: keyof ReturnType<typeof countVisits>;
+    label: string;
+    hint: string;
+}[] = [
     {
-        key: "activeVisits",
+        key: "active",
         label: "Active visits",
         hint: "Visits currently in progress",
     },
@@ -92,14 +97,25 @@ function LiveVisitMapContent() {
         filters: FILTERS,
     });
     const area = params.filters.area || null;
-    const query = useQuery(visitsQueries.liveMap(area));
+    const { query, isDenied, notices, closeNotice, staleMinutes } =
+        useLiveMap();
     const [selectedId, setSelectedId] = React.useState<string | null>(null);
     const [isRefreshing, setIsRefreshing] = React.useState(false);
 
-    const { data, error, isPlaceholderData } = query;
+    const { data, error } = query;
+
+    // A visit that leaves the map, or that a new area hides, loses its
+    // selection for good: it must not open again by itself.
+    const [lastArea, setLastArea] = React.useState(area);
+    const chosen = data?.visits.find(visit => visit.visitId === selectedId);
+    const isHiddenByArea =
+        area !== lastArea && area !== null && chosen?.area !== area;
+    if (area !== lastArea) setLastArea(area);
+    if (selectedId && data && (!chosen || isHiddenByArea)) setSelectedId(null);
+
     // Access can be taken away while the page is open, so a refusal also
     // replaces what is already on screen.
-    if (error && (!data || isAccessDenied(error)))
+    if (error && (!data || isDenied))
         return (
             <div className="border-border bg-card rounded-xl border">
                 <QueryErrorState
@@ -111,19 +127,21 @@ function LiveVisitMapContent() {
         );
     if (!data) return <MapFallback />;
 
-    // While a new area loads, the last answer is still the old area's.
-    const visits =
-        isPlaceholderData && area
-            ? data.visits.filter(visit => visit.area === area)
-            : data.visits;
+    const visits = area
+        ? data.visits.filter(visit => visit.area === area)
+        : data.visits;
+    const figures = countVisits(visits);
     const located = visits.filter(isLocated);
     const unlocated = visits.filter(visit => !isLocated(visit));
     const selected = visits.find(v => v.visitId === selectedId) ?? null;
     const updated = formatClock(data.updatedAt ?? query.dataUpdatedAt);
 
-    const chooseArea = (next: string) => {
-        params.setFilters({ area: next });
-        setSelectedId(null);
+    const chooseArea = (next: string) => params.setFilters({ area: next });
+    const openNotice = (visit: MapPin) => {
+        if (area && visit.area !== area) void chooseArea("");
+        setSelectedId(visit.visitId);
+        closeNotice(visit.visitId);
+        document.getElementById(VISIT_DETAILS_TITLE_ID)?.focus();
     };
     const closeDetails = () => {
         if (selectedId)
@@ -149,8 +167,7 @@ function LiveVisitMapContent() {
                         key={key}
                         label={label}
                         hint={hint}
-                        loading={isPlaceholderData}
-                        value={data.summary?.[key] ?? null}
+                        value={figures[key]}
                     />
                 ))}
             </MetricGroup>
@@ -180,17 +197,41 @@ function LiveVisitMapContent() {
                 </div>
             </div>
 
-            {error && (
+            {staleMinutes !== null && (
+                <Alert
+                    title="The map is out of date"
+                    action={
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            loading={isRefreshing}
+                            onClick={() => void refresh()}
+                        >
+                            Try again
+                        </Button>
+                    }
+                >
+                    These visits are {/* Not read out again each minute. */}
+                    <span aria-live="off">{ageOf(staleMinutes)}</span> old.
+                    Refreshing is not working, so things may have changed.
+                </Alert>
+            )}
+            {error && staleMinutes === null && (
                 <p role="alert" className="text-warning text-sm font-medium">
                     {`The map could not refresh, so it still shows ${updated}. It keeps trying.`}
                 </p>
             )}
 
+            <LivenessNotices
+                notices={notices}
+                onOpen={openNotice}
+                onDismiss={closeNotice}
+            />
+
             <div className="flex flex-col gap-4 xl:flex-row">
                 <div className="flex min-w-0 flex-col gap-4 xl:flex-1">
                     <section
-                        aria-label="Active visit map"
-                        aria-busy={isPlaceholderData || undefined}
+                        aria-label="Visit map"
                         className="border-border bg-card relative h-[512px] overflow-hidden rounded-md border"
                     >
                         <MapOrList visits={located} {...choice} />
@@ -232,6 +273,12 @@ function LiveVisitMapContent() {
         </div>
     );
 }
+
+/** "3 minutes", or "1h 05m" once that reads better. */
+const ageOf = (minutes: number) =>
+    minutes < 60
+        ? plural(minutes, "minute", "minutes")
+        : formatDuration(minutes);
 
 function AreaSelect({
     areas,
@@ -298,7 +345,7 @@ function VisitList(props: MapProps) {
             <p className="text-muted-foreground text-sm">
                 This browser cannot draw the map, so the visits are listed here.
             </p>
-            <VisitButtons label="Active visits" {...props} />
+            <VisitButtons label="Visits" {...props} />
         </div>
     );
 }

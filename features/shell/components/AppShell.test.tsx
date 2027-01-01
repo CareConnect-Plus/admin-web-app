@@ -8,6 +8,7 @@ import authReducer, { login } from "@/features/auth/reducer/authSlice";
 import type { AdminUser } from "@/features/auth/types";
 import { stubAdminUser } from "@/mocks/fixtures/stubMe";
 import { PERMISSIONS } from "@/features/permissions/types";
+import { getLastActivityAt } from "@/lib/activity";
 
 const nav = vi.hoisted(() => ({ pathname: "/", replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -322,5 +323,28 @@ describe("AppShell organisation menu in the drawer", () => {
         await waitFor(() =>
             expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
         );
+    });
+});
+
+// covers: spec 0017 AC-15
+describe("activity", () => {
+    it("reports clicks and keys on any page, until the shell goes", async () => {
+        const user = userEvent.setup();
+        const { unmount } = renderShell();
+        const now = vi.spyOn(Date, "now");
+        const later = getLastActivityAt() + 60_000;
+
+        now.mockReturnValue(later);
+        await user.click(screen.getByText("Page body"));
+        expect(getLastActivityAt()).toBe(later);
+        now.mockReturnValue(later + 1000);
+        await user.keyboard("a");
+        expect(getLastActivityAt()).toBe(later + 1000);
+
+        unmount();
+        now.mockReturnValue(later + 2000);
+        await user.keyboard("a");
+        expect(getLastActivityAt()).toBe(later + 1000);
+        now.mockRestore();
     });
 });

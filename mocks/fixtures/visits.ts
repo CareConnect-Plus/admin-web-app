@@ -13,6 +13,9 @@ import type {
 /** "Now" for the mock visits, so the live map opens as the Figma draws it. */
 export const MOCK_VISITS_NOW = Date.parse("2026-12-08T10:32:00+01:00");
 
+/** This visit's carer fails a liveness check a minute after the map opens. */
+export const LATE_CONCERN = { ref: "VIS-00158", afterMs: 60_000 };
+
 /** What the live map adds to a visit: on site now, or checked out today. */
 type LivePart = Omit<
     MapPin,

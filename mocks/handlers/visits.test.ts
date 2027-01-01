@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { authApi } from "@/features/auth/api/authApi";
 import { visitsApi } from "@/features/visits/api/visitsApi";
@@ -15,12 +15,16 @@ const signIn = async (email = "anyone@careconnect.test") =>
             refreshToken: createMockToken("refresh", email),
         }),
     );
+afterEach(() => void vi.restoreAllMocks());
 const PAGE = { page: 0, size: 6 };
 
 describe("the mock visits group", () => {
     it("refuses a platform admin", async () => {
         await signIn("platform@careconnect.test");
         await expect(visitsApi.list(PAGE)).rejects.toMatchObject({
+            status: 403,
+        });
+        await expect(visitsApi.liveMap()).rejects.toMatchObject({
             status: 403,
         });
     });
@@ -43,6 +47,19 @@ describe("the mock visits group", () => {
         await expect(
             visitsApi.list({ ...PAGE, from: "2026-12-02", to: "2026-12-01" }),
         ).rejects.toMatchObject({ code: "INVALID_DATE_RANGE" });
+    });
+
+    it("makes one more visit a liveness concern after a minute", async () => {
+        await signIn();
+        const concerns = async () =>
+            (await visitsApi.liveMap()).visits
+                .filter(pin => pin.livenessStatus === "NEEDS_ATTENTION")
+                .map(({ visitRef }) => visitRef);
+        expect(await concerns()).toEqual(["VIS-00161"]);
+
+        const later = Date.now() + 61_000;
+        vi.spyOn(Date, "now").mockReturnValue(later);
+        expect((await concerns()).sort()).toEqual(["VIS-00158", "VIS-00161"]);
     });
 
     it("answers 404 for an unknown visit", async () => {

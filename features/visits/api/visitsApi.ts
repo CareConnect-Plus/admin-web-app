@@ -40,7 +40,10 @@ export const visitsApi = {
     /** 404 `VISIT_NOT_FOUND` for an unknown id. */
     detail: (visitId: string, signal?: AbortSignal) =>
         get<VisitDetail>(`${VISITS}/${encodeURIComponent(visitId)}`, signal),
-    /** `area` is one of the answer's `areas`. The figures follow it. */
-    liveMap: (area: string | null, signal?: AbortSignal) =>
-        get<LiveMap>(`${VISITS}/live-map`, signal, area ? { area } : {}),
+    /**
+     * Every area at once. Never send `area`: a concern in an area the admin is
+     * not looking at would go unseen (AC-14).
+     */
+    liveMap: (signal?: AbortSignal) =>
+        get<LiveMap>(`${VISITS}/live-map`, signal),
 };

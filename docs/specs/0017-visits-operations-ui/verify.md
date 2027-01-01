@@ -22,7 +22,7 @@ access for its street tiles.
       AC-3
 - [ ] Open `/visits/80000000-0000-4000-8000-000000099999` → "Page not found" →
       AC-4
-- [ ] On `/visits/map` → cards read 6, 3, 2 and 1; six labelled pins over the
+- [ ] On `/visits/map` → cards read 4, 3, 2 and 1; six labelled pins over the
       streets of Ikeja; Sarah Eze has a red dot, Gbemi Olatunde a dashed edge →
       AC-5
 - [ ] Click Sarah Eze → red label edge, "Liveness check needs attention",
@@ -30,12 +30,41 @@ access for its street tiles.
 - [ ] Click Daniel Obi → "Liveness check verified" and Contact Carer, which
       calls +234 810 123 4567; sign in as `readonly@careconnect.test` → no
       Contact Carer → AC-6
-- [ ] Pick Opebi → two pins, "2 visits", the figures follow, the map refits →
-      AC-7
+- [ ] Pick Opebi → two pins, "2 visits", the figures follow at once with no new
+      request, the map refits → AC-7
 - [ ] Wait 30 seconds, then press Refresh → "Updated" moves on each time → AC-8
 - [ ] Tab to a pin and press Enter → its details open → AC-9
 - [ ] Block `tiles.openfreemap.org` in DevTools and reload → the pins still work
       and a notice says the street map is not loading → AC-5
+
+Live visit map, watching for trouble. In mock mode Mary Adekunle fails her check
+one minute after the map first opens.
+
+- [ ] Open the map → Sarah Eze is a concern already, and no notice shows → AC-14
+- [ ] Pick Oregun and wait up to 90 seconds → "Liveness concern: Mary Adekunle
+      needs attention.", and the tab title is "(1) Live visit map" → AC-14,
+      AC-15
+- [ ] Press Open → back to All areas, Mary's details show, the notice and the
+      count go → AC-14, AC-7
+- [ ] Reload, go to `/visits` by the sidebar after the map opens, wait 90
+      seconds and come back → Mary's notice shows; Dismiss it, leave and come
+      back → it stays closed → AC-14
+- [ ] Sign out and in, then open the map → no notice for anyone → AC-14
+- [ ] Hide the tab for 2 minutes → the Network panel shows refreshes going on
+      (about one a minute) → AC-15
+- [ ] Leave it hidden for 30 minutes without using the portal → the title starts
+      "Paused · " and requests stop; return → it refreshes at once → AC-15
+- [ ] Do the same, but press a key in another portal tab after 20 minutes → it
+      is not paused at 30 → AC-15
+- [ ] Give the session a 5 minute idle limit and refresh its token → the hidden
+      map pauses after 5 minutes → AC-15
+- [ ] Block the `live-map` request → a small warning first, then after 2 minutes
+      a red banner with the age; the visits stay → AC-16
+- [ ] Unblock it and press Try again → the banner goes → AC-16
+- [ ] Take away the admin's visits access while a notice is open → no names, no
+      notice, a plain title, and no more refreshes → AC-16
+- [ ] Add up the cards in any area → Active is Checked in plus Liveness concern,
+      and Active plus Checked out is the number of visits shown → AC-17
 
 ## Live API
 
@@ -55,5 +84,5 @@ Run with `NEXT_PUBLIC_API_REAL=all` and sign in as a real tenant admin.
 ## Commands
 
 - [ ] `npx tsc --noEmit` and `yarn lint` → no errors → all
-- [ ] `npx vitest run --exclude '.claude/**' features/visits features/shell` →
-      all pass → AC-1 to AC-9
+- [ ] `npx vitest run --exclude '.claude/**' features/visits features/shell lib`
+      → all pass → AC-1 to AC-10, AC-14 to AC-17
