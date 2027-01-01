@@ -2,9 +2,11 @@ import type {
     PlatformTenantStatus,
     TenantCounts,
 } from "@/features/dashboard/types";
+import type { TenantVersion } from "@/features/tenants/safety";
 import type {
     ExtendRenewalInput,
     ProvisionTenantInput,
+    RecordPaymentInput,
     Subscription,
     SubscriptionInput,
     Tenant,
@@ -19,8 +21,8 @@ import type { Page } from "@/lib/api/types";
 
 /*
  * The Tenant Management calls (spec 0029). The path is fixed to the platform
- * prefix, not `adminPath`: the tenant portal has no tenants. Recording a
- * payment and setting an admin's password have no screen, so no call either.
+ * prefix, not `adminPath`: the tenant portal has no tenants. Setting an admin's
+ * password has no screen, so no call either.
  */
 const TENANTS = "/api/v1/admin/sys/tenants";
 const path = (tenantId: string, ...rest: string[]) =>
@@ -31,6 +33,7 @@ export type TenantListParams = {
     status?: PlatformTenantStatus;
     /** A plan code. */
     plan?: string;
+    search?: string;
     /** 0 based, as the API counts. */
     page: number;
     size: number;
@@ -59,6 +62,18 @@ export const tenantsApi = {
     subscription: (id: string, signal?: AbortSignal) =>
         get<Subscription>(path(id, "subscription"), signal),
 
+    /** Both reads at once, for a check just before a save. */
+    version: async (
+        id: string,
+        signal?: AbortSignal,
+    ): Promise<TenantVersion> => {
+        const [detail, subscription] = await Promise.all([
+            tenantsApi.detail(id, signal),
+            tenantsApi.subscription(id, signal),
+        ]);
+        return { detail, subscription };
+    },
+
     /** Without a password, the API emails the admin an invitation. */
     provision: (input: ProvisionTenantInput) =>
         post<TenantProvisioned>(`${TENANTS}/provision`, input),
@@ -71,6 +86,9 @@ export const tenantsApi = {
     /** 409 `RENEWAL_NOT_SET` until the subscription is configured. */
     extendRenewal: (id: string, input: ExtendRenewalInput) =>
         post<Subscription>(path(id, "renewal", "extend"), input),
+    /** Moves the renewal date on by one billing cycle. Never send it twice. */
+    recordPayment: (id: string, input: RecordPaymentInput) =>
+        post<Subscription>(path(id, "renewal", "payment"), input),
     suspend: (id: string, input: TenantStatusInput) =>
         post<TenantSummary>(path(id, "suspend"), input),
     activate: (id: string) => post<TenantSummary>(path(id, "activate")),

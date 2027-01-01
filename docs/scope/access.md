@@ -240,11 +240,11 @@ sent again; an admin who may only view sees no action.
 - [ ] Build it: `/develop tenant management`
     - [x] First build: list, record, provision, edit, configure, extend, suspend
           and deactivate, connected to the API (AC-1 to AC-3, AC-9 to AC-11)
-    - [ ] Safer saves: typed name, read only once deactivated, clash check, loss
+    - [x] Safer saves: typed name, read only once deactivated, clash check, loss
           dialog (AC-7, AC-8, AC-13 to AC-15, AC-18)
-    - [ ] Plan change in the configuration panel (AC-6)
-    - [ ] Record Payment, with the lost answer check (AC-16, AC-17)
-    - [ ] Provision behind both permissions, needed fields on edit, search
+    - [x] Plan change in the configuration panel (AC-6)
+    - [x] Record Payment, with the lost answer check (AC-16, AC-17)
+    - [x] Provision behind both permissions, needed fields on edit, search
           (AC-4, AC-5, AC-12)
 - [ ] Verify it: `/check verify tenant management`
 - [ ] Test it: `/test tenant management`

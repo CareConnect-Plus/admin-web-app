@@ -17,7 +17,7 @@ import {
     patientsQueries,
 } from "@/features/patients/api/patientsQueries";
 import type { Registered } from "@/features/patients/api/registerPatient";
-import { ClashDialog } from "@/features/patients/components/ClashDialog";
+import { ClashDialog } from "@/components/patterns/dialogs";
 import {
     FormCard,
     FormFooter,
@@ -44,7 +44,7 @@ import {
     SAVED_NOTES_MAX,
     usePatientFormController,
 } from "@/features/patients/hooks/usePatientFormController";
-import { readFresh, useClash } from "@/features/patients/hooks/useClash";
+import { readFresh, useClash } from "@/hooks/useClash";
 import { usePeopleOptions } from "@/features/patients/hooks/usePeopleOptions";
 import {
     GENDERS,

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { can } from "./can";
 
-// covers: AC-5 (can() with one permission or anyOf; empty anyOf is false)
+// covers: AC-5 (can() with one permission or anyOf; empty anyOf is false), spec 0029 AC-4 (allOf)
 
 describe("can", () => {
     it("allows a single permission the admin holds", () => {
@@ -42,6 +42,20 @@ describe("can", () => {
         expect(
             can(["CARE_STAFF.read", "VISITS_OPERATIONS.read"], { anyOf: [] }),
         ).toBe(false);
+    });
+
+    it("allows allOf only when every permission is held", () => {
+        const check = {
+            allOf: ["CARE_STAFF.read", "VISITS_OPERATIONS.read"],
+        } as const;
+        expect(can(["CARE_STAFF.read", "VISITS_OPERATIONS.read"], check)).toBe(
+            true,
+        );
+        expect(can(["CARE_STAFF.read"], check)).toBe(false);
+    });
+
+    it("refuses an empty allOf, even for an admin holding everything", () => {
+        expect(can(["CARE_STAFF.read"], { allOf: [] })).toBe(false);
     });
 
     it("does not treat a view permission as its write action", () => {

@@ -21,14 +21,18 @@ import { Loaded } from "@/features/patients/components/PatientGate";
 import { Can } from "@/features/permissions/components/Can";
 import {
     CalendarAltIcon,
+    MoneyIcon,
     SettingsIcon,
     UserGroupIcon,
 } from "@/features/shell/icons";
+import { tenantsApi } from "@/features/tenants/api/tenantsApi";
 import {
+    showVersion,
     tenantsMutations,
     tenantsQueries,
 } from "@/features/tenants/api/tenantsQueries";
 import { OverviewTab } from "@/features/tenants/components/OverviewTab";
+import { RecordPaymentDialog } from "@/features/tenants/components/RecordPaymentDialog";
 import { RenewalTab } from "@/features/tenants/components/RenewalTab";
 import { SubscriptionSheet } from "@/features/tenants/components/SubscriptionSheet";
 import { SubscriptionTab } from "@/features/tenants/components/SubscriptionTab";
@@ -43,6 +47,7 @@ import {
     UserCrossIcon,
     UserRemoveIcon,
 } from "@/features/tenants/icons";
+import type { TenantVersion } from "@/features/tenants/safety";
 import { hostOf, organizationTypeLabel } from "@/features/tenants/tenantLabels";
 import type {
     ExtendRenewalInput,
@@ -70,7 +75,13 @@ const tabParam = parseAsStringLiteral(TABS.map(tab => tab.value)).withDefault(
 );
 
 type Dialog =
-    "configure" | "extend" | "suspend" | "deactivate" | "reactivate" | null;
+    | "configure"
+    | "extend"
+    | "payment"
+    | "suspend"
+    | "deactivate"
+    | "reactivate"
+    | null;
 
 /**
  * One tenant (spec 0029, Figma nodes 4604:118085, 4604:118207 and
@@ -106,6 +117,16 @@ function TenantDetailView({ detail }: { detail: TenantDetail }) {
     );
     const [tab, setTab] = useQueryState("tab", tabParam);
     const [dialog, setDialog] = React.useState<Dialog>(null);
+    // Goes up each time a dialog opens, or reloads. As a key it makes the
+    // dialog start from the tenant as it is then, and keep that version.
+    const [turn, setTurn] = React.useState(0);
+    // What a Reload read. This page's own record catches up a moment later.
+    const [reloaded, setReloaded] = React.useState<TenantVersion | null>(null);
+    const show = (name: Dialog, now: TenantVersion | null = null) => {
+        setTurn(turn + 1);
+        setReloaded(now);
+        setDialog(name);
+    };
     const titleRef = React.useRef<HTMLHeadingElement>(null);
 
     const dialogProps = (name: NonNullable<Dialog>) => ({
@@ -117,7 +138,16 @@ function TenantDetailView({ detail }: { detail: TenantDetail }) {
         await configuring.mutateAsync(input);
         notify.success(
             "Subscription configuration saved",
-            `The limits, dates and features for ${tenant.name} are up to date.`,
+            `The plan, limits, dates and features for ${tenant.name} are up to date.`,
+        );
+    };
+
+    const reload = (now: TenantVersion) => {
+        showVersion(queryClient, tenant.id, now);
+        // A deactivated tenant is read only, so there is no form to go back to.
+        show(
+            now.detail.tenant.status === "DEACTIVATED" ? null : "configure",
+            now,
         );
     };
 
@@ -174,6 +204,7 @@ function TenantDetailView({ detail }: { detail: TenantDetail }) {
                   },
               ]
             : []),
+        { label: "Record payment", icon: MoneyIcon, dialog: "payment" },
         suspended
             ? {
                   label: "Reactivate tenant",
@@ -213,19 +244,19 @@ function TenantDetailView({ detail }: { detail: TenantDetail }) {
                     </span>
                 }
                 actions={
-                    <Can permission="TENANT_MANAGEMENT.write">
-                        <Link
-                            href={`/tenants/edit/${tenant.id}`}
-                            className={cn(
-                                buttonVariants({ size: "lg" }),
-                                "gap-2 text-base font-semibold",
-                            )}
-                        >
-                            <PencilIcon className="size-6" />
-                            Edit Tenant Record
-                        </Link>
-                        {/* Deactivating cannot be undone, so nothing is left to do. */}
-                        {tenant.status !== "DEACTIVATED" && (
+                    // Deactivating cannot be undone, so then nothing is left to do.
+                    tenant.status !== "DEACTIVATED" && (
+                        <Can permission="TENANT_MANAGEMENT.write">
+                            <Link
+                                href={`/tenants/edit/${tenant.id}`}
+                                className={cn(
+                                    buttonVariants({ size: "lg" }),
+                                    "gap-2 text-base font-semibold",
+                                )}
+                            >
+                                <PencilIcon className="size-6" />
+                                Edit Tenant Record
+                            </Link>
                             <DropdownMenu>
                                 <DropdownMenuTrigger
                                     render={
@@ -247,9 +278,7 @@ function TenantDetailView({ detail }: { detail: TenantDetail }) {
                                         <DropdownMenuItem
                                             key={item.label}
                                             className="h-10.5 gap-2 font-semibold"
-                                            onClick={() =>
-                                                setDialog(item.dialog)
-                                            }
+                                            onClick={() => show(item.dialog)}
                                         >
                                             <item.icon className="text-muted-foreground size-5" />
                                             {item.label}
@@ -257,8 +286,8 @@ function TenantDetailView({ detail }: { detail: TenantDetail }) {
                                     ))}
                                 </DropdownMenuContent>
                             </DropdownMenu>
-                        )}
-                    </Can>
+                        </Can>
+                    )
                 }
             />
 
@@ -303,10 +332,16 @@ function TenantDetailView({ detail }: { detail: TenantDetail }) {
             <Can permission="TENANT_MANAGEMENT.write">
                 {subscription.data ? (
                     <SubscriptionSheet
+                        key={`configure-${turn}`}
                         {...dialogProps("configure")}
                         returnFocusTo={titleRef}
-                        tenant={tenant}
-                        subscription={subscription.data}
+                        version={
+                            reloaded ?? {
+                                detail,
+                                subscription: subscription.data,
+                            }
+                        }
+                        onReload={reload}
                         onSave={configure}
                     />
                 ) : (
@@ -320,24 +355,42 @@ function TenantDetailView({ detail }: { detail: TenantDetail }) {
                         </Loaded>
                     </SideSheet>
                 )}
-                {tenant.renewalDate && (
+                {(tenant.renewalDate || dialog === "extend") && (
                     <ExtendRenewalDialog
+                        key={`extend-${turn}`}
                         {...dialogProps("extend")}
                         returnFocusTo={titleRef}
-                        renewalDate={tenant.renewalDate}
+                        renewalDate={tenant.renewalDate ?? ""}
+                        readTenant={async () => {
+                            const now = await tenantsApi.detail(tenant.id);
+                            queryClient.setQueryData(
+                                tenantsQueries.detail(tenant.id).queryKey,
+                                now,
+                            );
+                            return now.tenant;
+                        }}
                         onSave={extend}
                     />
                 )}
+                <RecordPaymentDialog
+                    key={`payment-${turn}`}
+                    {...dialogProps("payment")}
+                    returnFocusTo={titleRef}
+                    tenant={tenant}
+                    turn={turn}
+                />
                 <EndAccessDialog
                     {...dialogProps("suspend")}
                     returnFocusTo={titleRef}
                     action="suspend"
+                    tenantName={tenant.name}
                     onSave={suspend}
                 />
                 <EndAccessDialog
                     {...dialogProps("deactivate")}
                     returnFocusTo={titleRef}
                     action="deactivate"
+                    tenantName={tenant.name}
                     onSave={deactivate}
                 />
                 <ConfirmDialog

@@ -6,6 +6,7 @@ import { CheckIcon } from "lucide-react";
 import { FieldShell } from "@/components/form/field-shell";
 import { blurOutside } from "@/components/form/radio-group-field";
 import { visibleError, type HelperFieldProps } from "@/components/form/types";
+import { Badge } from "@/components/ui/badge";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { missing } from "@/features/billing/components/rateColumns";
 import { planTitle } from "@/features/plans/components/PlanCard";
@@ -81,6 +82,9 @@ function PlanCardBody({
                 <span className="text-foreground min-w-0 flex-1 text-base leading-[normal] font-semibold break-words">
                     {planTitle(plan.name)}
                 </span>
+                {plan.status === "ARCHIVED" && (
+                    <Badge tone="neutral">Archived</Badge>
+                )}
                 {tick}
             </span>
             <span className="flex flex-col gap-1 p-4">
@@ -132,12 +136,20 @@ export function PlanField(props: HelperFieldProps<string | null>) {
  */
 function PlanCards({
     plans,
+    choices = assignable(plans),
+    onChoose,
     field,
     meta,
     helpers,
     label,
     className,
-}: HelperFieldProps<string | null> & { plans: readonly Plan[] }) {
+}: HelperFieldProps<string | null> & {
+    plans: readonly Plan[];
+    /** The plans on offer, when not simply every active one. */
+    choices?: readonly Plan[];
+    /** When choosing changes more than this field. */
+    onChoose?: (code: string) => void;
+}) {
     const error = visibleError(meta);
     return (
         <FieldShell
@@ -153,13 +165,14 @@ function PlanCards({
                     aria-labelledby={labelId}
                     name={field.name}
                     value={field.value ?? null}
-                    onValueChange={next =>
-                        void helpers.setValue(next as string)
-                    }
+                    onValueChange={next => {
+                        if (onChoose) onChoose(next as string);
+                        else void helpers.setValue(next as string);
+                    }}
                     onBlur={blurOutside(() => void helpers.setTouched(true))}
                     className="gap-5"
                 >
-                    {assignable(plans).map(plan => (
+                    {choices.map(plan => (
                         <label
                             key={plan.id}
                             className={cn(
@@ -193,26 +206,70 @@ function PlanCards({
 }
 
 /**
- * The plan a tenant is on, to read only (Figma node 4604:118707). Only its name
- * when the plan itself cannot be read.
+ * The plan in Subscription Configuration (Figma node 4604:118707, which only
+ * draws the plan the tenant is on). Another one can be chosen when the plans
+ * can be read and the tenant's own is among them. Otherwise it only shows, and
+ * says why.
  */
-export function AssignedPlanCard({
+export function AssignedPlanField({
     tenant: { planCode, planName },
-}: {
+    ...props
+}: HelperFieldProps<string | null> & {
     tenant: Pick<Tenant, "planCode" | "planName">;
+    onChoose: (code: string) => void;
 }) {
-    const { plans } = usePlans();
-    const plan = plans.find(p => p.code === planCode);
-    if (!planCode) return <p className={NOTE}>No plan is assigned.</p>;
-    if (!plan) return <p className={NOTE}>{planTitle(planName ?? planCode)}</p>;
+    const { allowed, query } = usePlans();
+    const name = planCode && (
+        <p className="text-foreground text-base font-semibold">
+            {planTitle(planName ?? planCode)}
+        </p>
+    );
+    if (!allowed)
+        return (
+            <div className="flex flex-col gap-1">
+                {name}
+                <p className={NOTE}>
+                    {planCode
+                        ? "You need access to Subscription and Billing to change the plan."
+                        : "No plan is assigned. Someone with access to Subscription and Billing must choose one before this can be saved."}
+                </p>
+            </div>
+        );
     return (
-        <div className="border-border flex flex-col rounded-xl border-2">
-            <PlanCardBody
-                plan={plan}
-                plans={plans}
-                dividerClassName="border-border border-b-2 py-2.5 pr-4.5 pl-2.5"
-                tick={<Tick className="border-primary bg-primary" />}
-            />
+        <div className="flex flex-col gap-4">
+            {!query.data && name}
+            <Loaded query={query} label="the plans">
+                {plans => {
+                    const current = plans.find(
+                        ({ code }) => code && code === planCode,
+                    );
+                    if (planCode && !current)
+                        return (
+                            <div className="flex flex-col gap-1">
+                                {name}
+                                <p className={NOTE}>
+                                    This plan is not in the list of plans, so
+                                    what a change would do cannot be worked out.
+                                    It cannot be changed here.
+                                </p>
+                            </div>
+                        );
+                    const active = assignable(plans);
+                    const choices =
+                        current && !active.includes(current)
+                            ? [current, ...active]
+                            : active;
+                    if (choices.length === 0)
+                        return (
+                            <p className={NOTE}>
+                                There are no active plans yet.
+                            </p>
+                        );
+                    return (
+                        <PlanCards {...props} plans={plans} choices={choices} />
+                    );
+                }}
+            </Loaded>
         </div>
     );
 }

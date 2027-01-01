@@ -76,4 +76,23 @@ describe("the mock tenants and plans groups", () => {
             }),
         ).rejects.toMatchObject({ status: 409, code: "RENEWAL_NOT_SET" });
     });
+
+    it("move a renewal on by one cycle, and never reactivate", async () => {
+        await signIn("platform@careconnect.test");
+        const { tenant } = getMockStore().tenants[0];
+        Object.assign(tenant, {
+            renewalDate: "2027-01-31",
+            billingCycle: "MONTHLY",
+            status: "SUSPENDED",
+        });
+        const answer = await tenantsApi.recordPayment(ID, {
+            paidOn: "2026-12-30",
+        });
+        expect(answer.tenant).toMatchObject({
+            renewalDate: "2027-02-28",
+            lastPaymentOn: "2026-12-30",
+            status: "SUSPENDED",
+        });
+        expect(answer.events[0].event).toBe("Payment Recorded");
+    });
 });

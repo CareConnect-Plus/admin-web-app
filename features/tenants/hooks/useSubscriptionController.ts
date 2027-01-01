@@ -3,20 +3,7 @@
 import { useFormik } from "formik";
 import * as Yup from "yup";
 
-import type {
-    Subscription,
-    SubscriptionInput,
-    Tenant,
-} from "@/features/tenants/types";
-
-type SubscriptionValues = {
-    visitHoursCap: string;
-    maxPatients: string;
-    startDate: string | null;
-    renewalDate: string | null;
-    /** Keys of the plan's features that are switched off. */
-    disabledFeatures: string[];
-};
+import type { SubscriptionValues } from "@/features/tenants/safety";
 
 /** Blank is allowed: the API then uses the plan's own limit. */
 const limit = Yup.string()
@@ -28,6 +15,7 @@ const limit = Yup.string()
     );
 
 const schema = Yup.object({
+    planCode: Yup.string().nullable().required("Choose a subscription plan"),
     visitHoursCap: limit,
     maxPatients: limit,
     startDate: Yup.string().nullable().required("Choose the start date"),
@@ -42,56 +30,42 @@ const schema = Yup.object({
         ),
 });
 
-/** The API may also leave a limit out. */
-const toText = (value: number | null | undefined) =>
-    value == null ? "" : String(value);
-const toLimit = (text: string) => (text.trim() ? Number(text) : undefined);
-
 /**
- * Subscription Configuration for one tenant: its own limits, dates and
- * features. Reject from `onSave` to keep the edits.
+ * Subscription Configuration for one tenant: its plan, limits, dates and
+ * features. `initial` is kept from when the form opened. Resolving from
+ * `onSave` without saving keeps the edits, and so does rejecting.
  */
 export function useSubscriptionController({
-    tenant,
-    subscription,
+    initial,
     onSave,
 }: {
-    tenant: Tenant;
-    subscription: Subscription;
-    onSave: (input: SubscriptionInput) => Promise<void>;
+    initial: SubscriptionValues;
+    onSave: (values: SubscriptionValues) => Promise<void>;
 }) {
     const formik = useFormik<SubscriptionValues>({
-        initialValues: {
-            visitHoursCap: toText(subscription.visitHoursCap),
-            maxPatients: toText(subscription.maxPatients),
-            startDate: tenant.startDate,
-            renewalDate: tenant.renewalDate,
-            disabledFeatures: subscription.features.flatMap(feature =>
-                feature.key && feature.planIncludes && !feature.tenantEnabled
-                    ? [feature.key]
-                    : [],
-            ),
-        },
-        enableReinitialize: true,
+        initialValues: initial,
         validationSchema: schema,
-        onSubmit: async values => {
-            if (!tenant.planCode || !values.startDate || !values.renewalDate)
-                return;
-            await onSave({
-                planCode: tenant.planCode,
-                visitHoursCap: toLimit(values.visitHoursCap),
-                maxPatients: toLimit(values.maxPatients),
-                // Not on this form, so what is set stays.
-                maxCarers: subscription.maxCarers ?? undefined,
-                renewalMethod: tenant.renewalMethod ?? undefined,
-                billingCycle: tenant.billingCycle ?? undefined,
-                startDate: values.startDate,
-                renewalDate: values.renewalDate,
-                disabledFeatures: values.disabledFeatures,
-            });
-        },
+        onSubmit: onSave,
     });
-    const { values, initialValues } = formik;
+    const { values } = formik;
+
+    /**
+     * Another plan starts from its own limits. The first one brings back what
+     * the form opened with.
+     */
+    const choosePlan = (planCode: string | null) => {
+        void formik.setValues(
+            planCode === initial.planCode
+                ? {
+                      ...values,
+                      planCode,
+                      visitHoursCap: initial.visitHoursCap,
+                      maxPatients: initial.maxPatients,
+                      disabledFeatures: initial.disabledFeatures,
+                  }
+                : { ...values, planCode, visitHoursCap: "", maxPatients: "" },
+        );
+    };
 
     const setFeature = (key: string, enabled: boolean) => {
         const others = values.disabledFeatures.filter(f => f !== key);
@@ -104,16 +78,22 @@ export function useSubscriptionController({
     // Order does not matter, so switching a feature off and on is no change.
     const sorted = (keys: string[]) => [...keys].sort().join();
     const dirty =
-        sorted(values.disabledFeatures) !==
-            sorted(initialValues.disabledFeatures) ||
+        sorted(values.disabledFeatures) !== sorted(initial.disabledFeatures) ||
         (
             [
+                "planCode",
                 "visitHoursCap",
                 "maxPatients",
                 "startDate",
                 "renewalDate",
             ] as const
-        ).some(name => values[name] !== initialValues[name]);
+        ).some(name => values[name] !== initial[name]);
 
-    return { formik, setFeature, dirty, isLoading: formik.isSubmitting };
+    return {
+        formik,
+        choosePlan,
+        setFeature,
+        dirty,
+        isLoading: formik.isSubmitting,
+    };
 }

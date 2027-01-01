@@ -78,4 +78,6 @@ export type TenantInput = Input<Schema<"TenantInput">>;
 export type SubscriptionInput = Input<Schema<"SubscriptionInput">>;
 /** What suspending and deactivating send. */
 export type TenantStatusInput = Input<Schema<"TenantStatusInput">>;
+/** What Record Payment sends. */
+export type RecordPaymentInput = Input<Schema<"PaymentInput">>;
 export type ExtendRenewalInput = Input<Schema<"ExtendInput">>;

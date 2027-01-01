@@ -23,6 +23,11 @@ function normalise(value: string) {
     return value.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
+/** Whether `typed` is the phrase, for a dialog that asks for more than that. */
+function matchesPhrase(typed: string, phrase: string) {
+    return normalise(typed) === normalise(phrase);
+}
+
 /**
  * For the riskiest actions. The admin types the phrase before the action
  * unlocks. Focus starts in the input; Enter submits once it matches.
@@ -50,7 +55,7 @@ function TypeToConfirmDialog({
         returnFocusTo,
     });
 
-    const matches = normalise(typed) === normalise(phrase);
+    const matches = matchesPhrase(typed, phrase);
 
     const submit = (event: React.FormEvent) => {
         event.preventDefault();
@@ -117,5 +122,5 @@ function TypeToConfirmDialog({
     );
 }
 
-export { TypeToConfirmDialog };
+export { matchesPhrase, TypeToConfirmDialog };
 export type { TypeToConfirmDialogProps };

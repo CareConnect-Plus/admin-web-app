@@ -131,6 +131,21 @@ describe("when provisioning cannot go ahead", () => {
         expect(box("Organization Name")).toHaveValue("Hope Care");
     });
 
+    it("asks to look in the list first when the answer is lost", async () => {
+        server.use(
+            http.post(`${TENANTS_URL}/provision`, () => HttpResponse.error()),
+        );
+        const user = await renderTenants(<TenantFormScreen />);
+        await fill(user, "hope-care");
+        await user.click(button("Provision Tenant"));
+        await waitFor(() =>
+            expect(failure).toHaveBeenCalledWith(
+                "Tenant not confirmed",
+                expect.stringContaining("Look for it in the tenant list"),
+            ),
+        );
+    });
+
     it("says why there are no plans to choose from", async () => {
         await renderTenants(<TenantFormScreen />, {
             permissions: ["TENANT_MANAGEMENT.read", "TENANT_MANAGEMENT.write"],
@@ -174,5 +189,99 @@ describe("Edit Tenant Record", () => {
             subdomain: "lagos-homecare",
             contactPhone: "+2348012345678",
         });
+    });
+
+    it("asks about someone else's change, and keeps it on Save anyway", async () => {
+        const user = await renderTenants(
+            <EditTenantScreen tenantId="stub-Ten-1005" />,
+        );
+        await screen.findByLabelText("Phone Number");
+        tenantNow(1005).tenant.contactName = "Ada Obi";
+        await user.type(box("Organization Name"), " Ltd");
+        await user.click(button("Save Changes"));
+        await screen.findByRole("alertdialog");
+        expect(push).not.toHaveBeenCalled();
+        await user.click(button("Save anyway"));
+
+        await waitFor(() => expect(push).toHaveBeenCalled());
+        expect(tenantNow(1005).tenant).toMatchObject({
+            name: "Lagos HomeCare Specialists Ltd",
+            contactName: "Ada Obi",
+        });
+    });
+
+    it("shows the other version after Reload", async () => {
+        const user = await renderTenants(
+            <EditTenantScreen tenantId="stub-Ten-1005" />,
+        );
+        await screen.findByLabelText("Phone Number");
+        tenantNow(1005).tenant.contactName = "Ada Obi";
+        await user.type(box("Organization Name"), " Ltd");
+        await user.click(button("Save Changes"));
+        await user.click(await screen.findByRole("button", { name: "Reload" }));
+
+        await waitFor(() => expect(box("Full Name")).toHaveValue("Ada Obi"));
+        expect(box("Organization Name")).toHaveValue(
+            "Lagos HomeCare Specialists",
+        );
+        expect(push).not.toHaveBeenCalled();
+    });
+
+    it("saves an old record with no phone, and sends none", async () => {
+        Object.assign(tenantNow(1005).tenant, {
+            contactPhone: null,
+            organizationType: null,
+        });
+        const bodies: unknown[] = [];
+        server.events.on("request:start", async ({ request }) => {
+            if (request.method === "PUT")
+                bodies.push(await request.clone().json());
+        });
+        const user = await renderTenants(
+            <EditTenantScreen tenantId="stub-Ten-1005" />,
+        );
+        await screen.findByLabelText("Phone Number");
+        await user.type(box("Organization Name"), " Ltd");
+        await user.click(button("Save Changes"));
+
+        await waitFor(() => expect(push).toHaveBeenCalled());
+        server.events.removeAllListeners();
+        expect(bodies).toHaveLength(1);
+        expect(bodies[0]).not.toHaveProperty("contactPhone");
+        expect(bodies[0]).not.toHaveProperty("organizationType");
+    });
+
+    it("will not clear a phone it had", async () => {
+        const user = await renderTenants(
+            <EditTenantScreen tenantId="stub-Ten-1005" />,
+        );
+        await screen.findByLabelText("Phone Number");
+        await user.clear(box("Phone Number"));
+        expect(button("Save Changes")).toHaveAccessibleDescription(
+            "Fill in every needed field first",
+        );
+    });
+
+    it("sends an unusual phone back exactly as it came", async () => {
+        tenantNow(1005).tenant.contactPhone = "+44 20 7946 0958";
+        const user = await renderTenants(
+            <EditTenantScreen tenantId="stub-Ten-1005" />,
+        );
+        await screen.findByLabelText("Phone Number");
+        await user.type(box("Organization Name"), " Ltd");
+        await user.click(button("Save Changes"));
+        await waitFor(() => expect(push).toHaveBeenCalled());
+        expect(tenantNow(1005).tenant.contactPhone).toBe("+44 20 7946 0958");
+    });
+
+    it("has no form for a deactivated tenant", async () => {
+        await renderTenants(<EditTenantScreen tenantId="stub-Ten-1002" />);
+        expect(
+            await screen.findByText("This record can no longer change"),
+        ).toBeVisible();
+        expect(screen.queryByRole("textbox")).toBeNull();
+        expect(
+            screen.getByRole("link", { name: "View tenant" }),
+        ).toHaveAttribute("href", "/tenants/stub-Ten-1002");
     });
 });

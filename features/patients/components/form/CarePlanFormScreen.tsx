@@ -21,7 +21,7 @@ import {
     patientsMutations,
     patientsQueries,
 } from "@/features/patients/api/patientsQueries";
-import { ClashDialog } from "@/features/patients/components/ClashDialog";
+import { ClashDialog } from "@/components/patterns/dialogs";
 import { EmptyCard } from "@/features/patients/components/detail/EmptyCard";
 import {
     AddMoreButton,
@@ -51,7 +51,7 @@ import {
     takesDays,
     takesTimes,
 } from "@/features/patients/doses";
-import { readFresh, useClash } from "@/features/patients/hooks/useClash";
+import { readFresh, useClash } from "@/hooks/useClash";
 import {
     NOTES_MAX,
     TEXT_MAX,

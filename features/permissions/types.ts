@@ -16,5 +16,9 @@ export const PERMISSIONS: readonly Permission[] = MODULE_KEYS.flatMap(module =>
     ACCESS_LEVELS.map(level => `${module}.${level}` as const),
 );
 
-/** One permission, or "at least one of these". */
-export type PermissionCheck = Permission | { anyOf: readonly Permission[] };
+/** "At least one of these", or "every one of these". */
+export type PermissionRule =
+    { anyOf: readonly Permission[] } | { allOf: readonly Permission[] };
+
+/** One permission, or a rule over several. */
+export type PermissionCheck = Permission | PermissionRule;

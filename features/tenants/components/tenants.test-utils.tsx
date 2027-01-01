@@ -7,6 +7,7 @@ import { authApi } from "@/features/auth/api/authApi";
 import authReducer, { login } from "@/features/auth/reducer/authSlice";
 import { Thrown } from "@/features/patients/components/patients.test-utils";
 import type { Permission } from "@/features/permissions/types";
+import paymentsReducer from "@/features/tenants/reducer/paymentsSlice";
 import { setSession } from "@/lib/api/session";
 import { TestProviders } from "@/lib/test/TestProviders";
 import { mockTenantId } from "@/mocks/fixtures/tenants";
@@ -31,7 +32,9 @@ export async function renderTenants(
         }),
     );
     const admin = stubAdminUser(PLATFORM_ADMIN);
-    const store = configureStore({ reducer: { auth: authReducer } });
+    const store = configureStore({
+        reducer: { auth: authReducer, payments: paymentsReducer },
+    });
     store.dispatch(login(permissions ? { ...admin, permissions } : admin));
     render(
         <NuqsTestingAdapter hasMemory searchParams={search}>

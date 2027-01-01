@@ -24,6 +24,11 @@ export async function readFresh<Data>(
     }
 }
 
+/**
+ * What a check before saving found. `ask`: someone else changed it, so the
+ * admin decides. `reload`: saving could not work any more.
+ */
+export type Clash = "none" | "ask" | "reload";
 export type ClashAnswer = "save" | "reload" | "cancel";
 type State = {
     open: boolean;
@@ -32,7 +37,7 @@ type State = {
     resolve: (answer: ClashAnswer) => void;
 };
 
-/** Asks what to do about someone else's change, in a `ClashDialog` (AC-22). */
+/** Asks what to do about someone else's change, in a `ClashDialog`. */
 export function useClash() {
     const [state, setState] = React.useState<State>({
         open: false,

@@ -6,6 +6,7 @@ import type {
     HealthProfile,
     PatientDetail,
 } from "@/features/patients/types";
+import type { Clash } from "@/hooks/useClash";
 
 /*
  * Checks that run just before a risky save (spec 0031 AC-18, AC-22). They are a
@@ -59,9 +60,6 @@ export const draftChanged = (seen: CarePlanDetail, now: CarePlanDetail) =>
     now.version.status !== "DRAFT" ||
     now.version.updatedAt !== seen.version.updatedAt ||
     JSON.stringify(now.plan) !== JSON.stringify(seen.plan);
-
-/** `reload`: someone else's change makes saving impossible. */
-export type Clash = "none" | "ask" | "reload";
 
 const same = <T>(a: T, b: T, keys: readonly (keyof T)[]) =>
     keys.every(key => (a[key] ?? null) === (b[key] ?? null));

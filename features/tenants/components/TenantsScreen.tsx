@@ -11,8 +11,10 @@ import {
     Pagination,
     SegmentTabs,
     tableFilter,
+    TableSearch,
     toTableStatus,
     useTableParams,
+    useTableSearch,
     type DataTableColumn,
 } from "@/components/patterns/data-table";
 import {
@@ -27,6 +29,7 @@ import { CellText, missing } from "@/features/billing/components/rateColumns";
 import { PlusIcon } from "@/features/communication/components/icons";
 import { UserGroupSolidIcon } from "@/features/dashboard/icons";
 import { Can } from "@/features/permissions/components/Can";
+import type { PermissionCheck } from "@/features/permissions/types";
 import { usePlans } from "@/features/plans/hooks/usePlans";
 import { tenantsQueries } from "@/features/tenants/api/tenantsQueries";
 import { TenantStatusBadge } from "@/features/tenants/components/TenantBits";
@@ -47,7 +50,12 @@ const TABS = [
 
 type TenantTab = (typeof TABS)[number]["value"];
 
-/** The one filter the endpoint takes besides the status tab and a search. */
+/** Provisioning chooses a plan, so it also needs to read them (AC-4). */
+const PROVISION: PermissionCheck = {
+    allOf: ["TENANT_MANAGEMENT.write", "SUBSCRIPTION_BILLING.read"],
+};
+
+/** The one filter the endpoint takes besides the status tab and the search. */
 const FILTERS = { plan: tableFilter.id() };
 
 /** The Figma card: 20px padding with its border, a 16px label, natural line heights. */
@@ -211,10 +219,12 @@ export function TenantsScreen() {
     });
     const status = TABS.find(tab => tab.value === params.tab)?.status;
     const { plan } = params.filters;
+    const { draft, search, onChange, clear } = useTableSearch(params);
     const query = useQuery(
         tenantsQueries.list({
             ...(status ? { status } : {}),
             ...(plan ? { plan } : {}),
+            ...(search ? { search } : {}),
             page: params.page - 1,
             size: PAGE_SIZE,
         }),
@@ -228,7 +238,11 @@ export function TenantsScreen() {
     React.useEffect(() => {
         if (totalPages !== undefined) clamp(totalPages);
     }, [totalPages]);
-    const none = query.data?.totalItems === 0 && !params.hasActiveFilters;
+    const none =
+        query.data?.totalItems === 0 &&
+        !query.isPlaceholderData && // Those may be the last search's rows.
+        !params.hasActiveFilters &&
+        !search;
 
     return (
         <div className="flex flex-col gap-8">
@@ -242,7 +256,7 @@ export function TenantsScreen() {
                     </span>
                 }
                 actions={
-                    <Can permission="TENANT_MANAGEMENT.write">
+                    <Can permission={PROVISION}>
                         <Link
                             href="/tenants/new"
                             className={cn(
@@ -270,37 +284,50 @@ export function TenantsScreen() {
                         onValueChange={params.setTab}
                         className={`px-5.75 ${FIGMA_TABS}`}
                         actions={
-                            canFilter && (
-                                <FiltersPopover
-                                    values={params.filters}
-                                    defaults={params.defaultFilters}
-                                    activeCount={params.activeFilterCount}
-                                    onApply={params.setFilters}
-                                >
-                                    {formik => (
-                                        <SelectField
-                                            label="Subscription plan"
-                                            placeholder="Any plan"
-                                            options={plans.flatMap(
-                                                ({ code, name }) =>
-                                                    code
-                                                        ? [
-                                                              {
-                                                                  value: code,
-                                                                  label: name,
-                                                              },
-                                                          ]
-                                                        : [],
-                                            )}
-                                            field={formik.getFieldProps("plan")}
-                                            meta={formik.getFieldMeta("plan")}
-                                            helpers={formik.getFieldHelpers(
-                                                "plan",
-                                            )}
-                                        />
-                                    )}
-                                </FiltersPopover>
-                            )
+                            <>
+                                {/* ASSUMED: what the API's search looks at. */}
+                                <TableSearch
+                                    label="Search tenants"
+                                    placeholder="Search by name or tenant ID"
+                                    value={draft}
+                                    onChange={onChange}
+                                />
+                                {canFilter && (
+                                    <FiltersPopover
+                                        values={params.filters}
+                                        defaults={params.defaultFilters}
+                                        activeCount={params.activeFilterCount}
+                                        onApply={params.setFilters}
+                                    >
+                                        {formik => (
+                                            <SelectField
+                                                label="Subscription plan"
+                                                placeholder="Any plan"
+                                                options={plans.flatMap(
+                                                    ({ code, name }) =>
+                                                        code
+                                                            ? [
+                                                                  {
+                                                                      value: code,
+                                                                      label: name,
+                                                                  },
+                                                              ]
+                                                            : [],
+                                                )}
+                                                field={formik.getFieldProps(
+                                                    "plan",
+                                                )}
+                                                meta={formik.getFieldMeta(
+                                                    "plan",
+                                                )}
+                                                helpers={formik.getFieldHelpers(
+                                                    "plan",
+                                                )}
+                                            />
+                                        )}
+                                    </FiltersPopover>
+                                )}
+                            </>
                         }
                     >
                         {none ? (
@@ -323,6 +350,14 @@ export function TenantsScreen() {
                                 status={toTableStatus(query)}
                                 onRetry={() => void query.refetch()}
                                 empty={EMPTY}
+                                hasActiveFilters={
+                                    params.hasActiveFilters || search !== ""
+                                }
+                                onClearFilters={() => {
+                                    clear();
+                                    void params.clearAll();
+                                }}
+                                viewKey={`${params.viewKey}|${search}`}
                             />
                         )}
                     </SegmentTabs>
@@ -341,7 +376,7 @@ function NoTenants() {
                 {...EMPTY}
                 className="min-h-101"
                 action={
-                    <Can permission="TENANT_MANAGEMENT.write">
+                    <Can permission={PROVISION}>
                         <Link
                             href="/tenants/new"
                             className={cn(

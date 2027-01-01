@@ -124,6 +124,29 @@ describe("TenantsScreen", () => {
         expect(screen.getByText("Page 1 of 1")).toBeVisible();
     });
 
+    it("searches within the tab and the plan, and not in the URL", async () => {
+        const user = await renderScreen({ search: "?plan=ENTERPRISE" });
+        const box = screen.getByRole("searchbox", { name: "Search tenants" });
+        await user.type(box, "lagos homecare");
+        await waitFor(() =>
+            expect(names()).toEqual(["Lagos HomeCare Specialists"]),
+        );
+
+        await user.click(screen.getByRole("tab", { name: "Suspended" }));
+        await waitFor(() => expect(screen.queryByText(/^Lagos/)).toBeNull());
+        expect(screen.queryByText("No tenants yet")).toBeNull();
+        await user.click(screen.getByRole("button", { name: /clear/i }));
+        expect(box).toHaveValue("");
+        await waitFor(() => expect(names()).toHaveLength(5));
+    });
+
+    it("needs both permissions to offer provisioning", async () => {
+        await renderScreen({
+            permissions: ["TENANT_MANAGEMENT.read", "TENANT_MANAGEMENT.write"],
+        });
+        expect(screen.queryByRole("link", { name: /Provision/ })).toBeNull();
+    });
+
     it("hides provisioning from a reader", async () => {
         await renderScreen({ permissions: ["TENANT_MANAGEMENT.read"] });
 

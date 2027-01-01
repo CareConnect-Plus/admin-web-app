@@ -188,12 +188,23 @@ describe("the actions", () => {
         const dialog = within(await choose(user, "Deactivate tenant"));
         await pick(user, "Deactivation Type", "Voluntary");
         await pick(user, "Reason for Deactivation", "Non-payment");
-        await user.click(
-            dialog.getByRole("button", { name: "Deactivate Tenant" }),
+        const confirm = () =>
+            dialog.getByRole("button", { name: "Deactivate Tenant" });
+        expect(confirm()).toHaveAccessibleDescription(
+            "Type the tenant’s name first",
         );
+        const typed = dialog.getByLabelText(/^Type “Lagos HomeCare/);
+        await user.type(typed, "Lagos HomeCare");
+        expect(confirm()).toHaveAttribute("aria-disabled", "true");
+        await user.clear(typed);
+        await user.type(typed, " lagos  homecare specialists ");
+        await user.click(confirm());
 
         await toast("Tenant deactivated successfully");
         expect(value("Provision status")).toHaveTextContent("Deactivated");
+        expect(
+            screen.queryByRole("link", { name: "Edit Tenant Record" }),
+        ).toBeNull();
         expect(
             screen.queryByRole("button", { name: "More actions" }),
         ).toBeNull();
@@ -211,6 +222,9 @@ describe("the actions", () => {
         await user.type(patients, "1800");
         await user.click(sheet.getByRole("switch", { name: "eMAR" }));
         await user.click(save());
+        await user.click(
+            await screen.findByRole("button", { name: "Save changes" }),
+        );
 
         await toast("Subscription configuration saved");
         expect(value("Maximum active patient count")).toHaveTextContent(
@@ -411,12 +425,12 @@ describe("who sees what", () => {
         ).toBeNull();
     });
 
-    it("keeps Edit but no menu on a deactivated tenant", async () => {
+    it("shows a deactivated tenant with no Edit and no menu", async () => {
         await renderScreen(DEACTIVATED);
 
         expect(
-            screen.getByRole("link", { name: "Edit Tenant Record" }),
-        ).toHaveAttribute("href", `/tenants/edit/${DEACTIVATED}`);
+            screen.queryByRole("link", { name: "Edit Tenant Record" }),
+        ).toBeNull();
         expect(
             screen.queryByRole("button", { name: "More actions" }),
         ).toBeNull();

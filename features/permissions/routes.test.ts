@@ -138,11 +138,19 @@ describe("ROUTE_PERMISSIONS", () => {
             expect(resolveRouteAccess(path, ALL, "TENANT")).toBe("deny");
             expect(signInPathForRoute(path)).toBe("/platform/sign-in");
         }
-        for (const path of ["/tenants/new", "/tenants/edit/some-id"]) {
+        // Provisioning also chooses a plan (spec 0029 AC-4).
+        const planner: typeof ALL = [...writer, "SUBSCRIPTION_BILLING.read"];
+        for (const [path, needed] of [
+            ["/tenants/new", planner],
+            ["/tenants/edit/some-id", writer],
+        ] as const) {
             expect(resolveRouteAccess(path, reader, "PLATFORM")).toBe("deny");
-            expect(resolveRouteAccess(path, writer, "PLATFORM")).toBe("allow");
+            expect(resolveRouteAccess(path, needed, "PLATFORM")).toBe("allow");
             expect(resolveRouteAccess(path, ALL, "TENANT")).toBe("deny");
         }
+        expect(resolveRouteAccess("/tenants/new", writer, "PLATFORM")).toBe(
+            "deny",
+        );
     });
 
     it("opens platform communications to System Configuration, platform only", () => {
@@ -361,7 +369,11 @@ describe("ROUTE_PERMISSIONS", () => {
     it("gates every section on a read permission, never write or configure", () => {
         for (const route of SECTIONS) {
             if (route.access === "signed-in") continue;
-            for (const permission of route.access.anyOf) {
+            const permissions =
+                "allOf" in route.access
+                    ? route.access.allOf
+                    : route.access.anyOf;
+            for (const permission of permissions) {
                 expect(permission.endsWith(".read"), route.path).toBe(true);
             }
         }

@@ -1,6 +1,6 @@
 "use client";
 
-import type * as React from "react";
+import * as React from "react";
 import { addDays, format, parseISO } from "date-fns";
 import type { FormikProps } from "formik";
 
@@ -12,6 +12,7 @@ import { TextField } from "@/components/form/text-field";
 import { TextareaField } from "@/components/form/textarea-field";
 import { useDialogAction } from "@/components/patterns/dialogs/action-dialog";
 import { DisabledReason } from "@/components/patterns/disabled-reason";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
     Dialog,
@@ -34,18 +35,19 @@ import {
 } from "@/features/tenants/tenantLabels";
 import type {
     ExtendRenewalInput,
+    Tenant,
     TenantStatusInput,
 } from "@/features/tenants/types";
 import { formatDate, toIsoDate } from "@/lib/format";
 
 /** This Figma draws 48px controls with a 6px radius, 4px under the label. */
-const FIELD_CLASS =
+export const FIELD_CLASS =
     "gap-1 [&>label]:leading-4.5 [&>button]:h-12 [&>button]:rounded-sm [&>button]:px-2.75 [&>button_svg]:size-5 [&>textarea]:rounded-sm [&>textarea]:px-2.75 [&>textarea]:py-2.75 [&>textarea]:leading-4.5 **:data-[slot=input]:h-12 **:data-[slot=input]:rounded-sm **:data-[slot=input]:px-2.75";
 
 const optionsOf = (labels: readonly string[]) =>
     labels.map(label => ({ value: label, label }));
 
-type TenantDialogProps = {
+export type TenantDialogProps = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     /** Takes focus on close, because the menu that opened this is gone. */
@@ -57,7 +59,7 @@ type TenantDialogProps = {
  * the action as equal buttons. The action is greyed out, and says why, until
  * the choices are made. Nothing closes it while the action runs.
  */
-function TenantDialog<Values extends object>({
+export function TenantDialog<Values extends object>({
     open,
     onOpenChange,
     returnFocusTo,
@@ -68,6 +70,7 @@ function TenantDialog<Values extends object>({
     actionLabel,
     destructive = false,
     blockedReason,
+    hideAction = false,
     children,
 }: TenantDialogProps & {
     title: string;
@@ -77,6 +80,8 @@ function TenantDialog<Values extends object>({
     actionLabel: string;
     destructive?: boolean;
     blockedReason: string | null;
+    /** The action can no longer work, whatever is filled in. */
+    hideAction?: boolean;
     children: React.ReactNode;
 }) {
     const { finalFocus } = useDialogAction({
@@ -127,7 +132,7 @@ function TenantDialog<Values extends object>({
                         >
                             Cancel
                         </Button>
-                        {blockedReason ? (
+                        {hideAction ? null : blockedReason ? (
                             <DisabledReason reason={blockedReason}>
                                 {submit}
                             </DisabledReason>
@@ -153,17 +158,51 @@ export function earliestRenewal(
     return format(addDays(parseISO(from), 1), "yyyy-MM-dd");
 }
 
-/** Extend Renewal (Figma nodes 4604:118792 and 4604:118812). */
+/** What the check just before extending found, when nothing was sent. */
+type ExtendProblem = "moved" | "unset" | "deactivated" | "unread";
+
+const EXTEND_PROBLEM: Record<ExtendProblem, string> = {
+    moved: "The renewal date changed after you opened this, so nothing was sent. Check the new date, then decide again.",
+    unset: "This tenant no longer has a renewal date, so there is nothing to extend.",
+    deactivated:
+        "This tenant was deactivated, so its renewal can no longer be extended.",
+    unread: "We could not check the renewal date just now, so nothing was sent. Try again.",
+};
+
+/**
+ * Extend Renewal (Figma nodes 4604:118792 and 4604:118812). It keeps the date
+ * it mounted with, so give it a new `key` each time it opens. The date is read
+ * again just before sending (AC-7).
+ */
 export function ExtendRenewalDialog({
     renewalDate,
+    readTenant,
     onSave,
     ...dialog
 }: TenantDialogProps & {
     renewalDate: string;
+    /** The tenant as it is now. */
+    readTenant: () => Promise<Tenant>;
     onSave: (input: ExtendRenewalInput) => Promise<void>;
 }) {
+    const [current, setCurrent] = React.useState(renewalDate);
+    const [problem, setProblem] = React.useState<ExtendProblem | null>(null);
+    const ended = problem === "unset" || problem === "deactivated";
+
     const { formik, isLoading } = useExtendRenewalController({
         onSave: async input => {
+            setProblem(null);
+            const now = await readTenant().catch(() => null);
+            if (!now) return setProblem("unread");
+            if (now.status === "DEACTIVATED") return setProblem("deactivated");
+            if (!now.renewalDate) return setProblem("unset");
+            if (now.renewalDate !== current) {
+                setCurrent(now.renewalDate);
+                setProblem("moved");
+                if (input.renewalDate < earliestRenewal(now.renewalDate))
+                    void formik.setFieldValue("renewalDate", null);
+                return;
+            }
             await onSave(input);
             dialog.onOpenChange(false);
         },
@@ -178,6 +217,7 @@ export function ExtendRenewalDialog({
             formik={formik}
             isLoading={isLoading}
             actionLabel="Extend Renewal"
+            hideAction={ended}
             blockedReason={
                 !values.renewalDate
                     ? "Choose the new renewal date first"
@@ -186,13 +226,14 @@ export function ExtendRenewalDialog({
                       : null
             }
         >
+            {problem && <Alert tone="warning">{EXTEND_PROBLEM[problem]}</Alert>}
             <TextField
                 label="Current Renewal Date"
                 disabled
                 className={FIELD_CLASS}
                 field={{
                     name: "currentRenewalDate",
-                    value: formatDate(renewalDate),
+                    value: formatDate(current),
                     onChange: () => {},
                     onBlur: () => {},
                 }}
@@ -206,7 +247,7 @@ export function ExtendRenewalDialog({
             <DateField
                 label="New Renewal Date"
                 placeholder="Select new renewal date"
-                minDate={earliestRenewal(renewalDate)}
+                minDate={earliestRenewal(current)}
                 className={FIELD_CLASS}
                 field={formik.getFieldProps("renewalDate")}
                 meta={formik.getFieldMeta("renewalDate")}
@@ -245,20 +286,23 @@ const DEACTIVATE = {
 
 /**
  * Suspend Tenant (Figma nodes 4604:118773 and 4604:118852), or Deactivate
- * Tenant (4604:118832 and 4604:118871), which also asks for a type.
+ * Tenant (4604:118832 and 4604:118871), which also asks for a type and for the
+ * tenant's name, as it cannot be undone.
  */
 export function EndAccessDialog({
     action,
+    tenantName,
     onSave,
     ...dialog
 }: TenantDialogProps & {
     action: "suspend" | "deactivate";
+    tenantName: string;
     onSave: (input: TenantStatusInput) => Promise<void>;
 }) {
     const deactivating = action === "deactivate";
     const copy = deactivating ? DEACTIVATE : SUSPEND;
-    const { formik, isLoading } = useEndAccessController({
-        withType: deactivating,
+    const { formik, nameMatches, isLoading } = useEndAccessController({
+        confirmName: deactivating ? tenantName : null,
         onSave: async input => {
             await onSave(input);
             dialog.onOpenChange(false);
@@ -280,7 +324,9 @@ export function EndAccessDialog({
                     ? "Choose a type first"
                     : !values.reason
                       ? "Choose a reason first"
-                      : null
+                      : !nameMatches
+                        ? "Type the tenant’s name first"
+                        : null
             }
         >
             {deactivating && (
@@ -311,6 +357,16 @@ export function EndAccessDialog({
                 field={formik.getFieldProps("details")}
                 meta={formik.getFieldMeta("details")}
             />
+            {deactivating && (
+                <TextField
+                    label={`Type “${tenantName}” to confirm`}
+                    placeholder="Enter the tenant’s name"
+                    autoComplete="off"
+                    className={FIELD_CLASS}
+                    field={formik.getFieldProps("typedName")}
+                    meta={formik.getFieldMeta("typedName")}
+                />
+            )}
         </TenantDialog>
     );
 }

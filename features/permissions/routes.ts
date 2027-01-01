@@ -1,12 +1,12 @@
 import { can } from "@/features/permissions/can";
-import type { Permission } from "@/features/permissions/types";
+import type { Permission, PermissionRule } from "@/features/permissions/types";
 import type { Portal } from "@/lib/api/types";
 
 export type RouteAccess = "allow" | "deny" | "unmapped";
 
 type RoutePermission = {
     path: string;
-    access: "signed-in" | { anyOf: readonly Permission[] };
+    access: "signed-in" | PermissionRule;
     /** The portals this section belongs to (spec 0004). Checked before `access`. */
     portals: readonly Portal[];
 };
@@ -102,7 +102,14 @@ export const ROUTE_PERMISSIONS: readonly RoutePermission[] = [
     // Every organisation, for Super Admins only (spec 0029).
     needs("/tenants", "TENANT_MANAGEMENT.read", PLATFORM),
     // Page level only (no nav item): provisioning and editing a tenant.
-    needs("/tenants/new", "TENANT_MANAGEMENT.write", PLATFORM),
+    // Provisioning also chooses a plan, so it needs to read them (AC-4).
+    {
+        path: "/tenants/new",
+        access: {
+            allOf: ["TENANT_MANAGEMENT.write", "SUBSCRIPTION_BILLING.read"],
+        },
+        portals: PLATFORM,
+    },
     needs("/tenants/edit", "TENANT_MANAGEMENT.write", PLATFORM),
     // Billing rates and one plan's rate, for Super Admins only (spec 0025).
     needs("/billing", "SUBSCRIPTION_BILLING.read", PLATFORM),

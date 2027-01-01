@@ -15,8 +15,8 @@ module permission model comes from
 - `flatten.ts`: `flattenModuleAccess`, the `/auth/me` module matrix to
   `Permission[]`. An unknown module grants nothing (fail closed).
 - `portals.ts`: `PORTAL_LABELS`, keyed by the wire `Portal` values.
-- `can.ts`: `can(permissions, check)`, pure. `check` is one permission or
-  `{ anyOf: [...] }`; an empty `anyOf` is false.
+- `can.ts`: `can(permissions, check)`, pure. `check` is one permission,
+  `{ anyOf: [...] }` or `{ allOf: [...] }`; an empty list is false.
 - `routes.ts`: `ROUTE_PERMISSIONS`,
   `resolveRouteAccess(pathname, permissions, portal)`,
   `resolvePostSignInPath(next, permissions, portal)`, and the sign in route
@@ -42,10 +42,9 @@ module permission model comes from
 - Renaming a section means updating `ROUTE_PERMISSIONS` in the same change.
 - The guard is a convenience, not a security boundary; the API checks every
   call.
-- Any sign out path other than the "Sign out" button must read the portal
-  first, dispatch `logout`, and then call
-  `router.replace(signInPathFor(portal))` itself, because the guard does not
-  navigate on sign out (spec 0002 AC-16).
+- Any sign out path other than the "Sign out" button must read the portal first,
+  dispatch `logout`, and then call `router.replace(signInPathFor(portal))`
+  itself, because the guard does not navigate on sign out (spec 0002 AC-16).
 - There are two sign in routes, `/sign-in` (TENANT) and `/platform/sign-in`
   (PLATFORM). Neither is a `ROUTE_PERMISSIONS` section, and both are refused as
   a `next`.
@@ -57,8 +56,8 @@ module permission model comes from
 ## Trying roles locally
 
 In mock mode the `/auth/me` fixture (`mocks/fixtures/stubMe.ts`, every line
-`STUB:`) picks the role from the email:
-`platform@`, `clinical@`, `finance@`, `kyc@`, `supervisors@`, `support@`,
-`readonly@` (all `@careconnect.test`); any other email is Tenant Admin.
+`STUB:`) picks the role from the email: `platform@`, `clinical@`, `finance@`,
+`kyc@`, `supervisors@`, `support@`, `readonly@` (all `@careconnect.test`); any
+other email is Tenant Admin.
 
 _Drafted by /sync from the introducing change, worth a quick human pass._

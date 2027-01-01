@@ -2,7 +2,7 @@ import type { Permission, PermissionCheck } from "@/features/permissions/types";
 
 /**
  * Answers "can this admin do X". Pure, so it works anywhere. An empty
- * `anyOf` is always false.
+ * `anyOf` or `allOf` is always false.
  */
 export function can(
     permissions: readonly Permission[],
@@ -11,5 +11,8 @@ export function can(
     if (typeof check === "string") {
         return permissions.includes(check);
     }
-    return check.anyOf.some(permission => permissions.includes(permission));
+    const holds = (permission: Permission) => permissions.includes(permission);
+    if ("allOf" in check)
+        return check.allOf.length > 0 && check.allOf.every(holds);
+    return check.anyOf.some(holds);
 }

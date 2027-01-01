@@ -9,9 +9,11 @@ import {
     tenantsApi,
     type TenantListParams,
 } from "@/features/tenants/api/tenantsApi";
+import type { TenantVersion } from "@/features/tenants/safety";
 import type {
     ExtendRenewalInput,
     ProvisionTenantInput,
+    RecordPaymentInput,
     SubscriptionInput,
     TenantInput,
     TenantStatusInput,
@@ -51,7 +53,31 @@ export const tenantsQueries = {
             queryKey: tenantsKeys.subscription(id),
             queryFn: ({ signal }) => tenantsApi.subscription(id, signal),
         }),
+    /**
+     * One read for one opening of a dialog. Outside `["tenants"]` and never
+     * stale, so nothing refreshes it while the admin decides.
+     */
+    opening: (id: string, turn: number) =>
+        queryOptions({
+            queryKey: ["tenantOpening", id, turn],
+            queryFn: ({ signal }) => tenantsApi.version(id, signal),
+            staleTime: Infinity,
+            gcTime: 0,
+        }),
 };
+
+/** Puts a fresh read behind the page, after a check found a change. */
+export function showVersion(
+    queryClient: QueryClient,
+    id: string,
+    { detail, subscription }: TenantVersion,
+) {
+    queryClient.setQueryData(tenantsQueries.detail(id).queryKey, detail);
+    queryClient.setQueryData(
+        tenantsQueries.subscription(id).queryKey,
+        subscription,
+    );
+}
 
 /**
  * Every change reaches the list, the figures and both detail responses, so
@@ -62,7 +88,8 @@ const refresh = (queryClient: QueryClient) =>
 
 /**
  * One mutation for each action. A failed one toasts the server's message,
- * except on the two forms, which put a taken subdomain beside its field.
+ * except on the two forms, which put a taken subdomain beside its field, and
+ * Record Payment, which must check first when the answer is lost.
  */
 export const tenantsMutations = {
     provision: (queryClient: QueryClient) =>
@@ -88,6 +115,13 @@ export const tenantsMutations = {
         mutationOptions({
             mutationFn: (input: ExtendRenewalInput) =>
                 tenantsApi.extendRenewal(id, input),
+            onSuccess: () => refresh(queryClient),
+        }),
+    recordPayment: (queryClient: QueryClient, id: string) =>
+        mutationOptions({
+            mutationFn: (input: RecordPaymentInput) =>
+                tenantsApi.recordPayment(id, input),
+            meta: { toast: false },
             onSuccess: () => refresh(queryClient),
         }),
     suspend: (queryClient: QueryClient, id: string) =>

@@ -19,7 +19,7 @@ import {
 } from "@/features/patients/components/detail/HealthRecordDialog";
 import { LinkPatientDeviceDialog } from "@/features/patients/components/detail/LinkPatientDeviceDialog";
 import { ReviewUpdateSheet } from "@/features/patients/components/detail/ReviewUpdateSheet";
-import { ClashDialog } from "@/features/patients/components/ClashDialog";
+import { ClashDialog } from "@/components/patterns/dialogs";
 import { HealthHistory } from "@/features/patients/components/detail/HealthHistory";
 import { ChoicesDialog } from "@/features/patients/components/ChoicesDialog";
 import {
@@ -48,7 +48,7 @@ import {
     toStatusInput,
     type UpdateSide,
 } from "@/features/patients/healthRecords";
-import { readFresh, useClash } from "@/features/patients/hooks/useClash";
+import { readFresh, useClash } from "@/hooks/useClash";
 import {
     NOTE_MAX,
     type RecordKind,

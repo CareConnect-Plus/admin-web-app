@@ -1,3 +1,4 @@
+import { addMonths, format, parseISO } from "date-fns";
 import { http, HttpResponse } from "msw/http";
 
 import type {
@@ -7,6 +8,7 @@ import type {
 import type {
     ExtendRenewalInput,
     ProvisionTenantInput,
+    RecordPaymentInput,
     Subscription,
     SubscriptionInput,
     Tenant,
@@ -270,6 +272,9 @@ const configure: Answer = async ({ request, caller, id }) => {
     const maxCarers = input.maxCarers ?? plan.maxCarers;
     record.tenant = {
         ...record.tenant,
+        planCode: plan.code,
+        planName: plan.name,
+        monthlyFee: plan.monthlyFee,
         startDate: input.startDate,
         renewalDate: input.renewalDate,
         renewalMethod: input.renewalMethod ?? record.tenant.renewalMethod,
@@ -310,6 +315,32 @@ const extend: Answer = async ({ request, caller, id }) => {
     return toSubscription(record);
 };
 
+/** ASSUMED: with no renewal date, the payment is kept and no date is made up. */
+const pay: Answer = async ({ request, caller, id }) => {
+    const record = find(id);
+    if (!record) return notFound();
+    const { paidOn, note } = await readJson<RecordPaymentInput>(request);
+    const today = toIsoDate(new Date());
+    if (paidOn && paidOn > today) return invalid("Choose today or earlier.");
+    const { renewalDate, billingCycle } = record.tenant;
+    record.tenant = {
+        ...record.tenant,
+        lastPaymentOn: paidOn ?? today,
+        paymentStatus: "PAID",
+        renewalDate:
+            renewalDate &&
+            format(
+                addMonths(
+                    parseISO(renewalDate),
+                    billingCycle === "ANNUAL" ? 12 : 1,
+                ),
+                "yyyy-MM-dd",
+            ),
+    };
+    log(record, caller, "Payment Recorded", note ?? null);
+    return toSubscription(record);
+};
+
 /** Suspends, deactivates or reactivates, and returns the changed record. */
 async function setStatus(
     id: string,
@@ -344,6 +375,7 @@ export const tenantsHandlers = [
     }),
     on("put", "/:id/subscription", configure),
     on("post", "/:id/renewal/extend", extend),
+    on("post", "/:id/renewal/payment", pay),
     on("post", "/:id/suspend", async ({ id, request }) => {
         const record = await setStatus(id, "SUSPENDED", request);
         return record ? toSummary(record) : notFound();

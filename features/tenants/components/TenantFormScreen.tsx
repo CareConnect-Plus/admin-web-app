@@ -9,25 +9,36 @@ import { Form } from "@/components/form/form";
 import { SelectField } from "@/components/form/select-field";
 import { SubmitButton } from "@/components/form/submit-button";
 import { TextField } from "@/components/form/text-field";
+import { ClashDialog } from "@/components/patterns/dialogs";
 import { DisabledReason } from "@/components/patterns/disabled-reason";
-import { PageHeader } from "@/components/patterns/page";
+import { PageHeader, type BreadcrumbItem } from "@/components/patterns/page";
+import { EmptyState } from "@/components/patterns/states";
 import { buttonVariants } from "@/components/ui/button";
+import { UserGroupSolidIcon } from "@/features/dashboard/icons";
 import { UserGroupIcon } from "@/features/shell/icons";
-import { tenantsMutations } from "@/features/tenants/api/tenantsQueries";
+import { tenantsApi } from "@/features/tenants/api/tenantsApi";
+import {
+    tenantsMutations,
+    tenantsQueries,
+} from "@/features/tenants/api/tenantsQueries";
 import { PlanField } from "@/features/tenants/components/PlanOption";
 import { TenantGate } from "@/features/tenants/components/TenantGate";
 import {
     EMAIL_MAX,
     NAME_MAX,
     SUBDOMAIN_MAX,
+    toRecord,
+    toRecordInput,
     useTenantFormController,
-    type TenantFormInput,
+    type TenantFormValues,
 } from "@/features/tenants/hooks/useTenantFormController";
+import { recordClash } from "@/features/tenants/safety";
 import {
     ORGANIZATION_TYPE,
     SUBDOMAIN_SUFFIX,
 } from "@/features/tenants/tenantLabels";
 import type { Tenant } from "@/features/tenants/types";
+import { readFresh, useClash } from "@/hooks/useClash";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 
@@ -46,12 +57,89 @@ const SELECT_CLASS = `${FIELD} **:data-[slot=select-trigger]:h-12 **:data-[slot=
 
 /** Edit Tenant Record. The Figma draws the button but not the form. */
 export function EditTenantScreen({ tenantId }: { tenantId: string }) {
+    const [turn, setTurn] = React.useState(0);
     return (
         <TenantGate tenantId={tenantId}>
-            {({ tenant }) => <TenantFormScreen tenant={tenant} />}
+            {({ tenant }) => (
+                <EditTenant
+                    key={turn}
+                    tenant={tenant}
+                    onReload={() => setTurn(turn + 1)}
+                />
+            )}
         </TenantGate>
     );
 }
+
+/** Keeps the tenant as it was on opening, whatever refreshes behind it. */
+function EditTenant({
+    tenant: latest,
+    onReload,
+}: {
+    tenant: Tenant;
+    onReload: () => void;
+}) {
+    const [tenant] = React.useState(latest);
+    return tenant.status === "DEACTIVATED" ? (
+        <ReadOnlyTenant tenant={tenant} />
+    ) : (
+        <TenantFormScreen tenant={tenant} onReload={onReload} />
+    );
+}
+
+const breadcrumbFor = (tenant: Tenant | null): BreadcrumbItem[] => [
+    { label: "Tenant Management", href: LIST, icon: UserGroupIcon },
+    ...(tenant
+        ? [{ label: "Tenant detail", href: `${LIST}/${tenant.id}` }]
+        : []),
+    { label: tenant ? "Edit tenant" : "Add tenant" },
+];
+
+/** This Figma frame draws a 28px bold title, 7px above its text. */
+const HEADER_CLASS =
+    "gap-4.5 [&_h1]:text-[1.75rem] [&_h1]:leading-[normal] [&_h1]:font-bold [&>div>div:first-child]:gap-1.75";
+
+/** A deactivated tenant's edit page, opened by its URL (AC-18). */
+function ReadOnlyTenant({ tenant }: { tenant: Tenant }) {
+    return (
+        <div className="flex flex-col gap-8">
+            <PageHeader
+                className={HEADER_CLASS}
+                breadcrumb={breadcrumbFor(tenant)}
+                title="Edit Tenant Record"
+            />
+            <section className="border-border bg-card rounded-md border">
+                <EmptyState
+                    size="panel"
+                    icon={UserGroupSolidIcon}
+                    title="This record can no longer change"
+                    text={`${tenant.name} has been deactivated. Its record is kept, and you can still read it.`}
+                    action={
+                        <Link
+                            href={`${LIST}/${tenant.id}`}
+                            className={cn(
+                                buttonVariants({
+                                    variant: "secondary",
+                                    size: "sm",
+                                }),
+                                "mt-3 font-semibold",
+                            )}
+                        >
+                            View tenant
+                        </Link>
+                    }
+                />
+            </section>
+        </div>
+    );
+}
+
+const CLASH_TEXT = {
+    saveText:
+        "Someone else changed this tenant after you opened it. Reload to see their changes, which clears what you typed. Saving anyway keeps what you changed here, and keeps their changes everywhere else.",
+    reloadText:
+        "This tenant was deactivated after you opened it, so its record can no longer change. Reload to see it as it is now. This clears what you typed.",
+};
 
 /**
  * Provision New Tenant (spec 0029, Figma nodes 4604:118569 and 4604:118629),
@@ -60,9 +148,14 @@ export function EditTenantScreen({ tenantId }: { tenantId: string }) {
  */
 export function TenantFormScreen({
     tenant = null,
+    onReload,
 }: {
+    /** As it was when the form opened. */
     tenant?: Tenant | null;
+    /** Starts the form again from the newest record. */
+    onReload?: () => void;
 }) {
+    const clash = useClash();
     const router = useRouter();
     const queryClient = useQueryClient();
     const provisioning = useMutation(tenantsMutations.provision(queryClient));
@@ -71,20 +164,36 @@ export function TenantFormScreen({
     );
     const back = tenant ? `${LIST}/${tenant.id}` : LIST;
 
-    const save = async ({ record: input, planCode }: TenantFormInput) => {
+    const save = async (values: TenantFormValues) => {
         if (tenant) {
+            const now = await readFresh(() => tenantsApi.detail(tenant.id));
+            if (!now) return;
+            const found = recordClash(tenant, now.tenant);
+            const answer =
+                found === "none" ? "save" : await clash.ask(found === "ask");
+            if (answer === "cancel") return;
+            if (answer === "reload") {
+                queryClient.setQueryData(
+                    tenantsQueries.detail(tenant.id).queryKey,
+                    now,
+                );
+                onReload?.();
+                return;
+            }
+            const input = toRecordInput(values, tenant, now.tenant);
             await updating.mutateAsync(input);
             notify.success(
                 "Tenant record updated",
                 `${input.name} is up to date.`,
             );
         } else {
+            const input = toRecord(values);
             await provisioning.mutateAsync({
                 organizationName: input.name,
-                organizationSlug: input.subdomain, // ASSUMED: the form has no separate slug
+                organizationSlug: input.subdomain ?? "", // ASSUMED: the form has no separate slug
                 organizationType: input.organizationType,
                 subdomain: input.subdomain,
-                subscriptionTier: planCode ?? "",
+                subscriptionTier: values.planCode ?? "",
                 adminFullName: input.contactName,
                 adminEmail: input.contactEmail,
                 adminPhone: input.contactPhone,
@@ -97,13 +206,17 @@ export function TenantFormScreen({
         router.push(back);
     };
 
-    const { formik, filled, isLoading } = useTenantFormController({
+    const { formik, filled, optional, isLoading } = useTenantFormController({
         tenant,
         onSave: save,
     });
 
+    const optionalHint = (name: Parameters<typeof optional>[0]) =>
+        optional(name) ? "Optional" : undefined;
     const blocked = !filled
-        ? "Fill in every field first"
+        ? tenant
+            ? "Fill in every needed field first"
+            : "Fill in every field first"
         : tenant && !formik.dirty
           ? "No changes yet"
           : null;
@@ -119,18 +232,9 @@ export function TenantFormScreen({
 
     return (
         <div className="flex flex-col gap-8">
-            {/* This Figma frame draws a 28px bold title, 7px above its text. */}
             <PageHeader
-                className="gap-4.5 [&_h1]:text-[1.75rem] [&_h1]:leading-[normal] [&_h1]:font-bold [&>div>div:first-child]:gap-1.75"
-                breadcrumb={[
-                    {
-                        label: "Tenant Management",
-                        href: LIST,
-                        icon: UserGroupIcon,
-                    },
-                    ...(tenant ? [{ label: "Tenant detail", href: back }] : []),
-                    { label: tenant ? "Edit tenant" : "Add tenant" },
-                ]}
+                className={HEADER_CLASS}
+                breadcrumb={breadcrumbFor(tenant)}
                 title={tenant ? "Edit Tenant Record" : "Provision New Tenant"}
                 description={
                     <span className="block text-base leading-[normal]">
@@ -162,6 +266,7 @@ export function TenantFormScreen({
                             />
                             <SelectField
                                 label="Organization Type"
+                                hint={optionalHint("organizationType")}
                                 placeholder="Select the organization type"
                                 options={TYPE_OPTIONS}
                                 className={SELECT_CLASS}
@@ -173,6 +278,7 @@ export function TenantFormScreen({
                             />
                             <TextField
                                 label="Subdomain"
+                                hint={optionalHint("subdomain")}
                                 placeholder="Enter subdomain for this organization"
                                 autoComplete="off"
                                 maxLength={SUBDOMAIN_MAX}
@@ -204,6 +310,7 @@ export function TenantFormScreen({
                             />
                             <TextField
                                 label="Phone Number"
+                                hint={optionalHint("contactPhone")}
                                 type="tel"
                                 placeholder="000 0000 000"
                                 autoComplete="off"
@@ -245,6 +352,7 @@ export function TenantFormScreen({
                     )}
                 </div>
             </Form>
+            <ClashDialog {...clash.dialog} {...CLASH_TEXT} />
         </div>
     );
 }
