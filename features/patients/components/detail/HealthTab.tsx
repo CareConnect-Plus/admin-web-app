@@ -4,6 +4,7 @@ import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PlusIcon, TrashIcon } from "lucide-react";
 
+import { Loaded } from "@/components/patterns/states";
 import { ConfirmDialog, ReasonDialog } from "@/components/patterns/dialogs";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -35,7 +36,6 @@ import {
     ToneBadge,
     useDialogItem,
 } from "@/features/patients/components/PatientBits";
-import { Loaded } from "@/features/patients/components/PatientGate";
 import { doseText, readTimes } from "@/features/patients/doses";
 import {
     allergyValues,

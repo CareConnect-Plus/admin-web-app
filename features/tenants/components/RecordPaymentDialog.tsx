@@ -11,6 +11,7 @@ import { Alert } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { tenantsApi } from "@/features/tenants/api/tenantsApi";
 import {
+    refreshTenants,
     showVersion,
     tenantsMutations,
     tenantsQueries,
@@ -21,11 +22,10 @@ import {
     TenantDialog,
     type TenantDialogProps,
 } from "@/features/tenants/components/TenantDialogs";
-import { DETAILS_MAX } from "@/features/tenants/hooks/useEndAccessController";
 import { useRecordPaymentController } from "@/features/tenants/hooks/useRecordPaymentController";
 import {
-    paymentConfirmed,
-    paymentUnanswered,
+    paymentSettled,
+    paymentSent,
     selectUnconfirmedPayment,
 } from "@/features/tenants/reducer/paymentsSlice";
 import {
@@ -33,6 +33,7 @@ import {
     paymentMoved,
     type PaymentFacts,
 } from "@/features/tenants/safety";
+import { DETAILS_MAX } from "@/features/tenants/tenantLabels";
 import type { RecordPaymentInput, Tenant } from "@/features/tenants/types";
 import { isRetryable, toApiClientError } from "@/lib/api/errors";
 import { formatDate } from "@/lib/format";
@@ -80,10 +81,19 @@ export function RecordPaymentDialog({
     const [later, setLater] = React.useState<PaymentFacts | null>(null);
     const [notice, setNotice] = React.useState<Notice>(null);
     const kept = later ?? (opening.data ? paymentFacts(opening.data) : null);
+    const stored = useAppSelector(state => selectUnconfirmedPayment(state, id));
+    // While one is being sent, its own mark is no reason to warn yet.
+    const [sending, setSending] = React.useState<{
+        earlier: PaymentFacts | null;
+    } | null>(null);
     /** The tenant just before a payment whose answer never came. */
-    const unconfirmed = useAppSelector(state =>
-        selectUnconfirmedPayment(state, id),
-    );
+    const unconfirmed = sending ? sending.earlier : stored;
+
+    const change = (open: boolean) => {
+        // The admin may be on the way to Subscription History to check.
+        if (!open && unconfirmed) void refreshTenants(queryClient);
+        dialog.onOpenChange(open);
+    };
 
     /** Reads again and shows it, here and on the page behind. */
     const look = async () => {
@@ -113,9 +123,13 @@ export function RecordPaymentDialog({
             return;
         }
 
+        // Marked first: this page may be gone before the answer comes.
+        const earlier = stored;
+        setSending({ earlier });
+        dispatch(paymentSent({ tenantId: id, before: kept }));
         try {
             const answer = await recording.mutateAsync(input);
-            dispatch(paymentConfirmed(id));
+            dispatch(paymentSettled(id));
             // `tenant` is optional in the contract.
             const renewalDate = (answer.tenant as Tenant | undefined)
                 ?.renewalDate;
@@ -128,17 +142,19 @@ export function RecordPaymentDialog({
             dialog.onOpenChange(false);
         } catch (thrown) {
             const error = toApiClientError(thrown);
-            if (error.code === "SESSION_ENDED") return;
-            // Refused, so nothing was recorded.
+            // Refused, so nothing was recorded. An earlier one may still be.
             if (error.status !== null && !isRetryable(error)) {
-                notify.error("Payment not recorded", error.message);
+                if (!earlier) dispatch(paymentSettled(id));
+                setSending(null);
+                if (error.code !== "SESSION_ENDED")
+                    notify.error("Payment not recorded", error.message);
                 return;
             }
-            dispatch(paymentUnanswered({ tenantId: id, before: kept }));
             void formik.setFieldValue("checked", false);
             const after = await look().catch(() => null);
             if (after) after.show();
             else setNotice("lost-unread");
+            setSending(null);
         }
     };
     const { formik, today, isLoading } = useRecordPaymentController({
@@ -155,6 +171,7 @@ export function RecordPaymentDialog({
     return (
         <TenantDialog
             {...dialog}
+            onOpenChange={change}
             title="Record Payment"
             description={`Record a subscription payment from ${name}.`}
             formik={formik}

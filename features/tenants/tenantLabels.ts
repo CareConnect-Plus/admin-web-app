@@ -72,6 +72,9 @@ export function planLimitsText({
 export const visitChange = (today: number, yesterday: number) =>
     yesterday === 0 ? null : (today - yesterday) / yesterday;
 
+/** Why access ends, or a payment note. ASSUMED: the contract gives no limit. */
+export const DETAILS_MAX = 500;
+
 /*
  * ASSUMED: every reason below. The Figma shows one of each, and the contract
  * takes any text.

@@ -6,8 +6,6 @@ import * as Yup from "yup";
 import { matchesPhrase } from "@/components/patterns/dialogs";
 import type { TenantStatusInput } from "@/features/tenants/types";
 
-export const DETAILS_MAX = 500; // ASSUMED: the contract gives no limit
-
 /**
  * Suspend Tenant, or Deactivate Tenant when `confirmName` is given: that also
  * asks for a type, and for this name to be typed.

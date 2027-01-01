@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
+import type { OnUrlUpdateFunction } from "nuqs/adapters/testing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { notFoundPage } from "@/features/patients/components/patients.test-utils";
@@ -300,10 +301,8 @@ describe("when the API refuses or fails", () => {
 
     it("still shows the record when the subscription does not load", async () => {
         server.use(
-            http.get(
-                `${TENANTS_URL}/:id/subscription`,
-                () => refuse("No subscription today."),
-                { once: true },
+            http.get(`${TENANTS_URL}/:id/subscription`, () =>
+                refuse("No subscription today."),
             ),
         );
         const user = await renderScreen(ACTIVE);
@@ -311,7 +310,11 @@ describe("when the API refuses or fails", () => {
 
         // The sheet says so, and opens on the form once a retry works.
         const sheet = within(await choose(user, "Subscription configuration"));
-        expect(sheet.getByText("No subscription today.")).toBeVisible();
+        expect(await sheet.findByText("No subscription today.")).toBeVisible();
+        expect(
+            sheet.getByRole("button", { name: "Save Configuration" }),
+        ).toHaveAccessibleDescription("Wait for the subscription first");
+        server.resetHandlers();
         await user.click(sheet.getByRole("button", { name: /again|retry/i }));
         expect(
             await screen.findByLabelText("Maximum Active Patients"),
@@ -439,5 +442,110 @@ describe("who sees what", () => {
     it("shows not found for a tenant that does not exist", async () => {
         await renderTenants(<TenantDetailScreen tenantId="nope" />);
         expect(await notFoundPage()).toBeVisible();
+    });
+});
+
+// covers: spec 0029 AC-3, AC-7, AC-8, AC-18
+describe("the menu and the tabs, by tenant", () => {
+    const items = async (user: UserEvent) => {
+        await user.click(screen.getByRole("button", { name: "More actions" }));
+        return (await screen.findAllByRole("menuitem")).map(
+            item => item.textContent,
+        );
+    };
+
+    it("keeps every action for a suspended tenant", async () => {
+        const user = await renderScreen(SUSPENDED);
+        expect(
+            screen.getByRole("link", { name: "Edit Tenant Record" }),
+        ).toHaveAttribute("href", `/tenants/edit/${SUSPENDED}`);
+        expect(await items(user)).toEqual([
+            "Subscription configuration",
+            "Extend renewal",
+            "Record payment",
+            "Reactivate tenant",
+            "Deactivate tenant",
+        ]);
+    });
+
+    it("leaves Extend renewal out with no renewal date", async () => {
+        tenantNow(1005).tenant.renewalDate = null;
+        const user = await renderScreen(ACTIVE);
+        expect(await items(user)).toEqual([
+            "Subscription configuration",
+            "Record payment",
+            "Suspend tenant",
+            "Deactivate tenant",
+        ]);
+    });
+
+    it("keeps the open tab in the URL", async () => {
+        const onUrlUpdate = vi.fn<OnUrlUpdateFunction>();
+        const user = await renderTenants(
+            <TenantDetailScreen tenantId={ACTIVE} />,
+            { onUrlUpdate },
+        );
+        await user.click(
+            await screen.findByRole("tab", { name: "Renewal Details" }),
+        );
+        expect(
+            await screen.findByRole("region", { name: "Subscription History" }),
+        ).toBeVisible();
+        expect(onUrlUpdate.mock.lastCall?.[0].queryString).toContain(
+            "tab=renewal",
+        );
+    });
+});
+
+describe("ending access", () => {
+    it("sends the type, reason and details, and never the typed name", async () => {
+        const bodies: unknown[] = [];
+        server.use(
+            http.post(`${TENANTS_URL}/:id/deactivate`, async ({ request }) => {
+                bodies.push(await request.json());
+                return HttpResponse.json(
+                    { error: "NOPE", message: "Not today." },
+                    { status: 409 },
+                );
+            }),
+        );
+        const user = await renderScreen(ACTIVE);
+        const dialog = within(await choose(user, "Deactivate tenant"));
+        const confirm = () =>
+            dialog.getByRole("button", { name: "Deactivate Tenant" });
+        expect(confirm()).toHaveAccessibleDescription("Choose a type first");
+        await pick(user, "Deactivation Type", "Involuntary");
+        expect(confirm()).toHaveAccessibleDescription("Choose a reason first");
+        await pick(user, "Reason for Deactivation", "Breach of Terms");
+        await user.type(dialog.getByLabelText("Additional Details"), " Fraud ");
+        await user.type(
+            dialog.getByLabelText(/^Type “Lagos HomeCare/),
+            "Lagos HomeCare Specialists",
+        );
+        await user.click(confirm());
+
+        await waitFor(() => expect(failure).toHaveBeenCalledWith("Not today."));
+        expect(bodies).toEqual([
+            {
+                type: "Involuntary",
+                reason: "Breach of Terms",
+                details: "Fraud",
+            },
+        ]);
+        expect(tenantNow(1005).tenant.status).toBe("ACTIVE");
+    });
+
+    it("forgets the answers on Cancel and changes nothing", async () => {
+        const user = await renderScreen(ACTIVE);
+        const dialog = within(await choose(user, "Suspend tenant"));
+        await pick(user, "Reason for Suspension", "Policy Violation");
+        await user.click(dialog.getByRole("button", { name: "Cancel" }));
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        expect(tenantNow(1005).tenant.status).toBe("ACTIVE");
+
+        await choose(user, "Suspend tenant");
+        expect(
+            screen.getByLabelText("Reason for Suspension"),
+        ).toHaveTextContent("Select a reason");
     });
 });

@@ -22,14 +22,12 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog";
-import {
-    DETAILS_MAX,
-    useEndAccessController,
-} from "@/features/tenants/hooks/useEndAccessController";
+import { useEndAccessController } from "@/features/tenants/hooks/useEndAccessController";
 import { useExtendRenewalController } from "@/features/tenants/hooks/useExtendRenewalController";
 import {
     DEACTIVATION_REASONS,
     DEACTIVATION_TYPES,
+    DETAILS_MAX,
     EXTENSION_REASONS,
     SUSPENSION_REASONS,
 } from "@/features/tenants/tenantLabels";

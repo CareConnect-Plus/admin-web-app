@@ -4,11 +4,18 @@ import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Permission } from "@/features/permissions/types";
+import { PLANS_STUB } from "@/features/plans/stubs/plans";
 import { toIsoDate } from "@/lib/format";
 import { notify } from "@/lib/notify";
 import { server } from "@/mocks/node";
 
-import { renderTenants, tenantNow, TENANTS_URL } from "./tenants.test-utils";
+import {
+    goTo,
+    Pages,
+    renderTenants,
+    tenantNow,
+    TENANTS_URL,
+} from "./tenants.test-utils";
 import { TenantDetailScreen } from "./TenantDetailScreen";
 
 // covers: spec 0029 AC-6, AC-7 and AC-13 to AC-17 on the tenant page: the
@@ -427,5 +434,483 @@ describe("Record Payment", () => {
         tenantNow(1005).tenant.renewalDate = null;
         await open("Record payment");
         expect(dialog().getByText("No renewal date is set.")).toBeVisible();
+    });
+});
+
+describe("Subscription Configuration: more changes", () => {
+    const save = (user: UserEvent) => press(user, "Save Configuration");
+
+    it("closes after Reload once the tenant was deactivated", async () => {
+        const user = await open("Subscription configuration");
+        await limitTo(user, "1800");
+        tenantNow(1005).tenant.status = "DEACTIVATED";
+        await save(user);
+        await ask("Someone else changed this record");
+        expect(
+            screen.queryByRole("button", { name: "Save anyway" }),
+        ).toBeNull();
+        await press(user, "Reload");
+
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        expect(
+            screen.queryByRole("button", { name: "More actions" }),
+        ).toBeNull();
+        expect(sent).toEqual([]);
+    });
+
+    it("asks before switching a feature off, and names it", async () => {
+        const user = await open("Subscription configuration");
+        await user.click(screen.getByRole("switch", { name: "eMAR" }));
+        await save(user);
+        const dialog = within(await ask("Take this away from the tenant?"));
+        expect(
+            dialog.getAllByRole("listitem").map(item => item.textContent),
+        ).toEqual(["eMAR"]);
+        await press(user, "Save changes");
+        await toast("Subscription configuration saved");
+        expect(sent[0].body).toMatchObject({ disabledFeatures: ["EMAR"] });
+    });
+
+    it("saves a higher limit without asking", async () => {
+        const user = await open("Subscription configuration");
+        await limitTo(user, "1800");
+        await save(user);
+        await toast("Subscription configuration saved");
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+        expect(sent).toHaveLength(1);
+    });
+
+    it.each(["0", "1.5", "-3", "many"])(
+        "refuses %s as a limit",
+        async typed => {
+            const user = await open("Subscription configuration");
+            await limitTo(user, typed);
+            await save(user);
+            await waitFor(() => expect(patients()).toBeInvalid());
+            expect(patients()).toHaveAccessibleDescription(
+                /Enter a whole number, 1 or more/,
+            );
+            expect(sent).toEqual([]);
+        },
+    );
+
+    it("still offers the tenant's own plan once it is archived", async () => {
+        Object.assign(tenantNow(1005).tenant, {
+            planCode: "LEGACY",
+            planName: "Legacy Domiciliary",
+        });
+        await open("Subscription configuration");
+        expect(
+            await screen.findByRole("radio", { name: /Legacy/ }),
+        ).toBeChecked();
+        expect(screen.getAllByRole("radio")).toHaveLength(4);
+    });
+
+    it("will not change a plan that is not in the list of plans", async () => {
+        Object.assign(tenantNow(1005).tenant, {
+            planCode: "BESPOKE",
+            planName: "Bespoke",
+        });
+        await open("Subscription configuration");
+        expect(
+            await screen.findByText(/^This plan is not in the list of plans/),
+        ).toBeVisible();
+        expect(screen.queryByRole("radio")).toBeNull();
+    });
+});
+
+describe("Extend Renewal: the check before sending", () => {
+    /** Opens it on 10 March 2099, with 20 March and a reason chosen. */
+    async function choose() {
+        tenantNow(1005).tenant.renewalDate = "2099-03-10";
+        const user = await open("Extend renewal");
+        await user.click(screen.getByLabelText("New Renewal Date"));
+        await user.click(
+            await screen.findByRole("button", { name: /\b20(th)? March 2099/ }),
+        );
+        await user.click(screen.getByLabelText("Reason for Extension"));
+        await user.click(
+            await screen.findByRole("option", { name: "Service credit" }),
+        );
+        return user;
+    }
+    const extend = (user: UserEvent) => press(user, "Extend Renewal");
+    const expectChoicesKept = () => {
+        expect(screen.getByLabelText(/New Renewal Date/)).toHaveTextContent(
+            "20 Mar 2099",
+        );
+        expect(screen.getByLabelText(/Reason for/)).toHaveTextContent(
+            "Service credit",
+        );
+    };
+
+    it("sends a date that is still later only when pressed again", async () => {
+        const user = await choose();
+        tenantNow(1005).tenant.renewalDate = "2099-03-15";
+        await extend(user);
+        expect(
+            await screen.findByText(/^The renewal date changed after/),
+        ).toBeVisible();
+        expect(screen.getByLabelText("Current Renewal Date")).toHaveValue(
+            "15 Mar 2099",
+        );
+        expect(sent).toEqual([]);
+        expectChoicesKept();
+
+        await extend(user);
+        await toast("Renewal extended successfully");
+        expect(sent).toEqual([
+            {
+                path: "renewal/extend",
+                body: { renewalDate: "2099-03-20", reason: "Service credit" },
+            },
+        ]);
+    });
+
+    it("sends nothing when the date cannot be read, and can try again", async () => {
+        const user = await choose();
+        server.use(
+            http.get(`${TENANTS_URL}/:id`, () => HttpResponse.error(), {
+                once: true,
+            }),
+        );
+        await extend(user);
+        expect(
+            await screen.findByText(/^We could not check the renewal date/),
+        ).toBeVisible();
+        expect(sent).toEqual([]);
+        expectChoicesKept();
+
+        await extend(user);
+        await toast("Renewal extended successfully");
+        expect(sent).toHaveLength(1);
+    });
+
+    it.each([
+        ["deactivated", { status: "DEACTIVATED" }, /^This tenant was deact/],
+        ["left with no date", { renewalDate: null }, /^This tenant no longer/],
+    ])("cannot go on once the tenant was %s", async (_, change, text) => {
+        const user = await choose();
+        Object.assign(tenantNow(1005).tenant, change);
+        await extend(user);
+        expect(await screen.findByText(text)).toBeVisible();
+        expect(
+            screen.queryByRole("button", { name: "Extend Renewal" }),
+        ).toBeNull();
+        expect(sent).toEqual([]);
+    });
+
+    // The form no longer clears itself, so each opening must start empty.
+    it.each(["Cancel", "Extend Renewal"])(
+        "starts empty when opened again after %s",
+        async button => {
+            const user = await choose();
+            await press(user, button);
+            await waitFor(() =>
+                expect(screen.queryByRole("dialog")).toBeNull(),
+            );
+            expect(sent).toHaveLength(button === "Cancel" ? 0 : 1);
+
+            await reopen(user, "Extend renewal");
+            expect(screen.getByLabelText(/New Renewal Date/)).toHaveTextContent(
+                "Select new renewal date",
+            );
+            expect(screen.getByLabelText(/Reason for/)).toHaveTextContent(
+                "Select a reason",
+            );
+        },
+    );
+
+    it("keeps the choices when the server refuses", async () => {
+        const user = await choose();
+        server.use(
+            http.post(`${TENANTS_URL}/:id/renewal/extend`, () =>
+                HttpResponse.json(
+                    { error: "NOPE", message: "Not today." },
+                    { status: 409 },
+                ),
+            ),
+        );
+        await extend(user);
+        await waitFor(() => expect(failure).toHaveBeenCalledWith("Not today."));
+        expect(success).not.toHaveBeenCalled();
+        expectChoicesKept();
+    });
+});
+
+describe("Record Payment: sending once", () => {
+    const record = (user: UserEvent) => press(user, "Record Payment");
+
+    it("treats an ended session as refused, not as a lost answer", async () => {
+        const info = vi.spyOn(notify, "info");
+        const refused = () => new HttpResponse(null, { status: 401 });
+        const user = await open("Record payment");
+        server.use(
+            http.post(`${TENANTS_URL}/:id/renewal/payment`, refused),
+            http.post("*/api/v1/admin/auth/refresh", refused),
+        );
+        await record(user);
+
+        await waitFor(() =>
+            expect(info).toHaveBeenCalledWith(
+                "Your session has ended. Please sign in again.",
+            ),
+        );
+        await waitFor(() =>
+            expect(
+                screen.getByRole("button", { name: "Cancel" }),
+            ).toBeEnabled(),
+        );
+        expect(sent).toHaveLength(1);
+        expect(success).not.toHaveBeenCalled();
+        expect(failure).not.toHaveBeenCalled();
+        expect(screen.queryByText(/could not confirm/)).toBeNull();
+        expect(screen.queryByRole("checkbox")).toBeNull();
+        info.mockRestore();
+    });
+
+    it("sends one payment for a double click", async () => {
+        const user = await open("Record payment");
+        await user.dblClick(
+            screen.getByRole("button", { name: "Record Payment" }),
+        );
+        await toast("Payment recorded successfully");
+        expect(sent).toHaveLength(1);
+    });
+
+    it("sends it on a second press, after showing the other payment", async () => {
+        const user = await open("Record payment");
+        Object.assign(tenantNow(1005).tenant, {
+            renewalDate: "2027-02-28",
+            lastPaymentOn: "2027-01-01",
+        });
+        await record(user);
+        await screen.findByText(/^This payment may already be recorded\./);
+        expect(sent).toEqual([]);
+
+        await record(user);
+        await toast("Payment recorded successfully");
+        expect(sent).toHaveLength(1);
+        expect(tenantNow(1005).tenant.renewalDate).toBe("2027-03-28");
+    });
+
+    it("says a yearly tenant moves on by a year", async () => {
+        tenantNow(1005).tenant.billingCycle = "ANNUAL";
+        await open("Record payment");
+        expect(
+            screen.getByText(/moves the renewal date on by one year\./),
+        ).toBeVisible();
+    });
+
+    it("cannot record before the details load, and retries them", async () => {
+        const user = await renderTenants(<TenantDetailScreen tenantId={ID} />);
+        await screen.findByRole("button", { name: "More actions" });
+        server.use(
+            http.get(
+                `${TENANTS_URL}/:id`,
+                () =>
+                    HttpResponse.json(
+                        { error: "NOPE", message: "Not today." },
+                        { status: 409 },
+                    ),
+                { once: true },
+            ),
+        );
+        await reopen(user, "Record payment");
+        expect(
+            await screen.findByText("We could not load the renewal details"),
+        ).toBeVisible();
+        expect(
+            screen.getByRole("button", { name: "Record Payment" }),
+        ).toHaveAccessibleDescription("Wait for the renewal details first");
+
+        await user.click(screen.getByRole("button", { name: /again|retry/i }));
+        expect(await screen.findByLabelText("Payment Date")).toBeVisible();
+        expect(sent).toEqual([]);
+    });
+});
+
+// From the review of 2027-01-01
+describe("Subscription Configuration: old data", () => {
+    const PLANS_URL = "*/api/v1/admin/sys/plans";
+
+    it("opens on a change made before it, and does not ask about it", async () => {
+        const user = await renderTenants(<TenantDetailScreen tenantId={ID} />);
+        await screen.findByRole("button", { name: "More actions" });
+        // The page holds the old limit before it changes.
+        await waitFor(() =>
+            expect(document.querySelector('[aria-busy="true"]')).toBeNull(),
+        );
+        tenantNow(1005).subscription.maxPatients = 1700;
+        let answer = () => {};
+        const answered = new Promise<void>(resolve => (answer = resolve));
+        server.use(
+            // Returns nothing, so the usual handler answers after the wait.
+            http.get(`${TENANTS_URL}/:id/subscription`, () => answered),
+        );
+        await press(user, "More actions");
+        await user.click(
+            await screen.findByRole("menuitem", {
+                name: "Subscription configuration",
+            }),
+        );
+        await screen.findByRole("dialog");
+
+        // The old limit must not show, or typing could start from it.
+        const limit = { name: "Maximum Active Patients" };
+        expect(screen.queryByRole("textbox", limit)).toBeNull();
+        answer();
+        expect(await screen.findByRole("textbox", limit)).toHaveValue("1700");
+        await limitTo(user, "1800");
+        await press(user, "Save Configuration");
+        await toast("Subscription configuration saved");
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+
+    it("works out the losses from the plans as they are now", async () => {
+        const user = await open("Subscription configuration");
+        await user.clear(patients());
+        server.use(
+            http.get(PLANS_URL, () =>
+                HttpResponse.json(
+                    PLANS_STUB.map(plan =>
+                        plan.code === "ENTERPRISE"
+                            ? { ...plan, maxPatients: 900 }
+                            : plan,
+                    ),
+                ),
+            ),
+        );
+        await press(user, "Save Configuration");
+        const dialog = within(await ask("Take this away from the tenant?"));
+        expect(
+            dialog.getByText(/900 patients, and 1,240 are active now/),
+        ).toBeVisible();
+        expect(sent).toEqual([]);
+    });
+
+    it("saves nothing when the plans cannot be read again", async () => {
+        const user = await open("Subscription configuration");
+        await limitTo(user, "1800");
+        server.use(http.get(PLANS_URL, () => HttpResponse.error()));
+        await press(user, "Save Configuration");
+        await waitFor(() =>
+            expect(failure).toHaveBeenCalledWith(
+                "Nothing was saved",
+                expect.any(String),
+            ),
+        );
+        expect(sent).toEqual([]);
+    });
+});
+
+describe("Record Payment: what is remembered", () => {
+    const PAYMENT_URL = `${TENANTS_URL}/:id/renewal/payment`;
+    const record = (user: UserEvent) => press(user, "Record Payment");
+    const tick = () =>
+        screen.queryByRole("checkbox", {
+            name: "I checked Subscription History",
+        });
+
+    it("warns when the page was left before the answer came", async () => {
+        let answer = () => {};
+        const answered = new Promise<void>(resolve => (answer = resolve));
+        server.use(
+            http.post(PAYMENT_URL, async () => {
+                await answered;
+                return HttpResponse.json(
+                    { error: "NOPE", message: "Not billable." },
+                    { status: 409 },
+                );
+            }),
+        );
+        const user = await renderTenants(
+            <Pages
+                pages={{
+                    record: <TenantDetailScreen tenantId={ID} />,
+                    other: <p>Another page</p>,
+                }}
+            />,
+        );
+        await reopen(user, "Record payment");
+        await record(user);
+        await waitFor(() => expect(sent).toHaveLength(1));
+        // Nothing to warn about yet on the page that is still waiting.
+        expect(tick()).toBeNull();
+
+        await goTo("other");
+        await goTo("record");
+        await reopen(user, "Record payment");
+        expect(
+            screen.getByText(/^We could not confirm this payment\./),
+        ).toBeVisible();
+        await record(user);
+        expect(sent).toHaveLength(1);
+
+        // Refused after all, so there is nothing left to check.
+        answer();
+        await waitFor(() => expect(tick()).toBeNull());
+    });
+
+    it("shows the payment in the history it asks to check", async () => {
+        const user = await renderTenants(<TenantDetailScreen tenantId={ID} />, {
+            search: "?tab=renewal",
+        });
+        await reopen(user, "Record payment");
+        server.use(
+            http.post(PAYMENT_URL, () => {
+                const now = tenantNow(1005);
+                now.tenant.renewalDate = "2027-02-28";
+                now.subscription.events = [
+                    {
+                        id: "paid",
+                        at: "2027-01-01T09:00:00Z",
+                        event: "Payment Recorded",
+                        description: null,
+                        initiatedBy: null,
+                    },
+                    ...now.subscription.events,
+                ];
+                server.use(
+                    http.get(`${TENANTS_URL}/:id`, () => HttpResponse.error()),
+                    http.get(`${TENANTS_URL}/:id/subscription`, () =>
+                        HttpResponse.error(),
+                    ),
+                );
+                return HttpResponse.error();
+            }),
+        );
+        await record(user);
+        await screen.findByText(/^We could not check whether this payment/);
+        expect(screen.queryByText("Payment Recorded")).toBeNull();
+
+        server.resetHandlers();
+        await press(user, "Cancel");
+        expect(await screen.findByText("Payment Recorded")).toBeVisible();
+    });
+
+    it("still asks about a lost payment after a later one is refused", async () => {
+        const user = await open("Record payment");
+        server.use(
+            http.post(PAYMENT_URL, () => HttpResponse.error(), { once: true }),
+        );
+        await record(user);
+        await screen.findByText(/^We could not confirm this payment\./);
+        server.use(
+            http.post(PAYMENT_URL, () =>
+                HttpResponse.json(
+                    { error: "NOPE", message: "Not billable." },
+                    { status: 409 },
+                ),
+            ),
+        );
+        await user.click(await screen.findByRole("checkbox"));
+        await record(user);
+        await waitFor(() => expect(failure).toHaveBeenCalledTimes(1));
+
+        await press(user, "Cancel");
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        await reopen(user, "Record payment");
+        expect(tick()).not.toBeChecked();
     });
 });

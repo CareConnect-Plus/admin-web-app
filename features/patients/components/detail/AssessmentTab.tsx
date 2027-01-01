@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { HistoryIcon } from "lucide-react";
 
+import { Loaded } from "@/components/patterns/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,7 +18,6 @@ import {
     personOf,
     PersonLine,
 } from "@/features/patients/components/PatientBits";
-import { Loaded } from "@/features/patients/components/PatientGate";
 import { orNotProvided } from "@/features/patients/patientLabels";
 import type {
     AssessmentRow,

@@ -3,6 +3,7 @@
 import type * as React from "react";
 import { CheckIcon } from "lucide-react";
 
+import { Loaded } from "@/components/patterns/states";
 import { FieldShell } from "@/components/form/field-shell";
 import { blurOutside } from "@/components/form/radio-group-field";
 import { visibleError, type HelperFieldProps } from "@/components/form/types";
@@ -12,7 +13,6 @@ import { missing } from "@/features/billing/components/rateColumns";
 import { planTitle } from "@/features/plans/components/PlanCard";
 import { usePlans } from "@/features/plans/hooks/usePlans";
 import type { Plan } from "@/features/plans/types";
-import { Loaded } from "@/features/patients/components/PatientGate";
 import {
     LayersThreeIcon,
     LayersTwoIcon,

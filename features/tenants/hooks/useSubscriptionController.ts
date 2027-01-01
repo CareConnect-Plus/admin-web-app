@@ -32,8 +32,9 @@ const schema = Yup.object({
 
 /**
  * Subscription Configuration for one tenant: its plan, limits, dates and
- * features. `initial` is kept from when the form opened. Resolving from
- * `onSave` without saving keeps the edits, and so does rejecting.
+ * features. `initial` is the version the form opened with. It may change once,
+ * from blank, when that version has loaded. Resolving from `onSave` without
+ * saving keeps the edits, and so does rejecting.
  */
 export function useSubscriptionController({
     initial,
@@ -44,6 +45,7 @@ export function useSubscriptionController({
 }) {
     const formik = useFormik<SubscriptionValues>({
         initialValues: initial,
+        enableReinitialize: true,
         validationSchema: schema,
         onSubmit: onSave,
     });

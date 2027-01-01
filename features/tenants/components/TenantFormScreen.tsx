@@ -59,7 +59,7 @@ const SELECT_CLASS = `${FIELD} **:data-[slot=select-trigger]:h-12 **:data-[slot=
 export function EditTenantScreen({ tenantId }: { tenantId: string }) {
     const [turn, setTurn] = React.useState(0);
     return (
-        <TenantGate tenantId={tenantId}>
+        <TenantGate tenantId={tenantId} fresh>
             {({ tenant }) => (
                 <EditTenant
                     key={turn}

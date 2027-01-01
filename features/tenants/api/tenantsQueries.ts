@@ -18,6 +18,7 @@ import type {
     TenantInput,
     TenantStatusInput,
 } from "@/features/tenants/types";
+import { isRetryable } from "@/lib/api/errors";
 
 /** Query keys for Tenant Management, rooted at `["tenants"]`. */
 export const tenantsKeys = {
@@ -55,12 +56,17 @@ export const tenantsQueries = {
         }),
     /**
      * One read for one opening of a dialog. Outside `["tenants"]` and never
-     * stale, so nothing refreshes it while the admin decides.
+     * stale, so nothing refreshes it while the admin decides. The page behind
+     * shows it too, so the two never disagree.
      */
     opening: (id: string, turn: number) =>
         queryOptions({
             queryKey: ["tenantOpening", id, turn],
-            queryFn: ({ signal }) => tenantsApi.version(id, signal),
+            queryFn: async ({ signal, client }) => {
+                const now = await tenantsApi.version(id, signal);
+                showVersion(client, id, now);
+                return now;
+            },
             staleTime: Infinity,
             gcTime: 0,
         }),
@@ -83,8 +89,19 @@ export function showVersion(
  * Every change reaches the list, the figures and both detail responses, so
  * each one refetches them all. Returned, so a dialog closes on fresh data.
  */
-const refresh = (queryClient: QueryClient) =>
+export const refreshTenants = (queryClient: QueryClient) =>
     queryClient.invalidateQueries({ queryKey: tenantsKeys.all });
+
+/**
+ * A lost answer may hide a change that was made, so that refetches too. Not
+ * returned, so the admin is told at once.
+ */
+const refreshAfter = (queryClient: QueryClient) => ({
+    onSuccess: () => refreshTenants(queryClient),
+    onError: (error: unknown) => {
+        if (isRetryable(error)) void refreshTenants(queryClient);
+    },
+});
 
 /**
  * One mutation for each action. A failed one toasts the server's message,
@@ -97,48 +114,48 @@ export const tenantsMutations = {
             mutationFn: (input: ProvisionTenantInput) =>
                 tenantsApi.provision(input),
             meta: { toast: false },
-            onSuccess: () => refresh(queryClient),
+            ...refreshAfter(queryClient),
         }),
     update: (queryClient: QueryClient, id: string) =>
         mutationOptions({
             mutationFn: (input: TenantInput) => tenantsApi.update(id, input),
             meta: { toast: false },
-            onSuccess: () => refresh(queryClient),
+            ...refreshAfter(queryClient),
         }),
     configure: (queryClient: QueryClient, id: string) =>
         mutationOptions({
             mutationFn: (input: SubscriptionInput) =>
                 tenantsApi.configure(id, input),
-            onSuccess: () => refresh(queryClient),
+            ...refreshAfter(queryClient),
         }),
     extendRenewal: (queryClient: QueryClient, id: string) =>
         mutationOptions({
             mutationFn: (input: ExtendRenewalInput) =>
                 tenantsApi.extendRenewal(id, input),
-            onSuccess: () => refresh(queryClient),
+            ...refreshAfter(queryClient),
         }),
     recordPayment: (queryClient: QueryClient, id: string) =>
         mutationOptions({
             mutationFn: (input: RecordPaymentInput) =>
                 tenantsApi.recordPayment(id, input),
             meta: { toast: false },
-            onSuccess: () => refresh(queryClient),
+            ...refreshAfter(queryClient),
         }),
     suspend: (queryClient: QueryClient, id: string) =>
         mutationOptions({
             mutationFn: (input: TenantStatusInput) =>
                 tenantsApi.suspend(id, input),
-            onSuccess: () => refresh(queryClient),
+            ...refreshAfter(queryClient),
         }),
     activate: (queryClient: QueryClient, id: string) =>
         mutationOptions({
             mutationFn: () => tenantsApi.activate(id),
-            onSuccess: () => refresh(queryClient),
+            ...refreshAfter(queryClient),
         }),
     deactivate: (queryClient: QueryClient, id: string) =>
         mutationOptions({
             mutationFn: (input: TenantStatusInput) =>
                 tenantsApi.deactivate(id, input),
-            onSuccess: () => refresh(queryClient),
+            ...refreshAfter(queryClient),
         }),
 };

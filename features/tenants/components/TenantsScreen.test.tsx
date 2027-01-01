@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import type { OnUrlUpdateFunction } from "nuqs/adapters/testing";
+import { describe, expect, it, vi } from "vitest";
 
 import { server } from "@/mocks/node";
 import { getMockStore } from "@/mocks/store";
@@ -195,5 +196,89 @@ describe("TenantsScreen", () => {
         expect(figures.getByText("Figures are down.")).toBeVisible();
         await user.click(figures.getByRole("button"));
         expect(await screen.findByText("Total tenants")).toBeVisible();
+    });
+});
+
+// covers: spec 0029 AC-2, AC-12 (what the URL holds)
+describe("the list and the URL", () => {
+    it("keeps the tab in the URL, and never the search text", async () => {
+        const onUrlUpdate = vi.fn<OnUrlUpdateFunction>();
+        const user = await renderScreen({
+            search: "?plan=ENTERPRISE",
+            onUrlUpdate,
+        });
+        await user.type(
+            screen.getByRole("searchbox", { name: "Search tenants" }),
+            "lagos homecare",
+        );
+        await waitFor(() =>
+            expect(names()).toEqual(["Lagos HomeCare Specialists"]),
+        );
+        await user.click(screen.getByRole("tab", { name: "Active" }));
+
+        await waitFor(() => expect(onUrlUpdate).toHaveBeenCalled());
+        const urls = onUrlUpdate.mock.calls.map(
+            ([{ queryString }]) => queryString,
+        );
+        expect(urls.at(-1)).toContain("tab=active");
+        expect(urls.at(-1)).toContain("plan=ENTERPRISE");
+        expect(urls.join()).not.toMatch(/lagos|homecare/i);
+    });
+
+    it("opens on the tab, plan and page the URL names", async () => {
+        await renderScreen({ search: "?tab=deactivated&plan=ENTERPRISE" });
+        expect(
+            screen.getByRole("tab", { name: "Deactivated" }),
+        ).toHaveAttribute("aria-selected", "true");
+        expect(names()).toEqual(["Bright Care"]);
+    });
+
+    it("goes back to the last page when the URL names one past it", async () => {
+        await renderScreen({ search: "?page=99" });
+        expect(await screen.findByText("Page 10 of 10")).toBeVisible();
+        await waitFor(() => expect(names()).toHaveLength(5));
+    });
+});
+
+describe("finding and reading tenants", () => {
+    it("ignores a plan in the URL when its filter is hidden", async () => {
+        await renderScreen({
+            search: "?plan=ENTERPRISE",
+            permissions: ["TENANT_MANAGEMENT.read"],
+        });
+        expect(names()).toContain("Abuja Nursing Group"); // Professional
+    });
+
+    it("finds a tenant by its ID", async () => {
+        const user = await renderScreen();
+        await user.type(
+            screen.getByRole("searchbox", { name: "Search tenants" }),
+            "ten-1002",
+        );
+        await waitFor(() => expect(names()).toEqual(["Bright Care"]));
+    });
+
+    it("says so when the list does not load, and retries it", async () => {
+        server.use(
+            http.get(
+                `${TENANTS_URL}/directory`,
+                () =>
+                    HttpResponse.json(
+                        { error: "NOPE", message: "Not today." },
+                        { status: 409 },
+                    ),
+                { once: true },
+            ),
+        );
+        const user = await renderTenants(<TenantsScreen />);
+
+        const retry = await screen.findByRole("button", {
+            name: /again|retry/i,
+        });
+        expect(screen.queryByText("No tenants yet")).toBeNull();
+        await user.click(retry);
+        await waitFor(() =>
+            expect(names()).toContain("Lagos HomeCare Specialists"),
+        );
     });
 });

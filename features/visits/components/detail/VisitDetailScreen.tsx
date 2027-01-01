@@ -9,9 +9,9 @@ import {
     SectionCard,
     type BreadcrumbItem,
 } from "@/components/patterns/page";
+import { Loaded } from "@/components/patterns/states";
 import { Badge } from "@/components/ui/badge";
 import { NotYet } from "@/features/finance/components/FinanceBits";
-import { Loaded } from "@/features/patients/components/PatientGate";
 import { styleOf } from "@/features/patients/patientLabels";
 import { Stars } from "@/features/reports/components/ReportBits";
 import { CalendarTickIcon } from "@/features/shell/icons";

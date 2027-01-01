@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import type { FieldHelperProps, FormikProps } from "formik";
 import { ClockIcon } from "lucide-react";
 
+import { Loaded } from "@/components/patterns/states";
 import { CheckboxGroupField } from "@/components/form/checkbox-group-field";
 import { Form } from "@/components/form/form";
 import { RadioGroupField } from "@/components/form/radio-group-field";
@@ -41,10 +42,7 @@ import {
     PatientHeader,
     patientPath,
 } from "@/features/patients/components/PatientBits";
-import {
-    Loaded,
-    PatientGate,
-} from "@/features/patients/components/PatientGate";
+import { PatientGate } from "@/features/patients/components/PatientGate";
 import {
     doseText,
     frequencyOptions,

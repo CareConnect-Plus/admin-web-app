@@ -12,7 +12,11 @@ const schema = Yup.object({
     reason: Yup.string().nullable().required("Choose a reason"),
 });
 
-/** Extend Renewal. The calendar only offers days from `minDate` on. */
+/**
+ * Extend Renewal. The calendar only offers days from `minDate` on. What was
+ * chosen stays until the dialog closes, because `onSave` also resolves when
+ * nothing was sent.
+ */
 export function useExtendRenewalController({
     onSave,
 }: {
@@ -24,10 +28,9 @@ export function useExtendRenewalController({
     }>({
         initialValues: { renewalDate: null, reason: null },
         validationSchema: schema,
-        onSubmit: async ({ renewalDate, reason }, helpers) => {
+        onSubmit: async ({ renewalDate, reason }) => {
             if (!renewalDate || !reason) return;
             await onSave({ renewalDate, reason });
-            helpers.resetForm();
         },
     });
 

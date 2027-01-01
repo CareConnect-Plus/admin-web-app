@@ -1,7 +1,11 @@
+import { useState } from "react";
 import { configureStore } from "@reduxjs/toolkit";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { NuqsTestingAdapter } from "nuqs/adapters/testing";
+import {
+    NuqsTestingAdapter,
+    type OnUrlUpdateFunction,
+} from "nuqs/adapters/testing";
 
 import { authApi } from "@/features/auth/api/authApi";
 import authReducer, { login } from "@/features/auth/reducer/authSlice";
@@ -24,7 +28,12 @@ export async function renderTenants(
     {
         search = "",
         permissions,
-    }: { search?: string; permissions?: Permission[] } = {},
+        onUrlUpdate,
+    }: {
+        search?: string;
+        permissions?: Permission[];
+        onUrlUpdate?: OnUrlUpdateFunction;
+    } = {},
 ) {
     setSession(
         await authApi.refresh({
@@ -37,7 +46,11 @@ export async function renderTenants(
     });
     store.dispatch(login(permissions ? { ...admin, permissions } : admin));
     render(
-        <NuqsTestingAdapter hasMemory searchParams={search}>
+        <NuqsTestingAdapter
+            hasMemory
+            searchParams={search}
+            onUrlUpdate={onUrlUpdate}
+        >
             <TestProviders store={store}>
                 <Thrown>{ui}</Thrown>
             </TestProviders>
@@ -54,5 +67,25 @@ export function tenantNow(n: number) {
     if (!found) throw new Error(`No tenant ${n}`);
     return found;
 }
+
+/**
+ * Two pages in one tab, which share the cache and the store. `goTo` moves
+ * between them as the browser's Back button would, also behind a dialog.
+ */
+export function Pages({ pages }: { pages: Record<string, React.ReactNode> }) {
+    const [page, setPage] = useState(Object.keys(pages)[0]);
+    return (
+        <>
+            {Object.keys(pages).map(name => (
+                <button key={name} onClick={() => setPage(name)}>
+                    {`Go to ${name}`}
+                </button>
+            ))}
+            <div key={page}>{pages[page]}</div>
+        </>
+    );
+}
+export const goTo = (page: string) =>
+    act(async () => screen.getByText(`Go to ${page}`).click());
 
 export const button = (name: string) => screen.getByRole("button", { name });

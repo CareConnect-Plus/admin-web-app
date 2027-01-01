@@ -218,7 +218,12 @@ export function TenantsScreen() {
         filters: FILTERS,
     });
     const status = TABS.find(tab => tab.value === params.tab)?.status;
-    const { plan } = params.filters;
+    const { allowed: canFilter, plans } = usePlans();
+    // A shared link may hold a plan for an admin who cannot see that filter.
+    const plan = canFilter ? params.filters.plan : undefined;
+    const hasActiveFilters = canFilter
+        ? params.hasActiveFilters
+        : params.tab !== "all";
     const { draft, search, onChange, clear } = useTableSearch(params);
     const query = useQuery(
         tenantsQueries.list({
@@ -229,7 +234,6 @@ export function TenantsScreen() {
             size: PAGE_SIZE,
         }),
     );
-    const { allowed: canFilter, plans } = usePlans();
 
     const totalPages = query.data?.totalPages;
     const clamp = React.useEffectEvent((total: number) =>
@@ -241,7 +245,7 @@ export function TenantsScreen() {
     const none =
         query.data?.totalItems === 0 &&
         !query.isPlaceholderData && // Those may be the last search's rows.
-        !params.hasActiveFilters &&
+        !hasActiveFilters &&
         !search;
 
     return (
@@ -351,7 +355,7 @@ export function TenantsScreen() {
                                 onRetry={() => void query.refetch()}
                                 empty={EMPTY}
                                 hasActiveFilters={
-                                    params.hasActiveFilters || search !== ""
+                                    hasActiveFilters || search !== ""
                                 }
                                 onClearFilters={() => {
                                     clear();

@@ -3,16 +3,20 @@ import type { UserEvent } from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { notFoundPage } from "@/features/patients/components/patients.test-utils";
 import { notify } from "@/lib/notify";
 import { server } from "@/mocks/node";
 import { getMockStore } from "@/mocks/store";
 
 import {
     button,
+    goTo,
+    Pages,
     renderTenants,
     tenantNow,
     TENANTS_URL,
 } from "./tenants.test-utils";
+import { TenantDetailScreen } from "./TenantDetailScreen";
 import { EditTenantScreen, TenantFormScreen } from "./TenantFormScreen";
 
 // covers: spec 0029, Figma 4604:118569 (empty) and 4604:118629 (filled)
@@ -283,5 +287,140 @@ describe("Edit Tenant Record", () => {
         expect(
             screen.getByRole("link", { name: "View tenant" }),
         ).toHaveAttribute("href", "/tenants/stub-Ten-1002");
+    });
+});
+
+// covers: spec 0029 AC-5, AC-11, AC-13, AC-18
+describe("when an edit cannot be saved", () => {
+    async function rename() {
+        const user = await renderTenants(
+            <EditTenantScreen tenantId="stub-Ten-1005" />,
+        );
+        await screen.findByLabelText("Phone Number");
+        await user.type(box("Organization Name"), " Ltd");
+        return user;
+    }
+
+    it("saves nothing when the record cannot be read again", async () => {
+        const user = await rename();
+        server.use(http.get(`${TENANTS_URL}/:id`, () => HttpResponse.error()));
+        await user.click(button("Save Changes"));
+
+        await waitFor(() =>
+            expect(failure).toHaveBeenCalledWith(
+                "Nothing was saved",
+                expect.any(String),
+            ),
+        );
+        expect(push).not.toHaveBeenCalled();
+        expect(tenantNow(1005).tenant.name).toBe("Lagos HomeCare Specialists");
+        expect(box("Organization Name")).toHaveValue(
+            "Lagos HomeCare Specialists Ltd",
+        );
+    });
+
+    it("only offers Reload once deactivated, which ends the form", async () => {
+        const user = await rename();
+        tenantNow(1005).tenant.status = "DEACTIVATED";
+        await user.click(button("Save Changes"));
+
+        await screen.findByRole("alertdialog");
+        expect(
+            screen.queryByRole("button", { name: "Save anyway" }),
+        ).toBeNull();
+        await user.click(button("Reload"));
+        expect(
+            await screen.findByText("This record can no longer change"),
+        ).toBeVisible();
+        expect(screen.queryByRole("textbox")).toBeNull();
+        expect(tenantNow(1005).tenant.name).toBe("Lagos HomeCare Specialists");
+    });
+
+    it("goes back to what was typed when the question is closed", async () => {
+        const user = await rename();
+        tenantNow(1005).tenant.contactName = "Ada Obi";
+        await user.click(button("Save Changes"));
+        await screen.findByRole("alertdialog");
+        await user.keyboard("{Escape}");
+
+        await waitFor(() =>
+            expect(screen.queryByRole("alertdialog")).toBeNull(),
+        );
+        expect(box("Organization Name")).toHaveValue(
+            "Lagos HomeCare Specialists Ltd",
+        );
+        expect(push).not.toHaveBeenCalled();
+        expect(tenantNow(1005).tenant.name).toBe("Lagos HomeCare Specialists");
+    });
+
+    it("says beside the field that a subdomain is in use", async () => {
+        const user = await renderTenants(
+            <EditTenantScreen tenantId="stub-Ten-1005" />,
+        );
+        await screen.findByLabelText("Phone Number");
+        await user.clear(box("Subdomain"));
+        await user.type(box("Subdomain"), "bright-care");
+        await user.click(button("Save Changes"));
+
+        await waitFor(() =>
+            expect(box("Subdomain")).toHaveAccessibleDescription(
+                /Another tenant uses this subdomain/,
+            ),
+        );
+        expect(box("Subdomain")).toBeInvalid();
+        expect(failure).not.toHaveBeenCalled();
+        expect(push).not.toHaveBeenCalled();
+    });
+
+    it("shows any other refusal as one toast and keeps the form", async () => {
+        server.use(
+            http.put(`${TENANTS_URL}/:id`, () =>
+                HttpResponse.json(
+                    { error: "NOPE", message: "Not today." },
+                    { status: 409 },
+                ),
+            ),
+        );
+        const user = await rename();
+        await user.click(button("Save Changes"));
+
+        await waitFor(() =>
+            expect(failure).toHaveBeenCalledWith(
+                "Tenant not updated",
+                "Not today.",
+            ),
+        );
+        expect(failure).toHaveBeenCalledTimes(1);
+        expect(push).not.toHaveBeenCalled();
+        expect(box("Organization Name")).toHaveValue(
+            "Lagos HomeCare Specialists Ltd",
+        );
+    });
+
+    it("opens on a change made before it, and does not ask about it", async () => {
+        const user = await renderTenants(
+            <Pages
+                pages={{
+                    tenant: <TenantDetailScreen tenantId="stub-Ten-1005" />,
+                    edit: <EditTenantScreen tenantId="stub-Ten-1005" />,
+                }}
+            />,
+        );
+        await screen.findByText("Amina Okafor");
+        tenantNow(1005).tenant.contactName = "Ada Obi";
+        await goTo("edit");
+
+        expect(
+            await screen.findByRole("textbox", { name: "Full Name" }),
+        ).toHaveValue("Ada Obi");
+        await user.type(box("Organization Name"), " Ltd");
+        await user.click(button("Save Changes"));
+        await waitFor(() => expect(push).toHaveBeenCalled());
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+
+    it("is not found for a tenant that does not exist", async () => {
+        await renderTenants(<EditTenantScreen tenantId="nope" />);
+        expect(await notFoundPage()).toBeVisible();
     });
 });

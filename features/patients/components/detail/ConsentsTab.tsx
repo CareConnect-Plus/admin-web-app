@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { Loaded } from "@/components/patterns/states";
 import { SelectField } from "@/components/form/select-field";
 import { TextField } from "@/components/form/text-field";
 import { TextareaField } from "@/components/form/textarea-field";
@@ -27,7 +28,6 @@ import {
     ToneBadge,
     useDialogItem,
 } from "@/features/patients/components/PatientBits";
-import { Loaded } from "@/features/patients/components/PatientGate";
 import {
     NOTE_MAX,
     TEXT_MAX,

@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import type { FormikProps } from "formik";
 
 import { DateField } from "@/components/form/date-field";
 import { Form } from "@/components/form/form";
@@ -9,9 +11,12 @@ import { TextField } from "@/components/form/text-field";
 import { ClashDialog } from "@/components/patterns/dialogs";
 import { DisabledReason } from "@/components/patterns/disabled-reason";
 import { SideSheet } from "@/components/patterns/side-sheet";
+import { Loaded } from "@/components/patterns/states";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { plansQueries } from "@/features/plans/api/plansQueries";
 import { usePlans } from "@/features/plans/hooks/usePlans";
+import type { Plan } from "@/features/plans/types";
 import { tenantsApi } from "@/features/tenants/api/tenantsApi";
 import {
     LossDialog,
@@ -30,7 +35,7 @@ import {
     type TenantVersion,
 } from "@/features/tenants/safety";
 import { featureLabel, hoursText } from "@/features/tenants/tenantLabels";
-import type { SubscriptionInput } from "@/features/tenants/types";
+import type { SubscriptionInput, Tenant } from "@/features/tenants/types";
 import { readFresh, useClash } from "@/hooks/useClash";
 import { formatNumber } from "@/lib/format";
 
@@ -64,6 +69,16 @@ function patientsInUse(
 /** The Figma lists the first four features on the left, the rest on the right. */
 const LEFT_COLUMN = 4;
 
+/** The form before the tenant's version has loaded. It is not shown then. */
+const BLANK: SubscriptionValues = {
+    planCode: null,
+    visitHoursCap: "",
+    maxPatients: "",
+    startDate: null,
+    renewalDate: null,
+    disabledFeatures: [],
+};
+
 const CLASH_TEXT = {
     saveText:
         "Someone else changed this tenant after you opened it. Reload to see their changes, which clears what you typed. Saving anyway keeps what you changed here, and keeps their changes everywhere else.",
@@ -73,38 +88,56 @@ const CLASH_TEXT = {
 
 /**
  * Subscription Configuration (spec 0029, Figma node 4604:118707): this
- * tenant's plan, limits, dates and features. It keeps the version it mounted
- * with, so give it a new `key` each time it opens. Before saving it reads the
- * tenant again, then asks about someone else's change, then about what the
- * tenant would lose. Closes itself once `onSave` resolves.
+ * tenant's plan, limits, dates and features. `version` must stay the one it
+ * opened with, so give it a new `key` each time it opens. Before saving it reads
+ * the tenant and the plans again, then asks about someone else's change, then
+ * about what the tenant would lose. Closes itself once `onSave` resolves.
  */
 export function SubscriptionSheet({
     open,
     onOpenChange,
-    version,
+    tenant,
+    version: opened,
+    opening,
     onReload,
     onSave,
     returnFocusTo,
 }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    version: TenantVersion;
+    tenant: Pick<Tenant, "id" | "name" | "reference">;
+    /** Missing while it loads. */
+    version: TenantVersion | undefined;
+    /** The read that `version` comes from, for its loading and error states. */
+    opening: UseQueryResult<TenantVersion>;
     /** Starts again from this newer version. */
     onReload: (now: TenantVersion) => void;
     onSave: (input: SubscriptionInput) => Promise<void>;
     returnFocusTo: React.RefObject<HTMLElement | null>;
 }) {
     const formId = React.useId();
-    const [opened] = React.useState(version);
-    const [initial] = React.useState(() => subscriptionValues(version));
-    const { tenant, usage } = opened.detail;
+    const queryClient = useQueryClient();
+    const initial = opened ? subscriptionValues(opened) : BLANK;
     const { allowed, plans } = usePlans();
     const clash = useClash();
     const loss = useLossCheck();
 
     const save = async (values: SubscriptionValues) => {
-        const now = await readFresh(() => tenantsApi.version(tenant.id));
-        if (!now) return;
+        if (!opened) return;
+        const read = await readFresh(() =>
+            Promise.all([
+                tenantsApi.version(tenant.id),
+                // What the tenant would lose depends on the plans as they are.
+                allowed
+                    ? queryClient.fetchQuery({
+                          ...plansQueries.list(),
+                          staleTime: 0,
+                      })
+                    : [],
+            ]),
+        );
+        if (!read) return;
+        const [now, plansNow] = read;
         const found = subscriptionClash(opened, now);
         const answer =
             found === "none" ? "save" : await clash.ask(found === "ask");
@@ -113,12 +146,17 @@ export function SubscriptionSheet({
             onReload(now);
             return;
         }
-        const input = toSubscriptionInput({ values, initial, now, plans });
+        const input = toSubscriptionInput({
+            values,
+            initial,
+            now,
+            plans: plansNow,
+        });
         if (!input) return;
         const losses = lossesOf({
             input,
             now,
-            plans,
+            plans: plansNow,
             patientLimitChanged: values.maxPatients !== initial.maxPatients,
         });
         if (anyLoss(losses) && !(await loss.ask(losses))) return;
@@ -129,26 +167,19 @@ export function SubscriptionSheet({
         useSubscriptionController({ initial, onSave: save });
     const { values } = formik;
 
-    const plan = plans.find(({ code }) => code && code === values.planCode);
-    const included = featuresOn(plan, opened, plans);
-    const features = [
-        ...new Set([
-            ...opened.subscription.features.flatMap(({ key }) => key ?? []),
-            ...included,
-        ]),
-    ].map(key => ({ key, included: included.includes(key) }));
-
     const change = (next: boolean) => {
         if (isLoading) return;
         onOpenChange(next);
         if (!next) formik.resetForm();
     };
 
-    const blocked = !values.planCode
-        ? "Choose a plan first"
-        : dirty
-          ? null
-          : "No changes yet";
+    const blocked = !opened
+        ? "Wait for the subscription first"
+        : !values.planCode
+          ? "Choose a plan first"
+          : dirty
+            ? null
+            : "No changes yet";
     const submit = (
         <SubmitButton
             formik={formik}
@@ -161,7 +192,7 @@ export function SubscriptionSheet({
         </SubmitButton>
     );
     // Nobody without plan access can give this tenant the plan it needs.
-    const canSave = allowed || tenant.planCode !== null;
+    const canSave = allowed || opened?.detail.tenant.planCode !== null;
 
     return (
         <SideSheet
@@ -199,83 +230,125 @@ export function SubscriptionSheet({
                 </>
             }
         >
-            <Form id={formId} formik={formik} className="gap-6">
-                <Section title="Assigned Subscription Plan">
-                    <AssignedPlanField
-                        label="Subscription plan"
-                        tenant={tenant}
-                        field={formik.getFieldProps("planCode")}
-                        meta={formik.getFieldMeta("planCode")}
-                        helpers={formik.getFieldHelpers("planCode")}
-                        onChoose={choosePlan}
+            <Loaded query={opening} data={opened} label="the subscription">
+                {version => (
+                    <SubscriptionFields
+                        formId={formId}
+                        formik={formik}
+                        version={version}
+                        plans={plans}
+                        onChoosePlan={choosePlan}
+                        onFeatureChange={setFeature}
                     />
-                </Section>
-                <Section title="Subscription Plan">
-                    <div className="grid items-start gap-6 sm:grid-cols-2">
-                        <TextField
-                            label="Visit Duration Cap"
-                            placeholder="Enter visit duration cap"
-                            hint={limitHint(
-                                plan && {
-                                    limit: plan.visitHoursCap,
-                                    text: hoursText,
-                                },
-                            )}
-                            inputMode="numeric"
-                            autoComplete="off"
-                            maxLength={3}
-                            className={FIELD_CLASS}
-                            field={formik.getFieldProps("visitHoursCap")}
-                            meta={formik.getFieldMeta("visitHoursCap")}
-                        />
-                        <TextField
-                            label="Maximum Active Patients"
-                            placeholder="Enter maximum active patients"
-                            hint={[
-                                limitHint(
-                                    plan && {
-                                        limit: plan.maxPatients,
-                                        text: formatNumber,
-                                    },
-                                ),
-                                patientsInUse(
-                                    values.maxPatients,
-                                    plan?.maxPatients,
-                                    usage.activePatients,
-                                ),
-                            ].join(" ")}
-                            inputMode="numeric"
-                            autoComplete="off"
-                            maxLength={7}
-                            className={FIELD_CLASS}
-                            field={formik.getFieldProps("maxPatients")}
-                            meta={formik.getFieldMeta("maxPatients")}
-                        />
-                        <DateField
-                            label="Start Date"
-                            className={FIELD_CLASS}
-                            field={formik.getFieldProps("startDate")}
-                            meta={formik.getFieldMeta("startDate")}
-                            helpers={formik.getFieldHelpers("startDate")}
-                        />
-                        <DateField
-                            label="Renewal Date"
-                            className={FIELD_CLASS}
-                            field={formik.getFieldProps("renewalDate")}
-                            meta={formik.getFieldMeta("renewalDate")}
-                            helpers={formik.getFieldHelpers("renewalDate")}
-                        />
-                    </div>
-                </Section>
-                <FeatureAccess
-                    features={features}
-                    disabled={formik.values.disabledFeatures}
-                    onChange={setFeature}
-                />
-            </Form>
+                )}
+            </Loaded>
             <ClashDialog {...clash.dialog} {...CLASH_TEXT} />
             <LossDialog {...loss.dialog} />
         </SideSheet>
+    );
+}
+
+function SubscriptionFields({
+    formId,
+    formik,
+    version,
+    plans,
+    onChoosePlan,
+    onFeatureChange,
+}: {
+    formId: string;
+    formik: FormikProps<SubscriptionValues>;
+    version: TenantVersion;
+    plans: readonly Plan[];
+    onChoosePlan: (code: string) => void;
+    onFeatureChange: (key: string, enabled: boolean) => void;
+}) {
+    const { tenant, usage } = version.detail;
+    const { values } = formik;
+    const plan = plans.find(({ code }) => code && code === values.planCode);
+    const included = featuresOn(plan, version, plans);
+    const features = [
+        ...new Set([
+            ...version.subscription.features.flatMap(({ key }) => key ?? []),
+            ...included,
+        ]),
+    ].map(key => ({ key, included: included.includes(key) }));
+
+    return (
+        <Form id={formId} formik={formik} className="gap-6">
+            <Section title="Assigned Subscription Plan">
+                <AssignedPlanField
+                    label="Subscription plan"
+                    tenant={tenant}
+                    field={formik.getFieldProps("planCode")}
+                    meta={formik.getFieldMeta("planCode")}
+                    helpers={formik.getFieldHelpers("planCode")}
+                    onChoose={onChoosePlan}
+                />
+            </Section>
+            <Section title="Subscription Plan">
+                <div className="grid items-start gap-6 sm:grid-cols-2">
+                    <TextField
+                        label="Visit Duration Cap"
+                        placeholder="Enter visit duration cap"
+                        hint={limitHint(
+                            plan && {
+                                limit: plan.visitHoursCap,
+                                text: hoursText,
+                            },
+                        )}
+                        inputMode="numeric"
+                        autoComplete="off"
+                        maxLength={3}
+                        className={FIELD_CLASS}
+                        field={formik.getFieldProps("visitHoursCap")}
+                        meta={formik.getFieldMeta("visitHoursCap")}
+                    />
+                    <TextField
+                        label="Maximum Active Patients"
+                        placeholder="Enter maximum active patients"
+                        hint={[
+                            limitHint(
+                                plan && {
+                                    limit: plan.maxPatients,
+                                    text: formatNumber,
+                                },
+                            ),
+                            patientsInUse(
+                                values.maxPatients,
+                                plan?.maxPatients,
+                                usage.activePatients,
+                            ),
+                        ].join(" ")}
+                        inputMode="numeric"
+                        autoComplete="off"
+                        maxLength={7}
+                        className={FIELD_CLASS}
+                        field={formik.getFieldProps("maxPatients")}
+                        meta={formik.getFieldMeta("maxPatients")}
+                    />
+                    <DateField
+                        label="Start Date"
+                        className={FIELD_CLASS}
+                        field={formik.getFieldProps("startDate")}
+                        meta={formik.getFieldMeta("startDate")}
+                        helpers={formik.getFieldHelpers("startDate")}
+                    />
+                    <DateField
+                        label="Renewal Date"
+                        className={FIELD_CLASS}
+                        field={formik.getFieldProps("renewalDate")}
+                        meta={formik.getFieldMeta("renewalDate")}
+                        helpers={formik.getFieldHelpers("renewalDate")}
+                    />
+                </div>
+            </Section>
+            <FeatureAccess
+                features={features}
+                disabled={formik.values.disabledFeatures}
+                onChange={onFeatureChange}
+            />
+        </Form>
     );
 }
 

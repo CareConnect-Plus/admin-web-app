@@ -7,7 +7,7 @@ import { parseAsStringLiteral, useQueryState } from "nuqs";
 
 import { ConfirmDialog } from "@/components/patterns/dialogs";
 import { PageHeader, type BreadcrumbItem } from "@/components/patterns/page";
-import { SideSheet } from "@/components/patterns/side-sheet";
+import { Loaded } from "@/components/patterns/states";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
     DropdownMenu,
@@ -17,7 +17,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PencilIcon } from "@/features/notification-templates/icons";
-import { Loaded } from "@/features/patients/components/PatientGate";
 import { Can } from "@/features/permissions/components/Can";
 import {
     CalendarAltIcon,
@@ -120,8 +119,14 @@ function TenantDetailView({ detail }: { detail: TenantDetail }) {
     // Goes up each time a dialog opens, or reloads. As a key it makes the
     // dialog start from the tenant as it is then, and keep that version.
     const [turn, setTurn] = React.useState(0);
-    // What a Reload read. This page's own record catches up a moment later.
+    // What a Reload read, which the panel then starts from.
     const [reloaded, setReloaded] = React.useState<TenantVersion | null>(null);
+    // The panel keeps the version it opens with, so that is read then, not
+    // taken from this page, which may be older.
+    const opening = useQuery({
+        ...tenantsQueries.opening(tenant.id, turn),
+        enabled: dialog === "configure" && !reloaded,
+    });
     const show = (name: Dialog, now: TenantVersion | null = null) => {
         setTurn(turn + 1);
         setReloaded(now);
@@ -330,31 +335,16 @@ function TenantDetailView({ detail }: { detail: TenantDetail }) {
             </Tabs>
 
             <Can permission="TENANT_MANAGEMENT.write">
-                {subscription.data ? (
-                    <SubscriptionSheet
-                        key={`configure-${turn}`}
-                        {...dialogProps("configure")}
-                        returnFocusTo={titleRef}
-                        version={
-                            reloaded ?? {
-                                detail,
-                                subscription: subscription.data,
-                            }
-                        }
-                        onReload={reload}
-                        onSave={configure}
-                    />
-                ) : (
-                    <SideSheet
-                        {...dialogProps("configure")}
-                        returnFocusTo={titleRef}
-                        title="Subscription Configuration"
-                    >
-                        <Loaded query={subscription} label="the subscription">
-                            {() => null}
-                        </Loaded>
-                    </SideSheet>
-                )}
+                <SubscriptionSheet
+                    key={`configure-${turn}`}
+                    {...dialogProps("configure")}
+                    returnFocusTo={titleRef}
+                    tenant={tenant}
+                    version={reloaded ?? opening.data}
+                    opening={opening}
+                    onReload={reload}
+                    onSave={configure}
+                />
                 {(tenant.renewalDate || dialog === "extend") && (
                     <ExtendRenewalDialog
                         key={`extend-${turn}`}

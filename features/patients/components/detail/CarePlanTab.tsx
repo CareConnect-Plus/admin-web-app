@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { CheckIcon, EyeIcon, PlusIcon } from "lucide-react";
 
+import { Loaded } from "@/components/patterns/states";
 import { DisabledReason } from "@/components/patterns/disabled-reason";
 import { SideSheet } from "@/components/patterns/side-sheet";
 import { Badge } from "@/components/ui/badge";
@@ -24,7 +25,6 @@ import {
     PersonLine,
     useDialogItem,
 } from "@/features/patients/components/PatientBits";
-import { Loaded } from "@/features/patients/components/PatientGate";
 import { doseText } from "@/features/patients/doses";
 import { readCareTasks } from "@/features/patients/labelledLines";
 import {
