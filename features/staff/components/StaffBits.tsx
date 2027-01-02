@@ -1,14 +1,17 @@
 "use client";
 
 import * as React from "react";
-import Image from "next/image";
+import type { UseQueryResult } from "@tanstack/react-query";
 import { UsersRoundIcon, type LucideIcon } from "lucide-react";
 
 import type { BreadcrumbItem } from "@/components/patterns/page";
+import { AccessDeniedState, Loaded } from "@/components/patterns/states";
+import { Alert } from "@/components/ui/alert";
+import { NOT_RECORDED } from "@/features/clinical/components/ClinicalBits";
+import { RefreshNotice } from "@/features/clinical/components/RefreshNotice";
+import { isAccessDenied } from "@/lib/api/errors";
+import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { formatDate, formatTime } from "@/lib/format";
-import { findBand } from "@/features/staff/stubs/catalog";
-import type { AuditEntry } from "@/features/staff/stubs/staff";
 
 /** "Staff Management > <section> > <page>", as on every staff detail. */
 export function staffBreadcrumb(
@@ -22,81 +25,53 @@ export function staffBreadcrumb(
     ];
 }
 
-/*
- * Band chip colours from the tone tints (spec 0012): the Figma blue has no
- * token and fails AA on its tint, so the four bands map to four tones.
+/** A pay band's name in a small square chip, as on the staff type cards. */
+export function BandChip({ name }: { name: string }) {
+    return (
+        <span className="bg-neutral-tint text-neutral inline-flex min-h-6 w-fit items-center rounded-sm px-2.5 text-sm font-semibold">
+            {name}
+        </span>
+    );
+}
+
+/**
+ * One part of a profile, such as the wallet, or its loading and failed states.
+ * A failed refresh keeps what is shown; losing access removes it at once.
  */
-const BAND_TONE: Record<string, string> = {
-    "band-a": "bg-success-tint text-success",
-    "band-b": "bg-warning-tint text-warning",
-    "band-c": "bg-neutral-tint text-neutral",
-    "band-d": "bg-info-tint text-info",
-};
-
-/** "Band C" in a small square chip, as on the staff type cards. */
-export function BandChip({ bandId }: { bandId: string }) {
-    const band = findBand(bandId);
-    if (!band) return null;
+export function StaffPart<Data>({
+    query,
+    label,
+    children,
+}: {
+    query: UseQueryResult<Data>;
+    /** What is loading, such as "the competencies". */
+    label: string;
+    children: (data: Data) => React.ReactNode;
+}) {
+    if (isAccessDenied(query.error))
+        return (
+            <div className="border-border bg-card rounded-xl border">
+                <AccessDeniedState />
+            </div>
+        );
     return (
-        <span
-            className={cn(
-                "inline-flex h-6 w-fit items-center rounded-sm px-2.5 text-sm font-semibold whitespace-nowrap",
-                BAND_TONE[bandId] ?? BAND_TONE["band-c"],
-            )}
-        >
-            {band.name}
-        </span>
+        <div className="flex flex-col gap-6">
+            <RefreshNotice queries={[query]} />
+            <Loaded query={query} label={label}>
+                {children}
+            </Loaded>
+        </div>
     );
 }
 
-/** "7 Dec 2024 · 11:20". */
-export const formatWhen = (iso: string) =>
-    `${formatDate(iso)} · ${formatTime(iso)}`;
-
-/** An audit card body: bold title, "detail · when", then who. */
-export function AuditEntries({ items }: { items: readonly AuditEntry[] }) {
-    return (
-        <ol className="flex flex-col gap-5">
-            {items.map(item => (
-                <li
-                    key={`${item.title}-${item.at}`}
-                    className="flex flex-col gap-1"
-                >
-                    <span className="text-foreground text-base font-semibold">
-                        {item.title}
-                    </span>
-                    <span className="text-foreground text-sm">
-                        {item.detail
-                            ? `${item.detail} · ${formatWhen(item.at)}`
-                            : formatWhen(item.at)}
-                    </span>
-                    <span className="text-muted-foreground text-sm">
-                        {item.by}
-                    </span>
-                </li>
-            ))}
-        </ol>
-    );
+/** A problem with a form that no single field owns. */
+export function FormAlert({ children }: { children: React.ReactNode }) {
+    return children ? <Alert tone="danger">{children}</Alert> : null;
 }
 
-/** The Figma "File type icon": a page outline with a teal PDF tag. */
-export function PdfIcon() {
-    return (
-        <span aria-hidden="true" className="relative block size-9 shrink-0">
-            <Image
-                src="/icons/file-page.svg"
-                alt=""
-                width={29}
-                height={36}
-                className="absolute inset-y-0 right-[2.5%] h-9 w-[28.8px]"
-                unoptimized
-            />
-            <span className="bg-info text-primary-foreground absolute top-[45.56%] left-[6.94%] rounded-[2px] px-[3px] py-0.5 text-[8px] leading-none font-extrabold">
-                PDF
-            </span>
-        </span>
-    );
-}
+/** "Not recorded" for a date the API left empty. */
+export const dayOr = (value: string | null | undefined, none = NOT_RECORDED) =>
+    value ? formatDate(value) : none;
 
 /** A detail card's "nothing selected yet" state: icon, title, one line. */
 export function SelectPrompt({

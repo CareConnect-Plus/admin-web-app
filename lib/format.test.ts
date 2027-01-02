@@ -133,6 +133,14 @@ describe("formatNumber / formatMoney", () => {
         expect(formatMoney(0)).toBe("₦0.00");
     });
 
+    // covers: spec 0012 (a wallet in its own currency)
+    it("uses another currency, and never throws on a code it does not know", () => {
+        expect(formatMoney(1234.5, "NGN")).toBe("₦1,234.50");
+        expect(formatMoney(1234.5, "USD")).toMatch(/1,234\.50/);
+        expect(formatMoney(1234.5, "USD")).not.toContain("₦");
+        expect(formatMoney(1234, "credits")).toBe("1,234 credits");
+    });
+
     // covers: spec 0022 (subscription prices)
     it("shows a price's kobo only when there are any", () => {
         expect(formatPrice(450000)).toBe("₦450,000");

@@ -19,6 +19,8 @@ export type VisitListParams = {
     status?: VisitStatus;
     /** Matches patient name, patient code, visit ID or carer name. */
     search?: string;
+    /** One person's visits only. */
+    carerId?: string;
     /** Inclusive days. */
     from?: IsoDate;
     to?: IsoDate;

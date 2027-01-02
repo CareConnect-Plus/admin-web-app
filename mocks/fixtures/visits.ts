@@ -49,9 +49,10 @@ const SARAH = carer(1, "Sarah Eze");
 const ESTHER = carer(2, "Esther Taiwo");
 const SOLA = carer(3, "Sola Akinwale");
 const GBEMI = carer(4, "Gbemi Olatunde");
-const DANIEL = carer(5, "Daniel Obi");
+// The fifth id is Grace Okonkwo's, as in `MOCK_CARERS`.
+const DANIEL = { ...carer(5, "Daniel Obi"), id: uuid(6, 7) };
 const MARY = carer(6, "Mary Adekunle");
-const GRACE_O = carer(7, "Grace Okonkwo", false);
+const GRACE_O = carer(5, "Grace Okonkwo", false);
 
 type Patient = { id: string; name: string; code: string };
 const patient = (n: number, name: string): Patient => ({

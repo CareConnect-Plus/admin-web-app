@@ -14,6 +14,7 @@ import { profileHandlers } from "@/mocks/handlers/profile";
 import { renewalsHandlers } from "@/mocks/handlers/renewals";
 import { rolesHandlers } from "@/mocks/handlers/roles";
 import { sessionsHandlers } from "@/mocks/handlers/sessions";
+import { staffHandlers } from "@/mocks/handlers/staff";
 import { tenantsHandlers } from "@/mocks/handlers/tenants";
 import { visitsHandlers } from "@/mocks/handlers/visits";
 
@@ -31,6 +32,7 @@ export const handlersByGroup: Record<ApiGroup, RequestHandler[]> = {
     renewals: renewalsHandlers,
     clinical: clinicalHandlers,
     finance: financeHandlers,
+    staff: staffHandlers,
     platformDashboard: platformDashboardHandlers,
     profile: profileHandlers,
 };

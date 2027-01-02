@@ -18,6 +18,8 @@ type TextFieldProps = BaseFieldProps<string> & {
     disabled?: boolean;
     readOnly?: boolean;
     maxLength?: number;
+    /** For a key with its own job here, such as Enter adding a name. */
+    onKeyDown?: React.KeyboardEventHandler<HTMLInputElement>;
     /** Text or an icon inside the input, before the value. */
     prefix?: React.ReactNode;
     /** Text or an icon inside the input, after the value. */

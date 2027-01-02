@@ -1,101 +1,104 @@
 "use client";
 
 import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
 import { FileTextIcon } from "lucide-react";
 
-import { SectionCard } from "@/components/patterns/page";
+import { DetailGrid, SectionCard } from "@/components/patterns/page";
 import { EmptyState } from "@/components/patterns/states";
-import { StatusBadge } from "@/features/finance/components/FinanceBits";
+import { Badge } from "@/components/ui/badge";
 import {
-    AuditEntries,
-    PdfIcon,
+    NOT_RECORDED,
+    StateBadge,
+} from "@/features/clinical/components/ClinicalBits";
+import { staffQueries } from "@/features/staff/api/staffQueries";
+import {
     SelectPrompt,
     SelectableCard,
+    StaffPart,
+    dayOr,
 } from "@/features/staff/components/StaffBits";
-import { CERTIFICATE_STATUS } from "@/features/staff/components/staffStatus";
-import type { Certificate, StaffMember } from "@/features/staff/stubs/staff";
-import { formatDate } from "@/lib/format";
+import { REVIEW_STATUS } from "@/features/staff/components/staffStatus";
+import { formatFileSize } from "@/features/staff/lib/staffRecords";
+import type { Certificate, StaffDetail } from "@/features/staff/types";
 
-/** "Issued 07 Dec 2024 · Expires **07 Dec 2026**" or "· No Expiry". */
-function Validity({ certificate }: { certificate: Certificate }) {
+/** Certificates: what was uploaded, and the details of one. View only. */
+export function CertificatesTab({ person }: { person: StaffDetail }) {
+    const query = useQuery(staffQueries.certificates(person.staff.id));
     return (
-        <>
-            {`${certificate.issuer} · Issued ${formatDate(certificate.issuedOn)} · `}
-            {certificate.expiresOn ? (
-                <>
-                    Expires{" "}
-                    <strong className="font-semibold">
-                        {formatDate(certificate.expiresOn)}
-                    </strong>
-                </>
-            ) : (
-                "No Expiry"
-            )}
-        </>
+        <StaffPart query={query} label="the certificates">
+            {items => <Certificates items={items} />}
+        </StaffPart>
     );
 }
 
-/** A label at the left and its value at the right, as in "Certificate details". */
-function Row({
-    label,
-    children,
-}: {
-    label: string;
-    children: React.ReactNode;
-}) {
-    return (
-        <div className="flex items-center justify-between gap-4">
-            <dt className="text-muted-foreground text-sm">{label}</dt>
-            <dd className="text-foreground text-right text-sm font-medium">
-                {children}
-            </dd>
-        </div>
-    );
-}
+const Badges = ({ item }: { item: Certificate }) => (
+    <span className="flex flex-wrap items-center gap-2">
+        {item.reviewStatus ? (
+            <StateBadge styles={REVIEW_STATUS} value={item.reviewStatus} />
+        ) : (
+            <Badge tone="neutral">Not reviewed</Badge>
+        )}
+        {item.expired && <Badge tone="danger">Expired</Badge>}
+    </span>
+);
 
-/**
- * The Certificates tab: uploaded certificates, and the details and audit log
- * of the one selected.
- */
-export function CertificatesTab({ person }: { person: StaffMember }) {
+/** "first-aid.pdf (1.1 MB)", with whichever of the two is known. */
+const fileOf = ({ fileName, sizeBytes }: Certificate) => {
+    const size =
+        typeof sizeBytes === "number" ? formatFileSize(sizeBytes) : null;
+    if (fileName && size) return `${fileName} (${size})`;
+    return fileName || size || NOT_RECORDED;
+};
+
+function Certificates({ items }: { items: Certificate[] }) {
     const [selectedId, setSelectedId] = React.useState<string | null>(null);
-    const selected =
-        person.certificates.find(item => item.id === selectedId) ?? null;
-
+    const selected = items.find(({ id }) => id === selectedId);
     return (
-        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_390px]">
-            <SectionCard title="Certifications">
-                {person.certificates.length === 0 ? (
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_390px]">
+            <SectionCard
+                title="Certificates"
+                description={
+                    items.length > 0
+                        ? "The files cannot be opened here yet."
+                        : undefined
+                }
+            >
+                {items.length === 0 ? (
                     <EmptyState
                         icon={FileTextIcon}
                         title="No certificates yet"
-                        text="Certificates the staff member uploads during onboarding appear here."
+                        text="Certificates this person uploads appear here."
                     />
                 ) : (
-                    <ul className="flex flex-col gap-8">
-                        {person.certificates.map(item => (
+                    <ul className="flex flex-col gap-4">
+                        {items.map(item => (
                             <li key={item.id}>
                                 <SelectableCard
                                     selected={item.id === selectedId}
                                     onSelect={() => setSelectedId(item.id)}
                                 >
                                     <span className="flex items-start gap-4">
-                                        <PdfIcon />
+                                        <span
+                                            aria-hidden="true"
+                                            className="bg-info-tint text-info flex size-10 shrink-0 items-center justify-center rounded-lg"
+                                        >
+                                            <FileTextIcon className="size-5" />
+                                        </span>
                                         <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-                                            <span className="flex items-start justify-between gap-3">
+                                            <span className="flex flex-wrap items-start justify-between gap-3">
                                                 <span className="text-foreground text-base font-semibold">
-                                                    {item.name}
+                                                    {item.title}
                                                 </span>
-                                                <StatusBadge
-                                                    status={item.status}
-                                                    styles={CERTIFICATE_STATUS}
-                                                />
+                                                <Badges item={item} />
                                             </span>
                                             <span className="text-muted-foreground text-sm">
-                                                <Validity certificate={item} />
+                                                {item.expiresOn
+                                                    ? `${item.expired ? "Expired" : "Expires"} ${dayOr(item.expiresOn)}`
+                                                    : "No expiry"}
                                             </span>
-                                            <span className="text-muted-foreground text-sm">
-                                                {`${item.fileName} (${item.fileSize} MB)`}
+                                            <span className="text-muted-foreground text-sm wrap-anywhere">
+                                                {fileOf(item)}
                                             </span>
                                         </span>
                                     </span>
@@ -106,42 +109,48 @@ export function CertificatesTab({ person }: { person: StaffMember }) {
                 )}
             </SectionCard>
 
-            <div className="flex flex-col gap-6">
-                <SectionCard title="Certificate details">
-                    {selected ? (
-                        <dl className="flex flex-col gap-5">
-                            <Row label="Status">
-                                <StatusBadge
-                                    status={selected.status}
-                                    styles={CERTIFICATE_STATUS}
-                                    dot={false}
-                                />
-                            </Row>
-                            <Row label="Type">{selected.type}</Row>
-                            <Row label="Issuing Body">{selected.issuer}</Row>
-                            <Row label="Issue / Expiry">
-                                {`${formatDate(selected.issuedOn)} → ${
-                                    selected.expiresOn
-                                        ? formatDate(selected.expiresOn)
-                                        : "No expiry"
-                                }`}
-                            </Row>
-                        </dl>
-                    ) : (
-                        <SelectPrompt
-                            icon={FileTextIcon}
-                            title="Select a certificate"
-                            text="Select a certificate from the list to view its details, validity period, and issuing organization."
+            <SectionCard title="Certificate details">
+                {selected ? (
+                    <div className="flex flex-col gap-5">
+                        <Badges item={selected} />
+                        <DetailGrid
+                            columns={1}
+                            items={[
+                                { label: "Title", value: selected.title },
+                                { label: "Type", value: selected.type },
+                                {
+                                    label: "Issuing body",
+                                    value: selected.issuingBody || NOT_RECORDED,
+                                },
+                                {
+                                    label: "Certificate number",
+                                    value:
+                                        selected.certificateNumber ||
+                                        NOT_RECORDED,
+                                },
+                                {
+                                    label: "Issued on",
+                                    value: dayOr(selected.issuedOn),
+                                },
+                                {
+                                    label: "Expires on",
+                                    value: dayOr(
+                                        selected.expiresOn,
+                                        "No expiry",
+                                    ),
+                                },
+                                { label: "File", value: fileOf(selected) },
+                            ]}
                         />
-                    )}
-                </SectionCard>
-
-                {person.certificateAudit.length > 0 && (
-                    <SectionCard title="Certificate audit log">
-                        <AuditEntries items={person.certificateAudit} />
-                    </SectionCard>
+                    </div>
+                ) : (
+                    <SelectPrompt
+                        icon={FileTextIcon}
+                        title="Select a certificate"
+                        text="Select a certificate from the list to view its details, dates and issuing body."
+                    />
                 )}
-            </div>
+            </SectionCard>
         </div>
     );
 }

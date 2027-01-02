@@ -16,6 +16,7 @@ import { LiveVisitMapScreen } from "@/features/visits/components/map/LiveVisitMa
 import { VisitPin } from "@/features/visits/components/map/VisitPin";
 import type { LiveMap, MapPin } from "@/features/visits/types";
 import { apiUrl } from "@/lib/api/url";
+import { MOCK_CARERS } from "@/mocks/fixtures/patients";
 import { mockVisitId } from "@/mocks/fixtures/visits";
 import { server } from "@/mocks/node";
 import { apiError } from "@/mocks/respond";
@@ -90,6 +91,26 @@ describe("VisitsScreen", () => {
             `?${dates}&page=1&size=6`,
             `?status=CANCELLED&${dates}&page=0&size=6`,
         ]);
+    });
+
+    it("shows one person's visits from the URL, until the filter is removed (spec 0012 AC-18)", async () => {
+        const [sarah] = MOCK_CARERS;
+        const user = await renderScreen(<VisitsScreen />, {
+            search: `?visits_carerId=${sarah.id}`,
+        });
+        const chip = await screen.findByRole("button", {
+            name: `Remove filter: Carer: ${sarah.name}`,
+        });
+        expect(searches(VISITS_URL)).toEqual([
+            `?carerId=${sarah.id}&page=0&size=6`,
+        ]);
+        await user.click(chip);
+        await waitFor(() =>
+            expect(searches(VISITS_URL).at(-1)).toBe("?page=0&size=6"),
+        );
+        expect(
+            screen.queryByRole("button", { name: /Remove filter/ }),
+        ).toBeNull();
     });
 
     it("has an Overdue tab between Active and Completed (AC-11)", async () => {

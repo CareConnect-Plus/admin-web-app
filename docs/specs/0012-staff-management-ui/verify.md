@@ -1,75 +1,109 @@
-# 0012 · Staff management UI: verify steps
+# Verify: Staff management · spec 0012 · updated 2027-01-02
 
-These are the steps for checking the Staff Management screens by hand. All data
-is stubbed (look for `// STUB:`), so changes only last until you reload the
-page.
+Use the mocks for most steps (`NEXT_PUBLIC_API_REAL=` left empty). Sign in with
+any email for an admin who may do everything, `kyc@careconnect.test` for someone
+who may read and write but not configure, and `readonly@careconnect.test` for a
+reader. The last section needs the live API and a tenant login.
 
-## Before you start
+## UI / manual
 
-1. Sign in as a Tenant Admin. Staff Management should show in the sidebar,
-   between Reports and Settings, with Staff and Staff types under it.
-2. If you want to check that permissions hide things, sign in as a KYC Officer
-   too. That role can view every staff page, but sees no Add, Edit or More
-   actions buttons.
+### Lists and states
 
-## Staff list (`/staff`)
+- [ ] Open `/staff` and `/staff/types` as a tenant admin. Both open from the
+      menu. On the platform portal neither shows → AC-1
+- [ ] Change tab, filters and page, then reload. The view stays. Search, and the
+      text is not in the URL → AC-2, AC-7
+- [ ] The figures do not change when you filter → AC-2, AC-7
+- [ ] Combine a tab, a status, a type, a band and a date range. All of them
+      apply. The type and band choices are the active ones → AC-7
+- [ ] Search for something that is not there, open `/staff/unknown`, and go
+      offline then return to the tab. Each has its own state, and a failed
+      refresh keeps the page → AC-3
+- [ ] As the reader, no page has a write control. As the KYC admin, staff
+      controls show and staff type controls do not → AC-4
 
-1. You see three metrics: Total staff, Active and Pending Verification.
-2. Switch between the All, Carer and Supervisor tabs. The table filters, and the
-   address bar keeps the tab.
-3. Open Filters. Try status, date added, pay band and staff type, then clear
-   them.
-4. Click a name. It opens that person's profile.
-5. Click Add Staff. Leave every field empty and submit: each field shows an
-   error.
-6. Pick the role Carer. Staff Type, Assign Supervisor, Pay Band and Employment
-   Start Date appear. Pick Finance Manager: they go away.
-7. Fill in a Carer and submit. You get the toast "Staff added successfully", and
-   the new person shows as Invited at the top of the list.
+### Adding and editing
 
-## Staff profile (`/staff/staff-00124`)
+- [ ] Add a carer with type Senior Carer. The one band fills in, the form says a
+      supervisor can come later, and you stay on the list. The profile says Not
+      assigned → AC-8, AC-9
+- [ ] Choose Junior Carer. The form says it has no band that can be used → AC-9
+- [ ] Add someone with `chidi.okonkwo.3@example.com`. The message shows beside
+      the email → AC-10
+- [ ] Edit Esther Taiwo. Email and role are locked. Her archived Starter Band
+      stays a choice until you change the type → AC-9, AC-11
+- [ ] Open Edit in two windows and save in both. The second asks first → AC-6
 
-1. The header shows the name, a Pending Verification badge, the staff code, type
-   and email, plus Edit and a menu button.
-2. The Overview tab shows personal information, employment details (with the
-   assigned supervisor), masked NIN and BVN, and the profile audit log.
-3. Open Competencies, then Certificates. Nothing is selected at first. Click a
-   card to see its details and audit log.
-4. Open Wallets & Payouts. Check the wallet figures, transactions, payout
-   configuration and bank details. Edit bank details: type a 10 digit account
-   number, and the account name appears after a moment.
-5. Click Edit, change the pay band and save. The page updates, and a new entry
-   shows in the audit log.
-6. In the menu, choose Suspend. Choose a reason and submit. The badge changes to
-   Suspended, and the menu now offers Reinstate and Deactivate.
-7. Open `/staff/staff-00110` (Gbemi Olatunde, Invited). The menu offers Resend
-   Invitation and Cancel Invitation. Cancelling sends you back to the list.
-8. Open `/staff/not-a-real-id`. You see the not found page.
+### Profile and status
 
-## Staff types (`/staff/types`)
+- [ ] Open a profile. Missing values say Not recorded, NIN and BVN are masked,
+      and the log is newest first → AC-12
+- [ ] Open Ada Nnaji (expires soon) and Tobi Lawal (expired). Resend, then
+      cancel. Cancelling takes you to the list → AC-13
+- [ ] Suspend Esther Taiwo for today. The page shows Suspended, the reason and
+      visits to reassign. The link opens the visits list on Upcoming, for her
+      only, with a filter you can remove → AC-14, AC-18
+- [ ] Choose Other with no details, then a past date. Neither can be sent →
+      AC-14
+- [ ] Deactivate someone. A second step names them. Close it and nothing was
+      sent → AC-15
+- [ ] Schedule a suspension for next week. The status stays and the banner gives
+      the date and reason. Cancel it from the banner → AC-16
+- [ ] Open Femi Adeyemi (suspended, with a scheduled deactivation). The banner
+      has no Cancel button, the page points to the activity log for the earlier
+      reason, and Reinstate says what it also cancels → AC-16
+- [ ] Suspend Sarah Eze the carer. The form stays open, says she is on a visit
+      and links to her visits → AC-17
+- [ ] Act on one person from two windows. The second shows the newest record and
+      sends nothing → AC-5
 
-1. You see three metrics and a grid of cards, three across on a wide screen.
-2. The Active and Archived tabs filter the cards. Care Assistant is the only
-   archived one.
-3. Click Add Staff Type. Submit it empty: name, description, pay band and
-   competencies each show an error.
-4. Type "Senior Carer" as the name. You see "A staff type with this name already
-   exists".
-5. Fill in a new type and submit. The toast "Staff type created" shows, and the
-   new card appears first.
+### Tabs
 
-## Staff type detail (`/staff/types/type-junior-carer`)
+- [ ] Competencies marks the required one, and shows dates and details → AC-19
+- [ ] Certificates shows review status, Expired, file name and size, and says
+      files cannot be opened → AC-20
+- [ ] Wallet of Esther Taiwo: five balances, newest payout first, and a failure
+      reason. The bank account cannot be edited → AC-21
+- [ ] Wallet of Grace Okonkwo: no bank account, and no frequency control →
+      AC-21, AC-22
+- [ ] Wallet of Sola Akinwale the carer: the account is not verified yet, and
+      the frequency can still change → AC-22
+- [ ] Add `?tab=wallet` to a supervisor's page. The Overview shows → AC-21
 
-1. You see the pay band overview, rate history, assigned staff and the earnings
-   policy example.
-2. Click Edit, change the description and save. The page updates.
-3. Click Archive and confirm. The badge changes to Archived and the button
-   becomes Restore.
+### Staff types
 
-## Known differences from the Figma
+- [ ] The list has three figures, three tabs, a search box and cards. A type's
+      page has bands with rates, competencies, staff and a log → AC-23
+- [ ] Create a type. Type competencies with Enter and with Add, and leave one in
+      the box. All are saved. A used name shows beside the name → AC-24
+- [ ] Rename Junior Carer. Its archived Starter Band stays linked → AC-24
+- [ ] Archive a type. The question gives the number who keep it and says it
+      cannot be undone here. Afterwards it is read only and is not offered when
+      adding staff → AC-25
 
-- Badge and band colours use the design system tones, not the Figma swatches.
-- Money shows kobo (₦2,000.00) and dates use the app format (7 Dec 2024).
-- The Edit dialog is titled "Edit Staff" with "Save Changes".
-- On the staff type detail, labels copied from pay bands in Figma now say
-  "Linked pay bands" and "assigned to this staff type".
+### Live API (needs a tenant login, before release)
+
+- [ ] Try every page and save against the real API, and note each word or
+      permission it refuses → AC-1 to AC-25
+- [ ] Settle the questions in the spec's Follow up list
+
+## Commands
+
+- [ ] `npx vitest run features/staff features/visits/components/VisitScreens.test.tsx`
+      passes
+- [ ] `npx tsc --noEmit` and `npx eslint features/staff` are clean
+- [ ] `node scripts/check-contrast.mjs` passes
+- [ ] `yarn build` passes
+
+## Acceptance-criteria coverage
+
+| Criteria       | Steps above        | Tests                                                           |
+| -------------- | ------------------ | --------------------------------------------------------------- |
+| AC-1           | Lists and states   | Manual                                                          |
+| AC-2 to AC-4   | Lists and states   | `StaffScreen`, `StaffDetailScreen`, `StaffTypes`                |
+| AC-5           | Profile and status | `StaffDetailScreen`                                             |
+| AC-6           | Adding and editing | `StaffDetailScreen`, `StaffTypes`, `StaffScreen`                |
+| AC-7 to AC-10  | Lists, Adding      | `StaffScreen`, `StaffDetailScreen` (resend)                     |
+| AC-11 to AC-18 | Profile and status | `StaffDetailScreen`, `useStaffStatusController`, `VisitScreens` |
+| AC-19 to AC-22 | Tabs               | `StaffDetailScreen`                                             |
+| AC-23 to AC-25 | Staff types        | `StaffTypes`                                                    |

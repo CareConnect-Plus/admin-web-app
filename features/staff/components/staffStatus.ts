@@ -1,10 +1,11 @@
 import type { StatusStyle } from "@/features/finance/components/FinanceBits";
 import type {
-    CertificateStatus,
-    CompetencyStatus,
+    Certificate,
+    Competency,
+    PayoutFrequency,
     StaffStatus,
-} from "@/features/staff/stubs/staff";
-import type { StaffTypeStatus } from "@/features/staff/stubs/staffTypes";
+    StaffTypeStatus,
+} from "@/features/staff/types";
 
 /*
  * Status words and tones (spec 0012). Tones follow docs/design.md, not the
@@ -20,17 +21,19 @@ export const STAFF_STATUS: Record<StaffStatus, StatusStyle> = {
     DEACTIVATED: { label: "Deactivated", tone: "neutral" },
 };
 
-export const STAFF_STATUS_KEYS = Object.keys(STAFF_STATUS) as StaffStatus[];
-
-export const COMPETENCY_STATUS: Record<CompetencyStatus, StatusStyle> = {
+export const COMPETENCY_STATUS: Record<Competency["status"], StatusStyle> = {
     ACTIVE: { label: "Active", tone: "success" },
     EXPIRED: { label: "Expired", tone: "danger" },
     EXPIRING_SOON: { label: "Expiring Soon", tone: "warning" },
 };
 
-export const CERTIFICATE_STATUS: Record<CertificateStatus, StatusStyle> = {
-    ACTIVE: { label: "Active", tone: "success" },
-    EXPIRED: { label: "Expired", tone: "danger" },
+export const REVIEW_STATUS: Record<
+    NonNullable<Certificate["reviewStatus"]>,
+    StatusStyle
+> = {
+    PENDING_REVIEW: { label: "Pending review", tone: "warning" },
+    APPROVED: { label: "Approved", tone: "success" },
+    REJECTED: { label: "Rejected", tone: "danger" },
 };
 
 export const STAFF_TYPE_STATUS: Record<StaffTypeStatus, StatusStyle> = {
@@ -38,7 +41,8 @@ export const STAFF_TYPE_STATUS: Record<StaffTypeStatus, StatusStyle> = {
     ARCHIVED: { label: "Archived", tone: "neutral" },
 };
 
-export const RATE_STATUS: Record<"ACTIVE" | "SUPERSEDED", StatusStyle> = {
-    ACTIVE: { label: "Active", tone: "success" },
-    SUPERSEDED: { label: "Superseded", tone: "neutral" },
+export const FREQUENCY_LABEL: Record<PayoutFrequency, string> = {
+    DAILY: "Daily",
+    WEEKLY: "Weekly",
+    MONTHLY: "Monthly",
 };

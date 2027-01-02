@@ -1,96 +1,76 @@
 "use client";
 
 import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
 import { PlusIcon, UsersRoundIcon } from "lucide-react";
 
-import { CheckboxGroupField } from "@/components/form/checkbox-group-field";
 import { DateRangeField } from "@/components/form/date-range-field";
+import { SelectField } from "@/components/form/select-field";
 import {
-    DataTable,
     FiltersPopover,
-    SegmentTabs,
     tableFilter,
     useTableParams,
+    useTableSearch,
     type DataTableColumn,
 } from "@/components/patterns/data-table";
-import {
-    MetricCard,
-    MetricGroup,
-    PageHeader,
-} from "@/components/patterns/page";
-import { Avatar } from "@/components/ui/avatar";
+import { PageHeader } from "@/components/patterns/page";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { StatusBadge } from "@/features/finance/components/FinanceBits";
+import {
+    NOT_RECORDED,
+    StateBadge,
+    TextLink,
+} from "@/features/clinical/components/ClinicalBits";
+import {
+    ClinicalFigures,
+    ClinicalList,
+    ListBoundary,
+} from "@/features/clinical/components/ClinicalList";
+import { RefreshNotice } from "@/features/clinical/components/RefreshNotice";
+import { PersonCell } from "@/features/finance/components/FinanceBits";
 import { Can } from "@/features/permissions/components/Can";
-import { AddStaffDialog } from "@/features/staff/components/list/AddStaffDialog";
+import { pickersQueries } from "@/features/pickers/api/pickersQueries";
+import type { PickerOption } from "@/features/pickers/types";
+import { staffQueries } from "@/features/staff/api/staffQueries";
+import { dayOr } from "@/features/staff/components/StaffBits";
+import { AddStaffDialog } from "@/features/staff/components/StaffFormDialog";
+import { STAFF_STATUS } from "@/features/staff/components/staffStatus";
+import { roleLabel, staffName } from "@/features/staff/lib/staffRecords";
+import { STAFF_PAGE_SIZE } from "@/features/staff/rules";
 import {
-    STAFF_STATUS,
-    STAFF_STATUS_KEYS,
-} from "@/features/staff/components/staffStatus";
-import {
-    STAFF_PAY_BANDS,
-    STAFF_ROLES,
-    findBand,
-} from "@/features/staff/stubs/catalog";
-import { STAFF_STUB, type StaffMember } from "@/features/staff/stubs/staff";
-import {
-    STAFF_TYPES_STUB,
-    findStaffType,
-} from "@/features/staff/stubs/staffTypes";
-import { formatDate, toIsoDate } from "@/lib/format";
+    STAFF_STATUSES,
+    type StaffRole,
+    type StaffRow,
+} from "@/features/staff/types";
 
-const TABS = [
+const TABS: { value: string; label: string; role?: StaffRole }[] = [
     { value: "all", label: "All" },
     { value: "carer", label: "Carer", role: "CARER" },
     { value: "supervisor", label: "Supervisor", role: "SUPERVISOR" },
-] as const;
-
-const BAND_IDS = STAFF_PAY_BANDS.map(band => band.id);
-const TYPE_IDS = STAFF_TYPES_STUB.map(type => type.id);
-
+];
 const FILTERS = {
-    status: tableFilter.manyOf(STAFF_STATUS_KEYS),
+    status: tableFilter.oneOf(STAFF_STATUSES),
+    type: tableFilter.id(),
+    band: tableFilter.id(),
     range: tableFilter.isoDateRange(),
-    band: tableFilter.manyOf(BAND_IDS),
-    type: tableFilter.manyOf(TYPE_IDS),
 };
-
-const STATUS_OPTIONS = STAFF_STATUS_KEYS.map(key => ({
-    value: key,
-    label: STAFF_STATUS[key].label,
+const STATUS_OPTIONS = STAFF_STATUSES.map(status => ({
+    value: status as string,
+    label: STAFF_STATUS[status].label,
 }));
-const BAND_OPTIONS = STAFF_PAY_BANDS.map(band => ({
-    value: band.id,
-    label: band.name,
-}));
-const TYPE_OPTIONS = STAFF_TYPES_STUB.filter(t => t.status === "ACTIVE").map(
-    type => ({ value: type.id, label: type.name }),
-);
 
-const PAGE_SIZE = 10;
-
-const COLUMNS: DataTableColumn<StaffMember>[] = [
+const COLUMNS: DataTableColumn<StaffRow>[] = [
     {
         id: "name",
         header: "Staff Name",
         cell: person => (
-            <span className="flex items-center gap-3">
-                <Avatar
-                    name={person.fullName}
-                    src={person.avatarUrl}
-                    size="md"
-                    decorative
-                />
-                <span className="flex min-w-0 flex-col">
-                    <span className="text-foreground text-base whitespace-nowrap">
-                        {person.fullName}
-                    </span>
-                    <span className="text-muted-foreground font-normal whitespace-nowrap">
-                        {person.email}
-                    </span>
-                </span>
-            </span>
+            <PersonCell
+                name={staffName(person)}
+                detail={
+                    person.fullName ? (person.email ?? undefined) : undefined
+                }
+                avatarUrl={person.avatarUrl}
+            />
         ),
         rowLink: true,
         className: "min-w-64",
@@ -98,45 +78,40 @@ const COLUMNS: DataTableColumn<StaffMember>[] = [
     {
         id: "role",
         header: "Staff Role",
-        cell: person => STAFF_ROLES[person.role],
+        cell: person => roleLabel(person.role),
+        className: "whitespace-nowrap",
     },
     {
         id: "type",
         header: "Staff Type",
-        cell: person => findStaffType(person.staffTypeId)?.name ?? "–",
+        cell: person => person.staffTypeName || NOT_RECORDED,
     },
     {
         id: "band",
         header: "Pay Band",
-        cell: person => findBand(person.payBandId)?.name ?? "–",
+        cell: person => person.payBandName || NOT_RECORDED,
     },
     {
         id: "added",
         header: "Date Added",
-        cell: person => formatDate(person.addedAt),
+        cell: person => dayOr(person.addedAt),
+        className: "whitespace-nowrap",
     },
     {
         id: "status",
         header: "Status",
         cell: person => (
-            <StatusBadge status={person.status} styles={STAFF_STATUS} />
+            <StateBadge styles={STAFF_STATUS} value={person.status} />
         ),
     },
 ];
 
-/**
- * Staff Management (spec 0012): totals, the staff table with its role tabs
- * and filters, and Add Staff. UI only: a new staff member is kept on this
- * page until the endpoint exists.
- */
+type NotEmailed = { name: string; id: string | null };
+
+/** Staff Management (spec 0012): the figures, everyone, and Add Staff. */
 export function StaffScreen() {
-    // STUB: becomes the staff query; new staff are kept locally.
-    const [staff, setStaff] = React.useState(STAFF_STUB);
     const [addOpen, setAddOpen] = React.useState(false);
-
-    const count = (status: StaffMember["status"]) =>
-        staff.filter(person => person.status === status).length;
-
+    const [notEmailed, setNotEmailed] = React.useState<NotEmailed | null>(null);
     return (
         <div className="flex flex-col gap-8">
             <PageHeader
@@ -151,180 +126,177 @@ export function StaffScreen() {
                             />
                             Add Staff
                         </Button>
+                        <AddStaffDialog
+                            open={addOpen}
+                            onOpenChange={setAddOpen}
+                            onNotEmailed={(name, { id }) =>
+                                setNotEmailed({ name, id })
+                            }
+                        />
                     </Can>
                 }
             />
-
-            <MetricGroup>
-                <MetricCard label="Total staff" value={staff.length} />
-                <MetricCard label="Active" value={count("ACTIVE")} />
-                <MetricCard
-                    label="Pending Verification"
-                    value={count("PENDING_VERIFICATION")}
-                />
-            </MetricGroup>
-
-            <section
-                aria-label="Staff"
-                className="border-border bg-card flex flex-col rounded-xl border pt-6 pb-4 shadow-sm"
-            >
-                <React.Suspense fallback={<TableFallback />}>
-                    <StaffTable rows={staff} onAdd={() => setAddOpen(true)} />
-                </React.Suspense>
-            </section>
-
-            <AddStaffDialog
-                open={addOpen}
-                onOpenChange={setAddOpen}
-                onAdded={person => setStaff(current => [person, ...current])}
-            />
+            {notEmailed && (
+                <Alert
+                    tone="warning"
+                    title={`${notEmailed.name} was added, but no invitation email went out`}
+                    action={
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => setNotEmailed(null)}
+                        >
+                            Dismiss
+                        </Button>
+                    }
+                >
+                    {notEmailed.id ? (
+                        <>
+                            <TextLink
+                                href={`/staff/${encodeURIComponent(notEmailed.id)}`}
+                            >
+                                Open their profile
+                            </TextLink>{" "}
+                            and choose Resend invitation.
+                        </>
+                    ) : (
+                        "Find them in the list, open their profile and choose Resend invitation."
+                    )}
+                </Alert>
+            )}
+            <ListBoundary label="staff">
+                <StaffList />
+            </ListBoundary>
         </div>
     );
 }
 
-/**
- * STUB: rows are filtered and paged here until the staff endpoint exists;
- * then the query takes the tab, filters and page instead.
- */
-function StaffTable({
-    rows,
-    onAdd,
-}: {
-    rows: readonly StaffMember[];
-    onAdd: () => void;
-}) {
+/** The choices, and the one in the URL when it is no longer active. */
+const choices = (
+    listed: readonly PickerOption[] = [],
+    chosen: string | null,
+) => [
+    ...listed.map(({ id, name }) => ({ value: id, label: name })),
+    ...(chosen && !listed.some(({ id }) => id === chosen)
+        ? [{ value: chosen, label: "No longer active" }]
+        : []),
+];
+
+/** The API searches, filters and pages. All but the search live in the URL. */
+function StaffList() {
     const params = useTableParams({
         prefix: "staff",
-        tabs: TABS.map(tab => tab.value),
+        tabs: TABS.map(({ value }) => value),
         sortableFields: [],
         filters: FILTERS,
     });
+    const search = useTableSearch(params);
+    const role = TABS.find(({ value }) => value === params.tab)?.role;
+    const { status, type, band, range } = params.filters;
 
-    const tab = TABS.find(t => t.value === params.tab);
-    const { status, range, band, type } = params.filters;
-    const visible = rows.filter(person => {
-        if (tab && "role" in tab && person.role !== tab.role) return false;
-        if (status.length > 0 && !status.includes(person.status)) return false;
-        if (band.length > 0 && !band.includes(person.payBandId ?? ""))
-            return false;
-        if (type.length > 0 && !type.includes(person.staffTypeId ?? ""))
-            return false;
-        if (range) {
-            const day = toIsoDate(person.addedAt);
-            if (day < range.from || day > range.to) return false;
-        }
-        return true;
-    });
-
-    const totalPages = Math.ceil(visible.length / PAGE_SIZE);
-    const clamp = React.useEffectEvent((total: number) =>
-        params.clampPage(total),
+    const summary = useQuery(staffQueries.summary());
+    const list = useQuery(
+        staffQueries.list({
+            ...(role ? { role } : {}),
+            ...(status ? { status } : {}),
+            ...(search.search ? { search: search.search } : {}),
+            ...(type ? { staffTypeId: type } : {}),
+            ...(band ? { payBandId: band } : {}),
+            ...(range ? { from: range.from, to: range.to } : {}),
+            page: params.page - 1,
+            size: STAFF_PAGE_SIZE,
+        }),
     );
-    React.useEffect(() => clamp(totalPages), [totalPages]);
-    const start = (params.page - 1) * PAGE_SIZE;
+    const types = useQuery(pickersQueries.options("staff-types"));
+    const bands = useQuery(pickersQueries.options("pay-bands"));
 
     return (
-        <SegmentTabs
-            label="Staff role"
-            tabs={TABS}
-            value={params.tab}
-            onValueChange={params.setTab}
-            className="px-6"
-            actions={
-                <FiltersPopover
-                    values={params.filters}
-                    defaults={params.defaultFilters}
-                    activeCount={params.activeFilterCount}
-                    onApply={params.setFilters}
-                    title="Filters"
-                >
-                    {formik => (
-                        <div className="flex flex-col gap-5">
-                            <CheckboxGroupField
-                                label="Status"
-                                columns={2}
-                                options={STATUS_OPTIONS}
-                                field={formik.getFieldProps("status")}
-                                meta={formik.getFieldMeta("status")}
-                                helpers={formik.getFieldHelpers("status")}
-                            />
-                            <DateRangeField
-                                label="Date added range"
-                                field={formik.getFieldProps("range")}
-                                meta={formik.getFieldMeta("range")}
-                                helpers={formik.getFieldHelpers("range")}
-                            />
-                            <CheckboxGroupField
-                                label="Pay band"
-                                columns={2}
-                                options={BAND_OPTIONS}
-                                field={formik.getFieldProps("band")}
-                                meta={formik.getFieldMeta("band")}
-                                helpers={formik.getFieldHelpers("band")}
-                            />
-                            <CheckboxGroupField
-                                label="Staff type"
-                                columns={2}
-                                options={TYPE_OPTIONS}
-                                field={formik.getFieldProps("type")}
-                                meta={formik.getFieldMeta("type")}
-                                helpers={formik.getFieldHelpers("type")}
-                            />
-                        </div>
-                    )}
-                </FiltersPopover>
-            }
-        >
-            <DataTable
-                embedded
-                className="-mx-6"
+        <>
+            <RefreshNotice queries={[summary, list]} />
+            <ClinicalFigures
+                label="staff figures"
+                query={summary}
+                figures={[
+                    { label: "Total staff", value: s => s.total },
+                    { label: "Active", value: s => s.active },
+                    {
+                        label: "Pending Verification",
+                        value: s => s.pendingVerification,
+                    },
+                ]}
+            />
+            <ClinicalList
                 label="Staff"
+                query={list}
+                params={params}
+                search={search}
+                searchPlaceholder="Search by name or email"
+                tabs={TABS}
+                tabsLabel="Staff role"
+                pageSize={STAFF_PAGE_SIZE}
                 columns={COLUMNS}
-                data={visible.slice(start, start + PAGE_SIZE)}
                 getRowId={person => person.id}
-                getRowHref={person => `/staff/${person.id}`}
-                getRowLabel={person => person.fullName}
-                page={params.page}
-                totalPages={totalPages}
-                onPageChange={params.setPage}
-                pageSize={PAGE_SIZE}
-                alwaysShowPagination
-                sort={null}
-                onSortChange={() => {}}
-                status="success" // STUB: becomes toTableStatus(query)
-                onRetry={() => {}} // STUB: becomes the query's refetch
+                getRowHref={person => `/staff/${encodeURIComponent(person.id)}`}
+                filters={
+                    <FiltersPopover
+                        values={params.filters}
+                        defaults={params.defaultFilters}
+                        activeCount={params.activeFilterCount}
+                        onApply={params.setFilters}
+                        title="Filter staff"
+                    >
+                        {formik => (
+                            <>
+                                <SelectField
+                                    label="Status"
+                                    placeholder="Any status"
+                                    options={STATUS_OPTIONS}
+                                    field={formik.getFieldProps("status")}
+                                    meta={formik.getFieldMeta("status")}
+                                    helpers={formik.getFieldHelpers("status")}
+                                />
+                                <SelectField
+                                    label="Staff type"
+                                    placeholder="Any staff type"
+                                    hint={
+                                        types.isError
+                                            ? "We could not load the staff types."
+                                            : undefined
+                                    }
+                                    options={choices(types.data, type)}
+                                    field={formik.getFieldProps("type")}
+                                    meta={formik.getFieldMeta("type")}
+                                    helpers={formik.getFieldHelpers("type")}
+                                />
+                                <SelectField
+                                    label="Pay band"
+                                    placeholder="Any pay band"
+                                    hint={
+                                        bands.isError
+                                            ? "We could not load the pay bands."
+                                            : undefined
+                                    }
+                                    options={choices(bands.data, band)}
+                                    field={formik.getFieldProps("band")}
+                                    meta={formik.getFieldMeta("band")}
+                                    helpers={formik.getFieldHelpers("band")}
+                                />
+                                <DateRangeField
+                                    label="Date added"
+                                    field={formik.getFieldProps("range")}
+                                    meta={formik.getFieldMeta("range")}
+                                    helpers={formik.getFieldHelpers("range")}
+                                />
+                            </>
+                        )}
+                    </FiltersPopover>
+                }
                 empty={{
                     icon: UsersRoundIcon,
                     title: "No staff added yet",
                     text: "Add staff members to manage their profiles, onboarding and payouts.",
-                    action: (
-                        <Can permission="CARE_STAFF.write">
-                            <Button variant="secondary" onClick={onAdd}>
-                                <PlusIcon
-                                    data-icon="inline-start"
-                                    aria-hidden="true"
-                                />
-                                Add Staff
-                            </Button>
-                        </Can>
-                    ),
                 }}
-                hasActiveFilters={params.hasActiveFilters}
-                onClearFilters={params.clearAll}
-                viewKey={params.viewKey}
             />
-        </SegmentTabs>
-    );
-}
-
-function TableFallback() {
-    return (
-        <div aria-busy="true" className="flex flex-col gap-5 px-6">
-            <span role="status" className="sr-only">
-                Loading staff
-            </span>
-            <Skeleton className="h-9 w-80" />
-            <Skeleton className="h-80 w-full" />
-        </div>
+        </>
     );
 }

@@ -1,46 +1,58 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
+
 import { DetailGrid, SectionCard } from "@/components/patterns/page";
-import { Avatar } from "@/components/ui/avatar";
-import { AuditEntries } from "@/features/staff/components/StaffBits";
-import { STAFF_STATUS } from "@/features/staff/components/staffStatus";
 import {
-    STAFF_ROLES,
-    findBand,
-    isCareRole,
-    needsSupervisor,
-} from "@/features/staff/stubs/catalog";
-import { findStaff, type StaffMember } from "@/features/staff/stubs/staff";
-import { findStaffType } from "@/features/staff/stubs/staffTypes";
-import { formatDate } from "@/lib/format";
+    HistoryCard,
+    NOT_RECORDED,
+} from "@/features/clinical/components/ClinicalBits";
+import { styleOf } from "@/features/patients/patientLabels";
+import { staffQueries } from "@/features/staff/api/staffQueries";
+import { StaffPart, dayOr } from "@/features/staff/components/StaffBits";
+import { STAFF_STATUS } from "@/features/staff/components/staffStatus";
+import { isCarer, roleLabel } from "@/features/staff/lib/staffRecords";
+import type { StaffDetail } from "@/features/staff/types";
+import { humanizeEnum } from "@/lib/format";
 
-/** "*******7421": only the last four digits are ever shown. */
-const masked = (last4: string | null) => (last4 ? `*******${last4}` : null);
-
-/** The Overview tab: personal, employment and identity details, and the audit log. */
-export function OverviewTab({ person }: { person: StaffMember }) {
-    const supervisor = person.supervisorId
-        ? findStaff(person.supervisorId)
-        : null;
-    const care = isCareRole(person.role);
-
+/** Overview: personal, employment and identity details, and the activity log. */
+export function OverviewTab({ person }: { person: StaffDetail }) {
+    const { staff } = person;
+    const activity = useQuery(staffQueries.activity(staff.id));
     return (
-        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_390px]">
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_390px]">
             <div className="flex flex-col gap-6">
+                <StoppedCard person={person} />
                 <SectionCard title="Personal information">
                     <DetailGrid
                         columns={2}
                         items={[
-                            { label: "Full name", value: person.fullName },
-                            { label: "Email address", value: person.email },
+                            {
+                                label: "Full name",
+                                value: staff.fullName || NOT_RECORDED,
+                            },
+                            {
+                                label: "Email address",
+                                value: staff.email || NOT_RECORDED,
+                            },
                             {
                                 label: "Date of birth",
-                                value: person.dateOfBirth
-                                    ? formatDate(person.dateOfBirth)
-                                    : null,
+                                value: dayOr(person.dateOfBirth),
                             },
-                            { label: "Phone number", value: person.phone },
-                            { label: "Gender", value: person.gender },
+                            {
+                                label: "Phone number",
+                                value: person.phone || NOT_RECORDED,
+                            },
+                            {
+                                label: "Gender",
+                                value: person.gender
+                                    ? humanizeEnum(person.gender)
+                                    : NOT_RECORDED,
+                            },
+                            {
+                                label: "Address",
+                                value: person.address || NOT_RECORDED,
+                            },
                         ]}
                     />
                 </SectionCard>
@@ -51,50 +63,38 @@ export function OverviewTab({ person }: { person: StaffMember }) {
                         items={[
                             {
                                 label: "Staff role",
-                                value: STAFF_ROLES[person.role],
+                                value: roleLabel(staff.role),
                             },
-                            ...(needsSupervisor(person.role)
+                            ...(isCarer(person)
                                 ? [
                                       {
                                           label: "Assigned supervisor",
-                                          value: supervisor ? (
-                                              <span className="flex items-center gap-3">
-                                                  <Avatar
-                                                      name={supervisor.fullName}
-                                                      src={supervisor.avatarUrl}
-                                                      size="xs"
-                                                      decorative
-                                                  />
-                                                  {supervisor.fullName}
-                                              </span>
-                                          ) : null,
-                                      },
-                                  ]
-                                : []),
-                            ...(care
-                                ? [
-                                      {
-                                          label: "Staff type",
-                                          value: findStaffType(
-                                              person.staffTypeId,
-                                          )?.name,
-                                      },
-                                      {
-                                          label: "Pay band",
-                                          value: findBand(person.payBandId)
-                                              ?.name,
-                                      },
-                                      {
-                                          label: "Employment start date",
-                                          value: person.startDate
-                                              ? formatDate(person.startDate)
-                                              : null,
+                                          value:
+                                              person.supervisorName ||
+                                              "Not assigned",
                                       },
                                   ]
                                 : []),
                             {
-                                label: "Verification status",
-                                value: STAFF_STATUS[person.status].label,
+                                label: "Staff type",
+                                value: staff.staffTypeName || NOT_RECORDED,
+                            },
+                            {
+                                label: "Pay band",
+                                value: staff.payBandName || NOT_RECORDED,
+                            },
+                            {
+                                label: "Employment start date",
+                                value: dayOr(person.startDate),
+                            },
+                            {
+                                label: "Date added",
+                                value: dayOr(staff.addedAt),
+                            },
+                            {
+                                label: "Status",
+                                value: styleOf(STAFF_STATUS, staff.status)
+                                    .label,
                             },
                         ]}
                     />
@@ -104,16 +104,65 @@ export function OverviewTab({ person }: { person: StaffMember }) {
                     <DetailGrid
                         columns={2}
                         items={[
-                            { label: "NIN", value: masked(person.ninLast4) },
-                            { label: "BVN", value: masked(person.bvnLast4) },
+                            {
+                                label: "NIN",
+                                value: person.ninMasked || NOT_RECORDED,
+                            },
+                            {
+                                label: "BVN",
+                                value: person.bvnMasked || NOT_RECORDED,
+                            },
                         ]}
                     />
                 </SectionCard>
             </div>
 
-            <SectionCard title="Profile audit log">
-                <AuditEntries items={person.audit} />
-            </SectionCard>
+            <StaffPart query={activity} label="the activity log">
+                {history => (
+                    <HistoryCard title="Activity log" history={history} />
+                )}
+            </StaffPart>
         </div>
+    );
+}
+
+/** Why someone is suspended or deactivated. */
+function StoppedCard({ person }: { person: StaffDetail }) {
+    const { staff, statusChange } = person;
+    if (staff.status !== "SUSPENDED" && staff.status !== "DEACTIVATED")
+        return null;
+    const title =
+        staff.status === "SUSPENDED"
+            ? "Suspension details"
+            : "Deactivation details";
+    // The API keeps one change, so a scheduled one hides the earlier reason.
+    if (statusChange?.scheduled)
+        return (
+            <SectionCard title={title}>
+                <p className="text-foreground text-sm">
+                    The activity log says why this happened.
+                </p>
+            </SectionCard>
+        );
+    return (
+        <SectionCard title={title}>
+            <DetailGrid
+                columns={2}
+                items={[
+                    {
+                        label: "Reason",
+                        value: statusChange?.reason || NOT_RECORDED,
+                    },
+                    {
+                        label: "Effective date",
+                        value: dayOr(statusChange?.effectiveOn),
+                    },
+                    {
+                        label: "Additional details",
+                        value: statusChange?.details || NOT_RECORDED,
+                    },
+                ]}
+            />
+        </SectionCard>
     );
 }

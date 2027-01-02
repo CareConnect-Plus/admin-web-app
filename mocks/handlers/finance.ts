@@ -38,7 +38,6 @@ import { toIsoDate } from "@/lib/format";
 import { mockActivity, mockDay } from "@/mocks/fixtures/clinical";
 import {
     MOCK_BANKS,
-    MOCK_STAFF_TYPES,
     mockCalculation,
     mockDeduct,
     type MockPayout,
@@ -762,9 +761,9 @@ const invoiceHandlers = [
 const findPayBand = (id: string) =>
     finance().payBands.find(({ payBand }) => payBand.id === id);
 const staffTypesOf = (ids: readonly string[]) =>
-    MOCK_STAFF_TYPES.filter(({ id }) => ids.includes(id)).map(
-        ({ id, name }) => ({ id, name }),
-    );
+    getMockStore()
+        .staff.types.filter(({ type }) => ids.includes(type.id))
+        .map(({ type }) => ({ id: type.id, name: type.name }));
 const nameTaken = (name: string | undefined, except?: string) =>
     finance().payBands.some(
         ({ payBand }) =>
@@ -890,7 +889,7 @@ const tooHigh = (entries: readonly Entry[]) =>
 const deductionParts = (input: Partial<DeductionInput>, by: string) => ({
     staffTypeId: input.staffTypeId ?? null,
     staffTypeName:
-        MOCK_STAFF_TYPES.find(({ id }) => id === input.staffTypeId)?.name ??
+        staffTypesOf(input.staffTypeId ? [input.staffTypeId] : [])[0]?.name ??
         null,
     effectiveDate: input.effectiveDate ?? null,
     entries: toEntries(input),

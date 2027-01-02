@@ -1,10 +1,15 @@
 "use client";
 
 import * as React from "react";
-import { notFound } from "next/navigation";
-import { ArchiveIcon, ArchiveRestoreIcon, PencilIcon } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArchiveIcon, PencilIcon, UsersRoundIcon } from "lucide-react";
 
-import { AvatarStack } from "@/components/patterns/avatar-stack";
+import {
+    DataTable,
+    toTableStatus,
+    useTableParams,
+    type DataTableColumn,
+} from "@/components/patterns/data-table";
 import { ConfirmDialog } from "@/components/patterns/dialogs";
 import {
     DetailGrid,
@@ -12,275 +17,328 @@ import {
     SectionCard,
 } from "@/components/patterns/page";
 import { Button } from "@/components/ui/button";
-import { wait } from "@/features/clinical/components/ClinicalBits";
-import { StatusBadge } from "@/features/finance/components/FinanceBits";
-import { Can } from "@/features/permissions/components/Can";
-import { staffBreadcrumb } from "@/features/staff/components/StaffBits";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
-    RATE_STATUS,
+    HistoryCard,
+    NOT_RECORDED,
+    StateBadge,
+    plural,
+} from "@/features/clinical/components/ClinicalBits";
+import { RecordPage } from "@/features/clinical/components/RecordPage";
+import { PersonCell } from "@/features/finance/components/FinanceBits";
+import { SimpleTable, money } from "@/features/finance/components/FinanceKit";
+import { mustBeSaved } from "@/features/finance/lib/act";
+import { Can } from "@/features/permissions/components/Can";
+import { staffApi } from "@/features/staff/api/staffApi";
+import {
+    askAgain,
+    showType,
+    staffMutations,
+    staffQueries,
+} from "@/features/staff/api/staffQueries";
+import {
+    StaffPart,
+    dayOr,
+    staffBreadcrumb,
+} from "@/features/staff/components/StaffBits";
+import {
+    STAFF_STATUS,
     STAFF_TYPE_STATUS,
 } from "@/features/staff/components/staffStatus";
-import { StaffTypeDialog } from "@/features/staff/components/types/StaffTypeDialog";
-import { competencyName, findBand } from "@/features/staff/stubs/catalog";
-import {
-    STAFF_TYPES_STUB,
-    findStaffType,
-    type StaffType,
-} from "@/features/staff/stubs/staffTypes";
-import { formatDate, formatMoney } from "@/lib/format";
+import { EditStaffTypeDialog } from "@/features/staff/components/types/StaffTypeDialog";
+import { actOn } from "@/features/staff/lib/act";
+import { roleLabel, staffName } from "@/features/staff/lib/staffRecords";
+import { STAFF_PAGE_SIZE } from "@/features/staff/rules";
+import type { StaffRow, StaffType } from "@/features/staff/types";
+import { formatNumber } from "@/lib/format";
 import { notify } from "@/lib/notify";
 
 const BREADCRUMB = staffBreadcrumb(
-    { label: "Staff type", href: "/staff/types" },
+    { label: "Staff types", href: "/staff/types" },
     "Staff type detail",
 );
 
-/** ASSUMED: the visit duration limit in the Figma example. */
-const EXAMPLE = { hours: 3, limit: 2 } as const;
-
-/** "₦2,500 / hour", or a range when several bands are linked. */
-function hourlyRate(type: StaffType) {
-    const rates = type.payBandIds
-        .map(id => findBand(id)?.hourlyRate)
-        .filter((rate): rate is number => rate !== undefined)
-        .sort((a, b) => a - b);
-    if (rates.length === 0) return null;
-    const low = rates[0];
-    const high = rates[rates.length - 1];
-    return low === high
-        ? `${formatMoney(low)} / hour`
-        : `${formatMoney(low)} to ${formatMoney(high)} / hour`;
-}
+const COLUMNS: DataTableColumn<StaffRow>[] = [
+    {
+        id: "name",
+        header: "Staff Name",
+        cell: person => (
+            <PersonCell name={staffName(person)} avatarUrl={person.avatarUrl} />
+        ),
+        rowLink: true,
+    },
+    {
+        id: "role",
+        header: "Staff Role",
+        cell: person => roleLabel(person.role),
+        className: "whitespace-nowrap",
+    },
+    {
+        id: "band",
+        header: "Pay Band",
+        cell: person => person.payBandName || NOT_RECORDED,
+    },
+    {
+        id: "status",
+        header: "Status",
+        cell: person => (
+            <StateBadge styles={STAFF_STATUS} value={person.status} />
+        ),
+    },
+];
 
 /**
- * One staff type (spec 0012): its pay band, rate history, assigned staff and
- * earnings policy, with Edit and Archive. UI only: changes stay on this page.
+ * One staff type (spec 0012 AC-23): its pay bands and competencies, who holds
+ * it, and its activity log.
  */
 export function StaffTypeDetailScreen({ typeId }: { typeId: string }) {
-    const initial = findStaffType(typeId); // STUB: becomes the staff type query
-    if (!initial) notFound();
-    return <StaffTypeDetail initial={initial} />;
+    const query = useQuery(staffQueries.type(typeId));
+    return (
+        <RecordPage query={query} label="this staff type">
+            {type => <StaffTypeDetail type={type} />}
+        </RecordPage>
+    );
 }
 
-function StaffTypeDetail({ initial }: { initial: StaffType }) {
-    // STUB: the server's record after each action, kept locally.
-    const [type, setType] = React.useState(initial);
-    const [editOpen, setEditOpen] = React.useState(false);
-    const [archiveOpen, setArchiveOpen] = React.useState(false);
-    const titleRef = React.useRef<HTMLHeadingElement>(null);
-    const archived = type.status === "ARCHIVED";
-    const rate = Math.max(
-        ...type.payBandIds.map(id => findBand(id)?.hourlyRate ?? 0),
-    );
-
+function StaffTypeDetail({ type }: { type: StaffType }) {
+    const activity = useQuery(staffQueries.typeActivity(type.id));
     return (
         <div className="flex flex-col gap-8">
             <PageHeader
                 title={type.name}
-                titleRef={titleRef}
                 titleAddon={
-                    <StatusBadge
-                        status={type.status}
+                    <StateBadge
                         styles={STAFF_TYPE_STATUS}
+                        value={type.status}
                     />
                 }
-                description={type.description}
+                description={type.description || "No description"}
                 breadcrumb={BREADCRUMB}
                 actions={
                     <Can permission="CARE_STAFF.configure">
-                        <Button
-                            variant="secondary"
-                            size="lg"
-                            onClick={() => setArchiveOpen(true)}
-                        >
-                            {archived ? (
-                                <ArchiveRestoreIcon
-                                    data-icon="inline-start"
-                                    aria-hidden="true"
-                                />
-                            ) : (
-                                <ArchiveIcon
-                                    data-icon="inline-start"
-                                    aria-hidden="true"
-                                />
-                            )}
-                            {archived ? "Restore" : "Archive"}
-                        </Button>
-                        <Button size="lg" onClick={() => setEditOpen(true)}>
-                            <PencilIcon
-                                data-icon="inline-start"
-                                aria-hidden="true"
-                            />
-                            Edit
-                        </Button>
+                        <TypeActions type={type} />
                     </Can>
                 }
             />
-
-            <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_390px]">
-                <div className="flex flex-col gap-6">
-                    <SectionCard title="Pay band overview">
+            <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_390px]">
+                <div className="flex min-w-0 flex-col gap-6">
+                    <SectionCard title="Overview">
                         <DetailGrid
                             columns={2}
                             items={[
                                 {
-                                    label: "Hourly rate (NGN)",
-                                    value: hourlyRate(type),
+                                    label: "Carers assigned",
+                                    value: formatNumber(type.carersAssigned),
                                 },
                                 {
-                                    label: "Linked pay bands",
-                                    value: type.payBandIds
-                                        .map(id => findBand(id)?.name)
-                                        .filter(Boolean)
-                                        .join(" · "),
+                                    label: "Created by",
+                                    value: type.createdByName || NOT_RECORDED,
                                 },
                                 {
-                                    label: "Effective date",
-                                    value: formatDate(type.effectiveFrom),
+                                    label: "Created on",
+                                    value: dayOr(type.createdAt),
                                 },
-                                { label: "Created by", value: type.createdBy },
+                                {
+                                    label: "Last updated",
+                                    value: dayOr(type.updatedAt),
+                                },
                                 {
                                     label: "Required competencies",
-                                    value: type.competencyIds
-                                        .map(competencyName)
-                                        .join(" · "),
+                                    value:
+                                        type.competencies.join(" · ") || "None",
                                 },
                             ]}
                         />
                     </SectionCard>
-
-                    <SectionCard title="Rate history">
-                        <table className="w-full text-left">
-                            <caption className="sr-only">Rate history</caption>
-                            <thead>
-                                <tr className="border-border text-muted-foreground border-b text-xs font-medium">
-                                    <th scope="col" className="h-11 pr-6">
-                                        Hourly Rate
-                                    </th>
-                                    <th scope="col" className="h-11 px-6">
-                                        Effective Date
-                                    </th>
-                                    <th scope="col" className="h-11 px-6">
-                                        Status
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {type.rateHistory.map(change => (
-                                    <tr
-                                        key={change.effectiveFrom}
-                                        className="border-border text-foreground border-b last:border-b-0"
-                                    >
-                                        <td className="h-18 pr-6 tabular-nums">
-                                            {formatMoney(change.hourlyRate)}
-                                        </td>
-                                        <td className="h-18 px-6">
-                                            {formatDate(change.effectiveFrom)}
-                                        </td>
-                                        <td className="h-18 px-6">
-                                            <StatusBadge
-                                                status={change.status}
-                                                styles={RATE_STATUS}
-                                            />
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
+                    <SectionCard title="Linked pay bands">
+                        {type.payBands.length === 0 ? (
+                            <p className="text-muted-foreground text-sm">
+                                No pay band is linked yet.
+                            </p>
+                        ) : (
+                            <SimpleTable
+                                label="Linked pay bands"
+                                headers={["Pay Band", "Hourly Rate"]}
+                                rows={type.payBands.map(
+                                    ({ id, name, hourlyRate }) => ({
+                                        id,
+                                        cells: [name, money(hourlyRate)],
+                                    }),
+                                )}
+                            />
+                        )}
                     </SectionCard>
+                    <React.Suspense
+                        fallback={<Skeleton className="h-80 rounded-xl" />}
+                    >
+                        <StaffWithType typeId={type.id} />
+                    </React.Suspense>
                 </div>
-
-                <div className="flex flex-col gap-6">
-                    <SectionCard title="Assigned staff">
-                        <div className="flex flex-col gap-3">
-                            <p className="flex flex-col gap-1">
-                                <span className="text-foreground text-2xl font-semibold tabular-nums">
-                                    {type.carersAssigned}
-                                </span>
-                                <span className="text-muted-foreground text-sm">
-                                    carers assigned to this staff type
-                                </span>
-                            </p>
-                            {type.carersAssigned > 0 && (
-                                <AvatarStack
-                                    people={type.sample}
-                                    total={type.carersAssigned}
-                                    max={5}
-                                />
-                            )}
-                        </div>
-                    </SectionCard>
-
-                    <SectionCard title="Earnings policy">
-                        <div className="flex flex-col gap-5 text-sm">
-                            <p className="text-foreground font-semibold">
-                                Hourly rate × min(hours elapsed, subscription
-                                visit duration limit)
-                            </p>
-                            <p className="text-foreground">
-                                {`Example: ${EXAMPLE.hours} hours elapsed · ${EXAMPLE.limit}-hour limit`}
-                                <br />
-                                {`${formatMoney(rate)} × ${EXAMPLE.limit} hours = ${formatMoney(rate * EXAMPLE.limit)}`}
-                            </p>
-                            <p className="text-muted-foreground text-xs">
-                                Rate changes take effect from their configured
-                                date. Settled earnings remain unchanged.
-                            </p>
-                        </div>
-                    </SectionCard>
-                </div>
+                <StaffPart query={activity} label="the activity log">
+                    {history => (
+                        <HistoryCard title="Activity log" history={history} />
+                    )}
+                </StaffPart>
             </div>
+        </div>
+    );
+}
 
-            <StaffTypeDialog
-                mode="edit"
-                open={editOpen}
-                onOpenChange={setEditOpen}
-                initialValues={{
-                    name: type.name,
-                    description: type.description,
-                    payBandIds: type.payBandIds,
-                    competencyIds: type.competencyIds,
-                }}
-                takenNames={STAFF_TYPES_STUB.filter(t => t.id !== type.id).map(
-                    t => t.name.toLowerCase(),
-                )}
-                onSave={async input => {
-                    await wait(600); // STUB: becomes the update staff type mutation
-                    setType(current => ({ ...current, ...input }));
-                    notify.success(
-                        "Staff type updated",
-                        `${input.name} has been saved.`,
-                    );
-                }}
-            />
+/** Everyone who holds the type, whatever their role and status. */
+function StaffWithType({ typeId }: { typeId: string }) {
+    const params = useTableParams({ prefix: "holders", sortableFields: [] });
+    const query = useQuery(
+        staffQueries.list({
+            staffTypeId: typeId,
+            page: params.page - 1,
+            size: STAFF_PAGE_SIZE,
+        }),
+    );
+    const totalPages = query.data?.totalPages;
+    const clamp = React.useEffectEvent((total: number) =>
+        params.clampPage(total),
+    );
+    React.useEffect(() => {
+        if (totalPages !== undefined) clamp(totalPages);
+    }, [totalPages]);
+
+    return (
+        <StaffPart query={query} label="the staff with this type">
+            {({ items, totalItems }) => (
+                <SectionCard
+                    title="Staff with this type"
+                    description={`${plural(totalItems, "person", "people")}, supervisors included`}
+                >
+                    <DataTable
+                        embedded
+                        className="-mx-6"
+                        label="Staff with this type"
+                        columns={COLUMNS}
+                        data={items}
+                        getRowId={person => person.id}
+                        getRowHref={person =>
+                            `/staff/${encodeURIComponent(person.id)}`
+                        }
+                        page={params.page}
+                        totalPages={totalPages ?? 0}
+                        onPageChange={params.setPage}
+                        pageSize={STAFF_PAGE_SIZE}
+                        sort={null}
+                        onSortChange={() => {}}
+                        status={toTableStatus({
+                            ...query,
+                            // StaffPart already says a refresh failed.
+                            isError: false,
+                            isFetching:
+                                query.isFetching && query.isPlaceholderData,
+                        })}
+                        onRetry={() => void query.refetch()}
+                        empty={{
+                            icon: UsersRoundIcon,
+                            title: "Nobody has this type yet",
+                            text: "Staff appear here once this type is chosen for them.",
+                        }}
+                        hasActiveFilters={false}
+                        onClearFilters={() => {}}
+                        viewKey={typeId}
+                    />
+                </SectionCard>
+            )}
+        </StaffPart>
+    );
+}
+
+/** An archived type shows neither button. An open form stays until it closes. */
+function TypeActions({ type }: { type: StaffType }) {
+    const { id, name } = type;
+    const queryClient = useQueryClient();
+    const archiving = useMutation(staffMutations.archiveType(queryClient, id));
+    const [editOpen, setEditOpen] = React.useState(false);
+    const [archiveOpen, setArchiveOpen] = React.useState(false);
+
+    const archive = async () => {
+        mustBeSaved(
+            await actOn({
+                read: () => staffApi.type(id),
+                history: () => staffApi.typeActivity(id),
+                // The button shows only while the type is not archived.
+                same: now => now.status !== "ARCHIVED",
+                show: now => showType(queryClient, id, now),
+                send: () => archiving.mutateAsync(),
+                recheck: () => askAgain(queryClient),
+                onTaken: () => setArchiveOpen(false),
+            }),
+        );
+        notify.success(
+            "Staff type archived",
+            `${name} can no longer be chosen for staff.`,
+        );
+    };
+
+    return (
+        <>
+            {type.status !== "ARCHIVED" && (
+                <>
+                    <Button
+                        variant="secondary"
+                        size="lg"
+                        onClick={() => setArchiveOpen(true)}
+                    >
+                        <ArchiveIcon
+                            data-icon="inline-start"
+                            aria-hidden="true"
+                        />
+                        Archive
+                    </Button>
+                    <Button size="lg" onClick={() => setEditOpen(true)}>
+                        <PencilIcon
+                            data-icon="inline-start"
+                            aria-hidden="true"
+                        />
+                        Edit
+                    </Button>
+                </>
+            )}
             <ConfirmDialog
                 open={archiveOpen}
                 onOpenChange={setArchiveOpen}
-                tone={archived ? "info" : "warning"}
-                title={archived ? "Restore staff type?" : "Archive staff type?"}
-                description={
-                    archived
-                        ? `${type.name} can be assigned to new staff again.`
-                        : `${type.name} keeps its ${type.carersAssigned} existing assignments but can no longer be chosen for new staff.`
-                }
-                confirmLabel={archived ? "Restore" : "Archive"}
-                returnFocusTo={titleRef}
-                onConfirm={async () => {
-                    await wait(600); // STUB: becomes the archive or restore mutation
-                    setType(current => ({
-                        ...current,
-                        status: archived ? "ACTIVE" : "ARCHIVED",
-                    }));
-                    notify.success(
-                        archived
-                            ? "Staff type restored"
-                            : "Staff type archived",
-                        archived
-                            ? `${type.name} is available for new staff.`
-                            : `${type.name} is no longer offered for new staff.`,
-                    );
-                }}
+                tone="warning"
+                title={`Archive ${name}?`}
+                description={<ArchiveText typeId={id} />}
+                confirmLabel="Archive Staff Type"
+                onConfirm={archive}
             />
-        </div>
+            <EditStaffTypeDialog
+                open={editOpen}
+                onOpenChange={setEditOpen}
+                type={type}
+            />
+        </>
+    );
+}
+
+/** Mounted with the dialog, so the number is read as it opens. */
+function ArchiveText({ typeId }: { typeId: string }) {
+    const query = useQuery(
+        staffQueries.list({
+            staffTypeId: typeId,
+            page: 0,
+            size: STAFF_PAGE_SIZE,
+        }),
+    );
+    const total =
+        query.isSuccess && query.isFetchedAfterMount
+            ? query.data.totalItems
+            : null;
+    return (
+        <>
+            {total === null
+                ? "Staff who have this type keep it."
+                : total === 0
+                  ? "Nobody has this type."
+                  : `${plural(total, "person has this type and keeps", "people have this type and keep")} it.`}{" "}
+            It can no longer be chosen for staff, and this cannot be undone
+            here.
+        </>
     );
 }

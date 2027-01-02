@@ -90,22 +90,24 @@ submission shows its new status, including the reapplication date when rejected.
 
 ### 9. User directory
 
-Search and filter every account on the platform (carers, patients, sponsors,
-supervisors). **Done when:** the table shows name, email, account type, status,
-and registration date; search updates as you type (300ms debounce) and asks for
-at least 2 characters; status and type filters combine and live in the URL;
-results show within 2 seconds against the API.
+Search and filter the accounts that no other section lists, such as sponsors.
+Carers and supervisors are in Staff management (43), patients in People & Care
+(37). **Done when:** the table shows name, email, account type, status, and
+registration date; search updates as you type (300ms debounce) and asks for at
+least 2 characters; status and type filters combine and live in the URL; results
+show within 2 seconds against the API.
 
 - [ ] `/develop user directory`
 
 ### 10. User profile & account actions
 
-One account's full profile, its history, and the actions that change its status.
-**Done when:** the profile shows details and a full activity timeline (status
-changes, reasons, acting admin); freeze needs a 20 char reason and unfreeze a 10
-char reason; Freeze is disabled with a tooltip when the account is already
-frozen; deactivate uses a double confirmation, is blocked for your own account,
-and shows the pending payroll message when the API returns it.
+The full profile, history and status actions of an account from the user
+directory (9). Staff profiles are in Staff management (43). **Done when:** the
+profile shows details and a full activity timeline (status changes, reasons,
+acting admin); freeze needs a 20 char reason and unfreeze a 10 char reason;
+Freeze is disabled with a tooltip when the account is already frozen; deactivate
+uses a double confirmation, is blocked for your own account, and shows the
+pending payroll message when the API returns it.
 
 - [ ] `/develop user profile & account actions`
 
@@ -277,6 +279,33 @@ control and is told what cannot be changed yet.
 - [x] Document it: `/document admin profile`
 - Spec: [0033](../specs/0033-admin-profile-ui/index.md) · code in
   `features/profile/`, `app/(admin)/profile/`
+
+### 43. Staff management · in-progress · GA · from spec 0012
+
+Tenant admins add carers and supervisors, follow their records, control their
+access, and define staff types, to the Figma frames and the live staff API.
+Approving identity checks stays in 7 and 8. **Done when:** an admin who may
+write can add, edit, suspend, reinstate and deactivate staff and manage
+invitations, and a reader sees no controls; a future change can be cancelled;
+deactivating asks twice; nobody silently overwrites someone else's change; the
+bank account is read only; staff types control which pay bands can be chosen;
+and the live API accepts every word the portal sends.
+
+- [x] Design it (spec): `/architect staff management module`
+- [ ] Build it: `/develop staff management module`
+    - [x] Staff list, profile and activity log on the API (AC-1 to AC-3, AC-7,
+          AC-12)
+    - [x] Add, edit and invitations (AC-4, AC-6, AC-8 to AC-11, AC-13)
+    - [x] Suspend, deactivate and reinstate, with scheduled changes and visits
+          to reassign (AC-5, AC-14 to AC-18)
+    - [x] Competencies, certificates, wallet and staff types (AC-19 to AC-25)
+    - [ ] Live API pass with a tenant login, needed before release
+- [ ] Verify it: `/check verify staff management module`
+- [x] Test it: `/test staff management module`
+- [x] Review it (fresh model): `/check review staff management module`
+- [x] Document it: `/document staff management module`
+- Spec: [0012](../specs/0012-staff-management-ui/index.md) · code in
+  `features/staff/`, `app/(admin)/staff/`
 
 ### 34. Role editing extras · needs a decision · from spec 0007
 

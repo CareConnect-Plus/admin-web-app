@@ -2,148 +2,164 @@
 
 import { CheckboxField } from "@/components/form/checkbox-field";
 import { DateField } from "@/components/form/date-field";
-import { Form } from "@/components/form/form";
 import { SelectField } from "@/components/form/select-field";
-import { SubmitButton } from "@/components/form/submit-button";
 import { TextareaField } from "@/components/form/textarea-field";
-import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/patterns/dialogs";
+import { Alert } from "@/components/ui/alert";
+import { TextLink } from "@/features/clinical/components/ClinicalBits";
 import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
+    DialogForm,
+    FormDialog,
+} from "@/features/patients/components/FormDialog";
+import { Can } from "@/features/permissions/components/Can";
 import {
+    todayInLagos,
     useStaffStatusController,
-    type StaffStatusInput,
 } from "@/features/staff/hooks/useStaffStatusController";
+import { ACTIVE_VISIT } from "@/features/staff/lib/refusals";
+import { staffName, visitsPath } from "@/features/staff/lib/staffRecords";
 import {
     DEACTIVATION_REASONS,
-    STATUS_DETAILS_MAX,
+    STAFF_LIMITS,
     SUSPENSION_REASONS,
-} from "@/features/staff/stubs/catalog";
-import { toIsoDate } from "@/lib/format";
+} from "@/features/staff/rules";
+import type { StaffDetail, StaffStatusInput } from "@/features/staff/types";
+import { formatDate } from "@/lib/format";
+import type { SaveResult } from "@/lib/saving";
 
 const COPY = {
     suspend: {
         title: "Suspend Staff",
         description:
-            "Temporarily suspend this staff member's access to new visit assignments. Their existing records will remain available.",
+            "They cannot sign in while they are suspended. Their records stay available, and you can reinstate them later.",
         reasonLabel: "Reason for Suspension",
-        notify: "Notify staff member about this suspension",
         submit: "Suspend Staff",
         reasons: SUSPENSION_REASONS,
     },
     deactivate: {
         title: "Deactivate Staff",
         description:
-            "Permanently deactivate this staff member's profile. They will no longer be eligible for visit assignments.",
+            "They can no longer sign in or work, and this cannot be undone. Their records stay available.",
         reasonLabel: "Reason for Deactivation",
-        notify: "Notify staff member about this deactivation",
         submit: "Deactivate Staff",
         reasons: DEACTIVATION_REASONS,
     },
 } as const;
 
-/** Suspend Staff and Deactivate Staff (spec 0012). Closes once `onSave` resolves. */
+type Props = {
+    action: keyof typeof COPY;
+    person: StaffDetail;
+    onSave: (input: StaffStatusInput) => Promise<SaveResult>;
+};
+
+/**
+ * Suspend Staff and Deactivate Staff (spec 0012 AC-14 to AC-17). Deactivating
+ * has a second step. A refusal keeps the form as it was typed.
+ */
 export function StaffStatusDialog({
-    action,
     open,
     onOpenChange,
-    onSave,
-}: {
-    action: "suspend" | "deactivate";
+    returnFocusTo,
+    ...form
+}: Props & {
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    onSave: (input: StaffStatusInput) => Promise<void>;
+    returnFocusTo: React.RefObject<HTMLElement | null>;
 }) {
-    const copy = COPY[action];
-    const { formik, isLoading } = useStaffStatusController({
-        today: toIsoDate(new Date()),
-        onSave: async input => {
-            await onSave(input);
-            onOpenChange(false);
-            formik.resetForm();
-        },
-    });
-
-    const close = () => {
-        onOpenChange(false);
-        formik.resetForm();
-    };
-
+    const { title, description } = COPY[form.action];
     return (
-        <Dialog
+        <FormDialog
             open={open}
-            onOpenChange={next => {
-                if (isLoading) return;
-                if (next) onOpenChange(true);
-                else close();
-            }}
+            onOpenChange={onOpenChange}
+            title={title}
+            description={description}
+            returnFocusTo={returnFocusTo}
+            className="max-h-[90dvh] overflow-y-auto"
         >
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>{copy.title}</DialogTitle>
-                    <DialogDescription>{copy.description}</DialogDescription>
-                </DialogHeader>
-                <Form formik={formik} className="flex flex-col gap-5">
-                    <SelectField
-                        label={copy.reasonLabel}
-                        placeholder="Select a reason"
-                        required
-                        options={copy.reasons.map(reason => ({
-                            value: reason,
-                            label: reason,
-                        }))}
-                        field={formik.getFieldProps("reason")}
-                        meta={formik.getFieldMeta("reason")}
-                        helpers={formik.getFieldHelpers("reason")}
-                    />
-                    <TextareaField
-                        label="Additional Details"
-                        placeholder="Add any details the team should know"
-                        rows={3}
-                        maxLength={STATUS_DETAILS_MAX}
-                        field={formik.getFieldProps("details")}
-                        meta={formik.getFieldMeta("details")}
-                    />
-                    <DateField
-                        label="Effective Date"
-                        required
-                        field={formik.getFieldProps("effectiveDate")}
-                        meta={formik.getFieldMeta("effectiveDate")}
-                        helpers={formik.getFieldHelpers("effectiveDate")}
-                    />
-                    <CheckboxField
-                        label={copy.notify}
-                        field={formik.getFieldProps({
-                            name: "notify",
-                            type: "checkbox",
-                        })}
-                        meta={formik.getFieldMeta("notify")}
-                    />
-                    <DialogFooter className="grid grid-cols-2 pt-4 sm:grid">
-                        <Button
-                            variant="secondary"
-                            size="lg"
-                            disabled={isLoading}
-                            onClick={close}
-                        >
-                            Cancel
-                        </Button>
-                        <SubmitButton
-                            formik={formik}
-                            loading={isLoading}
-                            size="lg"
-                            variant="destructive"
-                        >
-                            {copy.submit}
-                        </SubmitButton>
-                    </DialogFooter>
-                </Form>
-            </DialogContent>
-        </Dialog>
+            <StatusForm {...form} />
+        </FormDialog>
+    );
+}
+
+function StatusForm({ action, person, onSave }: Props) {
+    const copy = COPY[action];
+    const { formik, refused, waiting, stepBack, confirm } =
+        useStaffStatusController({
+            confirmFirst: action === "deactivate",
+            onSave,
+        });
+    const name = staffName(person.staff);
+    const later =
+        waiting?.effectiveOn && waiting.effectiveOn > todayInLagos()
+            ? ` on ${formatDate(waiting.effectiveOn)}`
+            : " today";
+    return (
+        <>
+            <DialogForm
+                formik={formik}
+                submitLabel={copy.submit}
+                destructive
+                blocked={null}
+            >
+                {refused && (
+                    <Alert tone="danger" title={`${name} was not changed`}>
+                        {refused}{" "}
+                        {refused === ACTIVE_VISIT.ACTIVE_VISIT && (
+                            <Can permission="VISITS_OPERATIONS.read">
+                                <TextLink href={visitsPath(person.staff.id)}>
+                                    See their visits
+                                </TextLink>
+                            </Can>
+                        )}
+                    </Alert>
+                )}
+                <SelectField
+                    label={copy.reasonLabel}
+                    placeholder="Select a reason"
+                    required
+                    options={copy.reasons.map(reason => ({
+                        value: reason,
+                        label: reason,
+                    }))}
+                    field={formik.getFieldProps("reason")}
+                    meta={formik.getFieldMeta("reason")}
+                    helpers={formik.getFieldHelpers("reason")}
+                />
+                <TextareaField
+                    label="Additional Details"
+                    placeholder="Add any details the team should know"
+                    required={formik.values.reason === "Other"}
+                    rows={3}
+                    maxLength={STAFF_LIMITS.statusDetails}
+                    field={formik.getFieldProps("details")}
+                    meta={formik.getFieldMeta("details")}
+                />
+                <DateField
+                    label="Effective Date"
+                    required
+                    minDate={todayInLagos()}
+                    field={formik.getFieldProps("effectiveOn")}
+                    meta={formik.getFieldMeta("effectiveOn")}
+                    helpers={formik.getFieldHelpers("effectiveOn")}
+                />
+                <CheckboxField
+                    label="Email the staff member"
+                    field={formik.getFieldProps({
+                        name: "notifyStaff",
+                        type: "checkbox",
+                    })}
+                    meta={formik.getFieldMeta("notifyStaff")}
+                />
+            </DialogForm>
+            <ConfirmDialog
+                open={waiting !== null}
+                onOpenChange={next => !next && stepBack()}
+                tone="danger"
+                title={`Deactivate ${name}?`}
+                description={`${name} will be deactivated${later}. This is permanent: once it takes effect, they cannot be reinstated.`}
+                confirmLabel="Yes, Deactivate"
+                onConfirm={confirm}
+            />
+        </>
     );
 }

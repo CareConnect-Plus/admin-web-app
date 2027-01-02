@@ -7,24 +7,35 @@ import {
 } from "@/features/pickers/types";
 import { apiUrl } from "@/lib/api/url";
 import { mockCaller } from "@/mocks/caller";
-import { MOCK_STAFF_TYPES } from "@/mocks/fixtures/finance";
-import { MOCK_CARERS, MOCK_SUPERVISORS } from "@/mocks/fixtures/patients";
 import { apiError, mockLatency } from "@/mocks/respond";
 import { getMockStore } from "@/mocks/store";
 
 /* The mock `pickers` group: names for dropdowns. Any tenant admin may ask. */
 
-// STUB: the kinds no screen uses yet are empty.
+/** Active staff with this role. */
+const active = (role: "CARER" | "SUPERVISOR", detail: string) =>
+    getMockStore()
+        .staff.people.map(person => person.detail.staff)
+        .filter(staff => staff.role === role && staff.status === "ACTIVE")
+        .map(({ id, fullName }) => ({ id, name: fullName ?? "", detail }));
+
 const options = (kind: PickerKind): PickerOption[] => {
-    if (kind === "carers") return MOCK_CARERS;
-    if (kind === "supervisors") return MOCK_SUPERVISORS;
+    if (kind === "carers") return active("CARER", "Carer");
+    if (kind === "supervisors") return active("SUPERVISOR", "Supervisor");
     if (kind === "patients")
         return getMockStore().patients.map(({ detail }) => ({
             id: detail.id,
             name: detail.fullName ?? "",
             detail: detail.patientCode,
         }));
-    if (kind === "staff-types") return MOCK_STAFF_TYPES;
+    if (kind === "staff-types")
+        return getMockStore()
+            .staff.types.filter(({ type }) => type.status === "ACTIVE")
+            .map(({ type }) => ({
+                id: type.id,
+                name: type.name,
+                detail: null,
+            }));
     if (kind === "pay-bands")
         return getMockStore()
             .finance.payBands.filter(

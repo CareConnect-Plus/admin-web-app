@@ -74,13 +74,15 @@ export function isTodayInLagos(value: DateInput, now: DateInput = new Date()) {
 }
 
 const numberFormat = new Intl.NumberFormat(LOCALE);
-const moneyFormat = new Intl.NumberFormat(LOCALE, {
-    style: "currency",
-    currency: CURRENCY,
-    currencyDisplay: "narrowSymbol",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-});
+const moneyFormatIn = (currency: string) =>
+    new Intl.NumberFormat(LOCALE, {
+        style: "currency",
+        currency,
+        currencyDisplay: "narrowSymbol",
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    });
+const moneyFormat = moneyFormatIn(CURRENCY);
 
 /** 12,480. Never abbreviated to K or M. */
 export function formatNumber(value: number) {
@@ -122,9 +124,13 @@ export function formatElapsed(seconds: number) {
     return `${hours}h ${pad(minutes)}m ${rest}`;
 }
 
-/** ₦12,480.00 */
-export function formatMoney(value: number) {
-    return moneyFormat.format(value);
+/** ₦12,480.00, or another currency by its three letter code. */
+export function formatMoney(value: number, currency: string = CURRENCY) {
+    if (currency === CURRENCY) return moneyFormat.format(value);
+    // Anything but three letters would throw, so it is shown as it came.
+    if (!/^[A-Za-z]{3}$/.test(currency))
+        return `${numberFormat.format(value)} ${currency}`.trim();
+    return moneyFormatIn(currency).format(value);
 }
 
 /** A subscription price: ₦450,000, with kobo only when there are any. */

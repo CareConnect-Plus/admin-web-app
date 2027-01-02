@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
+import { XIcon } from "lucide-react";
 
 import { DateRangeField } from "@/components/form/date-range-field";
 import {
@@ -21,6 +22,7 @@ import {
     PageHeader,
 } from "@/components/patterns/page";
 import { QueryErrorState } from "@/components/patterns/states";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { NotYet, PersonCell } from "@/features/finance/components/FinanceBits";
 import { CalendarTickIcon } from "@/features/shell/icons";
@@ -52,7 +54,11 @@ const TABS = [
     tab("missed", "MISSED"),
     tab("canceled", "CANCELLED"),
 ];
-const FILTERS = { range: tableFilter.isoDateRange() };
+const FILTERS = {
+    range: tableFilter.isoDateRange(),
+    /** One person's visits, as their staff profile links here (spec 0012). */
+    carerId: tableFilter.id(),
+};
 const PAGE_SIZE = 6; // as the Figma table
 
 const COLUMNS: DataTableColumn<VisitRow>[] = [
@@ -202,17 +208,26 @@ function VisitsTable() {
         filters: FILTERS,
     });
     const status = TABS.find(({ value }) => value === params.tab)?.status;
-    const { range } = params.filters;
+    const { range, carerId } = params.filters;
     const { draft, search, onChange, clear } = useTableSearch(params);
     const query = useQuery(
         visitsQueries.list({
             ...(status ? { status } : {}),
             ...(search ? { search } : {}),
             ...(range ? { from: range.from, to: range.to } : {}),
+            ...(carerId ? { carerId } : {}),
             page: params.page - 1,
             size: PAGE_SIZE,
         }),
     );
+
+    // The rows name the carer. Until one does, the filter still says it is on.
+    const carerName = query.data?.items.find(
+        ({ carer }) => carer?.id === carerId,
+    )?.carer?.name;
+    const carerLabel = carerName
+        ? `Carer: ${carerName}`
+        : "One person’s visits";
 
     const totalPages = query.data?.totalPages;
     const clamp = React.useEffectEvent((total: number) =>
@@ -257,6 +272,21 @@ function VisitsTable() {
                 </>
             }
         >
+            {carerId && (
+                <div className="flex flex-wrap items-center gap-2 pb-4">
+                    <Button
+                        variant="secondary"
+                        size="sm"
+                        aria-label={`Remove filter: ${carerLabel}`}
+                        onClick={() =>
+                            void params.setFilters({ carerId: null })
+                        }
+                    >
+                        {carerLabel}
+                        <XIcon data-icon="inline-end" aria-hidden="true" />
+                    </Button>
+                </div>
+            )}
             <DataTable
                 embedded
                 className="-mx-6"

@@ -121,6 +121,42 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   itself. A photo or password says it could not be confirmed. A code check reads
   the setting again and follows what the server has.
 - Mock handlers for the profile endpoints, as the `profile` API group.
+- Staff management on the tenant portal (see spec 0012), connected to the API in
+  place of made up data. Admins with `CARE_STAFF.read` get the staff list,
+  profiles and staff types at `/staff`, `/staff/{id}`, `/staff/types` and
+  `/staff/types/{id}`.
+- Adding and editing staff, invitations, status changes and payout frequency
+  need `CARE_STAFF.write`. Creating, editing and archiving staff types need
+  `CARE_STAFF.configure`. Without them, admins see no such controls.
+- The staff list has three figures, All, Carer and Supervisor tabs, filters for
+  status, staff type, pay band and date added, and a search by name or email.
+  Search text never enters the URL.
+- Admins can add carers and supervisors, who get an emailed invitation. The form
+  offers only the active pay bands linked to the chosen staff type. If no email
+  went out, a warning points to Resend invitation.
+- Everyone except deactivated staff can be edited. Email and role cannot change
+  after someone is added.
+- An invited person's profile shows when the invitation expires, and it can be
+  resent or cancelled there.
+- Staff can be suspended, reinstated or deactivated, with a reason and a date of
+  today or later. Deactivating is permanent and asks twice. A future change
+  shows in a banner, where it can be cancelled unless the person is suspended.
+- If the API refuses a suspension or deactivation because the person is on a
+  visit, the form stays filled in and says why. Once they are suspended or
+  deactivated, their profile counts the upcoming visits that need someone else.
+- Profiles show competencies and certificates, read only. Carers also have a
+  wallet tab with balances, payout history and a payout frequency that can be
+  changed once they have a bank account.
+- Staff types set the pay bands a person can have and the competencies they
+  need. Archiving one cannot be undone in the portal, and staff who have it keep
+  it.
+- Staff status, invitation and archive actions read the record again first, and
+  send nothing if someone else changed it. Editing a person, a staff type or a
+  payout frequency that someone else changed asks whether to reload or save
+  anyway. A save whose answer is lost is never sent again by itself.
+- The visits list can show one person's visits, from a link on their profile. A
+  button above the list removes the filter.
+- Mock handlers for the staff endpoints, as the `staff` API group.
 
 ### Changed
 
@@ -142,6 +178,13 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The header and account menus show the admin's photo when they have one, and
   initials otherwise.
 - Session Management can name "Password changed" as the reason a session ended.
+- A carer's bank account is now read only in Staff Management. Carers add their
+  own account in the app.
+
+### Removed
+
+- The Staff Management form for editing a carer's bank details, and the choice
+  of payout day and start date, because the API does not support them.
 
 ### Fixed
 

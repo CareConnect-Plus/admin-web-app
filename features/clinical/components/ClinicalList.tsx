@@ -142,6 +142,7 @@ export function ClinicalList<Row extends object>({
     search,
     searchPlaceholder,
     tabs,
+    tabsLabel = `${label} status`,
     filters,
     note,
     columns,
@@ -158,6 +159,8 @@ export function ClinicalList<Row extends object>({
     search: ReturnType<typeof useTableSearch>;
     searchPlaceholder: string;
     tabs: readonly SegmentTab<string>[];
+    /** Names the tabs when they are not statuses, such as "Staff role". */
+    tabsLabel?: string;
     /** The Filters button, when the API has any filters for this list. */
     filters?: React.ReactNode;
     /** A line above the rows, such as what the Blocked tab can hold. */
@@ -215,7 +218,7 @@ export function ClinicalList<Row extends object>({
             className="border-border bg-card flex flex-col rounded-xl border pt-6 pb-4 shadow-sm"
         >
             <SegmentTabs
-                label={`${label} status`}
+                label={tabsLabel}
                 tabs={tabs}
                 value={params.tab}
                 onValueChange={params.setTab}

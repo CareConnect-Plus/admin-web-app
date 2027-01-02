@@ -15,6 +15,7 @@ import { profileHandlers } from "@/mocks/handlers/profile";
 import { renewalsHandlers } from "@/mocks/handlers/renewals";
 import { rolesHandlers } from "@/mocks/handlers/roles";
 import { sessionsHandlers } from "@/mocks/handlers/sessions";
+import { staffHandlers } from "@/mocks/handlers/staff";
 import { tenantsHandlers } from "@/mocks/handlers/tenants";
 import { visitsHandlers } from "@/mocks/handlers/visits";
 
@@ -48,6 +49,7 @@ describe("mockedHandlers", () => {
             ...renewalsHandlers,
             ...clinicalHandlers,
             ...financeHandlers,
+            ...staffHandlers,
             ...platformDashboardHandlers,
             ...profileHandlers,
         ]);
@@ -66,6 +68,7 @@ describe("mockedHandlers", () => {
             ...renewalsHandlers,
             ...clinicalHandlers,
             ...financeHandlers,
+            ...staffHandlers,
             ...platformDashboardHandlers,
             ...profileHandlers,
         ]);

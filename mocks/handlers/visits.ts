@@ -69,6 +69,7 @@ function list(query: URLSearchParams) {
     const search = (query.get("search") ?? "").trim().toLowerCase();
     const from = query.get("from");
     const to = query.get("to");
+    const carerId = query.get("carerId");
     if (from && to && from > to)
         return apiError(
             400,
@@ -88,6 +89,7 @@ function list(query: URLSearchParams) {
                     row.visitRef,
                     row.carer?.name,
                 ].some(value => value?.toLowerCase().includes(search)) &&
+                (!carerId || row.carer?.id === carerId) &&
                 (!from || day >= from) &&
                 (!to || day <= to)
             );
