@@ -189,13 +189,13 @@ describe("mockGroupsMessage", () => {
 
     it("names every group as mocked and none as real", () => {
         expect(mockGroupsMessage(base)).toBe(
-            "MSW is answering: auth, roles, sessions, patients, visits, pickers, tenants, plans, renewals, clinical, platformDashboard. Real: none.",
+            "MSW is answering: auth, roles, sessions, patients, visits, pickers, tenants, plans, renewals, clinical, finance, platformDashboard. Real: none.",
         );
     });
 
     it("splits the mocked and the real groups", () => {
         expect(mockGroupsMessage({ ...base, realGroups: ["auth"] })).toBe(
-            "MSW is answering: roles, sessions, patients, visits, pickers, tenants, plans, renewals, clinical, platformDashboard. Real: auth.",
+            "MSW is answering: roles, sessions, patients, visits, pickers, tenants, plans, renewals, clinical, finance, platformDashboard. Real: auth.",
         );
     });
 });

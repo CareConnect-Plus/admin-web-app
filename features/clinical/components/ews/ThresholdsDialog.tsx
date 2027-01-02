@@ -14,7 +14,7 @@ import {
 } from "@/features/clinical/api/clinicalQueries";
 import { when } from "@/features/clinical/components/ClinicalBits";
 import { useThresholdsController } from "@/features/clinical/hooks/useThresholdsController";
-import { checkClash, sendOnce } from "@/features/clinical/lib/saving";
+import { checkClash, sendOnce } from "@/lib/saving";
 import type {
     ClinicalThresholds,
     ThresholdInput,

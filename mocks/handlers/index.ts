@@ -4,6 +4,7 @@ import { isGroupMocked, type ApiConfig, apiConfig } from "@/lib/api/config";
 import type { ApiGroup } from "@/lib/api/groups";
 import { authHandlers } from "@/mocks/handlers/auth";
 import { clinicalHandlers } from "@/mocks/handlers/clinical";
+import { financeHandlers } from "@/mocks/handlers/finance";
 import { patientsHandlers } from "@/mocks/handlers/patients";
 import { pickersHandlers } from "@/mocks/handlers/pickers";
 import { platformDashboardHandlers } from "@/mocks/handlers/platformDashboard";
@@ -26,6 +27,7 @@ export const handlersByGroup: Record<ApiGroup, RequestHandler[]> = {
     plans: plansHandlers,
     renewals: renewalsHandlers,
     clinical: clinicalHandlers,
+    finance: financeHandlers,
     platformDashboard: platformDashboardHandlers,
 };
 

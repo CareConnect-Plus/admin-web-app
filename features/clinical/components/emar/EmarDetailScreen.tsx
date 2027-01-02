@@ -37,7 +37,7 @@ import {
 } from "@/features/clinical/components/emar/InteractionCard";
 import { NoteForm } from "@/features/clinical/components/NoteForm";
 import { RecordPage } from "@/features/clinical/components/RecordPage";
-import { sendOnce } from "@/features/clinical/lib/saving";
+import { sendOnce } from "@/lib/saving";
 import { FOLLOW_UP_NOTE_MIN } from "@/features/clinical/rules";
 import type { DoseDetail } from "@/features/clinical/types";
 import { ROUTES, wordOf } from "@/features/patients/patientLabels";

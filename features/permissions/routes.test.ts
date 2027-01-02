@@ -39,6 +39,7 @@ const ROLE_PAGES = ["/roles/new", "/roles/edit"];
 /** Creating and editing finance records (spec 0010). */
 const FINANCE_PAGES = [
     "/finance/invoices/new",
+    "/finance/invoices/edit",
     "/finance/deductions/new",
     "/finance/deductions/edit",
 ];
@@ -342,6 +343,7 @@ describe("ROUTE_PERMISSIONS", () => {
         const writer: typeof ALL = ["FINANCE.read", "FINANCE.write"];
         const pages = [
             "/finance/invoices/new",
+            "/finance/invoices/edit/inv-1",
             "/finance/deductions/new",
             "/finance/deductions/edit/ded-1",
         ];

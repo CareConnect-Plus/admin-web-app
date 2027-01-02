@@ -14,7 +14,11 @@ import {
     type SegmentTab,
     type useTableSearch,
 } from "@/components/patterns/data-table";
-import { MetricCard, MetricGroup } from "@/components/patterns/page";
+import {
+    MetricCard,
+    MetricGroup,
+    type MetricCardProps,
+} from "@/components/patterns/page";
 import {
     AccessDeniedState,
     EmptyState,
@@ -41,24 +45,29 @@ export const listParams = <Status extends string>(
     tabs: readonly ClinicalTab<Status>[],
     { tab, page }: { tab: string; page: number },
     search: string,
+    size = LIST_PAGE_SIZE,
 ) => {
     const status = tabs.find(({ value }) => value === tab)?.status;
     return {
         ...(status ? { status } : {}),
         ...(search ? { search } : {}),
         page: page - 1,
-        size: LIST_PAGE_SIZE,
+        size,
     };
 };
 
-type Figure<Summary> = {
+export type Figure<Summary> = {
     label: string;
-    value: (summary: Summary) => number;
-    hint: string;
+    /** Missing reads "Not available", never 0. */
+    value: (summary: Summary) => number | null | undefined;
+    format?: MetricCardProps["format"];
+    hint?: string | ((summary: Summary) => string);
+    /** Where the whole card links to. */
+    href?: string;
 };
 
 /**
- * The four figures. A failed refresh keeps the ones already shown, unless
+ * The three or four figures. A failed refresh keeps the ones already shown, unless
  * access was taken away.
  */
 export function ClinicalFigures<Summary>({
@@ -87,14 +96,22 @@ export function ClinicalFigures<Summary>({
             </section>
         );
     return (
-        <MetricGroup className="lg:grid-cols-4">
+        <MetricGroup
+            className={figures.length === 4 ? "lg:grid-cols-4" : undefined}
+        >
             {figures.map(figure => (
                 <MetricCard
                     key={figure.label}
                     label={figure.label}
-                    hint={figure.hint}
+                    format={figure.format}
+                    hint={
+                        typeof figure.hint !== "function"
+                            ? figure.hint
+                            : data && figure.hint(data)
+                    }
+                    hintHref={figure.href}
                     loading={query.isPending}
-                    value={data ? figure.value(data) : null}
+                    value={data ? (figure.value(data) ?? null) : null}
                 />
             ))}
         </MetricGroup>
@@ -132,6 +149,7 @@ export function ClinicalList<Row extends object>({
     getRowId,
     getRowHref,
     empty,
+    pageSize = LIST_PAGE_SIZE,
 }: {
     /** The list's accessible name, such as "Incidents". */
     label: string;
@@ -150,6 +168,7 @@ export function ClinicalList<Row extends object>({
     getRowId: (row: Row) => string;
     getRowHref?: (row: Row) => string;
     empty: DataTableProps<Row>["empty"];
+    pageSize?: number;
 }) {
     const totalPages = query.data?.totalPages;
     const clamp = React.useEffectEvent((total: number) =>
@@ -226,6 +245,7 @@ export function ClinicalList<Row extends object>({
                         empty={empty}
                         getRowId={getRowId}
                         renderCard={renderCard}
+                        pageSize={pageSize}
                     >
                         <Pagination
                             page={params.page}
@@ -248,7 +268,7 @@ export function ClinicalList<Row extends object>({
                         page={params.page}
                         totalPages={totalPages ?? 0}
                         onPageChange={params.setPage}
-                        pageSize={LIST_PAGE_SIZE}
+                        pageSize={pageSize}
                         alwaysShowPagination
                         sort={null}
                         onSortChange={() => {}}
@@ -276,6 +296,7 @@ function CardGrid<Row>({
     empty,
     getRowId,
     renderCard,
+    pageSize,
     children,
 }: {
     label: string;
@@ -287,6 +308,7 @@ function CardGrid<Row>({
     empty: DataTableProps<Row>["empty"];
     getRowId: (row: Row) => string;
     renderCard: (row: Row) => React.ReactNode;
+    pageSize: number;
     /** The paging row. */
     children: React.ReactNode;
 }) {
@@ -303,7 +325,7 @@ function CardGrid<Row>({
             </p>
             {status === "pending" ? (
                 <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-                    {Array.from({ length: LIST_PAGE_SIZE }, (_, index) => (
+                    {Array.from({ length: pageSize }, (_, index) => (
                         <Skeleton key={index} className="h-45 rounded-xl" />
                     ))}
                 </div>

@@ -1,330 +1,182 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
-import { notFound } from "next/navigation";
-import { FileTextIcon, PlayIcon, WalletIcon, XIcon } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CheckIcon, XIcon } from "lucide-react";
 
-import { ReasonDialog } from "@/components/patterns/dialogs";
-import { DisabledReason } from "@/components/patterns/disabled-reason";
+import { ConfirmDialog } from "@/components/patterns/dialogs";
 import {
     DetailGrid,
     PageHeader,
     SectionCard,
-    type BreadcrumbItem,
 } from "@/components/patterns/page";
 import { Alert } from "@/components/ui/alert";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import {
-    AmountRow,
-    AuditList,
-    NotYet,
-    StatusBadge,
-    formatPeriod,
-} from "@/features/finance/components/FinanceBits";
+    HistoryCard,
+    NOT_RECORDED,
+    StateBadge,
+    TextLink,
+    when,
+} from "@/features/clinical/components/ClinicalBits";
+import { RecordPage } from "@/features/clinical/components/RecordPage";
+import { financeApi } from "@/features/finance/api/financeApi";
+import {
+    financeMutations,
+    financeQueries,
+} from "@/features/finance/api/financeQueries";
+import { CollectionActions } from "@/features/finance/components/direct-debit/CollectionActions";
+import { AmountRow, NotYet } from "@/features/finance/components/FinanceBits";
+import {
+    PatientName,
+    ReasonWindow,
+    SimpleTable,
+    day,
+    financeBreadcrumb,
+    money,
+    period,
+} from "@/features/finance/components/FinanceKit";
 import {
     COLLECTION_STATUS,
+    FREQUENCY,
     MANDATE_STATUS,
-} from "@/features/finance/components/direct-debit/directDebitStatus";
-import {
-    InvoiceSheet,
-    type InvoiceDraft,
-} from "@/features/finance/components/invoices/InvoiceSheet";
-import {
-    findMandate,
-    formatBank,
-    type Mandate,
-    type MandateAudit,
-} from "@/features/finance/stubs/directDebit";
-import { FINANCE_ADMIN } from "@/features/finance/stubs/people";
+} from "@/features/finance/components/financeStatus";
+import { bankText } from "@/features/finance/components/payouts/PayoutsScreen";
+import { act, mustBeSaved } from "@/features/finance/lib/act";
+import { newestCollections } from "@/features/finance/lib/collections";
+import type {
+    Collection,
+    MandateDetail,
+    MandateRow,
+} from "@/features/finance/types";
+import { wordOf } from "@/features/patients/patientLabels";
 import { Can } from "@/features/permissions/components/Can";
-import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
+import { useCan } from "@/features/permissions/hooks/useCan";
 import { notify } from "@/lib/notify";
 
-const BREADCRUMB: BreadcrumbItem[] = [
-    { label: "Finance", href: "/finance", icon: WalletIcon },
+const BREADCRUMB = financeBreadcrumb(
     { label: "Direct debit", href: "/finance/direct-debit" },
-    { label: "Direct debit detail" },
-];
-
-const CANCEL_REASON = { min: 10, max: 500 };
-const MANUAL_INVOICE = "INV-2026-0110"; // STUB: the server assigns the number
-
-const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-
-const now = () => new Date().toISOString();
-
-/** This period's balance as a manual invoice draft. */
-function manualInvoice(m: Mandate): InvoiceDraft {
-    return {
-        number: MANUAL_INVOICE,
-        patient: m.patient,
-        recipient: "FAMILY",
-        periodStart: m.periodStart,
-        periodEnd: m.periodEnd,
-        dueDate: "2026-12-24T00:00:00+01:00", // STUB: due date policy not set
-        issuedAt: now(),
-        items: [
-            {
-                service: m.plan,
-                quantity: 1,
-                unit: "month",
-                unitRate: m.amount,
-            },
-        ],
-        generatedBy: FINANCE_ADMIN,
-    };
-}
+    "Direct debit detail",
+);
 
 /**
- * One direct debit mandate (spec 0010): the latest collection, its outcome,
- * the billing reconciliation and the mandate. A failed collection can be
- * retried or moved to a manual invoice; a mandate can be cancelled. UI only.
+ * One mandate (spec 0010): its newest collection, every collection with what
+ * it can still do, the bank account and the history.
  */
-export function DirectDebitDetailScreen({
-    mandateRef,
-}: {
-    mandateRef: string;
-}) {
-    const initial = findMandate(mandateRef); // STUB: becomes the mandate query
-    if (!initial) notFound();
-    return <MandateDetail initial={initial} />;
+export function DirectDebitDetailScreen({ id }: { id: string }) {
+    const query = useQuery(financeQueries.mandate(id));
+    return (
+        <RecordPage query={query} label="this mandate">
+            {detail => <Mandate detail={detail} />}
+        </RecordPage>
+    );
 }
 
-function MandateDetail({ initial }: { initial: Mandate }) {
-    // STUB: the server's record after each action, kept locally.
-    const [m, setM] = React.useState(initial);
-    const [cancelOpen, setCancelOpen] = React.useState(false);
-    const [invoiceOpen, setInvoiceOpen] = React.useState(false);
-    const [retrying, setRetrying] = React.useState(false);
-
-    const failed = m.collectionStatus === "FAILED";
-    const log = (entry: MandateAudit, patch: Partial<Mandate>) =>
-        setM(current => ({
-            ...current,
-            ...patch,
-            audit: [entry, ...current.audit],
-        }));
-
-    const retry = async () => {
-        if (retrying) return;
-        setRetrying(true);
-        try {
-            await wait(700); // STUB: becomes the retry collection mutation
-            log(
-                {
-                    title: "Collection successful",
-                    detail: "Debited on retry",
-                    at: now(),
-                },
-                {
-                    collectionStatus: "SUCCESSFUL",
-                    failure: null,
-                    lastCollectionAt: now(),
-                    gatewayRef: `PSK-${m.ref.slice(4)}-RETRY`, // STUB:
-                },
-            );
-            notify.success(
-                "Collection successful",
-                `${formatMoney(m.amount)} was collected from ${m.patient.name}.`,
-            );
-        } finally {
-            setRetrying(false);
-        }
-    };
-
-    const retryButton = (
-        <Button size="lg" loading={retrying} onClick={retry}>
-            <PlayIcon data-icon="inline-start" aria-hidden="true" />
-            Retry Collection
-        </Button>
-    );
-
-    const actions =
-        m.status === "CANCELLED" ? (
-            m.invoiceRef ? (
-                <Link
-                    href={`/finance/invoices/${m.invoiceRef}`}
-                    className={buttonVariants({ size: "lg" })}
-                >
-                    <FileTextIcon data-icon="inline-start" aria-hidden="true" />
-                    View Invoice
-                </Link>
-            ) : undefined
-        ) : (
-            <Can permission="FINANCE.write">
-                {m.status === "ACTIVE" && (
-                    <Button
-                        variant="secondary"
-                        size="lg"
-                        onClick={() => setCancelOpen(true)}
-                    >
-                        <XIcon data-icon="inline-start" aria-hidden="true" />
-                        Cancel Mandate
-                    </Button>
-                )}
-                {failed ? (
-                    retryButton
-                ) : (
-                    <DisabledReason
-                        reason={
-                            m.status === "PENDING"
-                                ? "The mandate is not active yet."
-                                : "Only a failed collection can be retried."
-                        }
-                    >
-                        {retryButton}
-                    </DisabledReason>
-                )}
-            </Can>
-        );
-
+function Mandate({
+    detail: { mandate, collections, history },
+}: {
+    detail: MandateDetail;
+}) {
+    const rows = newestCollections(collections);
+    const newest: Collection | undefined = rows[0];
     return (
         <div className="flex flex-col gap-8">
             <PageHeader
-                title={m.patient.name}
+                title={mandate.patientName || NOT_RECORDED}
                 titleAddon={
-                    <StatusBadge status={m.status} styles={MANDATE_STATUS} />
+                    <StateBadge
+                        styles={MANDATE_STATUS}
+                        value={mandate.status}
+                    />
                 }
-                description={`${m.ref} · Patient ID: ${m.patient.code}`}
+                description={mandate.reference}
                 breadcrumb={BREADCRUMB}
-                actions={actions}
+                actions={
+                    <Can permission="FINANCE.write">
+                        {/* ASSUMED: a pending mandate can be cancelled too. */}
+                        {mandate.status !== "CANCELLED" && (
+                            <CancelAction mandate={mandate} />
+                        )}
+                        {mandate.status === "PENDING" && (
+                            <ActivateAction mandate={mandate} />
+                        )}
+                    </Can>
+                }
             />
 
-            {failed && m.failure && (
+            {mandate.status === "CANCELLED" && (
+                <Alert
+                    tone="neutral"
+                    title={`Cancelled ${when(mandate.cancelledAt)}`}
+                >
+                    {mandate.cancelReason || "No reason was recorded."}
+                </Alert>
+            )}
+            {newest?.status === "FAILED" && (
                 <Alert
                     tone="danger"
-                    title={`Collection of ${formatMoney(m.amount)} failed on ${formatDate(m.collectionDate)} due to ${m.failure.reason} (Code ${m.failure.code})`}
-                    action={
-                        <Can permission="FINANCE.write">
-                            <Button
-                                variant="secondary"
-                                onClick={() => setInvoiceOpen(true)}
-                            >
-                                Convert to manual invoice
-                            </Button>
-                        </Can>
-                    }
+                    title={`The last collection of ${money(newest.amount)} failed`}
                 >
-                    Retry the debit or convert this period’s balance to a manual
-                    invoice.
+                    {newest.failureReason || "No reason was recorded."}
                 </Alert>
             )}
 
-            <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_390px]">
+            <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_390px]">
                 <div className="flex flex-col gap-6">
-                    <SectionCard title="Collection breakdown">
-                        <DetailGrid
-                            columns={2}
-                            items={[
-                                {
-                                    label: "Billing period",
-                                    value: formatPeriod(
-                                        m.periodStart,
-                                        m.periodEnd,
-                                    ),
-                                },
-                                {
-                                    label: "Collection frequency",
-                                    value: m.frequency,
-                                },
-                                {
-                                    label: "Care plan / Subscription",
-                                    value: m.plan,
-                                },
-                                {
-                                    label: "Collection date",
-                                    value: formatDate(m.collectionDate),
-                                },
-                                {
-                                    label: "Collection amount",
-                                    value: formatMoney(m.amount),
-                                },
-                            ]}
+                    {newest ? (
+                        <NewestCollection
+                            collection={newest}
+                            mandate={mandate}
                         />
-                    </SectionCard>
-
-                    <SectionCard title="Collection outcome & status">
-                        <DetailGrid
-                            columns={2}
-                            items={[
-                                {
-                                    label: "Collection status",
-                                    value: (
-                                        <StatusBadge
-                                            status={m.collectionStatus}
-                                            styles={COLLECTION_STATUS}
-                                        />
-                                    ),
-                                },
-                                outcomeItem(m),
-                            ]}
-                        />
-                        <hr className="border-border" />
-                        <AmountRow
-                            label="Amount collected"
-                            hint={
-                                m.collectionStatus === "SUCCESSFUL"
-                                    ? "Received from the patient’s bank"
-                                    : "Nothing received for this period"
-                            }
-                            amount={formatMoney(
-                                m.collectionStatus === "SUCCESSFUL"
-                                    ? m.amount
-                                    : 0,
-                            )}
-                            emphasis
-                        />
-                    </SectionCard>
-
-                    <SectionCard title="Billing & invoice reconciliation">
-                        <DetailGrid
-                            columns={2}
-                            items={[
-                                {
-                                    label: "Expected debit",
-                                    value: formatMoney(m.amount),
-                                },
-                                {
-                                    label: "Linked invoice",
-                                    value: m.invoiceRef ? (
-                                        <Link
-                                            href={`/finance/invoices/${m.invoiceRef}`}
-                                            className={buttonVariants({
-                                                variant: "link",
-                                                className: "h-auto p-0",
-                                            })}
-                                        >
-                                            {m.invoiceRef}
-                                        </Link>
-                                    ) : (
-                                        <NotYet label="No invoice" />
-                                    ),
-                                },
-                            ]}
-                        />
-                    </SectionCard>
+                    ) : (
+                        <SectionCard title="Collection breakdown">
+                            <p className="text-muted-foreground text-sm">
+                                No collections yet
+                            </p>
+                        </SectionCard>
+                    )}
+                    {rows.length > 0 && (
+                        <CollectionsCard mandate={mandate} rows={rows} />
+                    )}
                 </div>
 
                 <div className="flex flex-col gap-6">
                     <SectionCard title="Mandate details">
                         <DetailGrid
-                            columns={2}
+                            columns={1}
                             items={[
                                 {
-                                    label: "Mandate status",
-                                    value: (
-                                        <StatusBadge
-                                            status={m.status}
-                                            styles={MANDATE_STATUS}
-                                        />
-                                    ),
+                                    label: "Patient",
+                                    value: <PatientName {...mandate} />,
+                                },
+                                {
+                                    label: "Debit amount",
+                                    value: money(mandate.amount),
+                                },
+                                {
+                                    label: "Collection frequency",
+                                    value:
+                                        wordOf(FREQUENCY, mandate.frequency) ||
+                                        NOT_RECORDED,
+                                },
+                                {
+                                    label: "Mandate bank",
+                                    value: bankText(mandate),
+                                },
+                                {
+                                    label: "Account name",
+                                    value: mandate.accountName || NOT_RECORDED,
                                 },
                                 {
                                     label: "Registration date",
-                                    value: formatDate(m.registeredAt),
+                                    value: day(mandate.createdAt),
                                 },
-                                { label: "Mandate bank", value: formatBank(m) },
+                                {
+                                    label: "Registered by",
+                                    value:
+                                        mandate.registeredByName ||
+                                        NOT_RECORDED,
+                                },
                             ]}
                         />
                         <hr className="border-border" />
@@ -333,130 +185,266 @@ function MandateDetail({ initial }: { initial: Mandate }) {
                             items={[
                                 {
                                     label: "Next scheduled debit",
-                                    value: m.nextDebitAt ? (
-                                        formatDateTime(m.nextDebitAt)
-                                    ) : (
-                                        <NotYet label="None scheduled" />
-                                    ),
+                                    value: mandate.nextDebitOn
+                                        ? day(mandate.nextDebitOn)
+                                        : "None scheduled",
                                 },
                             ]}
                         />
                     </SectionCard>
-
-                    <SectionCard title="Direct debit audit history">
-                        <AuditList
-                            items={m.audit.map(entry => ({
-                                ...entry,
-                                at: formatDateTime(entry.at),
-                            }))}
-                        />
-                    </SectionCard>
+                    <HistoryCard
+                        title="Direct debit audit history"
+                        history={history}
+                    />
                 </div>
             </div>
-
-            <ReasonDialog
-                open={cancelOpen}
-                onOpenChange={setCancelOpen}
-                tone="danger"
-                title="Cancel Mandate Mid-Billing-Period?"
-                description={
-                    <div className="flex flex-col gap-3">
-                        <p>
-                            {`${m.patient.name}’s mandate stops all future debits from ${formatBank(m)}.`}
-                        </p>
-                        <div className="border-warning-border bg-warning-tint rounded-md border px-3 py-2.5">
-                            <p className="text-foreground font-semibold">
-                                Safeguards
-                            </p>
-                            <ul className="text-subtle-foreground list-disc pl-5">
-                                <li>No further debits run on this mandate.</li>
-                                <li>
-                                    This period’s unpaid balance moves to a
-                                    manual invoice.
-                                </li>
-                                <li>The family contact is told by email.</li>
-                            </ul>
-                        </div>
-                    </div>
-                }
-                reasonLabel="Cancellation Reason"
-                min={CANCEL_REASON.min}
-                max={CANCEL_REASON.max}
-                confirmLabel="Confirm Cancellation"
-                onConfirm={async reason => {
-                    await wait(600); // STUB: becomes the cancel mandate mutation
-                    log(
-                        {
-                            title: "Mandate cancelled",
-                            detail: reason,
-                            at: now(),
-                        },
-                        { status: "CANCELLED", nextDebitAt: null },
-                    );
-                    notify.success(
-                        "Mandate cancelled",
-                        `${m.patient.name}’s direct debit is cancelled.`,
-                    );
-                }}
-            />
-
-            <InvoiceSheet
-                open={invoiceOpen}
-                onOpenChange={setInvoiceOpen}
-                invoice={invoiceOpen ? manualInvoice(m) : null}
-                onSaveDraft={async () => {
-                    await wait(400); // STUB: becomes the save draft mutation
-                    log(
-                        {
-                            title: "Manual invoice drafted",
-                            detail: `${MANUAL_INVOICE} saved as a draft`,
-                            at: now(),
-                        },
-                        { invoiceRef: MANUAL_INVOICE },
-                    );
-                    notify.success(
-                        "Draft saved",
-                        `${MANUAL_INVOICE} is saved as a draft.`,
-                    );
-                }}
-                onSend={async () => {
-                    await wait(500); // STUB: becomes the convert to invoice mutation
-                    log(
-                        {
-                            title: "Moved to manual invoice",
-                            detail: `${MANUAL_INVOICE} sent to ${m.patient.familyContact.name}`,
-                            at: now(),
-                        },
-                        {
-                            collectionStatus: "INVOICED",
-                            invoiceRef: MANUAL_INVOICE,
-                        },
-                    );
-                    notify.success(
-                        "Invoice sent",
-                        `${MANUAL_INVOICE} was sent to ${m.patient.familyContact.email}.`,
-                    );
-                }}
-            />
         </div>
     );
 }
 
-/** The second outcome field: why it failed, the gateway ref, or the invoice. */
-function outcomeItem(m: Mandate) {
-    if (m.collectionStatus === "INVOICED") {
-        return { label: "Billing transition reference", value: m.invoiceRef };
-    }
-    if (m.failure) {
-        return {
-            label: "Failure reason",
-            value: (
-                <span className="text-danger">{`${m.failure.reason} (Code ${m.failure.code})`}</span>
-            ),
-        };
-    }
-    return {
-        label: "Gateway reference",
-        value: m.gatewayRef ?? <NotYet label="Not collected yet" />,
+const invoiceLink = ({ invoiceId }: Collection) =>
+    invoiceId && (
+        <TextLink href={`/finance/invoices/${encodeURIComponent(invoiceId)}`}>
+            View invoice
+        </TextLink>
+    );
+
+/** The Figma's three cards, for the newest collection. */
+function NewestCollection({
+    collection,
+    mandate,
+}: {
+    collection: Collection;
+    mandate: MandateRow;
+}) {
+    const received = collection.status === "SUCCESSFUL";
+    return (
+        <>
+            <SectionCard title="Collection breakdown">
+                <DetailGrid
+                    columns={2}
+                    items={[
+                        {
+                            label: "Billing period",
+                            value: period(
+                                collection.periodStart,
+                                collection.periodEnd,
+                            ),
+                        },
+                        {
+                            label: "Last attempt",
+                            value: when(collection.attemptedAt),
+                        },
+                        {
+                            label: "Collection amount",
+                            value: money(collection.amount),
+                        },
+                        {
+                            label: "Attempts",
+                            value: String(collection.attempts),
+                        },
+                    ]}
+                />
+            </SectionCard>
+            <SectionCard title="Collection outcome & status">
+                <DetailGrid
+                    columns={2}
+                    items={[
+                        {
+                            label: "Collection status",
+                            value: (
+                                <StateBadge
+                                    styles={COLLECTION_STATUS}
+                                    value={collection.status}
+                                />
+                            ),
+                        },
+                        ...(collection.status === "FAILED"
+                            ? [
+                                  {
+                                      label: "Failure reason",
+                                      value:
+                                          collection.failureReason ||
+                                          NOT_RECORDED,
+                                  },
+                              ]
+                            : []),
+                    ]}
+                />
+                <hr className="border-border" />
+                <AmountRow
+                    label="Amount collected"
+                    hint={
+                        received
+                            ? "Received from the patient's bank"
+                            : "Nothing received for this period"
+                    }
+                    amount={
+                        received ? (
+                            money(collection.amount)
+                        ) : (
+                            <NotYet label="Nothing received" />
+                        )
+                    }
+                    emphasis
+                />
+            </SectionCard>
+            <SectionCard title="Billing & invoice reconciliation">
+                <DetailGrid
+                    columns={2}
+                    items={[
+                        {
+                            label: "Expected debit",
+                            value: money(mandate.amount),
+                        },
+                        {
+                            label: "Linked invoice",
+                            value: invoiceLink(collection) || "No invoice",
+                        },
+                    ]}
+                />
+            </SectionCard>
+        </>
+    );
+}
+
+/** Every collection, so an older one can still be finished (AC-18). */
+function CollectionsCard({
+    mandate,
+    rows,
+}: {
+    mandate: MandateRow;
+    rows: readonly Collection[];
+}) {
+    const mayWrite = useCan("FINANCE.write");
+    return (
+        <SectionCard title="All collections">
+            <SimpleTable
+                label="All collections"
+                headers={[
+                    "Billing period",
+                    "Amount",
+                    "Status",
+                    "Attempts",
+                    mayWrite ? "Action" : "Invoice",
+                ]}
+                rows={rows.map(collection => ({
+                    id: collection.id,
+                    cells: [
+                        period(collection.periodStart, collection.periodEnd),
+                        money(collection.amount),
+                        <span
+                            key="status"
+                            className="flex flex-col items-start gap-1"
+                        >
+                            <StateBadge
+                                styles={COLLECTION_STATUS}
+                                value={collection.status}
+                            />
+                            {collection.status === "FAILED" &&
+                                collection.failureReason}
+                        </span>,
+                        collection.attempts,
+                        <React.Fragment key="action">
+                            {invoiceLink(collection)}
+                            {mayWrite && (
+                                <CollectionActions
+                                    // A new status or attempt starts with
+                                    // closed windows.
+                                    key={`${collection.status}:${collection.attempts}`}
+                                    mandate={mandate}
+                                    collection={collection}
+                                />
+                            )}
+                        </React.Fragment>,
+                    ],
+                }))}
+            />
+        </SectionCard>
+    );
+}
+
+function CancelAction({ mandate }: { mandate: MandateRow }) {
+    const queryClient = useQueryClient();
+    const cancelling = useMutation(
+        financeMutations.cancelMandate(queryClient, mandate.id),
+    );
+    const [open, setOpen] = React.useState(false);
+    const save = async (reason: string) => {
+        const result = await act({
+            queryClient,
+            section: "mandates",
+            id: mandate.id,
+            read: () => financeApi.mandate(mandate.id),
+            allowed: now => now.mandate.status !== "CANCELLED",
+            send: () => cancelling.mutateAsync(reason),
+        });
+        if (result === "saved")
+            notify.success(
+                "Mandate cancelled",
+                "No further debits run on this mandate.",
+            );
+        return result;
     };
+    return (
+        <>
+            <Button variant="secondary" size="lg" onClick={() => setOpen(true)}>
+                <XIcon data-icon="inline-start" aria-hidden="true" />
+                Cancel Mandate
+            </Button>
+            <ReasonWindow
+                open={open}
+                onOpenChange={setOpen}
+                title="Cancel this mandate?"
+                description={`No further debits run on ${mandate.patientName || "this patient"}'s mandate. You cannot turn it back on.`}
+                label="Cancellation Reason"
+                placeholder="Say why the mandate is cancelled"
+                requiredMessage="Enter a reason"
+                submitLabel="Confirm Cancellation"
+                destructive
+                onSave={save}
+            />
+        </>
+    );
+}
+
+function ActivateAction({ mandate }: { mandate: MandateRow }) {
+    const queryClient = useQueryClient();
+    const activating = useMutation(
+        financeMutations.activateMandate(queryClient, mandate.id),
+    );
+    const [open, setOpen] = React.useState(false);
+    const activate = async () => {
+        mustBeSaved(
+            await act({
+                queryClient,
+                section: "mandates",
+                id: mandate.id,
+                read: () => financeApi.mandate(mandate.id),
+                allowed: now => now.mandate.status === "PENDING",
+                send: () => activating.mutateAsync(),
+            }),
+        );
+        notify.success(
+            "Mandate activated",
+            "It joins the next collection run once its debit date comes.",
+        );
+    };
+    return (
+        <>
+            <Button size="lg" onClick={() => setOpen(true)}>
+                <CheckIcon data-icon="inline-start" aria-hidden="true" />
+                Activate Mandate
+            </Button>
+            <ConfirmDialog
+                open={open}
+                onOpenChange={setOpen}
+                tone="info"
+                title="Did the bank approve this mandate?"
+                description={`Activate only after ${mandate.bankName || "the bank"} approved it. Collection runs then include ${mandate.patientName || "this patient"}.`}
+                confirmLabel="Yes, Activate"
+                onConfirm={activate}
+            />
+        </>
+    );
 }

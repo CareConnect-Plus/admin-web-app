@@ -10,6 +10,7 @@ import { expect } from "vitest";
 
 import { authApi } from "@/features/auth/api/authApi";
 import authReducer, { login } from "@/features/auth/reducer/authSlice";
+import runsReducer from "@/features/finance/reducer/runsSlice";
 import liveMapReducer from "@/features/visits/reducer/liveMapSlice";
 import { setSession } from "@/lib/api/session";
 import { TestProviders } from "@/lib/test/TestProviders";
@@ -60,7 +61,11 @@ export async function renderPatients(
         }),
     );
     const store = configureStore({
-        reducer: { auth: authReducer, liveMap: liveMapReducer },
+        reducer: {
+            auth: authReducer,
+            liveMap: liveMapReducer,
+            runs: runsReducer,
+        },
     });
     store.dispatch(login(stubAdminUser(email)));
     render(

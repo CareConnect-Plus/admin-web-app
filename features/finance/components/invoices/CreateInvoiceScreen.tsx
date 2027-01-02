@@ -1,92 +1,138 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { PlusIcon, Trash2Icon, WalletIcon } from "lucide-react";
 
-import { DateField } from "@/components/form/date-field";
-import { Form } from "@/components/form/form";
-import { RadioCardField } from "@/components/form/radio-card-field";
-import { SelectField } from "@/components/form/select-field";
 import { SubmitButton } from "@/components/form/submit-button";
-import { TextField } from "@/components/form/text-field";
+import { DisabledReason } from "@/components/patterns/disabled-reason";
+import { PageHeader } from "@/components/patterns/page";
+import { selectUser } from "@/features/auth/reducer/authSlice";
+import { TextLink } from "@/features/clinical/components/ClinicalBits";
 import {
-    PageHeader,
-    SectionCard,
-    type BreadcrumbItem,
-} from "@/components/patterns/page";
-import { Button, buttonVariants } from "@/components/ui/button";
+    askAgain,
+    financeMutations,
+} from "@/features/finance/api/financeQueries";
 import {
-    InvoiceSheet,
-    type InvoiceDraft,
-} from "@/features/finance/components/invoices/InvoiceSheet";
+    RunBlock,
+    financeBreadcrumb,
+} from "@/features/finance/components/FinanceKit";
+import { InvoiceForm } from "@/features/finance/components/invoices/InvoiceForm";
+import { InvoiceSheet } from "@/features/finance/components/invoices/InvoiceSheet";
 import {
-    EMPTY_LINE,
-    useCreateInvoiceController,
-} from "@/features/finance/hooks/useCreateInvoiceController";
-import { SERVICE_TYPES } from "@/features/finance/stubs/invoices";
-import { PATIENTS } from "@/features/finance/stubs/people";
+    invoiceFieldOf,
+    useInvoiceFormController,
+} from "@/features/finance/hooks/useInvoiceFormController";
+import { usePatientChoices } from "@/features/finance/hooks/usePatientChoices";
+import { useRun } from "@/features/finance/hooks/useRun";
+import { refusedBy } from "@/features/finance/lib/act";
+import { todayInLagos } from "@/features/finance/lib/days";
+import type { InvoiceView } from "@/features/finance/lib/invoices";
+import { lineAmount, sumAmounts } from "@/features/finance/rules";
+import type { InvoiceDetail, InvoiceInput } from "@/features/finance/types";
+import type { FamilyMember } from "@/features/patients/types";
 import { notify } from "@/lib/notify";
+import { useAppSelector } from "@/redux/hook";
 
-const BREADCRUMB: BreadcrumbItem[] = [
-    { label: "Finance", href: "/finance", icon: WalletIcon },
+const BREADCRUMB = financeBreadcrumb(
     { label: "Invoices", href: "/finance/invoices" },
-    { label: "Generate invoice" },
-];
+    "Generate invoice",
+);
 
-const PATIENT_OPTIONS = PATIENTS.map(p => ({
-    value: p.id,
-    label: `${p.name} · ${p.code}`,
-}));
-
-const SERVICE_OPTIONS = SERVICE_TYPES.map(t => ({
-    value: t.value,
-    label: t.label,
-}));
-
-const RECIPIENT_OPTIONS = [
-    { value: "FAMILY", label: "Registered family member" },
-    { value: "PATIENT", label: "Patient" },
-];
+/** Says what `NO_FAMILY_MEMBER` means, beside the recipient. */
+export const INVOICE_REFUSALS = {
+    NO_FAMILY_MEMBER:
+        "This patient has no registered family member. Choose the patient.",
+};
 
 /**
- * Generate Invoice (spec 0010): invoice setup on the left, the services on
- * the right. Generate opens the draft in the invoice sheet to save or send.
- * UI only: saving and sending resolve locally.
+ * Generate Invoice (spec 0010 AC-22): the form, then the invoice sheet to save
+ * it as a draft or send it.
  */
 export function CreateInvoiceScreen() {
     const router = useRouter();
-    const [draft, setDraft] = React.useState<InvoiceDraft | null>(null);
+    const queryClient = useQueryClient();
+    const user = useAppSelector(selectUser);
+    const { options } = usePatientChoices();
+    const creating = useMutation(financeMutations.createInvoice(queryClient));
+    const run = useRun("invoice");
+    const [draft, setDraft] = React.useState<{
+        input: InvoiceInput;
+        view: InvoiceView;
+    } | null>(null);
     const [sheetOpen, setSheetOpen] = React.useState(false);
-    const { formik, isLoading } = useCreateInvoiceController(next => {
-        setDraft(next);
+
+    const review = (input: InvoiceInput, member: FamilyMember | null) => {
+        if (run.blocked) return; // Enter in the form gets here too.
+        const items = input.services.map(
+            ({ type = null, quantity = 0, unitRate = 0 }) => ({
+                description: type,
+                quantity,
+                unitPrice: unitRate,
+                amount: lineAmount(quantity, unitRate),
+            }),
+        );
+        const patient = options.find(({ id }) => id === input.patientId);
+        setDraft({
+            input,
+            view: {
+                ...input,
+                number: "Given when saved",
+                issued: todayInLagos(),
+                billedBy: user?.fullName ?? null,
+                billedTo:
+                    input.recipient === "FAMILY"
+                        ? {
+                              name: member?.fullName ?? "Family member",
+                              email: member?.email ?? null,
+                          }
+                        : { name: patient?.name ?? null, email: null },
+                items,
+                total: sumAmounts(items.map(({ amount }) => amount)),
+            },
+        });
         setSheetOpen(true);
-    });
+    };
+    const controller = useInvoiceFormController({ onReady: review });
+    const { formik } = controller;
 
-    const items = formik.values.items;
-
-    const finish = async (kind: "draft" | "send") => {
-        // STUB: becomes the create invoice mutation.
-        await new Promise(resolve => setTimeout(resolve, 500));
-        if (kind === "send" && draft) {
-            const to =
-                draft.recipient === "PATIENT"
-                    ? draft.patient.email
-                    : draft.patient.familyContact.email;
+    const save = async (send: boolean) => {
+        if (!draft) return;
+        let made: InvoiceDetail | null = null;
+        const result = await run.send(
+            async () => {
+                made = await refusedBy(INVOICE_REFUSALS, () =>
+                    creating.mutateAsync({ ...draft.input, send }),
+                );
+            },
+            () => askAgain(queryClient, "invoices"),
+        );
+        if (result === "lost") return; // The form now asks to check first.
+        if (typeof result === "object") {
+            formik.setFieldError(
+                invoiceFieldOf(result.refused),
+                result.refused,
+            );
+            return;
+        }
+        if (result === "kept") throw new Error("Nothing was saved");
+        const { invoice, recipientName } = made!;
+        if (send)
             notify.success(
                 "Invoice sent",
-                `${draft.number} was sent to ${to}.`,
+                `${invoice.reference} was sent to ${recipientName || "the recipient"}.`,
             );
-        } else {
+        else
             notify.success(
                 "Draft saved",
-                `${draft?.number} is saved as a draft.`,
+                `${invoice.reference} is saved as a draft.`,
             );
-        }
-        router.push("/finance/invoices");
+        router.push(`/finance/invoices/${encodeURIComponent(invoice.id)}`);
     };
 
+    const button = (
+        <SubmitButton formik={formik}>Generate Invoice</SubmitButton>
+    );
     return (
         <div className="flex flex-col gap-8">
             <PageHeader
@@ -94,178 +140,34 @@ export function CreateInvoiceScreen() {
                 description="Choose a patient and billing period. Review the draft before sending."
                 breadcrumb={BREADCRUMB}
             />
-
-            <Form formik={formik} className="flex flex-col gap-8">
-                <div className="grid items-start gap-5 xl:grid-cols-2">
-                    <SectionCard title="Invoice Setup">
-                        <div className="flex flex-col gap-5">
-                            <SelectField
-                                label="Patient"
-                                placeholder="Select patient"
-                                required
-                                options={PATIENT_OPTIONS}
-                                field={formik.getFieldProps("patientId")}
-                                meta={formik.getFieldMeta("patientId")}
-                                helpers={formik.getFieldHelpers("patientId")}
-                            />
-                            <div className="grid gap-4 sm:grid-cols-2">
-                                <DateField
-                                    label="Billing Period Starts"
-                                    required
-                                    field={formik.getFieldProps("periodStart")}
-                                    meta={formik.getFieldMeta("periodStart")}
-                                    helpers={formik.getFieldHelpers(
-                                        "periodStart",
-                                    )}
-                                />
-                                <DateField
-                                    label="Billing Period Ends"
-                                    required
-                                    minDate={
-                                        formik.values.periodStart ?? undefined
-                                    }
-                                    field={formik.getFieldProps("periodEnd")}
-                                    meta={formik.getFieldMeta("periodEnd")}
-                                    helpers={formik.getFieldHelpers(
-                                        "periodEnd",
-                                    )}
-                                />
-                            </div>
-                            <DateField
-                                label="Payment Due Date"
-                                placeholder="Select payment due date"
-                                required
-                                minDate={formik.values.periodStart ?? undefined}
-                                field={formik.getFieldProps("dueDate")}
-                                meta={formik.getFieldMeta("dueDate")}
-                                helpers={formik.getFieldHelpers("dueDate")}
-                            />
-                            <RadioCardField
-                                label="Billing Recipient"
-                                required
-                                columns={2}
-                                options={RECIPIENT_OPTIONS}
-                                field={formik.getFieldProps("recipient")}
-                                meta={formik.getFieldMeta("recipient")}
-                                helpers={formik.getFieldHelpers("recipient")}
-                            />
-                        </div>
-                    </SectionCard>
-
-                    <SectionCard title="Services Rendered">
-                        <ol className="flex flex-col gap-6">
-                            {items.map((_, index) => (
-                                <li
-                                    key={index}
-                                    className="border-border flex flex-col gap-4 not-first:border-t not-first:pt-6"
-                                >
-                                    <div className="flex items-center justify-between gap-3">
-                                        <h3 className="text-foreground text-base font-semibold">
-                                            {`Item ${index + 1}`}
-                                        </h3>
-                                        {items.length > 1 && (
-                                            <Button
-                                                variant="ghost"
-                                                size="icon-sm"
-                                                aria-label={`Remove item ${index + 1}`}
-                                                onClick={() =>
-                                                    void formik.setFieldValue(
-                                                        "items",
-                                                        items.filter(
-                                                            (_line, i) =>
-                                                                i !== index,
-                                                        ),
-                                                    )
-                                                }
-                                            >
-                                                <Trash2Icon aria-hidden="true" />
-                                            </Button>
-                                        )}
-                                    </div>
-                                    <SelectField
-                                        label="Service Type"
-                                        placeholder="Select service type"
-                                        required
-                                        options={SERVICE_OPTIONS}
-                                        field={formik.getFieldProps(
-                                            `items.${index}.service`,
-                                        )}
-                                        meta={formik.getFieldMeta(
-                                            `items.${index}.service`,
-                                        )}
-                                        helpers={formik.getFieldHelpers(
-                                            `items.${index}.service`,
-                                        )}
-                                    />
-                                    <div className="grid gap-4 sm:grid-cols-2">
-                                        <TextField
-                                            label="Quantity"
-                                            placeholder="Enter quantity"
-                                            inputMode="numeric"
-                                            required
-                                            field={formik.getFieldProps(
-                                                `items.${index}.quantity`,
-                                            )}
-                                            meta={formik.getFieldMeta(
-                                                `items.${index}.quantity`,
-                                            )}
-                                        />
-                                        <TextField
-                                            label="Unit Rate"
-                                            placeholder="Enter amount"
-                                            inputMode="decimal"
-                                            prefix="₦"
-                                            required
-                                            field={formik.getFieldProps(
-                                                `items.${index}.unitRate`,
-                                            )}
-                                            meta={formik.getFieldMeta(
-                                                `items.${index}.unitRate`,
-                                            )}
-                                        />
-                                    </div>
-                                </li>
-                            ))}
-                        </ol>
-                        <div className="flex justify-end">
-                            <Button
-                                variant="secondary"
-                                onClick={() =>
-                                    void formik.setFieldValue("items", [
-                                        ...items,
-                                        EMPTY_LINE,
-                                    ])
-                                }
-                            >
-                                <PlusIcon
-                                    data-icon="inline-start"
-                                    aria-hidden="true"
-                                />
-                                Add Another Service
-                            </Button>
-                        </div>
-                    </SectionCard>
-                </div>
-
-                <div className="flex justify-end gap-3">
-                    <Link
-                        href="/finance/invoices"
-                        className={buttonVariants({ variant: "secondary" })}
-                    >
-                        Cancel
-                    </Link>
-                    <SubmitButton formik={formik} loading={isLoading}>
-                        Generate Invoice
-                    </SubmitButton>
-                </div>
-            </Form>
-
+            <RunBlock
+                run={run}
+                title="The last invoice may have been saved"
+                tick="I checked the list and want to send this one"
+            >
+                No answer came back.{" "}
+                <TextLink href="/finance/invoices">Check the list</TextLink>{" "}
+                before you send another.
+            </RunBlock>
+            <InvoiceForm
+                controller={controller}
+                cancelHref="/finance/invoices"
+                submit={
+                    run.blocked ? (
+                        <DisabledReason reason={run.blocked}>
+                            {button}
+                        </DisabledReason>
+                    ) : (
+                        button
+                    )
+                }
+            />
             <InvoiceSheet
                 open={sheetOpen}
                 onOpenChange={setSheetOpen}
-                invoice={draft}
-                onSaveDraft={() => finish("draft")}
-                onSend={() => finish("send")}
+                invoice={draft?.view ?? null}
+                onSaveDraft={() => save(false)}
+                onSend={() => save(true)}
             />
         </div>
     );

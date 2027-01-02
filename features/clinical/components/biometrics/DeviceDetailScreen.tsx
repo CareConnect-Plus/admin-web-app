@@ -37,7 +37,7 @@ import {
 import { CONNECTION_STATUS } from "@/features/clinical/components/clinicalStatus";
 import { RecordPage } from "@/features/clinical/components/RecordPage";
 import { useDeviceThresholdController } from "@/features/clinical/hooks/useDeviceThresholdController";
-import { checkClash, sendOnce } from "@/features/clinical/lib/saving";
+import { checkClash, sendOnce } from "@/lib/saving";
 import type { Device, DeviceDetail } from "@/features/clinical/types";
 import { NO_CHANGES } from "@/features/patients/components/FormDialog";
 import {

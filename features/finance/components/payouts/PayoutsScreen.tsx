@@ -1,178 +1,221 @@
 "use client";
 
-import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
 import { WalletIcon } from "lucide-react";
 
 import {
-    MetricCard,
-    MetricGroup,
-    PageHeader,
-} from "@/components/patterns/page";
+    useTableParams,
+    useTableSearch,
+} from "@/components/patterns/data-table";
+import { PageHeader } from "@/components/patterns/page";
 import {
-    ExportButton,
-    StatusBadge,
-} from "@/features/finance/components/FinanceBits";
+    NOT_RECORDED,
+    RecordCard,
+    StateBadge,
+} from "@/features/clinical/components/ClinicalBits";
 import {
-    FinanceTable,
-    type FinanceTab,
-} from "@/features/finance/components/FinanceTable";
-import { PAYOUT_STATUS } from "@/features/finance/components/payouts/payoutStatus";
-import { downloadCsv } from "@/lib/csv";
-import { PAYOUTS_STUB, type Payout } from "@/features/finance/stubs/payouts";
-import { formatMoney } from "@/lib/format";
+    ClinicalFigures,
+    ClinicalList,
+    ListBoundary,
+    listParams,
+    tabValues,
+    type ClinicalTab,
+} from "@/features/clinical/components/ClinicalList";
+import { RefreshNotice } from "@/features/clinical/components/RefreshNotice";
+import { financeQueries } from "@/features/finance/api/financeQueries";
+import {
+    ExportPageButton,
+    RunBlock,
+    money,
+} from "@/features/finance/components/FinanceKit";
+import {
+    FREQUENCY,
+    PAYOUT_STATUS,
+} from "@/features/finance/components/financeStatus";
+import { RunPayouts } from "@/features/finance/components/payouts/RunPayouts";
+import { useRun } from "@/features/finance/hooks/useRun";
+import { PAYOUT_LIST_SIZE } from "@/features/finance/rules";
+import type { PayoutRow, PayoutStatus } from "@/features/finance/types";
+import { styleOf, wordOf } from "@/features/patients/patientLabels";
+import { Can } from "@/features/permissions/components/Can";
+import type { CsvColumn } from "@/lib/csv";
 
-const TABS: FinanceTab<Payout>[] = [
+const TABS: readonly ClinicalTab<PayoutStatus>[] = [
     { value: "all", label: "All" },
-    {
-        value: "processed",
-        label: "Processed",
-        match: p => p.status === "PROCESSED",
-    },
-    { value: "pending", label: "Pending", match: p => p.status === "PENDING" },
-    { value: "failed", label: "Failed", match: p => p.status === "FAILED" },
-    {
-        value: "disputed",
-        label: "Disputed",
-        match: p => p.status === "DISPUTED",
-    },
+    { value: "pending", label: "Pending", status: "PENDING" },
+    { value: "processed", label: "Processed", status: "PROCESSED" },
+    { value: "failed", label: "Failed", status: "FAILED" },
 ];
 
-const plural = (n: number, one: string, many: string) =>
-    `${n} ${n === 1 ? one : many}`;
+const csvColumns: CsvColumn<PayoutRow>[] = [
+    { header: "Payout", value: p => p.reference },
+    { header: "Carer", value: p => p.carerName },
+    { header: "Status", value: p => styleOf(PAYOUT_STATUS, p.status).label },
+    { header: "Schedule", value: p => wordOf(FREQUENCY, p.frequency) },
+    { header: "From", value: p => p.periodStart },
+    { header: "To", value: p => p.periodEnd },
+    { header: "Bank", value: p => p.bankName },
+    { header: "Account", value: p => p.accountMasked },
+    { header: "Amount (NGN)", value: p => p.amount?.toFixed(2) },
+    { header: "Why it failed", value: p => p.failureReason },
+];
 
-const bankLabel = (p: Payout) =>
-    p.bank ? `${p.bank.name} · ••••${p.bank.last4}` : "No account on file";
-
-const href = (p: Payout) => `/finance/payouts/${encodeURIComponent(p.ref)}`;
+/** "GTBank · ******8172", with whichever part is known. */
+export const bankText = ({
+    bankName,
+    accountMasked,
+}: {
+    bankName: string | null;
+    accountMasked: string | null;
+}) => [bankName, accountMasked].filter(Boolean).join(" · ") || NOT_RECORDED;
 
 /**
- * Payout Management (spec 0010): wallet totals, then one card per carer
- * with their schedule, bank account and wallet balance. UI only.
+ * Payout Management (spec 0010): what is waiting, paid and on hold, then one
+ * card per payout. A run makes the payouts; finance sends the money.
  */
 export function PayoutsScreen() {
-    const rows = PAYOUTS_STUB; // STUB: becomes the payouts query
+    return (
+        <ListBoundary label="payouts">
+            <Payouts />
+        </ListBoundary>
+    );
+}
 
-    const sum = (list: Payout[], pick: (p: Payout) => number) =>
-        list.reduce((total, p) => total + pick(p), 0);
-    const credited = rows.filter(p => p.status === "PROCESSED");
-    const held = rows.filter(p => p.status === "DISPUTED");
-
-    const exportCsv = () =>
-        downloadCsv(
-            "payouts.csv",
-            [
-                { header: "Payout", value: p => p.ref },
-                { header: "Carer", value: p => p.carer.name },
-                { header: "Status", value: p => PAYOUT_STATUS[p.status].label },
-                { header: "Schedule", value: p => p.schedule },
-                { header: "Bank account", value: bankLabel },
-                {
-                    header: "Wallet balance",
-                    value: p => p.walletBalance.toFixed(2),
-                },
-                { header: "Payout amount", value: p => p.amount.toFixed(2) },
-            ],
-            rows,
-        );
+function Payouts() {
+    const params = useTableParams({
+        prefix: "payouts",
+        tabs: tabValues(TABS),
+        sortableFields: [],
+        filters: {},
+    });
+    const search = useTableSearch(params);
+    const summary = useQuery(financeQueries.payoutSummary());
+    const list = useQuery(
+        financeQueries.payouts(
+            listParams(TABS, params, search.search, PAYOUT_LIST_SIZE),
+        ),
+    );
+    const run = useRun("payouts");
 
     return (
-        <div className="flex flex-col gap-8">
+        <>
             <PageHeader
                 title="Payout Management"
-                description="Review funded wallets, bank account readiness, and payout schedules."
-                actions={<ExportButton onExport={exportCsv} />}
+                description="Run payouts, send the money at the bank, then record how each one ended."
+                actions={
+                    <Can permission="FINANCE.write">
+                        <RunPayouts
+                            run={run}
+                            unpaid={summary.data?.walletBalance}
+                        />
+                    </Can>
+                }
             />
-
-            <MetricGroup className="lg:grid-cols-4">
-                <MetricCard
-                    label="Total wallet balance"
-                    format="money"
-                    value={sum(rows, p => p.walletBalance)}
-                    hint="Calculated settlements"
-                />
-                <MetricCard
-                    label="Total deductions"
-                    format="money"
-                    value={sum(rows, p => p.deductions)}
-                    hint={`Across ${plural(rows.length, "calculated settlement", "calculated settlements")}`}
-                />
-                <MetricCard
-                    label="Net credited"
-                    format="money"
-                    value={sum(credited, p => p.amount)}
-                    hint={`${plural(credited.length, "settlement", "settlements")} credited to wallets`}
-                />
-                <MetricCard
-                    label="Payouts on hold"
-                    format="money"
-                    value={sum(held, p => p.amount)}
-                    hint={plural(
-                        held.length,
-                        "disputed settlement",
-                        "disputed settlements",
-                    )}
-                />
-            </MetricGroup>
-
-            <FinanceTable
+            <RefreshNotice queries={[summary, list]} />
+            <Can permission="FINANCE.write">
+                <RunBlock
+                    run={run}
+                    title="The last payout run may have gone through"
+                    tick="I checked the list and want to run it again"
+                >
+                    No answer came back. Look for new payouts in the list below
+                    before you run it again.
+                </RunBlock>
+            </Can>
+            <ClinicalFigures
+                label="payout figures"
+                query={summary}
+                figures={[
+                    {
+                        label: "Total wallet balance",
+                        format: "money",
+                        value: s => s.walletBalance,
+                        hint: "Not in a payout yet, all dates",
+                    },
+                    {
+                        label: "Total deductions",
+                        format: "money",
+                        value: s => s.deductions,
+                        hint: "Taken off carer earnings",
+                    },
+                    {
+                        label: "Net credited",
+                        format: "money",
+                        value: s => s.paid,
+                        hint: s => `${money(s.pending)} still pending`,
+                    },
+                    {
+                        label: "Payouts on hold",
+                        format: "money",
+                        value: s => s.onHold,
+                        hint: "View disputed visits",
+                        href: "/finance/settlements?settlements_tab=disputed",
+                    },
+                ]}
+            />
+            <ClinicalList
                 label="Payouts"
-                prefix="payouts"
+                query={list}
+                params={params}
+                search={search}
+                searchPlaceholder="Search payouts"
                 tabs={TABS}
-                rows={rows}
-                getRowId={p => p.ref}
-                getRowHref={href}
-                getDate={p => p.initiatedAt}
-                dateLabel="Payout initiated"
-                pageSize={9}
-                renderCard={p => <PayoutCard payout={p} />}
+                pageSize={PAYOUT_LIST_SIZE}
+                filters={
+                    <ExportPageButton
+                        filename="payouts.csv"
+                        columns={csvColumns}
+                        rows={list.data?.items ?? []}
+                    />
+                }
+                getRowId={row => row.id}
+                renderCard={row => <PayoutCard payout={row} />}
                 empty={{
                     icon: WalletIcon,
                     title: "No payouts yet",
-                    text: "No payouts have been processed yet. Payout records will appear here once transfers are initiated.",
+                    text: "No payouts have been created yet. They will appear here after you run payouts.",
                 }}
             />
-        </div>
+        </>
     );
 }
 
 /** One carer's payout card; the whole card opens the payout. */
-function PayoutCard({ payout: p }: { payout: Payout }) {
+function PayoutCard({ payout }: { payout: PayoutRow }) {
+    const name = payout.carerName || NOT_RECORDED;
     return (
-        <Link
-            href={href(p)}
-            className="border-border bg-card hover:border-input-hover focus-ring flex w-full flex-col gap-4 rounded-xl border p-4 transition-colors"
+        <RecordCard
+            href={`/finance/payouts/${encodeURIComponent(payout.id)}`}
+            label={`${name}, ${payout.reference}`}
         >
-            <span>
-                <StatusBadge
-                    status={p.status}
-                    styles={PAYOUT_STATUS}
-                    dot={false}
-                />
+            <span className="flex items-center justify-between gap-3">
+                <StateBadge styles={PAYOUT_STATUS} value={payout.status} />
+                <span className="text-foreground text-sm font-semibold">
+                    {payout.reference}
+                </span>
             </span>
             <span className="flex flex-col gap-2">
                 <span className="text-foreground text-lg font-bold">
-                    {p.carer.name}
+                    {name}
                 </span>
                 <span className="text-subtle-foreground text-sm">
-                    {p.schedule}
+                    {wordOf(FREQUENCY, payout.frequency) || NOT_RECORDED}
                 </span>
             </span>
-            <span className="flex items-end justify-between gap-4 text-sm">
+            <span className="mt-auto flex items-end justify-between gap-4 text-sm">
                 <span className="flex min-w-0 flex-col gap-1">
                     <span className="text-subtle-foreground">Bank account</span>
                     <span className="text-foreground truncate font-medium">
-                        {bankLabel(p)}
+                        {bankText(payout)}
                     </span>
                 </span>
                 <span className="flex shrink-0 flex-col items-end gap-1">
-                    <span className="text-subtle-foreground">
-                        Wallet balance
-                    </span>
+                    <span className="text-subtle-foreground">Amount</span>
                     <span className="text-foreground font-medium tabular-nums">
-                        {formatMoney(p.walletBalance)}
+                        {money(payout.amount)}
                     </span>
                 </span>
             </span>
-        </Link>
+        </RecordCard>
     );
 }

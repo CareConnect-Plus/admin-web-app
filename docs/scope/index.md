@@ -54,7 +54,7 @@ anything that does not fit: if you already know how to build a feature, use
 | 23  | Carer matching                    | Slice 6    | planned     |
 | 24  | Safe ranges & device status       | Slice 6    | planned     |
 | 25  | Financial overview & wallets      | Slice 7    | planned     |
-| 26  | Payroll review & disbursement     | Slice 7    | planned     |
+| 26  | Payroll review & disbursement     | Slice 7    | dropped     |
 | 27  | FX rates & margins                | Slice 7    | planned     |
 | 28  | Payment gateway management        | Slice 7    | planned     |
 | 29  | Audit log viewer                  | Slice 8    | in-progress |
@@ -69,6 +69,7 @@ anything that does not fit: if you already know how to build a feature, use
 | 38  | Red Zone alerts                   | Slice 6    | planned     |
 | 39  | Tenant management                 | Slice 3    | in-progress |
 | 40  | Clinical management               | Slice 6    | in-progress |
+| 41  | Tenant finance                    | Slice 7    | in-progress |
 
 ## Epics
 
@@ -78,7 +79,8 @@ anything that does not fit: if you already know how to build a feature, use
   supervisors (FRD F-AD-01 to 05). 2 done, 5 in progress, 7 planned.
 - [Intake & clinical](care.md): 15, 16, 18, 19, 21 to 24, 37, 38 and 40 (FRD
   F-AD-06 to 12). 5 in progress, 6 planned.
-- [Finance](finance.md): 25 to 28 (FRD F-AD-13 to 16). 4 planned.
+- [Finance](finance.md): 25 to 28 and 41 (FRD F-AD-13 to 16). 1 in progress, 3
+  planned, 1 dropped.
 - [Oversight](oversight.md): 29 to 33, audit, reports, analytics, support,
   configuration (FRD F-AD-17 to 21). 5 planned.
 

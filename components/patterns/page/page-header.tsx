@@ -66,7 +66,7 @@ function PageHeader({
                     )}
                 </div>
                 {actions && (
-                    <div className="flex shrink-0 flex-wrap items-center gap-3">
+                    <div className="flex max-w-full shrink-0 flex-wrap items-center gap-3">
                         {actions}
                     </div>
                 )}

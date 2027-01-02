@@ -4,7 +4,7 @@ import { useFormik, type FormikHelpers } from "formik";
 import * as Yup from "yup";
 
 import { noteSchema } from "@/features/clinical/hooks/useClinicalNoteController";
-import type { SaveResult } from "@/features/clinical/lib/saving";
+import type { SaveResult } from "@/lib/saving";
 import { DECISION_NOTE_MIN } from "@/features/clinical/rules";
 import type {
     InteractionDecision,

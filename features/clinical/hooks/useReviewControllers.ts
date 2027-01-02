@@ -4,7 +4,7 @@ import { useFormik } from "formik";
 import * as Yup from "yup";
 
 import { nextDueFrom } from "@/features/clinical/lib/reviewDates";
-import type { SaveResult } from "@/features/clinical/lib/saving";
+import type { SaveResult } from "@/lib/saving";
 import {
     OVERDUE_DAYS,
     SCHEDULE_NOTES_MAX,

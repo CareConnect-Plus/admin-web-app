@@ -1,5 +1,3 @@
-import { http, HttpResponse } from "msw/http";
-
 import { nextDueFrom } from "@/features/clinical/lib/reviewDates";
 import { BREACH_SCORE, DATA_GAP_HOURS } from "@/features/clinical/rules";
 import type {
@@ -24,19 +22,25 @@ import type {
 } from "@/features/clinical/types";
 import { INACTIVITY } from "@/features/patients/hooks/useLinkPatientDeviceController";
 import type { DeviceInput } from "@/features/patients/types";
-import type { Permission } from "@/features/permissions/types";
 import type { Page } from "@/lib/api/types";
-import { apiUrl } from "@/lib/api/url";
-import { isTodayInLagos, toIsoDate } from "@/lib/format";
-import { mockCaller, requirePermission, type Caller } from "@/mocks/caller";
+import { isTodayInLagos } from "@/lib/format";
 import {
     isMockBreach,
     mockActivity,
     mockDay,
     type MockScores,
 } from "@/mocks/fixtures/clinical";
-import { apiError, mockLatency, readJson } from "@/mocks/respond";
+import { apiError, readJson } from "@/mocks/respond";
 import { getMockStore } from "@/mocks/store";
+import {
+    fits,
+    found,
+    inRange,
+    invalid,
+    notFound,
+    pageOf,
+    tenantGroup,
+} from "@/mocks/tenantGroup";
 
 /*
  * The mock `clinical` group (spec 0011): incidents, doses, early warning
@@ -50,78 +54,12 @@ const CLINICAL = "/api/v1/admin/tenant/clinical";
 const now = () => new Date().toISOString();
 const clinical = () => getMockStore().clinical;
 
-type Context = {
-    request: Request;
-    query: URLSearchParams;
-    id: string;
-    caller: Caller;
-};
-type Answer = Response | object;
-
 /** One endpoint, for a tenant admin with this permission. */
-function on(
-    method: "get" | "post" | "put" | "patch" | "delete",
-    path: string,
-    answer: (context: Context) => Answer | Promise<Answer>,
-    action: "read" | "write" | "configure" = method === "get"
-        ? "read"
-        : "write",
-) {
-    return http[method](
-        apiUrl(`${CLINICAL}${path}`),
-        async ({ request, params }) => {
-            await mockLatency();
-            const auth = mockCaller(request, "TENANT");
-            if (auth.error) return auth.error;
-            const permission: Permission = `CLINICAL_MANAGEMENT.${action}`;
-            const denied = requirePermission(auth.caller, permission);
-            if (denied) return denied;
-            const body = await answer({
-                request,
-                query: new URL(request.url).searchParams,
-                id: String(params.id),
-                caller: auth.caller,
-            });
-            return body instanceof Response ? body : HttpResponse.json(body);
-        },
-    );
-}
-
-const notFound = () =>
-    apiError(404, "NOT_FOUND", "This record does not exist."); // ASSUMED: error code
-const invalid = (message: string) => apiError(400, "INVALID_INPUT", message); // ASSUMED: error code
+const on = tenantGroup(CLINICAL, "CLINICAL_MANAGEMENT");
 
 /** The note in a save, or null when it is empty. */
 const noteIn = async (request: Request) =>
     (await readJson<{ note: string }>(request)).note?.trim() || null;
-
-function pageOf<Row>(query: URLSearchParams, rows: Row[]): Page<Row> {
-    const page = Math.max(0, Number(query.get("page")) || 0);
-    const size = Math.max(1, Number(query.get("size")) || 20);
-    return {
-        items: rows.slice(page * size, page * size + size),
-        page,
-        size,
-        totalItems: rows.length,
-        totalPages: Math.ceil(rows.length / size),
-    };
-}
-
-/** True when a filter is off, or names this value. */
-const fits = (query: URLSearchParams, name: string, value: string | null) => {
-    const wanted = query.get(name);
-    return !wanted || wanted === "ALL" || wanted === value;
-};
-const found = (query: URLSearchParams, ...values: (string | null)[]) => {
-    const search = (query.get("search") ?? "").trim().toLowerCase();
-    return values.some(value => (value ?? "").toLowerCase().includes(search));
-};
-const inRange = (query: URLSearchParams, at: string | null) => {
-    const [from, to] = [query.get("from"), query.get("to")];
-    if (!from && !to) return true;
-    const day = at ? toIsoDate(at) : "";
-    return day !== "" && (!from || day >= from) && (!to || day <= to);
-};
 
 // --- Incidents ---
 

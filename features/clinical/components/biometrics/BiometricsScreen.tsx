@@ -41,7 +41,7 @@ import {
 import { CONNECTION_STATUS } from "@/features/clinical/components/clinicalStatus";
 import { RefreshNotice } from "@/features/clinical/components/RefreshNotice";
 import { patientOptions } from "@/features/clinical/components/reviews/ScheduleReviewDialog";
-import { sendOnce } from "@/features/clinical/lib/saving";
+import { sendOnce } from "@/lib/saving";
 import type { Device } from "@/features/clinical/types";
 import { NotYet } from "@/features/finance/components/FinanceBits";
 import { LinkPatientDeviceDialog } from "@/features/patients/components/detail/LinkPatientDeviceDialog";

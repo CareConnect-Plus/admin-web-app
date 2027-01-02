@@ -8,7 +8,7 @@ import { SectionCard, type BreadcrumbItem } from "@/components/patterns/page";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { newestFirst } from "@/features/clinical/lib/saving";
+import { newestFirst } from "@/lib/saving";
 import type { Activity } from "@/features/clinical/types";
 import type { StatusStyle } from "@/features/finance/components/FinanceBits";
 import { styleOf } from "@/features/patients/patientLabels";

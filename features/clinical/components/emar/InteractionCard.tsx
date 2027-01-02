@@ -26,7 +26,7 @@ import {
     when,
 } from "@/features/clinical/components/ClinicalBits";
 import { useInteractionController } from "@/features/clinical/hooks/useInteractionController";
-import { decide, decidedBy } from "@/features/clinical/lib/saving";
+import { decide, decidedBy } from "@/lib/saving";
 import { CLINICAL_NOTE_MAX } from "@/features/clinical/rules";
 import type {
     DoseDetail,

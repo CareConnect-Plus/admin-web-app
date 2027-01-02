@@ -1,102 +1,93 @@
 "use client";
 
-import { ArrowUpIcon } from "lucide-react";
-
-import { MetricCard, MetricGroup } from "@/components/patterns/page";
-import { Badge } from "@/components/ui/badge";
-import {
-    formatDeduction,
-    NotYet,
-    PersonCell,
-    StatusBadge,
-} from "@/features/finance/components/FinanceBits";
-import {
-    CollectionOutcomeCard,
-    FailureReasonsCard,
-} from "@/features/finance/components/reports/CollectionCards";
-import {
-    EarningsChart,
-    RevenueChart,
-} from "@/features/finance/components/reports/ReportCharts";
 import {
     ReportTable,
     type ReportColumn,
 } from "@/components/patterns/report-table";
+import { MetricCard, MetricGroup } from "@/components/patterns/page";
+import { Badge } from "@/components/ui/badge";
 import {
-    PAYOUT_STATE,
-    REVENUE_STATUS,
-    successRateTone,
-} from "@/features/finance/components/reports/reportStatus";
-import { downloadCsv } from "@/lib/csv";
+    NOT_RECORDED,
+    StateBadge,
+} from "@/features/clinical/components/ClinicalBits";
+import { NotYet, PersonCell } from "@/features/finance/components/FinanceBits";
+import { money, takenOff } from "@/features/finance/components/FinanceKit";
+import { PAID_STATUS } from "@/features/finance/components/financeStatus";
 import {
-    FAILURE_REASON_LABEL,
-    type CollectionReport,
-    type CollectionRow,
-    type EarningsReport,
-    type EarningsRow,
-    type ReportPeriod,
-    type RevenueReport,
-    type RevenueRow,
-} from "@/features/finance/stubs/reports";
-import { formatMoney, formatNumber, formatPercent } from "@/lib/format";
+    CollectionOutcomeCard,
+    FailureReasonsCard,
+} from "@/features/finance/components/reports/CollectionCards";
+import { MonthChart } from "@/features/finance/components/reports/ReportCharts";
+import type {
+    CollectionReport,
+    CollectionReportRow,
+    EarningsReport,
+    EarningsReportRow,
+    FinancePoint,
+    RevenueReport,
+    RevenueRow,
+} from "@/features/finance/types";
+import { formatDuration, formatNumber, formatPercent } from "@/lib/format";
 
-const plural = (n: number, one: string, many: string) =>
-    `${formatNumber(n)} ${n === 1 ? one : many}`;
+/* The three reports (spec 0010 AC-27). A missing figure is never shown as 0. */
 
-const ratio = (part: number, whole: number) => (whole > 0 ? part / whole : 0);
+/** ASSUMED: the API's percents run from 0 to 100. */
+const percent = (value: number | null) =>
+    value === null ? NOT_RECORDED : formatPercent(value / 100, 1);
 
-const hours = (value: number) => `${value.toFixed(1)} hrs`;
+const less = (from: number | null, take: number | null) =>
+    from === null || take === null ? null : from - take;
+
+/** The months to draw. A point without a month has no place on the chart. */
+const months = (
+    chart: readonly FinancePoint[],
+    amounts: (point: FinancePoint) => { a: number | null; b: number | null },
+) =>
+    chart.flatMap(point =>
+        point.date ? [{ date: point.date, ...amounts(point) }] : [],
+    );
 
 /* Revenue summary */
-
-const pending = (row: RevenueRow) => row.invoiced - row.collected;
 
 const REVENUE_COLUMNS: ReportColumn<RevenueRow>[] = [
     {
         id: "patient",
         header: "Patient",
-        cell: row => row.patient.name,
-        secondary: row => row.patient.code,
+        cell: row => row.patientName || NOT_RECORDED,
         className: "min-w-44",
     },
-    { id: "invoices", header: "Invoices", cell: row => row.invoices },
+    {
+        id: "invoices",
+        header: "Invoices",
+        cell: row => formatNumber(row.invoices),
+    },
     {
         id: "invoiced",
         header: "Invoiced (NGN)",
-        cell: row => formatMoney(row.invoiced),
+        cell: row => money(row.invoiced),
     },
     {
         id: "collected",
         header: "Collected (NGN)",
-        cell: row => formatMoney(row.collected),
+        cell: row => money(row.collected),
     },
-    {
-        id: "pending",
-        header: "Pending",
-        cell: row => formatMoney(pending(row)),
-    },
+    { id: "pending", header: "Pending", cell: row => money(row.pending) },
     {
         id: "realization",
         header: "Realization",
-        cell: row => formatPercent(ratio(row.collected, row.invoiced), 1),
+        cell: row => percent(row.realizationPercent),
     },
     {
         id: "status",
         header: "Collection Status",
-        cell: row => (
-            <StatusBadge status={row.status} styles={REVENUE_STATUS} />
-        ),
+        cell: row => <StateBadge styles={PAID_STATUS} value={row.status} />,
         className: "whitespace-nowrap",
     },
 ];
 
-export function RevenueView({
-    report,
-    period,
-}: {
-    report: RevenueReport;
-    period: ReportPeriod;
-}) {
+export function RevenueView({ report }: { report: RevenueReport }) {
+    const { rows } = report;
+    const invoices = rows.reduce((total, row) => total + row.invoices, 0);
     return (
         <>
             <MetricGroup>
@@ -104,47 +95,39 @@ export function RevenueView({
                     label="Total invoiced (NGN)"
                     format="money"
                     value={report.invoiced}
-                    hint={`Across ${plural(report.invoices, "generated invoice", "generated invoices")}`}
+                    hint={`Across ${formatNumber(invoices)} ${invoices === 1 ? "invoice" : "invoices"}`}
                 />
                 <MetricCard
                     label="Total collected (NGN)"
                     format="money"
                     value={report.collected}
-                    hint="Settled via direct debit & manual transfer"
+                    hint="Paid by direct debit or by transfer"
                 />
                 <MetricCard
                     label="Outstanding balance (NGN)"
                     format="money"
-                    value={report.invoiced - report.collected}
-                    hint="Pending retries & manual invoices"
+                    value={report.outstanding}
+                    hint="Invoiced and not paid yet"
                 />
             </MetricGroup>
-            {report.rows.length > 0 && (
+            {rows.length > 0 && (
                 <>
-                    <RevenueChart points={report.series} period={period} />
+                    <MonthChart
+                        title="Invoiced vs. Collected Comparison"
+                        labels={["Invoiced (NGN)", "Collected (NGN)"]}
+                        main="b"
+                        points={months(report.chart, ({ first, second }) => ({
+                            a: first,
+                            b: second,
+                        }))}
+                    />
                     <ReportTable
                         title="Revenue Breakdown by Patient Account"
-                        description={
-                            <span className="flex items-center gap-1.5">
-                                <span className="text-success flex items-center gap-1 font-medium">
-                                    <ArrowUpIcon
-                                        aria-hidden="true"
-                                        className="size-4"
-                                    />
-                                    {formatPercent(
-                                        ratio(
-                                            report.collected,
-                                            report.invoiced,
-                                        ),
-                                        1,
-                                    )}
-                                </span>
-                                Collection Realization Rate
-                            </span>
-                        }
                         columns={REVENUE_COLUMNS}
-                        rows={report.rows}
-                        getRowId={row => row.patient.id}
+                        rows={rows}
+                        getRowId={row =>
+                            row.patientId ?? String(rows.indexOf(row))
+                        }
                     />
                 </>
             )}
@@ -152,74 +135,48 @@ export function RevenueView({
     );
 }
 
-export const exportRevenue = (report: RevenueReport) =>
-    downloadCsv(
-        "revenue-summary.csv",
-        [
-            { header: "Patient", value: r => r.patient.name },
-            { header: "Patient code", value: r => r.patient.code },
-            { header: "Invoices", value: r => r.invoices },
-            { header: "Invoiced (NGN)", value: r => r.invoiced.toFixed(2) },
-            { header: "Collected (NGN)", value: r => r.collected.toFixed(2) },
-            { header: "Pending (NGN)", value: r => pending(r).toFixed(2) },
-            {
-                header: "Realization",
-                value: r => formatPercent(ratio(r.collected, r.invoiced), 1),
-            },
-            { header: "Status", value: r => REVENUE_STATUS[r.status].label },
-        ],
-        report.rows,
-    );
-
 /* Earnings payout */
 
-const net = (row: EarningsRow) => row.gross - row.deductions;
-
-const EARNINGS_COLUMNS: ReportColumn<EarningsRow>[] = [
+const EARNINGS_COLUMNS: ReportColumn<EarningsReportRow>[] = [
     {
         id: "carer",
         header: "Staff Name",
-        cell: row => (
-            <PersonCell
-                name={row.carer.name}
-                detail={row.carer.role}
-                avatarUrl={row.carer.avatarUrl}
-            />
-        ),
+        cell: row => <PersonCell name={row.carerName || NOT_RECORDED} />,
         className: "min-w-52",
     },
-    { id: "visits", header: "Completed Visits", cell: row => row.visits },
-    { id: "hours", header: "Billable Hours", cell: row => hours(row.hours) },
     {
-        id: "gross",
-        header: "Gross Earnings",
-        cell: row => formatMoney(row.gross),
+        id: "visits",
+        header: "Completed Visits",
+        cell: row => formatNumber(row.visits),
     },
+    {
+        id: "hours",
+        header: "Billable Hours",
+        cell: row => formatDuration(row.billableMinutes),
+    },
+    { id: "gross", header: "Gross Earnings", cell: row => money(row.gross) },
     {
         id: "deductions",
         header: "Deductions",
-        cell: row => formatDeduction(row.deductions),
+        cell: row => takenOff(row.deductions),
     },
-    { id: "net", header: "Net Earnings", cell: row => formatMoney(net(row)) },
+    { id: "net", header: "Net Earnings", cell: row => money(row.net) },
+    { id: "paidOut", header: "Paid Out", cell: row => money(row.paidOut) },
     {
         id: "status",
         header: "Payout Status",
-        cell: row => <StatusBadge status={row.status} styles={PAYOUT_STATE} />,
+        cell: row =>
+            row.payoutStatus ? (
+                <StateBadge styles={PAID_STATUS} value={row.payoutStatus} />
+            ) : (
+                NOT_RECORDED
+            ),
         className: "whitespace-nowrap",
     },
 ];
 
-export function EarningsView({
-    report,
-    period,
-}: {
-    report: EarningsReport;
-    period: ReportPeriod;
-}) {
-    const paidOut = report.rows
-        .filter(row => row.status === "PAID")
-        .reduce((total, row) => total + net(row), 0);
-
+export function EarningsView({ report }: { report: EarningsReport }) {
+    const { rows } = report;
     return (
         <>
             <MetricGroup>
@@ -227,30 +184,42 @@ export function EarningsView({
                     label="Total gross earnings (NGN)"
                     format="money"
                     value={report.gross}
-                    hint="Capped hours × assigned pay band"
+                    hint="Payable hours at each carer's pay band"
                 />
                 <MetricCard
                     label="Total deductions (NGN)"
                     format="money"
-                    value={-report.deductions}
-                    hint="Platform fee & statutory levies"
+                    // Zero stays as it is: -0 would read "-₦0.00".
+                    value={report.deductions && -report.deductions}
+                    hint="Platform fee and tax"
                 />
                 <MetricCard
-                    label="Total net paid out (NGN)"
+                    label="Total net earnings (NGN)"
                     format="money"
-                    value={paidOut}
-                    hint="Disbursed to verified carer bank accounts"
+                    value={report.net}
+                    hint="Some of this may not be paid out yet"
                 />
             </MetricGroup>
-            {report.rows.length > 0 && (
+            {rows.length > 0 && (
                 <>
-                    <EarningsChart points={report.series} period={period} />
+                    <MonthChart
+                        title="Net Earnings and Deductions"
+                        labels={["Net earnings", "Deductions"]}
+                        main="a"
+                        points={months(report.chart, ({ first, second }) => ({
+                            // first is the gross, second the net.
+                            a: second,
+                            b: less(first, second),
+                        }))}
+                    />
                     <ReportTable
                         title="Carer Earnings & Payout Ledger Summary"
-                        description="Aggregated time & pay band figures"
+                        description="Visits, hours and pay for each carer"
                         columns={EARNINGS_COLUMNS}
-                        rows={report.rows}
-                        getRowId={row => row.carer.name}
+                        rows={rows}
+                        getRowId={row =>
+                            row.carerId ?? String(rows.indexOf(row))
+                        }
                     />
                 </>
             )}
@@ -258,103 +227,82 @@ export function EarningsView({
     );
 }
 
-export const exportEarnings = (report: EarningsReport) =>
-    downloadCsv(
-        "earnings-payout.csv",
-        [
-            { header: "Staff name", value: r => r.carer.name },
-            { header: "Role", value: r => r.carer.role },
-            { header: "Completed visits", value: r => r.visits },
-            { header: "Billable hours", value: r => r.hours.toFixed(1) },
-            { header: "Gross earnings", value: r => r.gross.toFixed(2) },
-            { header: "Deductions", value: r => r.deductions.toFixed(2) },
-            { header: "Net earnings", value: r => net(r).toFixed(2) },
-            {
-                header: "Payout status",
-                value: r => PAYOUT_STATE[r.status].label,
-            },
-        ],
-        report.rows,
-    );
-
 /* Collection performance */
 
-const successRate = (row: CollectionRow) =>
-    ratio(row.successfulAttempts, row.attempts);
+/** All good, mostly good, or failing often. */
+const rateTone = (rate: number) =>
+    rate >= 100 ? "success" : rate >= 75 ? "warning" : "danger";
 
-const COLLECTION_COLUMNS: ReportColumn<CollectionRow>[] = [
+const COLLECTION_COLUMNS: ReportColumn<CollectionReportRow>[] = [
     {
         id: "patient",
         header: "Patient",
-        cell: row => row.patient.name,
-        secondary: row => row.patient.code,
+        cell: row => row.patientName || NOT_RECORDED,
         className: "min-w-44",
     },
     {
         id: "mandate",
         header: "Mandate Ref",
-        cell: row => row.mandateRef,
+        cell: row => row.reference,
         className: "whitespace-nowrap",
     },
-    { id: "attempts", header: "Attempts", cell: row => row.attempts },
+    {
+        id: "attempts",
+        header: "Attempts",
+        cell: row => formatNumber(row.attempts),
+    },
     {
         id: "successful",
-        header: "Successful (NGN)",
-        cell: row => formatMoney(row.successful),
+        header: "Successful",
+        cell: row => formatNumber(row.successful),
     },
-    {
-        id: "failed",
-        header: "Failed (NGN)",
-        cell: row => formatMoney(row.failed),
-    },
+    { id: "failed", header: "Failed", cell: row => formatNumber(row.failed) },
     {
         id: "reason",
-        header: "Failure Reason",
+        header: "Last Failure Reason",
         cell: row =>
-            row.reason ? (
-                FAILURE_REASON_LABEL[row.reason]
-            ) : (
-                <NotYet label="No failures" />
-            ),
+            row.lastFailureReason ||
+            (row.failed > 0 ? NOT_RECORDED : <NotYet label="No failures" />),
         className: "min-w-44",
     },
     {
         id: "rate",
         header: "Success Rate",
-        cell: row => (
-            <Badge tone={successRateTone(successRate(row))} size="sm" dot>
-                {formatPercent(successRate(row))}
-            </Badge>
-        ),
+        cell: row =>
+            row.successRate === null ? (
+                NOT_RECORDED
+            ) : (
+                <Badge tone={rateTone(row.successRate)} size="sm" dot>
+                    {percent(row.successRate)}
+                </Badge>
+            ),
     },
 ];
 
 export function CollectionView({ report }: { report: CollectionReport }) {
+    const { rows, successRate } = report;
     return (
         <>
             <MetricGroup>
                 <MetricCard
                     label="Total collection attempts"
                     value={report.attempts}
-                    hint="Scheduled & retry direct debit runs"
+                    hint="Direct debit runs, retries included"
                 />
                 <MetricCard
                     label="Successful volume (NGN)"
                     format="money"
-                    value={report.successful}
-                    hint="Cleared into tenant settlement account"
+                    value={report.successfulVolume}
+                    hint="Collected by direct debit"
                 />
                 <MetricCard
                     label="Collection success rate"
                     format="percent"
-                    value={ratio(
-                        report.successful,
-                        report.successful + report.failed,
-                    )}
-                    hint="By collected NGN volume"
+                    value={successRate === null ? null : successRate / 100}
+                    hint="By number of attempts"
                 />
             </MetricGroup>
-            {report.rows.length > 0 && (
+            {rows.length > 0 && (
                 <>
                     <div className="grid gap-6 lg:grid-cols-2">
                         <CollectionOutcomeCard report={report} />
@@ -362,35 +310,13 @@ export function CollectionView({ report }: { report: CollectionReport }) {
                     </div>
                     <ReportTable
                         title="Patient Mandate Collection Performance"
-                        description="Mandate-level debit success rates and primary rejection reasons"
+                        description="Attempts and results for each mandate"
                         columns={COLLECTION_COLUMNS}
-                        rows={report.rows}
-                        getRowId={row => row.mandateRef}
+                        rows={rows}
+                        getRowId={row => row.mandateId ?? row.reference}
                     />
                 </>
             )}
         </>
     );
 }
-
-export const exportCollection = (report: CollectionReport) =>
-    downloadCsv(
-        "collection-performance.csv",
-        [
-            { header: "Patient", value: r => r.patient.name },
-            { header: "Patient code", value: r => r.patient.code },
-            { header: "Mandate ref", value: r => r.mandateRef },
-            { header: "Attempts", value: r => r.attempts },
-            { header: "Successful (NGN)", value: r => r.successful.toFixed(2) },
-            { header: "Failed (NGN)", value: r => r.failed.toFixed(2) },
-            {
-                header: "Failure reason",
-                value: r => (r.reason ? FAILURE_REASON_LABEL[r.reason] : ""),
-            },
-            {
-                header: "Success rate",
-                value: r => formatPercent(successRate(r)),
-            },
-        ],
-        report.rows,
-    );

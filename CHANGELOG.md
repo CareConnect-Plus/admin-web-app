@@ -63,6 +63,44 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   cannot be changed.
 - Mock handlers for the tenant endpoints and the plan list.
 - Permission checks accept `allOf` (every permission listed) beside `anyOf`.
+- Tenant finance on the tenant portal (see spec 0010), connected to the API.
+  Admins with `FINANCE.read` get seven pages under `/finance`: Earnings
+  settlement, Direct debit, Invoices, Payouts, Pay bands, Deductions and
+  Financial reports. The portal never moves money. Finance sends it at the bank
+  and records the result here.
+- Every create, edit, archive and money action needs `FINANCE.write`. Without
+  it, admins see no such controls and cannot open the create and edit pages.
+- Earnings settlement shows what each visit pays. A pending visit that is not in
+  a payout can be flagged for dispute, and a disputed one released or rejected
+  with a note the carer will read. A visit with no pay band can be recalculated
+  after a preview.
+- Run Payouts creates one pending payout per carer up to a chosen day, then
+  lists the payouts made and the carers skipped, with the reason. Each payout is
+  then recorded as Processed or Failed.
+- Direct debit mandates can be registered, activated once the bank approves, and
+  cancelled with a reason. Only the last 4 digits of the account number are
+  kept.
+- Run Collection lists the mandates that are due and their total. If that list
+  changed by the time the admin confirms, nothing is sent and the new list
+  shows. A failed collection can be retried or converted to an invoice, which is
+  sent to the patient right away.
+- Invoices can be saved as a draft or sent, to the patient or a registered
+  family member. A draft can be edited, deleted or sent from its page.
+- Pay bands and deduction sets can be added, edited and archived. A new pay rate
+  starts today or later. Deduction sets are kept for the records only, and do
+  not change what carers are paid.
+- Three financial reports (Revenue Summary, Earnings Payout and Collection
+  Performance) cover this week, month or quarter so far, for all patients or
+  one.
+- CSV export of earnings settlements (up to 10,000 visits) and of each report.
+  Payouts and mandates export the page on screen.
+- If the answer to a payout run, a collection run, a new invoice or a new
+  deduction set is lost, nothing is sent again by itself. Sending another stays
+  blocked until the admin ticks that they checked the list, or reloads the tab.
+- Finance actions on a saved record read it again first, and send nothing if it
+  can no longer take that action. Editing a pay band, deduction set or draft
+  invoice that someone else changed asks whether to reload or save anyway.
+- Mock handlers for the finance endpoints, as the `finance` API group.
 
 ### Changed
 
@@ -78,6 +116,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `NoResults` takes a custom `clearLabel`.
 - Table filters gain a free text search kept in the URL.
 - Every `Button` now shows the pointer cursor, except while disabled or busy.
+- `MetricCard` takes a `hintHref`, which makes the whole card a link.
+- `TextField` takes `suggestions` to offer while typing, and
+  `CheckboxGroupField` takes a roomier `size="lg"`.
 
 ### Fixed
 

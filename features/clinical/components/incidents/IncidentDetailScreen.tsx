@@ -38,7 +38,7 @@ import {
 import { IncidentFlags } from "@/features/clinical/components/incidents/IncidentsScreen";
 import { NoteForm } from "@/features/clinical/components/NoteForm";
 import { RecordPage } from "@/features/clinical/components/RecordPage";
-import { decide, decidedBy } from "@/features/clinical/lib/saving";
+import { decide, decidedBy } from "@/lib/saving";
 import { DECISION_NOTE_MIN } from "@/features/clinical/rules";
 import type { Attachment, IncidentDetail } from "@/features/clinical/types";
 import { Can } from "@/features/permissions/components/Can";

@@ -1,4 +1,5 @@
 import * as React from "react";
+import Link from "next/link";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -36,6 +37,8 @@ type MetricCardProps = {
      * as "Click to isolate revoked consent events".
      */
     onHintClick?: () => void;
+    /** The same, as a link to another page. */
+    hintHref?: string;
     className?: string;
     /** Type overrides for one line, when a Figma card is set larger than the kit. */
     labelClassName?: string;
@@ -64,6 +67,7 @@ function MetricCard({
     unit,
     hint,
     onHintClick,
+    hintHref,
     className,
     labelClassName,
     valueClassName,
@@ -75,7 +79,7 @@ function MetricCard({
             aria-busy={loading || undefined}
             className={cn(
                 "border-border bg-card flex flex-col gap-2 rounded-xl border p-5 shadow-sm",
-                onHintClick &&
+                (onHintClick || hintHref) &&
                     "hover:border-input has-focus-visible:outline-ring relative transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-solid",
                 className,
             )}
@@ -124,7 +128,14 @@ function MetricCard({
                         hintClassName,
                     )}
                 >
-                    {onHintClick ? (
+                    {hintHref ? (
+                        <Link
+                            href={hintHref}
+                            className="outline-none after:absolute after:inset-0 after:rounded-xl"
+                        >
+                            {hint}
+                        </Link>
+                    ) : onHintClick ? (
                         <button
                             type="button"
                             onClick={onHintClick}

@@ -5,28 +5,14 @@ import * as React from "react";
 import { DetailGrid } from "@/components/patterns/page";
 import { SideSheet } from "@/components/patterns/side-sheet";
 import { Button } from "@/components/ui/button";
+import { NOT_RECORDED } from "@/features/clinical/components/ClinicalBits";
+import { day } from "@/features/finance/components/FinanceKit";
 import { InvoiceItemsTable } from "@/features/finance/components/invoices/InvoiceItemsTable";
-import type { Invoice } from "@/features/finance/stubs/invoices";
-import { formatDate } from "@/lib/format";
-
-/** A draft as the sheet shows it; the number may still be provisional. */
-export type InvoiceDraft = Pick<
-    Invoice,
-    | "number"
-    | "patient"
-    | "recipient"
-    | "periodStart"
-    | "periodEnd"
-    | "dueDate"
-    | "issuedAt"
-    | "items"
-    | "generatedBy"
->;
+import type { InvoiceView } from "@/features/finance/lib/invoices";
 
 /**
  * The "INVOICE" sheet: who bills whom, the dates, the services and the amount
- * due, with Save as Draft and Send Invoice. Used to review a draft before it
- * goes out, from Invoices and from Direct debit's "Convert to manual invoice".
+ * due. A new invoice can be saved as a draft or sent; a saved draft only sent.
  */
 export function InvoiceSheet({
     open,
@@ -37,9 +23,9 @@ export function InvoiceSheet({
 }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    invoice: InvoiceDraft | null;
-    /** Resolve to close the sheet. */
-    onSaveDraft: () => Promise<void>;
+    invoice: InvoiceView | null;
+    /** Only for a new invoice. Both stay open when they reject. */
+    onSaveDraft?: () => Promise<void>;
     onSend: () => Promise<void>;
 }) {
     const [pending, setPending] = React.useState<"draft" | "send" | null>(null);
@@ -50,15 +36,11 @@ export function InvoiceSheet({
         try {
             await action();
             onOpenChange(false);
-        } finally {
-            setPending(null);
+        } catch {
+            // The admin has already been told why.
         }
+        setPending(null);
     };
-
-    const billedTo =
-        invoice?.recipient === "PATIENT"
-            ? { name: invoice.patient.name, email: invoice.patient.email }
-            : invoice?.patient.familyContact;
 
     return (
         <SideSheet
@@ -69,15 +51,17 @@ export function InvoiceSheet({
             title="INVOICE"
             description={invoice ? `Invoice No: ${invoice.number}` : undefined}
             footer={
-                <div className="grid w-full grid-cols-2 gap-3">
-                    <Button
-                        variant="secondary"
-                        loading={pending === "draft"}
-                        disabled={pending === "send"}
-                        onClick={() => run("draft", onSaveDraft)}
-                    >
-                        Save as Draft
-                    </Button>
+                <div className="grid w-full auto-cols-fr grid-flow-col gap-3">
+                    {onSaveDraft && (
+                        <Button
+                            variant="secondary"
+                            loading={pending === "draft"}
+                            disabled={pending === "send"}
+                            onClick={() => run("draft", onSaveDraft)}
+                        >
+                            Save as Draft
+                        </Button>
+                    )}
                     <Button
                         loading={pending === "send"}
                         disabled={pending === "draft"}
@@ -88,39 +72,28 @@ export function InvoiceSheet({
                 </div>
             }
         >
-            {invoice && billedTo && (
+            {invoice && (
                 <div className="border-border -mx-6 flex flex-col gap-8 border-t px-6 pt-6">
                     <dl className="grid grid-cols-2 gap-x-8 gap-y-6">
-                        <Party
-                            label="Billed by:"
-                            name={invoice.generatedBy.name}
-                            email={invoice.generatedBy.email}
-                        />
-                        <Party
-                            label="Billed to:"
-                            name={billedTo.name}
-                            email={billedTo.email}
-                        />
+                        <Party label="Billed by:" name={invoice.billedBy} />
+                        <Party label="Billed to:" {...invoice.billedTo} />
                     </dl>
                     <DetailGrid
                         columns={2}
                         items={[
                             {
                                 label: "Billing period start date:",
-                                value: formatDate(invoice.periodStart),
+                                value: day(invoice.periodStart),
                             },
                             {
                                 label: "Billing period end date:",
-                                value: formatDate(invoice.periodEnd),
+                                value: day(invoice.periodEnd),
                             },
                             {
                                 label: "Date issued:",
-                                value: formatDate(invoice.issuedAt),
+                                value: day(invoice.issued),
                             },
-                            {
-                                label: "Due date:",
-                                value: formatDate(invoice.dueDate),
-                            },
+                            { label: "Due date:", value: day(invoice.dueDate) },
                         ]}
                     />
                     <section
@@ -133,7 +106,10 @@ export function InvoiceSheet({
                         >
                             Invoice items/Services
                         </h3>
-                        <InvoiceItemsTable items={invoice.items} />
+                        <InvoiceItemsTable
+                            items={invoice.items}
+                            total={invoice.total}
+                        />
                     </section>
                 </div>
             )}
@@ -147,16 +123,22 @@ function Party({
     email,
 }: {
     label: string;
-    name: string;
-    email: string;
+    name: string | null;
+    email?: string | null;
 }) {
     return (
-        <div className="flex flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-1">
             <dt className="text-muted-foreground text-xs font-medium">
                 {label}
             </dt>
-            <dd className="text-foreground text-sm font-medium">{name}</dd>
-            <dd className="text-muted-foreground text-sm">{email}</dd>
+            <dd className="text-foreground text-sm font-medium wrap-break-word">
+                {name || NOT_RECORDED}
+            </dd>
+            {email && (
+                <dd className="text-muted-foreground text-sm wrap-break-word">
+                    {email}
+                </dd>
+            )}
         </div>
     );
 }

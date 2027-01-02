@@ -14,6 +14,8 @@ type CheckboxGroupFieldProps = HelperFieldProps<string[]> & {
     options: readonly SelectOption[];
     /** Checkboxes per row. Default 1 (stacked). */
     columns?: 1 | 2 | 3 | 4;
+    /** "lg" is the roomier Figma dialog list: 18px boxes, 50px rows. */
+    size?: "md" | "lg";
     disabled?: boolean;
 };
 
@@ -32,6 +34,7 @@ function CheckboxGroupField({
     className,
     options,
     columns = 1,
+    size = "md",
     disabled,
 }: CheckboxGroupFieldProps) {
     const error = visibleError(meta);
@@ -60,7 +63,8 @@ function CheckboxGroupField({
                     aria-labelledby={labelId}
                     onBlur={blurOutside(() => void helpers.setTouched(true))}
                     className={cn(
-                        "grid gap-x-6 gap-y-4 pt-1",
+                        "grid",
+                        size === "md" && "gap-x-6 gap-y-4 pt-1",
                         columns === 2 && "sm:grid-cols-2",
                         columns === 3 && "sm:grid-cols-3",
                         columns === 4 && "sm:grid-cols-4",
@@ -69,9 +73,14 @@ function CheckboxGroupField({
                     {options.map(option => (
                         <label
                             key={option.value}
-                            className="text-foreground has-data-disabled:text-muted-foreground flex w-fit items-center gap-2 text-sm has-data-disabled:cursor-not-allowed"
+                            className={cn(
+                                "text-foreground has-data-disabled:text-muted-foreground flex w-fit items-center gap-2 text-sm has-data-disabled:cursor-not-allowed",
+                                size === "lg" &&
+                                    "gap-3 py-4 pr-3 leading-4.5 font-medium",
+                            )}
                         >
                             <Checkbox
+                                className={cn(size === "lg" && "size-4.5")}
                                 name={field.name}
                                 value={option.value}
                                 checked={selected.includes(option.value)}

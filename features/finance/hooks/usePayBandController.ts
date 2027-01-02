@@ -3,76 +3,104 @@
 import { useFormik } from "formik";
 import * as Yup from "yup";
 
-import type { PayBand } from "@/features/finance/stubs/payBands";
+import { todayInLagos } from "@/features/finance/lib/days";
+import { currentRate } from "@/features/finance/lib/payBands";
+import {
+    PAY_BAND_NAME_MAX,
+    amountRule,
+    amountText,
+    parseAmount,
+} from "@/features/finance/rules";
+import type { PayBandDetail, PayBandInput } from "@/features/finance/types";
+import type { SaveResult } from "@/lib/saving";
 
 export type PayBandValues = {
     name: string;
     hourlyRate: string;
-    staffTypes: string[];
+    effectiveDate: string | null;
+    staffTypeIds: string[];
 };
 
-/** What a saved band changes: the caller merges it into its record. */
-export type PayBandChanges = Pick<
-    PayBand,
-    "name" | "hourlyRate" | "staffTypes"
->;
-
-export const PAY_BAND_NAME_MAX = 60;
-
-/** Digits with optional thousands commas and kobo: 2500, 2,500.00. */
-const AMOUNT = /^\d{1,3}(,?\d{3})*(\.\d{1,2})?$/;
-const toAmount = (text: string) => Number(text.replace(/,/g, ""));
-
-const schema = Yup.object({
-    name: Yup.string()
-        .trim()
-        .required("Enter a pay band name")
-        .max(PAY_BAND_NAME_MAX, `Use ${PAY_BAND_NAME_MAX} characters or fewer`),
-    hourlyRate: Yup.string()
-        .trim()
-        .required("Enter the hourly rate")
-        .test(
-            "amount",
-            "Enter an amount, such as 2500 or 2,500.00",
-            value => !value || AMOUNT.test(value),
-        )
-        .test("positive", "Enter an amount above 0", value =>
-            value && AMOUNT.test(value) ? toAmount(value) > 0 : true,
-        ),
-    staffTypes: Yup.array()
-        .of(Yup.string())
-        .min(1, "Choose at least one staff type"),
-});
-
-const toValues = (band?: PayBand | null): PayBandValues => ({
-    name: band?.name ?? "",
-    hourlyRate: band ? band.hourlyRate.toLocaleString("en-NG") : "",
-    staffTypes: band ? [...band.staffTypes] : [],
-});
+/** The field a server message is about. Its words are all we have to go on. */
+const fieldOf = (message: string): keyof PayBandValues => {
+    if (/rate|amount/i.test(message)) return "hourlyRate";
+    if (/date|day/i.test(message)) return "effectiveDate";
+    if (/staff/i.test(message)) return "staffTypeIds";
+    return "name";
+};
 
 /**
- * Add Pay Band and Edit Pay Band: name, hourly rate and staff types. Pass
- * the band to edit, or nothing to add one. `onSave` runs the (stubbed)
- * request; reject to keep the dialog open.
+ * Add Pay Band and Edit Pay Band (AC-24). Pass the band to edit, or nothing to
+ * add one. The start day counts only for a new rate.
  */
 export function usePayBandController({
-    band,
+    opened,
     onSave,
 }: {
-    band?: PayBand | null;
-    onSave: (changes: PayBandChanges) => Promise<void>;
+    /** The band as it was when the form opened. */
+    opened?: PayBandDetail;
+    onSave: (input: PayBandInput) => Promise<SaveResult>;
 }) {
+    const rateNow = opened ? currentRate(opened) : null;
+    const isNewRate = (text: string | undefined) =>
+        !opened || parseAmount(text) !== rateNow;
+
     const formik = useFormik<PayBandValues>({
-        initialValues: toValues(band),
-        enableReinitialize: true,
-        validationSchema: schema,
-        onSubmit: values =>
-            onSave({
+        initialValues: {
+            name: opened?.payBand.name ?? "",
+            hourlyRate: amountText(rateNow),
+            effectiveDate: todayInLagos(),
+            staffTypeIds: opened?.payBand.staffTypes.map(({ id }) => id) ?? [],
+        },
+        validationSchema: Yup.object({
+            name: Yup.string()
+                .trim()
+                .required("Enter a pay band name")
+                .max(
+                    PAY_BAND_NAME_MAX,
+                    `Use ${PAY_BAND_NAME_MAX} characters or fewer`,
+                ),
+            hourlyRate: amountRule("Enter the hourly rate"),
+            effectiveDate: Yup.string()
+                .nullable()
+                .when("hourlyRate", ([rate], schema) =>
+                    isNewRate(rate)
+                        ? schema
+                              .required("Choose the day the rate starts")
+                              .test(
+                                  "today or later",
+                                  "Choose today or a later date",
+                                  value => !value || value >= todayInLagos(),
+                              )
+                        : schema,
+                ),
+            staffTypeIds: Yup.array()
+                .of(Yup.string().required())
+                .min(1, "Choose at least one staff type"),
+        }),
+        onSubmit: async (values, helpers) => {
+            const hourlyRate = parseAmount(values.hourlyRate);
+            if (hourlyRate === null) return;
+            const result = await onSave({
                 name: values.name.trim(),
-                hourlyRate: toAmount(values.hourlyRate.trim()),
-                staffTypes: values.staffTypes,
-            }),
+                hourlyRate,
+                staffTypeIds: values.staffTypeIds,
+                // Left out with the same rate, so no new rate is started.
+                ...(isNewRate(values.hourlyRate) && values.effectiveDate
+                    ? { effectiveDate: values.effectiveDate }
+                    : {}),
+            });
+            if (typeof result === "object")
+                helpers.setFieldError(fieldOf(result.refused), result.refused);
+        },
     });
 
-    return { formik, isLoading: formik.isSubmitting };
+    return {
+        formik,
+        /** The start day shows when adding, and when the rate changed. */
+        newRate:
+            !opened ||
+            (parseAmount(formik.values.hourlyRate) !== null &&
+                isNewRate(formik.values.hourlyRate)),
+    };
 }

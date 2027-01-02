@@ -6,7 +6,7 @@ import { DownloadIcon } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { formatDate, formatMoney } from "@/lib/format";
+import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /** A status's words and tone. Keyed by the wire value in each area's stub. */
@@ -33,9 +33,12 @@ export function StatusBadge<S extends string>({
     );
 }
 
-/** "−₦240.00": an amount taken off. Uses the minus sign, not a hyphen. */
+/**
+ * "−₦240.00": an amount taken off. Uses the minus sign, not a hyphen. Nothing
+ * taken off reads "₦0.00".
+ */
 export function formatDeduction(amount: number) {
-    return `−${formatMoney(Math.abs(amount))}`;
+    return amount === 0 ? formatMoney(0) : `−${formatMoney(Math.abs(amount))}`;
 }
 
 /** "–" for a value that does not exist yet, read as `label` by screen readers. */
@@ -46,17 +49,6 @@ export function NotYet({ label = "Not available" }: { label?: string }) {
             <span className="sr-only">{label}</span>
         </>
     );
-}
-
-/** A money value, or the dash when it is not known yet. */
-export function MoneyOrDash({
-    value,
-    label,
-}: {
-    value: number | null;
-    label?: string;
-}) {
-    return value === null ? <NotYet label={label} /> : formatMoney(value);
 }
 
 /** Avatar beside a name and a muted second line, as in the carer columns. */
@@ -91,14 +83,21 @@ export function ExportButton({
     onExport,
     label = "Export CSV",
     variant = "primary",
+    loading = false,
 }: {
     onExport: () => void;
+    loading?: boolean;
     label?: string;
     /** Secondary inside a table toolbar, as in the Figma lists. */
     variant?: "primary" | "secondary";
 }) {
     return (
-        <Button size="lg" variant={variant} onClick={onExport}>
+        <Button
+            size="lg"
+            variant={variant}
+            loading={loading}
+            onClick={onExport}
+        >
             <DownloadIcon data-icon="inline-start" aria-hidden="true" />
             {label}
         </Button>
@@ -176,15 +175,4 @@ export function AuditList({
             ))}
         </ol>
     );
-}
-
-/** "1–31 Oct 2026" inside one month, else "28 Oct 2026 – 3 Nov 2026". */
-export function formatPeriod(start: string, end: string) {
-    const from = formatDate(start);
-    const to = formatDate(end);
-    const [fromDay, ...fromRest] = from.split(" ");
-    if (fromRest.join(" ") === to.split(" ").slice(1).join(" ")) {
-        return `${fromDay}–${to}`;
-    }
-    return `${from} – ${to}`;
 }

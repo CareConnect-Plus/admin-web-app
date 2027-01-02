@@ -4,7 +4,7 @@ import { Form } from "@/components/form/form";
 import { SubmitButton } from "@/components/form/submit-button";
 import { TextareaField } from "@/components/form/textarea-field";
 import { useClinicalNoteController } from "@/features/clinical/hooks/useClinicalNoteController";
-import type { SaveResult } from "@/features/clinical/lib/saving";
+import type { SaveResult } from "@/lib/saving";
 import { CLINICAL_NOTE_MAX } from "@/features/clinical/rules";
 
 /** One required clinical note and the button that saves it. */

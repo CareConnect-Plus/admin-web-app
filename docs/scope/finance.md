@@ -6,6 +6,36 @@ only shows settled NGN amounts and never handles card data. Back to
 
 ## Slice 7: Finance
 
+### 41. Tenant finance · in-progress · GA · from spec 0010
+
+An organisation's own finance: what carers earned, paying them, collecting from
+patients, invoices, pay bands, deductions and reports. The API never moves
+money; finance sends it at the bank and records the result here. Replaces 26.
+**Done when:** the seven pages read and save through the API; a payout and a
+collection can be taken from run to recorded result; a disputed visit can be
+released or rejected; a lost answer never leads to a second run or invoice by
+accident; drafts can be edited, sent or deleted; reports export; view only
+admins see no controls.
+
+- [x] Design it (spec): `/architect finance module`
+- Spec: [0010](../specs/0010-finance-module-ui/index.md) · code in
+  `features/finance/` and `app/(admin)/finance/` (connected, live API pass still
+  to do)
+- [ ] Build it: `/develop tenant finance`
+    - [x] Earnings settlement: list, visit record, disputes and recalculation
+          (AC-1 to AC-12)
+    - [x] Payouts: run, record the result, and the lost answer block (AC-13 to
+          AC-16)
+    - [x] Direct debit: mandates and collections (AC-16 to AC-21)
+    - [x] Invoices, pay bands and deductions, with the clash check (AC-22 to
+          AC-26)
+    - [x] Financial reports (AC-27)
+    - [ ] Live API pass on test records, needed before release (AC-1 to AC-27)
+- [ ] Verify it: `/check verify tenant finance`
+- [x] Test it: `/test tenant finance`
+- [x] Review it (fresh model): `/check review tenant finance`
+- [x] Document it: `/document tenant finance`
+
 ### 25. Financial overview & wallets · needs a decision · GA
 
 Platform level money at a glance, each patient's wallet, and the manual actions
@@ -19,7 +49,9 @@ export; NGN amounts format the same way everywhere.
 
 - [ ] Design it (spec): `/architect financial overview & wallets`
 
-### 26. Payroll review & disbursement · needs a decision · GA
+### 26. Payroll review & disbursement · dropped · GA
+
+_Replaced by 41 (spec 0010). Kept for history._
 
 Review each pay period's payroll, then disburse it with an explicit
 confirmation. **Done when:** the summary shows each carer's visits, hours, rate,

@@ -1,80 +1,83 @@
 "use client";
 
 import * as React from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { ArchiveIcon, PencilIcon, WalletIcon } from "lucide-react";
+import { ArchiveIcon, PencilIcon } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/patterns/dialogs";
 import {
     DetailGrid,
     PageHeader,
     SectionCard,
-    type BreadcrumbItem,
 } from "@/components/patterns/page";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { StatusBadge } from "@/features/finance/components/FinanceBits";
-import { RevenueSplitPreview } from "@/features/finance/components/deductions/RevenueSplitPreview";
-import { DEDUCTION_STATUS } from "@/features/finance/components/deductions/deductionStatus";
 import {
-    findDeductionSet,
-    type DeductionSet,
-} from "@/features/finance/stubs/deductions";
+    HistoryCard,
+    NOT_RECORDED,
+    StateBadge,
+    when,
+} from "@/features/clinical/components/ClinicalBits";
+import { RecordPage } from "@/features/clinical/components/RecordPage";
+import { financeApi } from "@/features/finance/api/financeApi";
+import {
+    financeMutations,
+    financeQueries,
+} from "@/features/finance/api/financeQueries";
+import { RecordsOnlyNotice } from "@/features/finance/components/deductions/RecordsOnlyNotice";
+import { RevenueSplitPreview } from "@/features/finance/components/deductions/RevenueSplitPreview";
+import {
+    SimpleTable,
+    day,
+    financeBreadcrumb,
+} from "@/features/finance/components/FinanceKit";
+import { DEDUCTION_STATUS } from "@/features/finance/components/financeStatus";
+import { act, mustBeSaved } from "@/features/finance/lib/act";
+import type { DeductionDetail, DeductionSet } from "@/features/finance/types";
 import { Can } from "@/features/permissions/components/Can";
-import { formatDate, formatDateTime } from "@/lib/format";
 import { notify } from "@/lib/notify";
 
-const BREADCRUMB: BreadcrumbItem[] = [
-    { label: "Finance", href: "/finance", icon: WalletIcon },
+const BREADCRUMB = financeBreadcrumb(
     { label: "Deductions", href: "/finance/deductions" },
-    { label: "Deduction details" },
-];
+    "Deduction details",
+);
 
 /**
- * One staff type's deduction set (spec 0010): overview, the deductions in
- * the order they apply, the change history and a revenue split preview.
- * UI only.
+ * One staff type's deduction set (spec 0010): the deductions in the order they
+ * apply, the history, and the API's preview of them.
  */
 export function DeductionDetailScreen({ id }: { id: string }) {
-    const initial = findDeductionSet(id); // STUB: becomes the deduction query
-    if (!initial) notFound();
-    return <DeductionDetail initial={initial} />;
+    const query = useQuery(financeQueries.deduction(id));
+    return (
+        <RecordPage query={query} label="this deduction set">
+            {detail => <Deduction detail={detail} />}
+        </RecordPage>
+    );
 }
 
-function DeductionDetail({ initial }: { initial: DeductionSet }) {
-    // STUB: the server's record after archiving, kept locally.
-    const [set, setSet] = React.useState(initial);
-    const [archiveOpen, setArchiveOpen] = React.useState(false);
-    const archived = set.status === "ARCHIVED";
-
+function Deduction({
+    detail: { deduction, history },
+}: {
+    detail: DeductionDetail;
+}) {
+    const staffType = deduction.staffTypeName || NOT_RECORDED;
     return (
         <div className="flex flex-col gap-8">
             <PageHeader
-                title={set.staffType}
+                title={staffType}
                 titleAddon={
-                    <StatusBadge
-                        status={set.status}
+                    <StateBadge
                         styles={DEDUCTION_STATUS}
+                        value={deduction.status}
                     />
                 }
-                description={set.notes}
                 breadcrumb={BREADCRUMB}
                 actions={
-                    archived ? undefined : (
+                    deduction.status !== "ARCHIVED" && (
                         <Can permission="FINANCE.write">
-                            <Button
-                                variant="secondary"
-                                size="lg"
-                                onClick={() => setArchiveOpen(true)}
-                            >
-                                <ArchiveIcon
-                                    data-icon="inline-start"
-                                    aria-hidden="true"
-                                />
-                                Archive
-                            </Button>
+                            <ArchiveAction deduction={deduction} />
                             <Link
-                                href={`/finance/deductions/edit/${set.id}`}
+                                href={`/finance/deductions/edit/${encodeURIComponent(deduction.id)}`}
                                 className={buttonVariants({ size: "lg" })}
                             >
                                 <PencilIcon
@@ -87,131 +90,118 @@ function DeductionDetail({ initial }: { initial: DeductionSet }) {
                     )
                 }
             />
+            <RecordsOnlyNotice />
 
-            <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_390px]">
+            <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_390px]">
                 <div className="flex flex-col gap-6">
                     <SectionCard title="Deduction overview">
                         <DetailGrid
                             columns={2}
                             items={[
-                                { label: "Staff type", value: set.staffType },
+                                { label: "Staff type", value: staffType },
                                 {
                                     label: "Effective date",
-                                    value: formatDate(set.effectiveFrom),
+                                    value: day(deduction.effectiveDate),
                                 },
                                 {
                                     label: "Configured by",
-                                    value: set.lastModifiedBy.name,
+                                    value:
+                                        deduction.modifiedByName ||
+                                        NOT_RECORDED,
                                 },
                                 {
                                     label: "Configured at",
-                                    value: formatDateTime(set.updatedAt),
+                                    value: when(
+                                        deduction.updatedAt ??
+                                            deduction.createdAt,
+                                    ),
                                 },
                             ]}
                         />
                     </SectionCard>
 
                     <SectionCard title="Deductions in application order">
-                        <SimpleTable
-                            caption="Deductions in application order"
-                            headers={[
-                                "Sequence",
-                                "Deductible Name",
-                                "Percentage",
-                            ]}
-                            rows={set.rules.map((rule, index) => ({
-                                key: `${rule.name}-${index}`,
-                                cells: [
-                                    String(index + 1),
-                                    rule.name,
-                                    `${rule.percent}%`,
-                                ],
-                            }))}
-                        />
+                        {deduction.entries.length === 0 ? (
+                            <p className="text-muted-foreground text-sm">
+                                Nothing recorded yet.
+                            </p>
+                        ) : (
+                            <SimpleTable
+                                label="Deductions in application order"
+                                headers={[
+                                    "Sequence",
+                                    "Deductible Name",
+                                    "Percentage",
+                                ]}
+                                rows={deduction.entries.map(
+                                    ({ name, percent }, index) => ({
+                                        id: String(index),
+                                        cells: [
+                                            index + 1,
+                                            name || NOT_RECORDED,
+                                            percent == null
+                                                ? NOT_RECORDED
+                                                : `${percent}%`,
+                                        ],
+                                    }),
+                                )}
+                            />
+                        )}
                     </SectionCard>
 
-                    <SectionCard title="Deductions history">
-                        <SimpleTable
-                            caption="Deductions history"
-                            headers={["Timestamp", "Change", "Changed by"]}
-                            rows={set.history.map(entry => ({
-                                key: `${entry.at}-${entry.change}`,
-                                cells: [
-                                    formatDateTime(entry.at),
-                                    entry.change,
-                                    entry.by,
-                                ],
-                            }))}
-                        />
-                    </SectionCard>
+                    <HistoryCard title="Deductions history" history={history} />
                 </div>
 
-                <RevenueSplitPreview rules={set.rules} />
+                {/* ASSUMED: a POST, so it needs Write. */}
+                <Can permission="FINANCE.write">
+                    <RevenueSplitPreview entries={deduction.entries} />
+                </Can>
             </div>
-
-            <ConfirmDialog
-                open={archiveOpen}
-                onOpenChange={setArchiveOpen}
-                tone="warning"
-                title={`Archive ${set.staffType} deductions?`}
-                description="New settlements for this staff type stop using these deductions. Settled earnings stay as they are."
-                confirmLabel="Archive Deductions"
-                onConfirm={async () => {
-                    // STUB: becomes the archive deduction mutation.
-                    await new Promise(resolve => setTimeout(resolve, 500));
-                    setSet(current => ({ ...current, status: "ARCHIVED" }));
-                    notify.success(
-                        "Deductions archived",
-                        `${set.staffType} deductions are archived.`,
-                    );
-                }}
-            />
         </div>
     );
 }
 
-/** A plain bordered table for the short lists on this page. */
-function SimpleTable({
-    caption,
-    headers,
-    rows,
+function ArchiveAction({
+    deduction: { id, staffTypeName },
 }: {
-    caption: string;
-    headers: readonly string[];
-    rows: readonly { key: string; cells: readonly string[] }[];
+    deduction: DeductionSet;
 }) {
+    const queryClient = useQueryClient();
+    const archiving = useMutation(
+        financeMutations.archiveDeduction(queryClient, id),
+    );
+    const [open, setOpen] = React.useState(false);
+    const archive = async () => {
+        mustBeSaved(
+            await act({
+                queryClient,
+                section: "deductions",
+                id,
+                read: () => financeApi.deduction(id),
+                allowed: now => now.deduction.status !== "ARCHIVED",
+                send: () => archiving.mutateAsync(),
+            }),
+        );
+        notify.success(
+            "Deductions archived",
+            `${staffTypeName || "These"} deductions are archived.`,
+        );
+    };
     return (
-        <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-sm">
-                <caption className="sr-only">{caption}</caption>
-                <thead>
-                    <tr className="text-muted-foreground border-border border-b text-xs">
-                        {headers.map(header => (
-                            <th
-                                key={header}
-                                scope="col"
-                                className="py-3 pr-4 font-medium last:pr-0"
-                            >
-                                {header}
-                            </th>
-                        ))}
-                    </tr>
-                </thead>
-                <tbody>
-                    {rows.map(row => (
-                        <tr
-                            key={row.key}
-                            className="border-border text-foreground border-b last:border-b-0"
-                        >
-                            {row.cells.map((cell, index) => (
-                                <td key={index} className="py-5 pr-4 last:pr-0">
-                                    {cell}
-                                </td>
-                            ))}
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-        </div>
+        <>
+            <Button variant="secondary" size="lg" onClick={() => setOpen(true)}>
+                <ArchiveIcon data-icon="inline-start" aria-hidden="true" />
+                Archive
+            </Button>
+            <ConfirmDialog
+                open={open}
+                onOpenChange={setOpen}
+                tone="warning"
+                title={`Archive ${staffTypeName ? `${staffTypeName} ` : "these "}deductions?`}
+                description="You can still read them, but not change them. Carer pay stays the same."
+                confirmLabel="Archive Deductions"
+                onConfirm={archive}
+            />
+        </>
     );
 }

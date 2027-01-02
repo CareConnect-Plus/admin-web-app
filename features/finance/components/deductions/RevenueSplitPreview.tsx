@@ -1,46 +1,60 @@
 "use client";
 
 import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
 
 import { SectionCard } from "@/components/patterns/page";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-    applyDeductions,
-    type DeductionRule,
-} from "@/features/finance/stubs/deductions";
-import { formatMoney } from "@/lib/format";
+import { financeQueries } from "@/features/finance/api/financeQueries";
+import { money, takenOff } from "@/features/finance/components/FinanceKit";
+import { parseAmount } from "@/features/finance/rules";
+import type { Entry } from "@/features/finance/types";
+import { useDebounce } from "@/hooks/useDebounce";
 
-const AMOUNT = /^\d{1,3}(,?\d{3})*(\.\d{1,2})?$/;
 const DEFAULT_SAMPLE = "10,000.00";
+const TYPING_PAUSE_MS = 400;
 
 /**
- * "Revenue-split preview": a sample gross amount, each deduction in order
- * (each taken from what is left), and the carer's net. Only rules with a
- * name and a percent are shown. The sample is local and never saved.
+ * "Revenue-split preview": what the API says is left of a sample amount after
+ * each deduction. It asks once typing stops, and only while every entry is
+ * valid. Nothing is saved, and a failure shows only here.
  */
 export function RevenueSplitPreview({
-    rules,
+    entries,
 }: {
-    rules: readonly DeductionRule[];
+    /** Null while an entry is not valid. */
+    entries: Entry[] | null;
 }) {
     const inputId = React.useId();
     const [sample, setSample] = React.useState(DEFAULT_SAMPLE);
 
-    const text = sample.trim();
-    const gross = AMOUNT.test(text) ? Number(text.replace(/,/g, "")) : null;
-    const usable = rules.filter(rule => rule.name.trim() && rule.percent > 0);
-    const result =
-        gross !== null && usable.length > 0
-            ? applyDeductions(gross, usable)
-            : null;
+    const gross = parseAmount(sample);
+    // As text, so the same values count as unchanged.
+    const ask = JSON.stringify({ gross, entries });
+    const settled = useDebounce(ask, TYPING_PAUSE_MS);
+    const asked = JSON.parse(settled) as {
+        gross: number | null;
+        entries: Entry[] | null;
+    };
+    const valid = gross !== null && entries !== null && entries.length > 0;
+    const preview = useQuery({
+        ...financeQueries.deductionPreview(
+            asked.gross ?? 0,
+            asked.entries ?? [],
+        ),
+        enabled:
+            valid && asked.gross !== null && (asked.entries?.length ?? 0) > 0,
+    });
+    const result = valid && !preview.isError ? preview.data : undefined;
 
     return (
         <SectionCard
             title="Revenue-split preview"
             description={
-                result
+                valid
                     ? "Illustrative gross earnings"
-                    : "No deductions entered yet. Enter sample earnings and a deductible to see a preview."
+                    : "Enter sample earnings and complete every deductible to see a preview."
             }
         >
             <label htmlFor={inputId} className="sr-only">
@@ -53,19 +67,36 @@ export function RevenueSplitPreview({
                 value={sample}
                 onChange={event => setSample(event.target.value)}
             />
-            {result ? (
-                <>
+            {valid && preview.isError ? (
+                <div className="flex flex-col items-start gap-3 text-sm">
+                    <p role="status" className="text-subtle-foreground">
+                        We could not load the preview. You can still save.
+                    </p>
+                    <Button
+                        variant="secondary"
+                        size="sm"
+                        loading={preview.isFetching}
+                        onClick={() => void preview.refetch()}
+                    >
+                        Try again
+                    </Button>
+                </div>
+            ) : result ? (
+                <div
+                    aria-busy={preview.isFetching || undefined}
+                    className="flex flex-col gap-5"
+                >
                     <ol className="flex flex-col gap-4 text-sm">
-                        {result.applied.map((rule, index) => (
+                        {result.lines.map((line, index) => (
                             <li
-                                key={`${rule.name}-${index}`}
+                                key={index}
                                 className="flex items-center justify-between gap-4"
                             >
                                 <span className="text-subtle-foreground">
-                                    {`${index + 1}  ${rule.name} · ${rule.percent}%`}
+                                    {`${index + 1}  ${line.name} · ${line.percent ?? "?"}%`}
                                 </span>
                                 <span className="text-foreground font-semibold tabular-nums">
-                                    {`−${formatMoney(rule.amount)}`}
+                                    {takenOff(line.amount)}
                                 </span>
                             </li>
                         ))}
@@ -78,10 +109,10 @@ export function RevenueSplitPreview({
                             Net carer earnings
                         </span>
                         <span className="text-success text-metric font-bold tabular-nums">
-                            {formatMoney(result.net)}
+                            {money(result.net)}
                         </span>
                     </div>
-                </>
+                </div>
             ) : (
                 <div className="flex flex-col gap-2 text-sm">
                     <span className="text-subtle-foreground">

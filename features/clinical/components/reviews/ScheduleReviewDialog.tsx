@@ -16,7 +16,7 @@ import {
     todayInLagos,
     useScheduleReviewController,
 } from "@/features/clinical/hooks/useReviewControllers";
-import { sendOnce, type SaveResult } from "@/features/clinical/lib/saving";
+import { sendOnce, type SaveResult } from "@/lib/saving";
 import { SCHEDULE_NOTES_MAX } from "@/features/clinical/rules";
 import type { ReviewInput } from "@/features/clinical/types";
 import {

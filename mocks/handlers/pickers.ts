@@ -7,6 +7,7 @@ import {
 } from "@/features/pickers/types";
 import { apiUrl } from "@/lib/api/url";
 import { mockCaller } from "@/mocks/caller";
+import { MOCK_STAFF_TYPES } from "@/mocks/fixtures/finance";
 import { MOCK_CARERS, MOCK_SUPERVISORS } from "@/mocks/fixtures/patients";
 import { apiError, mockLatency } from "@/mocks/respond";
 import { getMockStore } from "@/mocks/store";
@@ -23,6 +24,17 @@ const options = (kind: PickerKind): PickerOption[] => {
             name: detail.fullName ?? "",
             detail: detail.patientCode,
         }));
+    if (kind === "staff-types") return MOCK_STAFF_TYPES;
+    if (kind === "pay-bands")
+        return getMockStore()
+            .finance.payBands.filter(
+                ({ payBand }) => payBand.status === "ACTIVE",
+            )
+            .map(({ payBand }) => ({
+                id: payBand.id,
+                name: payBand.name,
+                detail: null,
+            }));
     return [];
 };
 

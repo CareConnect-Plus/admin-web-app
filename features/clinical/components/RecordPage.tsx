@@ -15,11 +15,14 @@ import { isAccessDenied } from "@/lib/api/errors";
 export function RecordPage<Data>({
     query,
     label,
+    fresh = false,
     children,
 }: {
     query: UseQueryResult<Data>;
     /** What is loading, such as "this incident". */
     label: string;
+    /** Waits for a new read, so a form never starts from an older copy. */
+    fresh?: boolean;
     children: (data: Data) => React.ReactNode;
 }) {
     const status = query.error?.status;
@@ -34,7 +37,11 @@ export function RecordPage<Data>({
     return (
         <div className="flex flex-col gap-6">
             <RefreshNotice queries={[query]} />
-            <Loaded query={query} label={label}>
+            <Loaded
+                query={query}
+                label={label}
+                waiting={fresh && !query.isFetchedAfterMount}
+            >
                 {children}
             </Loaded>
         </div>

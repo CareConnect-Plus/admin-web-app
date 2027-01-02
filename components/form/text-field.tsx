@@ -24,6 +24,8 @@ type TextFieldProps = BaseFieldProps<string> & {
     suffix?: React.ReactNode;
     /** Screen reader only label, for rows under column headers. */
     labelHidden?: boolean;
+    /** Names to suggest while typing. Any other text is fine too. */
+    suggestions?: readonly string[];
 };
 
 /**
@@ -42,8 +44,10 @@ function TextField({
     suffix,
     disabled,
     labelHidden,
+    suggestions,
     ...inputProps
 }: TextFieldProps) {
+    const listId = React.useId();
     const [revealed, setRevealed] = React.useState(false);
     const isPassword = type === "password";
     const error = visibleError(meta);
@@ -85,6 +89,7 @@ function TextField({
                         {...field}
                         {...inputProps}
                         {...a11y}
+                        list={suggestions && listId}
                         value={field.value ?? ""}
                         type={isPassword && revealed ? "text" : type}
                         disabled={disabled}
@@ -95,6 +100,17 @@ function TextField({
                     />
                 );
 
+                if (suggestions)
+                    return (
+                        <>
+                            {input}
+                            <datalist id={listId}>
+                                {suggestions.map(name => (
+                                    <option key={name} value={name} />
+                                ))}
+                            </datalist>
+                        </>
+                    );
                 if (!hasAddons) return input;
 
                 // The group draws the border and the focus outline, so the

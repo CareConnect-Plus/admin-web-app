@@ -1,123 +1,98 @@
 "use client";
 
 import * as React from "react";
-import { notFound } from "next/navigation";
-import { SendIcon, WalletIcon } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
+import { PencilIcon, SendIcon, Trash2Icon } from "lucide-react";
 
+import { ConfirmDialog } from "@/components/patterns/dialogs";
 import {
     DetailGrid,
     PageHeader,
     SectionCard,
-    type BreadcrumbItem,
 } from "@/components/patterns/page";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { selectUser } from "@/features/auth/reducer/authSlice";
 import {
-    StatusBadge,
-    formatPeriod,
-} from "@/features/finance/components/FinanceBits";
+    NOT_RECORDED,
+    StateBadge,
+    when,
+} from "@/features/clinical/components/ClinicalBits";
+import { RecordPage } from "@/features/clinical/components/RecordPage";
+import { financeApi } from "@/features/finance/api/financeApi";
+import {
+    askAgain,
+    financeMutations,
+    financeQueries,
+} from "@/features/finance/api/financeQueries";
+import {
+    PatientName,
+    SimpleTable,
+    day,
+    financeBreadcrumb,
+    period,
+} from "@/features/finance/components/FinanceKit";
+import { INVOICE_STATUS } from "@/features/finance/components/financeStatus";
 import { InvoiceItemsTable } from "@/features/finance/components/invoices/InvoiceItemsTable";
 import { InvoiceSheet } from "@/features/finance/components/invoices/InvoiceSheet";
-import { INVOICE_STATUS } from "@/features/finance/components/invoices/invoiceStatus";
-import {
-    findInvoice,
-    type Invoice,
-    type InvoiceActivity,
-} from "@/features/finance/stubs/invoices";
+import { useLeaveInvoice } from "@/features/finance/hooks/useLeaveInvoice";
+import { act, mustBeSaved } from "@/features/finance/lib/act";
+import { sameInvoice, viewOf } from "@/features/finance/lib/invoices";
+import type { Activity, InvoiceDetail } from "@/features/finance/types";
 import { Can } from "@/features/permissions/components/Can";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { toApiClientError } from "@/lib/api/errors";
+import { humanizeEnum } from "@/lib/format";
 import { notify } from "@/lib/notify";
+import { newestFirst } from "@/lib/saving";
+import { useAppSelector } from "@/redux/hook";
 
-const BREADCRUMB: BreadcrumbItem[] = [
-    { label: "Finance", href: "/finance", icon: WalletIcon },
+const BREADCRUMB = financeBreadcrumb(
     { label: "Invoices", href: "/finance/invoices" },
-    { label: "Invoice detail" },
-];
+    "Invoice detail",
+);
 
 /**
- * One invoice (spec 0010): billed services, invoice details and the activity
- * log. A draft can be reviewed and sent from the invoice sheet. UI only.
+ * One invoice (spec 0010): billed services, details and the activity log. A
+ * draft can be edited, deleted, or reviewed and sent.
  */
-export function InvoiceDetailScreen({ number }: { number: string }) {
-    const initial = findInvoice(number); // STUB: becomes the invoice query
-    if (!initial) notFound();
-    return <InvoiceDetail initial={initial} />;
+export function InvoiceDetailScreen({ id }: { id: string }) {
+    const query = useQuery(financeQueries.invoice(id));
+    return (
+        <RecordPage query={query} label="this invoice">
+            {detail => <Invoice detail={detail} />}
+        </RecordPage>
+    );
 }
 
-function InvoiceDetail({ initial }: { initial: Invoice }) {
-    // STUB: the server's record after sending, kept locally.
-    const [invoice, setInvoice] = React.useState(initial);
-    const [sheetOpen, setSheetOpen] = React.useState(false);
-    const contact =
-        invoice.recipient === "PATIENT"
-            ? { name: invoice.patient.name, email: invoice.patient.email }
-            : invoice.patient.familyContact;
-
-    const send = async () => {
-        // STUB: becomes the send invoice mutation.
-        await new Promise(resolve => setTimeout(resolve, 500));
-        const entry: InvoiceActivity = {
-            at: new Date().toISOString(),
-            actor: invoice.generatedBy.name,
-            event: "Invoice sent",
-            details: `Invoice sent to ${contact.name}`,
-        };
-        setInvoice(current => ({
-            ...current,
-            status: "SENT",
-            activity: [entry, ...current.activity],
-        }));
-        notify.success(
-            "Invoice sent",
-            `${invoice.number} was sent to ${contact.email}.`,
-        );
-    };
-
+function Invoice({ detail }: { detail: InvoiceDetail }) {
+    const { invoice, history } = detail;
+    const dates = period(invoice.periodStart, invoice.periodEnd);
     return (
         <div className="flex flex-col gap-8">
             <PageHeader
-                title={invoice.number}
+                title={invoice.reference}
                 titleAddon={
-                    <StatusBadge
-                        status={invoice.status}
+                    <StateBadge
                         styles={INVOICE_STATUS}
+                        value={invoice.status}
                     />
                 }
-                description={`${invoice.patient.name} · ${invoice.patient.code} · ${invoice.patient.email}`}
+                description={invoice.patientName || NOT_RECORDED}
                 breadcrumb={BREADCRUMB}
                 actions={
-                    invoice.status === "DRAFT" ? (
+                    invoice.status === "DRAFT" && (
                         <Can permission="FINANCE.write">
-                            <Button
-                                size="lg"
-                                onClick={() => setSheetOpen(true)}
-                            >
-                                <SendIcon
-                                    data-icon="inline-start"
-                                    aria-hidden="true"
-                                />
-                                Review & Send
-                            </Button>
+                            <DraftActions detail={detail} />
                         </Can>
-                    ) : undefined
+                    )
                 }
             />
 
-            <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_390px]">
+            <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_390px]">
                 <SectionCard title="Billed services">
-                    <DetailGrid
-                        columns={1}
-                        items={[
-                            {
-                                label: "Billing period",
-                                value: formatPeriod(
-                                    invoice.periodStart,
-                                    invoice.periodEnd,
-                                ),
-                            },
-                        ]}
-                    />
                     <InvoiceItemsTable
-                        items={invoice.items}
+                        items={detail.items}
+                        total={invoice.total}
                         label="Billed services"
                     />
                 </SectionCard>
@@ -127,22 +102,32 @@ function InvoiceDetail({ initial }: { initial: Invoice }) {
                         columns={1}
                         items={[
                             {
-                                label: "Billing period",
-                                value: formatPeriod(
-                                    invoice.periodStart,
-                                    invoice.periodEnd,
-                                ),
+                                label: "Patient",
+                                value: <PatientName {...invoice} />,
                             },
+                            { label: "Billing period", value: dates },
                             {
                                 label: "Payment due",
-                                value: formatDate(invoice.dueDate),
+                                value: day(invoice.dueDate),
+                            },
+                            ...(invoice.paidAt
+                                ? [
+                                      {
+                                          label: "Paid",
+                                          value: when(invoice.paidAt),
+                                      },
+                                  ]
+                                : []),
+                            {
+                                label: "Billed to",
+                                value: detail.recipientName || NOT_RECORDED,
                             },
                             {
                                 label:
-                                    invoice.recipient === "PATIENT"
-                                        ? "Patient email"
-                                        : "Family contact email",
-                                value: contact.email,
+                                    detail.recipient === "FAMILY"
+                                        ? "Family contact email"
+                                        : "Patient email",
+                                value: detail.contactEmail || NOT_RECORDED,
                             },
                         ]}
                     />
@@ -152,79 +137,141 @@ function InvoiceDetail({ initial }: { initial: Invoice }) {
                         items={[
                             {
                                 label: "Generated by",
-                                value: `${invoice.generatedBy.name} · ${invoice.generatedBy.role}`,
+                                value: detail.createdByName || NOT_RECORDED,
                             },
                             {
                                 label: "Generated at",
-                                value: formatDateTime(invoice.generatedAt),
+                                value: when(invoice.createdAt),
                             },
                         ]}
                     />
                 </SectionCard>
             </div>
 
-            <SectionCard title="Invoice activity">
-                <div className="overflow-x-auto">
-                    <table className="w-full border-collapse text-left text-sm">
-                        <caption className="sr-only">Invoice activity</caption>
-                        <thead>
-                            <tr className="text-muted-foreground border-border border-b text-xs">
-                                <th
-                                    scope="col"
-                                    className="py-3 pr-4 font-medium"
-                                >
-                                    Date and Time
-                                </th>
-                                <th
-                                    scope="col"
-                                    className="py-3 pr-4 font-medium"
-                                >
-                                    Actor
-                                </th>
-                                <th
-                                    scope="col"
-                                    className="py-3 pr-4 font-medium"
-                                >
-                                    Event
-                                </th>
-                                <th scope="col" className="py-3 font-medium">
-                                    Details
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {invoice.activity.map(entry => (
-                                <tr
-                                    key={`${entry.event}-${entry.at}`}
-                                    className="border-border text-foreground border-b last:border-b-0"
-                                >
-                                    <td className="py-5 pr-4 whitespace-nowrap">
-                                        {formatDateTime(entry.at)}
-                                    </td>
-                                    <td className="py-5 pr-4">{entry.actor}</td>
-                                    <td className="py-5 pr-4">{entry.event}</td>
-                                    <td className="py-5">{entry.details}</td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-            </SectionCard>
+            <ActivityCard history={history} />
+        </div>
+    );
+}
 
+function ActivityCard({ history }: { history: readonly Activity[] }) {
+    return (
+        <SectionCard title="Invoice activity">
+            {history.length === 0 ? (
+                <p className="text-muted-foreground text-sm">
+                    Nothing recorded yet.
+                </p>
+            ) : (
+                <SimpleTable
+                    label="Invoice activity"
+                    headers={["Date and Time", "Actor", "Event", "Details"]}
+                    rows={newestFirst(history).map(
+                        ({ id, at, actorName, event, note }) => ({
+                            id,
+                            cells: [
+                                when(at),
+                                actorName || "System",
+                                /^[A-Z0-9_ ]+$/.test(event)
+                                    ? humanizeEnum(event)
+                                    : event,
+                                note || "None",
+                            ],
+                        }),
+                    )}
+                />
+            )}
+        </SectionCard>
+    );
+}
+
+/** Delete, Edit, and Review & Send, while it is a draft (AC-23). */
+function DraftActions({ detail }: { detail: InvoiceDetail }) {
+    const { invoice } = detail;
+    const { id, reference } = invoice;
+    const queryClient = useQueryClient();
+    const user = useAppSelector(selectUser);
+    const { leave, deletedElsewhere } = useLeaveInvoice(id);
+    const sending = useMutation(financeMutations.sendInvoice(queryClient, id));
+    const deleting = useMutation(financeMutations.deleteInvoice(id));
+    const [sheetOpen, setSheetOpen] = React.useState(false);
+    const [asking, setAsking] = React.useState(false);
+
+    /** Goes ahead only on the draft exactly as it is shown here. */
+    const onThisDraft = (send: () => Promise<unknown>, recheck?: () => void) =>
+        act({
+            queryClient,
+            section: "invoices",
+            id,
+            read: () => financeApi.invoice(id),
+            allowed: now =>
+                now.invoice.status === "DRAFT" && sameInvoice(now, detail),
+            send,
+            recheck,
+            onGone: deletedElsewhere,
+        });
+    const deleted = () => {
+        notify.success("Draft deleted", `${reference} is gone from the list.`);
+        leave();
+    };
+    /** After a lost answer: gone now means the delete worked. */
+    const checkDeleted = async () => {
+        try {
+            await financeApi.invoice(id);
+        } catch (thrown) {
+            if (toApiClientError(thrown).status === 404) return deleted();
+        }
+        askAgain(queryClient, "invoices");
+    };
+
+    return (
+        <>
+            <Button
+                variant="destructive-outline"
+                size="lg"
+                onClick={() => setAsking(true)}
+            >
+                <Trash2Icon data-icon="inline-start" aria-hidden="true" />
+                Delete
+            </Button>
+            <Link
+                href={`/finance/invoices/edit/${encodeURIComponent(id)}`}
+                className={buttonVariants({ variant: "secondary", size: "lg" })}
+            >
+                <PencilIcon data-icon="inline-start" aria-hidden="true" />
+                Edit
+            </Link>
+            <Button size="lg" onClick={() => setSheetOpen(true)}>
+                <SendIcon data-icon="inline-start" aria-hidden="true" />
+                Review & Send
+            </Button>
+            <ConfirmDialog
+                open={asking}
+                onOpenChange={setAsking}
+                tone="danger"
+                title="Delete this draft?"
+                description={`${reference} for ${invoice.patientName || "this patient"} is deleted for good.`}
+                confirmLabel="Delete Draft"
+                onConfirm={async () => {
+                    mustBeSaved(
+                        await onThisDraft(
+                            () => deleting.mutateAsync(),
+                            () => void checkDeleted(),
+                        ),
+                    );
+                    deleted();
+                }}
+            />
             <InvoiceSheet
                 open={sheetOpen}
                 onOpenChange={setSheetOpen}
-                invoice={invoice}
-                onSaveDraft={async () => {
-                    // STUB: becomes the save draft mutation.
-                    await new Promise(resolve => setTimeout(resolve, 400));
+                invoice={viewOf(detail, user?.fullName ?? null)}
+                onSend={async () => {
+                    mustBeSaved(await onThisDraft(() => sending.mutateAsync()));
                     notify.success(
-                        "Draft saved",
-                        `${invoice.number} is saved as a draft.`,
+                        "Invoice sent",
+                        `${reference} was sent to ${detail.recipientName || "the recipient"}.`,
                     );
                 }}
-                onSend={send}
             />
-        </div>
+        </>
     );
 }

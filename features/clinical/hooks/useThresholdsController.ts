@@ -3,7 +3,7 @@
 import { useFormik } from "formik";
 import * as Yup from "yup";
 
-import type { SaveResult } from "@/features/clinical/lib/saving";
+import type { SaveResult } from "@/lib/saving";
 import {
     BREACH_SCORE,
     DATA_GAP_HOURS,

@@ -1,101 +1,94 @@
 "use client";
 
+import type { UseQueryResult } from "@tanstack/react-query";
+
 import { DetailGrid } from "@/components/patterns/page";
 import { SideSheet } from "@/components/patterns/side-sheet";
-import {
-    AmountRow,
-    formatDeduction,
-} from "@/features/finance/components/FinanceBits";
-import { applyDeductions } from "@/features/finance/stubs/deductions";
-import type { PayBand } from "@/features/finance/stubs/payBands";
-import type { Settlement } from "@/features/finance/stubs/settlements";
-import { formatDuration, formatMoney, formatNumber } from "@/lib/format";
+import { Loaded } from "@/components/patterns/states";
+import { AmountRow } from "@/features/finance/components/FinanceBits";
+import { money, takenOff } from "@/features/finance/components/FinanceKit";
+import type { Calculation, EarningRow } from "@/features/finance/types";
+import { formatDuration } from "@/lib/format";
 
 /**
- * "Proposed earnings breakdown": what the settlement would credit if it were
- * retried on `band`. Gross is the band's rate times the payable hours, then
- * the settlement's deductions apply in sequence.
+ * "Proposed earnings breakdown": what the API says the visit would pay with
+ * the chosen pay band. Nothing is saved.
  */
 export function ProposedBreakdownSheet({
     open,
     onOpenChange,
-    settlement,
-    band,
+    earning,
+    preview,
 }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    settlement: Settlement;
-    band: PayBand | null;
+    earning: EarningRow;
+    preview: UseQueryResult<Calculation>;
 }) {
-    const hours = settlement.payableMinutes / 60;
-    const gross = band ? Math.round(band.hourlyRate * hours * 100) / 100 : 0;
-    const { applied, net } = applyDeductions(gross, settlement.rules);
-
     return (
         <SideSheet
             open={open}
             onOpenChange={onOpenChange}
             title="Proposed earnings breakdown"
         >
-            {band && (
-                <div className="flex flex-col gap-6">
-                    <DetailGrid
-                        items={[
-                            {
-                                label: "Actual elapsed",
-                                value: formatDuration(settlement.actualMinutes),
-                            },
-                            {
-                                label: "Subscription limit",
-                                value: formatDuration(settlement.limitMinutes),
-                            },
-                            {
-                                label: "Payable time",
-                                value: formatDuration(
-                                    settlement.payableMinutes,
-                                ),
-                            },
-                        ]}
-                    />
-                    <AmountRow
-                        label="Gross earnings"
-                        hint={`${formatMoney(band.hourlyRate)} per hour × ${formatNumber(hours)} payable hours`}
-                        amount={formatMoney(gross)}
-                    />
-                    <section
-                        aria-labelledby="proposed-deductions"
-                        className="flex flex-col gap-4"
-                    >
-                        <h3
-                            id="proposed-deductions"
-                            className="text-foreground text-lg font-semibold"
+            <Loaded query={preview} label="the preview">
+                {proposed => (
+                    <div className="flex flex-col gap-6">
+                        <DetailGrid
+                            items={[
+                                {
+                                    label: "Actual elapsed",
+                                    value: formatDuration(
+                                        earning.actualMinutes,
+                                    ),
+                                },
+                                {
+                                    label: "Subscription limit",
+                                    value: formatDuration(earning.capMinutes),
+                                },
+                                {
+                                    label: "Payable time",
+                                    value: formatDuration(
+                                        proposed.payableMinutes,
+                                    ),
+                                },
+                            ]}
+                        />
+                        <AmountRow
+                            label="Gross earnings"
+                            hint={`${money(proposed.hourlyRate)} per hour for ${formatDuration(proposed.payableMinutes)}`}
+                            amount={money(proposed.gross)}
+                        />
+                        <section
+                            aria-labelledby="proposed-deductions"
+                            className="flex flex-col gap-4"
                         >
-                            Deductions · Employee sequence
-                        </h3>
-                        <ol className="flex flex-col gap-4">
-                            {applied.map((rule, index) => (
-                                <li key={rule.name}>
-                                    <AmountRow
-                                        label={`${String(index + 1).padStart(2, "0")} · ${rule.name}`}
-                                        hint={
-                                            index === 0
-                                                ? `${rule.percent}% of gross earnings (${formatMoney(rule.base)})`
-                                                : `${rule.percent}% of the remaining amount (${formatMoney(rule.base)})`
-                                        }
-                                        amount={formatDeduction(rule.amount)}
-                                    />
-                                </li>
-                            ))}
-                        </ol>
-                    </section>
-                    <AmountRow
-                        label="Net earnings preview"
-                        hint="Expected wallet credit"
-                        amount={formatMoney(net)}
-                        emphasis
-                    />
-                </div>
-            )}
+                            <h3
+                                id="proposed-deductions"
+                                className="text-foreground text-lg font-semibold"
+                            >
+                                Deductions
+                            </h3>
+                            <ol className="flex flex-col gap-4">
+                                {proposed.deductions.map(({ name, amount }) => (
+                                    <li key={name}>
+                                        <AmountRow
+                                            label={name}
+                                            amount={takenOff(amount)}
+                                        />
+                                    </li>
+                                ))}
+                            </ol>
+                        </section>
+                        <AmountRow
+                            label="Net earnings preview"
+                            hint="What the carer would be paid"
+                            amount={money(proposed.net)}
+                            emphasis
+                        />
+                    </div>
+                )}
+            </Loaded>
         </SideSheet>
     );
 }

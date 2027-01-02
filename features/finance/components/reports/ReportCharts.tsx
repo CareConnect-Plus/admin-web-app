@@ -4,70 +4,48 @@ import * as React from "react";
 import {
     Bar,
     BarChart,
-    Line,
-    LineChart,
+    CartesianGrid,
     Tooltip,
     XAxis,
+    YAxis,
     type TooltipContentProps,
 } from "recharts";
 
-import type {
-    ReportPeriod,
-    ReportPoint,
-} from "@/features/finance/stubs/reports";
-import { formatDate, formatMoney } from "@/lib/format";
+import { money } from "@/features/finance/components/FinanceKit";
+import { formatMonth } from "@/features/finance/lib/days";
+import { formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-/** One plotted measure: its name, and the colour that marks it. */
-type Series = {
-    key: "a" | "b";
-    label: string;
-    color: string;
-    /** The legend dot, on white. */
-    dot: string;
-    /** The dot in the dark tooltip, when the legend dot would vanish there. */
-    tooltipDot?: string;
+/** One month's two amounts. A missing amount draws no bar. */
+export type ChartPoint = {
+    /** Any day of the month, such as "2026-11-01". */
+    date: string;
+    a: number | null;
+    b: number | null;
 };
+/** One plotted measure: its name, and the colour that marks it. */
+type Series = { key: "a" | "b"; label: string; color: string; dot: string };
 
 /*
  * The chart tokens are not designed yet (docs/design.md, feature 31). These
- * colours were run through the dataviz palette check on white:
- * brand 600 with teal 500 passes every colour vision check. Teal 500 and the
- * grey track sit below 3:1 on white, so every value is also given in the
- * tooltip, the hidden data table and the ledger under the chart.
+ * colours were run through the dataviz palette check on white: brand 600 with
+ * teal 500 passes every colour vision check. Teal 500 sits below 3:1 on white,
+ * so every value is also in the tooltip, the hidden table and the ledger.
  */
-const ORANGE = "var(--chart-1)";
-const TEAL = "var(--color-teal-500)";
-const TRACK = "var(--border)";
-
-const REVENUE_SERIES: Series[] = [
-    {
-        key: "a",
-        label: "Invoiced (NGN)",
-        color: TRACK,
-        dot: "bg-border",
-        tooltipDot: "bg-tooltip-foreground",
-    },
-    { key: "b", label: "Collected (NGN)", color: ORANGE, dot: "bg-chart-1" },
-];
-
-const EARNINGS_SERIES: Series[] = [
-    { key: "a", label: "Net earnings", color: ORANGE, dot: "bg-chart-1" },
-    {
-        key: "b",
-        label: "Deductions applied",
-        color: TEAL,
-        dot: "bg-[var(--color-teal-500)]",
-    },
+const ORANGE = { color: "var(--chart-1)", dot: "bg-chart-1" };
+const TEAL = {
+    color: "var(--color-teal-500)",
+    dot: "bg-[var(--color-teal-500)]",
+};
+const seriesOf = (
+    [a, b]: readonly [string, string],
+    main: "a" | "b",
+): Series[] => [
+    { key: "a", label: a, ...(main === "a" ? ORANGE : TEAL) },
+    { key: "b", label: b, ...(main === "b" ? ORANGE : TEAL) },
 ];
 
 const HEIGHT = 260;
-
-/** Which x axis ticks to print: every other day across a month. */
-function ticksFor(points: readonly ReportPoint[], period: ReportPeriod) {
-    if (period !== "monthly") return points.map(point => point.tick);
-    return points.filter((_, index) => index % 2 === 1).map(p => p.tick);
-}
 
 /** The titled white card that holds a chart and its legend. */
 function ChartCard({
@@ -78,7 +56,7 @@ function ChartCard({
 }: {
     title: string;
     series: Series[];
-    points: readonly ReportPoint[];
+    points: readonly ChartPoint[];
     children: React.ReactNode;
 }) {
     const titleId = React.useId();
@@ -127,14 +105,14 @@ function SeriesTable({
 }: {
     title: string;
     series: Series[];
-    points: readonly ReportPoint[];
+    points: readonly ChartPoint[];
 }) {
     return (
         <table className="sr-only">
-            <caption>{title}, by day</caption>
+            <caption>{title}, by month</caption>
             <thead>
                 <tr>
-                    <th scope="col">Date</th>
+                    <th scope="col">Month</th>
                     {series.map(item => (
                         <th key={item.key} scope="col">
                             {item.label}
@@ -145,11 +123,9 @@ function SeriesTable({
             <tbody>
                 {points.map(point => (
                     <tr key={point.date}>
-                        <th scope="row">{formatDate(point.date)}</th>
+                        <th scope="row">{formatMonth(point.date)}</th>
                         {series.map(item => (
-                            <td key={item.key}>
-                                {formatMoney(point[item.key])}
-                            </td>
+                            <td key={item.key}>{money(point[item.key])}</td>
                         ))}
                     </tr>
                 ))}
@@ -158,18 +134,18 @@ function SeriesTable({
     );
 }
 
-/** The dark hover card: the day, then each series' name and value beside its dot. */
+/** The dark hover card: the month, then each series' name and value beside its dot. */
 function ChartTooltip({
     active,
     payload,
     series,
 }: Pick<TooltipContentProps, "active" | "payload"> & { series: Series[] }) {
-    const point = payload?.[0]?.payload as ReportPoint | undefined;
+    const point = payload?.[0]?.payload as ChartPoint | undefined;
     if (!active || !point) return null;
 
     return (
         <div className="bg-tooltip text-tooltip-foreground flex flex-col gap-2 rounded-lg px-3 py-2.5 text-xs shadow-lg">
-            <p className="font-medium">{formatDate(point.date)}</p>
+            <p className="font-medium">{formatMonth(point.date)}</p>
             <ul className="flex flex-col gap-1.5">
                 {series.map(item => (
                     <li key={item.key} className="flex items-center gap-2">
@@ -177,12 +153,12 @@ function ChartTooltip({
                             aria-hidden="true"
                             className={cn(
                                 "size-2 shrink-0 rounded-full",
-                                item.tooltipDot ?? item.dot,
+                                item.dot,
                             )}
                         />
                         <span>{item.label}</span>
                         <span className="ml-auto pl-3 font-medium tabular-nums">
-                            {formatMoney(point[item.key])}
+                            {money(point[item.key])}
                         </span>
                     </li>
                 ))}
@@ -194,122 +170,66 @@ function ChartTooltip({
 const axisTick = { fill: "var(--muted-foreground)", fontSize: 14 };
 
 /**
- * Invoiced against collected, one bar a day. The grey bar is the amount
- * invoiced; the orange bar inside it, from the baseline, is what was collected.
+ * Two amounts side by side for each month. A report covers one to three
+ * months, so it is always bars (spec 0010).
  */
-export function RevenueChart({
+export function MonthChart({
+    title,
+    labels,
+    main,
     points,
-    period,
 }: {
-    points: readonly ReportPoint[];
-    period: ReportPeriod;
+    title: string;
+    /** What the first and the second bar are. */
+    labels: readonly [string, string];
+    /** The bar the chart is about, drawn in orange as in the Figma. */
+    main: "a" | "b";
+    points: readonly ChartPoint[];
 }) {
+    const series = seriesOf(labels, main);
     return (
-        <ChartCard
-            title="Invoiced vs. Collected Comparison"
-            series={REVENUE_SERIES}
-            points={points}
-        >
+        <ChartCard title={title} series={series} points={points}>
             <BarChart
                 responsive
                 style={{ width: "100%", height: HEIGHT }}
-                data={points as ReportPoint[]}
+                data={points as ChartPoint[]}
                 margin={{ top: 8, right: 0, bottom: 0, left: 0 }}
-                barCategoryGap="28%"
+                barGap={2}
                 accessibilityLayer={false}
             >
+                <CartesianGrid vertical={false} stroke="var(--border)" />
                 <XAxis
-                    dataKey="tick"
-                    xAxisId="value"
-                    ticks={ticksFor(points, period)}
+                    dataKey="date"
+                    tickFormatter={formatMonth}
                     tickLine={false}
                     axisLine={false}
                     tick={axisTick}
                     tickMargin={12}
                 />
-                {/* The collected bar sits on its own hidden axis so it overlays the invoiced bar. */}
-                <XAxis dataKey="tick" xAxisId="overlay" hide height={0} />
+                <YAxis
+                    tickFormatter={formatNumber}
+                    tickLine={false}
+                    axisLine={false}
+                    tick={axisTick}
+                    width="auto"
+                />
                 <Tooltip
                     cursor={{ fill: "var(--muted)" }}
                     content={props => (
-                        <ChartTooltip {...props} series={REVENUE_SERIES} />
+                        <ChartTooltip {...props} series={series} />
                     )}
                 />
-                <Bar
-                    dataKey="a"
-                    xAxisId="value"
-                    fill={TRACK}
-                    radius={[4, 4, 0, 0]}
-                    maxBarSize={32}
-                    isAnimationActive={false}
-                />
-                <Bar
-                    dataKey="b"
-                    xAxisId="overlay"
-                    fill={ORANGE}
-                    radius={[4, 4, 0, 0]}
-                    maxBarSize={32}
-                    isAnimationActive={false}
-                />
-            </BarChart>
-        </ChartCard>
-    );
-}
-
-/** Net earnings and deductions applied, day by day, on one money scale. */
-export function EarningsChart({
-    points,
-    period,
-}: {
-    points: readonly ReportPoint[];
-    period: ReportPeriod;
-}) {
-    return (
-        <ChartCard
-            title="Gross vs. Deductions & Net Earnings Breakdown"
-            series={EARNINGS_SERIES}
-            points={points}
-        >
-            <LineChart
-                responsive
-                style={{ width: "100%", height: HEIGHT }}
-                data={points as ReportPoint[]}
-                margin={{ top: 16, right: 4, bottom: 0, left: 4 }}
-                accessibilityLayer={false}
-            >
-                <XAxis
-                    dataKey="tick"
-                    ticks={ticksFor(points, period)}
-                    tickLine={false}
-                    axisLine={false}
-                    tick={axisTick}
-                    tickMargin={12}
-                    padding={{ left: 8, right: 8 }}
-                />
-                <Tooltip
-                    cursor={{ stroke: ORANGE, strokeWidth: 1 }}
-                    content={props => (
-                        <ChartTooltip {...props} series={EARNINGS_SERIES} />
-                    )}
-                />
-                {EARNINGS_SERIES.map(item => (
-                    <Line
+                {series.map(item => (
+                    <Bar
                         key={item.key}
                         dataKey={item.key}
-                        type="monotone"
-                        stroke={item.color}
-                        strokeWidth={2}
-                        dot={false}
-                        activeDot={{
-                            r: 5,
-                            fill: "var(--card)",
-                            stroke: item.color,
-                            strokeWidth: 2,
-                        }}
+                        fill={item.color}
+                        radius={[4, 4, 0, 0]}
+                        maxBarSize={24}
                         isAnimationActive={false}
                     />
                 ))}
-            </LineChart>
+            </BarChart>
         </ChartCard>
     );
 }

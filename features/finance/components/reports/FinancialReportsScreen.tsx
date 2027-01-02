@@ -1,11 +1,20 @@
 "use client";
 
 import * as React from "react";
+import {
+    useMutation,
+    useQuery,
+    type UseQueryResult,
+} from "@tanstack/react-query";
 import { WalletIcon } from "lucide-react";
 import { parseAsString, parseAsStringLiteral, useQueryStates } from "nuqs";
 
 import { PageHeader } from "@/components/patterns/page";
-import { EmptyState } from "@/components/patterns/states";
+import {
+    AccessDeniedState,
+    EmptyState,
+    Loaded,
+} from "@/components/patterns/states";
 import {
     Select,
     SelectContent,
@@ -14,92 +23,117 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ListBoundary } from "@/features/clinical/components/ClinicalList";
+import { RefreshNotice } from "@/features/clinical/components/RefreshNotice";
+import { patientOptions } from "@/features/clinical/components/reviews/ScheduleReviewDialog";
+import type { ReportParams } from "@/features/finance/api/financeApi";
+import {
+    financeMutations,
+    financeQueries,
+} from "@/features/finance/api/financeQueries";
 import { ExportButton } from "@/features/finance/components/FinanceBits";
+import { period } from "@/features/finance/components/FinanceKit";
 import {
     CollectionView,
     EarningsView,
-    exportCollection,
-    exportEarnings,
-    exportRevenue,
     RevenueView,
 } from "@/features/finance/components/reports/ReportViews";
+import { usePatientChoices } from "@/features/finance/hooks/usePatientChoices";
 import {
-    collectionReport,
-    earningsReport,
-    REPORT_PATIENTS,
     REPORT_PERIODS,
-    revenueReport,
+    periodSoFar,
     type ReportPeriod,
-    type ReportType,
-} from "@/features/finance/stubs/reports";
+} from "@/features/finance/lib/days";
+import { REPORTS, type ReportName } from "@/features/finance/types";
+import { isAccessDenied } from "@/lib/api/errors";
+import { downloadBlob } from "@/lib/csv";
+import { notify } from "@/lib/notify";
 
-const TYPES: { value: ReportType; label: string }[] = [
+const TYPES: { value: ReportName; label: string }[] = [
     { value: "revenue", label: "Revenue Summary" },
     { value: "earnings", label: "Earnings Payout" },
-    { value: "collection", label: "Collection Performance" },
+    { value: "collections", label: "Collection Performance" },
 ];
-
+const PERIODS: { value: ReportPeriod; label: string }[] = [
+    { value: "weekly", label: "This week so far" },
+    { value: "monthly", label: "This month so far" },
+    { value: "quarterly", label: "This quarter so far" },
+];
 const ALL_PATIENTS = "all";
 
-const PATIENT_OPTIONS = [
-    { value: ALL_PATIENTS, label: "All patients" },
-    ...REPORT_PATIENTS.map(p => ({ value: p.id, label: p.name })),
-];
-
 const PARAMS = {
-    report: parseAsStringLiteral(TYPES.map(t => t.value)).withDefault(
-        "revenue",
-    ),
-    period: parseAsStringLiteral(REPORT_PERIODS.map(p => p.value)).withDefault(
-        "monthly",
-    ),
+    report: parseAsStringLiteral(REPORTS).withDefault("revenue"),
+    period: parseAsStringLiteral(REPORT_PERIODS).withDefault("monthly"),
     patient: parseAsString,
 };
 
 /**
- * Financial Reporting (spec 0010): pick a report, a period and a patient,
- * then read its totals, chart and ledger. The choices live in the URL, so a
- * refresh or a shared link opens the same report. UI only.
+ * Financial Reporting (spec 0010 AC-27): pick a report, a period and a
+ * patient, then read its totals, chart and ledger. The choices live in the
+ * URL, so a refresh or a shared link opens the same report.
  */
 export function FinancialReportsScreen() {
+    return (
+        <ListBoundary label="financial reports">
+            <Reports />
+        </ListBoundary>
+    );
+}
+
+function Reports() {
     const [params, setParams] = useQueryStates(PARAMS);
     const panelId = React.useId();
     const typeLabelId = React.useId();
+    const patients = usePatientChoices();
+    const exporting = useMutation(financeMutations.exportReport());
 
-    // An unknown patient in the URL falls back to everyone.
-    const patientId = REPORT_PATIENTS.some(p => p.id === params.patient)
-        ? params.patient
-        : null;
-    const filter = { period: params.period, patientId };
-
-    const revenue = revenueReport(filter); // STUB: becomes the report query
-    const earnings = earningsReport(filter); // STUB:
-    const collection = collectionReport(filter); // STUB:
-
-    const isEmpty = {
-        revenue: revenue.rows.length === 0,
-        earnings: earnings.rows.length === 0,
-        collection: collection.rows.length === 0,
-    }[params.report];
-
-    const exportCsv = () => {
-        if (params.report === "revenue") exportRevenue(revenue);
-        else if (params.report === "earnings") exportEarnings(earnings);
-        else exportCollection(collection);
+    const patientChoices = [
+        { value: ALL_PATIENTS, label: "All patients" },
+        ...patientOptions(patients.options),
+        // From a link, and not in the list (yet).
+        ...(params.patient &&
+        !patients.options.some(({ id }) => id === params.patient)
+            ? [{ value: params.patient, label: "Selected patient" }]
+            : []),
+    ];
+    const filter: ReportParams = {
+        ...periodSoFar(params.period),
+        ...(params.patient ? { patientId: params.patient } : {}),
     };
+    const exportCsv = () =>
+        exporting.mutate(
+            { report: params.report, params: filter },
+            {
+                onSuccess: file => {
+                    downloadBlob(
+                        `${params.report}-${filter.from}-to-${filter.to}.csv`,
+                        file,
+                    );
+                    notify.success(
+                        "Report exported",
+                        "Check your downloads folder for the CSV file.",
+                    );
+                },
+            },
+        );
 
     return (
-        <div className="flex flex-col gap-8">
+        <>
             <PageHeader
                 title="Financial Reporting"
-                description="Generate period-based revenue, carer payout, and collection performance reports with zero clinical data exposure."
-                actions={<ExportButton onExport={exportCsv} />}
+                description="Read the revenue, carer pay and collection figures for a period. No clinical details are shown."
+                actions={
+                    <ExportButton
+                        onExport={exportCsv}
+                        loading={exporting.isPending}
+                    />
+                }
             />
 
             <Tabs
                 value={params.report}
                 onValueChange={next =>
-                    void setParams({ report: next as ReportType })
+                    void setParams({ report: next as ReportName })
                 }
                 className="gap-8"
             >
@@ -131,7 +165,7 @@ export function FinancialReportsScreen() {
                         <FilterSelect
                             label="Reporting Period"
                             value={params.period}
-                            options={REPORT_PERIODS}
+                            options={PERIODS}
                             onChange={next =>
                                 void setParams({
                                     period: next as ReportPeriod,
@@ -140,8 +174,9 @@ export function FinancialReportsScreen() {
                         />
                         <FilterSelect
                             label="Filter by Patient"
-                            value={patientId ?? ALL_PATIENTS}
-                            options={PATIENT_OPTIONS}
+                            value={params.patient ?? ALL_PATIENTS}
+                            options={patientChoices}
+                            hint={patients.hint}
                             onChange={next =>
                                 void setParams({
                                     patient:
@@ -159,30 +194,84 @@ export function FinancialReportsScreen() {
                     tabIndex={-1}
                     className="flex flex-col gap-8 outline-none"
                 >
-                    {params.report === "revenue" && (
-                        <RevenueView report={revenue} period={params.period} />
-                    )}
+                    {params.report === "revenue" && <Revenue filter={filter} />}
                     {params.report === "earnings" && (
-                        <EarningsView
-                            report={earnings}
-                            period={params.period}
-                        />
+                        <Earnings filter={filter} />
                     )}
-                    {params.report === "collection" && (
-                        <CollectionView report={collection} />
-                    )}
-                    {isEmpty && (
-                        <div className="border-border bg-card flex min-h-106 items-center justify-center rounded-xl border shadow-sm">
-                            <EmptyState
-                                icon={WalletIcon}
-                                title="No financial records found for this period"
-                                text="There are no posted invoices, carer settlements, or direct debit runs recorded in this timeframe."
-                            />
-                        </div>
+                    {params.report === "collections" && (
+                        <Collections filter={filter} />
                     )}
                 </TabsContent>
             </Tabs>
-        </div>
+        </>
+    );
+}
+
+/* Each asks only for its own report. */
+function Revenue({ filter }: { filter: ReportParams }) {
+    const query = useQuery(financeQueries.revenueReport(filter));
+    return (
+        <Report query={query}>
+            {report => <RevenueView report={report} />}
+        </Report>
+    );
+}
+function Earnings({ filter }: { filter: ReportParams }) {
+    const query = useQuery(financeQueries.earningsReport(filter));
+    return (
+        <Report query={query}>
+            {report => <EarningsView report={report} />}
+        </Report>
+    );
+}
+function Collections({ filter }: { filter: ReportParams }) {
+    const query = useQuery(financeQueries.collectionReport(filter));
+    return (
+        <Report query={query}>
+            {report => <CollectionView report={report} />}
+        </Report>
+    );
+}
+
+/** A report with the days it covers, or its loading, failed and empty states. */
+function Report<
+    Data extends { from: string; to: string; rows: readonly unknown[] },
+>({
+    query,
+    children,
+}: {
+    query: UseQueryResult<Data>;
+    children: (report: Data) => React.ReactNode;
+}) {
+    if (isAccessDenied(query.error))
+        return (
+            <div className="border-border bg-card rounded-xl border">
+                <AccessDeniedState />
+            </div>
+        );
+    return (
+        <>
+            <RefreshNotice queries={[query]} />
+            <Loaded query={query} label="this report">
+                {report => (
+                    <>
+                        <p className="text-muted-foreground text-sm">
+                            {`Figures from ${period(report.from, report.to)}`}
+                        </p>
+                        {children(report)}
+                        {report.rows.length === 0 && (
+                            <div className="border-border bg-card flex min-h-106 items-center justify-center rounded-xl border shadow-sm">
+                                <EmptyState
+                                    icon={WalletIcon}
+                                    title="No financial records found for this period"
+                                    text="Nothing was recorded for these dates and this patient choice."
+                                />
+                            </div>
+                        )}
+                    </>
+                )}
+            </Loaded>
+        </>
     );
 }
 
@@ -191,11 +280,14 @@ function FilterSelect({
     label,
     value,
     options,
+    hint,
     onChange,
 }: {
     label: string;
     value: string;
     options: readonly { value: string; label: string }[];
+    /** Under the select, such as that its list could not load. */
+    hint?: string;
     onChange: (value: string) => void;
 }) {
     const labelId = React.useId();
@@ -224,6 +316,7 @@ function FilterSelect({
                     ))}
                 </SelectContent>
             </Select>
+            {hint && <p className="text-muted-foreground text-sm">{hint}</p>}
         </div>
     );
 }
