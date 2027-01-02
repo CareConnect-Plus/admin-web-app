@@ -16,11 +16,13 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog";
+import { sentTo } from "@/features/auth/challenge";
 import {
     CODE_LENGTH,
     useVerifyCodeController,
+    type VerifyCodeOptions,
 } from "@/features/profile/hooks/useVerifyCodeController";
-import { formatCountdown, maskEmail } from "@/features/profile/profileLabels";
+import { formatCountdown } from "@/features/profile/profileLabels";
 
 const FIRST_SLOT = '[data-slot="otp-slot"]';
 
@@ -28,14 +30,11 @@ const FIRST_SLOT = '[data-slot="otp-slot"]';
 export function VerifyCodeDialog({
     open,
     onOpenChange,
-    email,
-    onVerified,
     returnFocusTo,
-}: {
+    ...options
+}: VerifyCodeOptions & {
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    email: string;
-    onVerified: () => void;
     returnFocusTo: React.RefObject<HTMLElement | null>;
 }) {
     const contentRef = React.useRef<HTMLDivElement>(null);
@@ -68,16 +67,19 @@ export function VerifyCodeDialog({
                     <DialogDescription className="text-base leading-[normal]">
                         We sent a 6-digit security code to{" "}
                         <strong className="font-bold">
-                            {maskEmail(email)}
+                            {sentTo(options.challenge)}
                         </strong>
                         . Please enter it below.
+                        {!options.enabled && (
+                            <span className="text-foreground mt-3 block font-medium">
+                                Once this is off, your password alone will sign
+                                you in.
+                            </span>
+                        )}
                     </DialogDescription>
                 </DialogHeader>
                 {/* Mounted with the dialog, so each opening starts afresh. */}
-                <VerifyCodeForm
-                    onVerified={onVerified}
-                    onBusyChange={setBusy}
-                />
+                <VerifyCodeForm {...options} onBusyChange={setBusy} />
                 <DialogClose
                     disabled={busy}
                     render={
@@ -97,15 +99,14 @@ export function VerifyCodeDialog({
 }
 
 function VerifyCodeForm({
-    onVerified,
     onBusyChange,
-}: {
-    onVerified: () => void;
+    ...options
+}: VerifyCodeOptions & {
     onBusyChange: (busy: boolean) => void;
 }) {
     const codeRef = React.useRef<HTMLDivElement>(null);
-    const { formik, isLoading, secondsLeft, isResending, resend } =
-        useVerifyCodeController(onVerified);
+    const { formik, isLoading, canResend, secondsLeft, isResending, resend } =
+        useVerifyCodeController(options);
     const complete = formik.values.code.length === CODE_LENGTH;
 
     React.useEffect(() => {
@@ -143,28 +144,30 @@ function VerifyCodeForm({
                     className="**:data-[slot=otp-slot]:rounded-sm **:data-[slot=otp-slot]:text-[1.75rem] [&>label]:leading-4.5"
                 />
             </div>
-            <p className="text-muted-foreground flex flex-wrap items-center gap-1 text-sm">
-                Didn&rsquo;t get code?
-                {secondsLeft > 0 ? (
-                    <>
-                        {" "}
-                        Resend in{" "}
-                        <span className="text-primary font-semibold tabular-nums">
-                            {formatCountdown(secondsLeft)}
-                        </span>
-                    </>
-                ) : (
-                    <Button
-                        variant="link"
-                        className="font-semibold"
-                        loading={isResending}
-                        disabled={isLoading}
-                        onClick={() => void handleResend()}
-                    >
-                        Resend
-                    </Button>
-                )}
-            </p>
+            {canResend && (
+                <p className="text-muted-foreground flex flex-wrap items-center gap-1 text-sm">
+                    Didn&rsquo;t get code?
+                    {secondsLeft > 0 ? (
+                        <>
+                            {" "}
+                            Resend in{" "}
+                            <span className="text-primary font-semibold tabular-nums">
+                                {formatCountdown(secondsLeft)}
+                            </span>
+                        </>
+                    ) : (
+                        <Button
+                            variant="link"
+                            className="font-semibold"
+                            loading={isResending}
+                            disabled={isLoading}
+                            onClick={() => void handleResend()}
+                        >
+                            Resend
+                        </Button>
+                    )}
+                </p>
+            )}
             <div className="grid grid-cols-2 gap-3 pt-10">
                 <DialogClose
                     disabled={isLoading}

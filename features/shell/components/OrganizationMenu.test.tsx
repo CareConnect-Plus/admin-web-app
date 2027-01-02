@@ -1,9 +1,12 @@
 import { configureStore } from "@reduxjs/toolkit";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
-import authReducer, { login } from "@/features/auth/reducer/authSlice";
+import authReducer, {
+    login,
+    setAvatarUrl,
+} from "@/features/auth/reducer/authSlice";
 import { buildAccountNav } from "@/features/shell/nav";
 import { TestProviders } from "@/lib/test/TestProviders";
 import { stubAdminUser } from "@/mocks/fixtures/stubMe";
@@ -108,5 +111,39 @@ describe("OrganizationMenu", () => {
 
         expect(store.getState().auth.isAuthenticated).toBe(false);
         expect(router.replace).toHaveBeenCalledWith("/sign-in");
+    });
+});
+
+/** jsdom never loads an image, so let every one succeed. */
+function loadImages() {
+    vi.stubGlobal(
+        "Image",
+        class {
+            complete = true;
+            naturalWidth = 1;
+        },
+    );
+    onTestFinished(() => void vi.unstubAllGlobals());
+}
+
+describe("OrganizationMenu photo (spec 0033 AC-3)", () => {
+    it("shows the admin's photo beside their name", async () => {
+        loadImages();
+        const src = "https://x.test/new.png";
+        const store = renderMenu("admin@careconnect.test");
+        act(
+            () =>
+                void store.dispatch(
+                    setAvatarUrl({
+                        userId: stubAdminUser("admin@careconnect.test").id,
+                        avatarUrl: src,
+                    }),
+                ),
+        );
+        await userEvent.setup().click(card());
+        const menu = await screen.findByRole("menu");
+        await waitFor(() =>
+            expect(menu.querySelector(`img[src="${src}"]`)).toBeInTheDocument(),
+        );
     });
 });

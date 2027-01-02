@@ -618,6 +618,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/sys/admins/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Admin detail
+         * @description Account information, Access & Security, the open invitation, and a scheduled suspension or deactivation. 404 `ADMIN_NOT_FOUND`.
+         */
+        get: operations["platformAdminDetail"];
+        /**
+         * Edit admin
+         * @description Name and role; the email cannot be changed. 404 `ROLE_NOT_FOUND`. 409 `ROLE_INACTIVE`, `LAST_SUPER_ADMIN`, `LAST_SYSTEM_ROLE_HOLDER` or `DEACTIVATED`.
+         */
+        put: operations["editPlatformAdmin"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/tenant/training/matrix/{carerId}/reminder": {
         parameters: {
             query?: never;
@@ -2442,6 +2466,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/sys/profile/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload photo
+         * @description Form field `file`: PNG or JPG, at most 800 x 400 pixels and 2 MB. 400 `INVALID_IMAGE` or `IMAGE_TOO_LARGE`; 413 `FILE_TOO_LARGE`.
+         */
+        post: operations["uploadMyPhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/profile/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change password
+         * @description This device stays signed in; every other device is signed out and forgotten. 400 `INCORRECT_PASSWORD`, `PASSWORDS_DO_NOT_MATCH`, `WEAK_PASSWORD` or `PASSWORD_REUSED`; 429 `TOO_MANY_ATTEMPTS` after 5 wrong passwords, for 15 minutes.
+         */
+        post: operations["changeMyPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/profile/mfa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn 2FA on or off: send the code
+         * @description Emails a 6-digit code; nothing changes until it is verified. Resend with `POST /auth/mfa/resend` and the same `challengeId`. On dev, `devCode` holds the code. 409 `NO_CHANGE` or `MFA_COMPULSORY`.
+         */
+        post: operations["requestMfaChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/profile/mfa/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn 2FA on or off: verify the code
+         * @description 400 `INVALID_CODE` (`details.attemptsRemaining`), `CODE_EXPIRED` or `CHALLENGE_INVALID`; 429 `TOO_MANY_ATTEMPTS`. With 2FA off, sign-in answers `AUTHENTICATED` straight after the password.
+         */
+        post: operations["verifyMfaChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/sys/plans": {
         parameters: {
             query?: never;
@@ -2617,9 +2721,29 @@ export interface paths {
         put?: never;
         /**
          * Suspend, reactivate or deactivate admin
-         * @description Signs them out at once. 409 `CANNOT_CHANGE_SELF` or `LAST_SUPER_ADMIN`.
+         * @description Suspending or deactivating signs them out at once and needs a `reason`. With a later `effectiveDate` nothing changes yet: the change shows as `scheduledStatus` and replaces an earlier one. Deactivating is permanent. 400 `FIELD_REQUIRED` or `INVALID_DATE`. 409 `CANNOT_CHANGE_SELF`, `LAST_SUPER_ADMIN`, `NO_CHANGE`, `DEACTIVATED` or `STILL_INVITED`.
          */
         post: operations["suspendReactivateOrDeactivateAdmin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/admins/{id}/invitation/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resend invitation
+         * @description Emails a new link; the previous one stops working. On dev the response has `devInviteLink`. 409 `NOT_INVITED` when already accepted.
+         */
+        post: operations["resendPlatformInvitation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2781,7 +2905,7 @@ export interface paths {
         put?: never;
         /**
          * Resend the code
-         * @description Emails a new code; the old code stops working. Wait `resendAvailableInSeconds` (60) between sends; at most 5 resends.
+         * @description Emails a new code; the old code stops working. Also for the 2FA codes of My Profile. Wait `resendAvailableInSeconds` (60) between sends; at most 5 resends.
          */
         post: operations["resend"];
         delete?: never;
@@ -2821,7 +2945,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in (Welcome back)
-         * @description Checks email and password. Returns `MFA_REQUIRED` with a `challenge` (a 6-digit code is emailed), or `AUTHENTICATED` with a `session` when a valid `trustedDeviceToken` is sent. `rememberDevice` is the "Remember for 30 days" checkbox. On dev, `challenge.devCode` holds the code.
+         * @description Checks email and password. Returns `MFA_REQUIRED` with a `challenge` (a 6-digit code is emailed), or `AUTHENTICATED` with a `session` when a valid `trustedDeviceToken` is sent or the admin turned 2FA off in My Profile. `rememberDevice` is the "Remember for 30 days" checkbox. On dev, `challenge.devCode` holds the code.
          */
         post: operations["login"];
         delete?: never;
@@ -4922,6 +5046,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/sys/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My profile
+         * @description Name, email and role are read-only here.
+         */
+        get: operations["myProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/profile/logins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where you're logged in
+         * @description This device first, then the most recent; at most 10, including logins that have ended (`active` false).
+         */
+        get: operations["myLogins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/sys/plans/summary": {
         parameters: {
             query?: never;
@@ -5210,9 +5374,29 @@ export interface paths {
         };
         /**
          * Platform admin table
-         * @description `status` = ALL, ACTIVE, INVITED, SUSPENDED or DEACTIVATED. Invite with `POST /sys/admins/invites`.
+         * @description `status` = ALL, ACTIVE, INVITED (Pending Invitation), SUSPENDED or DEACTIVATED. Filters panel: `addedFrom` and `addedTo` (yyyy-mm-dd, both included), and `roleIds`, repeated or comma-separated. `search` matches name, email, role and admin ID.
          */
         get: operations["platformAdminTable"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/avatars/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Admin photo
+         * @description The address in `avatarUrl`. Needs no token, so it works in an image tag.
+         */
+        get: operations["adminPhoto"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5323,6 +5507,46 @@ export interface paths {
         post?: never;
         /** Cancel scheduled rate */
         delete: operations["cancelScheduledRate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/admins/{id}/scheduled-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Cancel a scheduled suspension or deactivation
+         * @description 404 `NOTHING_SCHEDULED`.
+         */
+        delete: operations["cancelScheduledStatus"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sys/admins/{id}/invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Cancel invitation
+         * @description The link stops working and the admin leaves the list, so the email can be invited again. 409 `NOT_INVITED` when already accepted.
+         */
+        delete: operations["cancelPlatformInvitation"];
         options?: never;
         head?: never;
         patch?: never;
@@ -6827,10 +7051,13 @@ export interface components {
             /** Format: int32 */
             financialRetentionYears: number;
             /**
-             * @description Optional.
+             * @deprecated
+             * @description Optional. Use auditExportFormats.
              * @enum {string}
              */
             auditExportFormat?: "CSV" | "PDF";
+            /** @description Optional. CSV, PDF or both. */
+            auditExportFormats?: string[];
             /** @description Optional. The checkbox: I confirm the data is hosted in this region. */
             confirmResidency?: boolean;
         };
@@ -6868,10 +7095,13 @@ export interface components {
             /** Format: int32 */
             financialRetentionYears: number;
             /**
-             * @description Can be null or missing.
+             * @deprecated
+             * @description Can be null or missing. The first of auditExportFormats; use that.
              * @enum {string|null}
              */
             auditExportFormat?: "CSV" | "PDF" | null;
+            /** @description CSV, PDF or both. */
+            auditExportFormats: string[];
         };
         Parameters: {
             /**
@@ -7093,6 +7323,103 @@ export interface components {
             createdByName?: string | null;
             /** @description Can be null or missing. */
             createdByRole?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AdminEditInput: {
+            fullName: string;
+            /**
+             * Format: uuid
+             * @description A platform role from GET /sys/roles.
+             */
+            roleId: string;
+        };
+        /** @description Only while the status is INVITED. */
+        AdminInvitation: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            sentAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            expiresAt?: string | null;
+            expired: boolean;
+        };
+        /** @description Null for the first admin, who was not invited. */
+        InvitedBy: {
+            name: string;
+            /** @description Can be null or missing. */
+            email?: string | null;
+            /** @description Can be null or missing. */
+            avatarUrl?: string | null;
+        };
+        PlatformAdminDetail: {
+            admin?: components["schemas"]["PlatformAdminRow"];
+            invitedBy?: components["schemas"]["InvitedBy"];
+            mfaEnabled: boolean;
+            /** Format: int64 */
+            activeSessions: number;
+            invitation?: components["schemas"]["AdminInvitation"];
+            scheduledStatus?: components["schemas"]["ScheduledStatus"];
+        };
+        PlatformAdminRow: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description Can be null or missing.
+             * @example ADM-00124
+             */
+            adminId?: string | null;
+            /** @description Can be null or missing. */
+            fullName?: string | null;
+            /** @description Can be null or missing. */
+            email?: string | null;
+            /** @description Can be null or missing. Photo link; works in an image tag. */
+            avatarUrl?: string | null;
+            /**
+             * Format: uuid
+             * @description Can be null or missing.
+             */
+            roleId?: string | null;
+            /** @description Can be null or missing. */
+            roleName?: string | null;
+            /**
+             * @description INVITED is Pending Invitation.
+             * @enum {string}
+             */
+            status: "ACTIVE" | "INVITED" | "SUSPENDED" | "DEACTIVATED";
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            lastLoginAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Date added.
+             */
+            createdAt: string;
+        };
+        /** @description A suspension or deactivation waiting for its effective date. */
+        ScheduledStatus: {
+            /** @enum {string} */
+            status: "SUSPENDED" | "DEACTIVATED";
+            /** @description Can be null or missing. */
+            reason?: string | null;
+            /** @description Can be null or missing. */
+            details?: string | null;
+            /**
+             * Format: date
+             * @description Can be null or missing.
+             */
+            effectiveDate?: string | null;
+            notifyAdmin: boolean;
+            /** @description Can be null or missing. */
+            createdByName?: string | null;
             /** Format: date-time */
             createdAt: string;
         };
@@ -7397,7 +7724,7 @@ export interface components {
              * @example TERMINATED_BY_ADMIN
              * @enum {string|null}
              */
-            endedReason?: "LOGOUT" | "IDLE_OR_MAX_LIFETIME" | "TERMINATED_BY_ADMIN" | "PASSWORD_RESET" | "ACCOUNT_DISABLED" | null;
+            endedReason?: "LOGOUT" | "IDLE_OR_MAX_LIFETIME" | "TERMINATED_BY_ADMIN" | "PASSWORD_RESET" | "PASSWORD_CHANGED" | "ACCOUNT_DISABLED" | null;
             /** @description Can be null or missing. */
             endedBy?: string | null;
             current: boolean;
@@ -8568,6 +8895,54 @@ export interface components {
             /** @description Optional. */
             note?: string;
         };
+        MyProfile: {
+            /**
+             * @description Can be null or missing.
+             * @example ADM-00124
+             */
+            adminId?: string | null;
+            /** @description Can be null or missing. The first word of the full name. */
+            firstName?: string | null;
+            /** @description Can be null or missing. The rest of the full name. */
+            lastName?: string | null;
+            /** @description Can be null or missing. */
+            fullName?: string | null;
+            /** @description Can be null or missing. */
+            email?: string | null;
+            /** @description Can be null or missing. */
+            roleName?: string | null;
+            /** @description Can be null or missing. Photo link; works in an image tag. Changes with each upload. */
+            avatarUrl?: string | null;
+            mfaEnabled: boolean;
+            /** @description False when the server makes 2FA compulsory: disable the switch. */
+            mfaCanBeTurnedOff: boolean;
+        };
+        ChangePasswordInput: {
+            currentPassword: string;
+            /** @description 8 to 72 characters with an uppercase letter, a lowercase letter, a number and a special character. */
+            newPassword: string;
+            confirmPassword: string;
+        };
+        MfaChangeInput: {
+            enabled: boolean;
+        };
+        Challenge: {
+            challengeId: string;
+            maskedEmail: string;
+            /** Format: int64 */
+            codeExpiresInSeconds: number;
+            /** Format: int64 */
+            resendAvailableInSeconds: number;
+            /** Format: int32 */
+            resendsRemaining: number;
+            /** @description Can be null or missing. */
+            devCode?: string | null;
+        };
+        MfaCodeInput: {
+            challengeId: string;
+            /** @example 123456 */
+            code: string;
+        };
         RateInput: {
             monthlyFee: number;
             annualFee: number;
@@ -8623,32 +8998,17 @@ export interface components {
         AdminStatusInput: {
             /** @enum {string} */
             status: "ACTIVE" | "SUSPENDED" | "DEACTIVATED";
-            /** @description Optional. */
+            /** @description Optional. Required to suspend or deactivate. At most 200 characters. */
             reason?: string;
-        };
-        PlatformAdminRow: {
-            /** Format: uuid */
-            id: string;
-            /** @description Can be null or missing. */
-            fullName?: string | null;
-            /** @description Can be null or missing. */
-            email?: string | null;
+            /** @description Optional. Additional details, at most 2000 characters. */
+            details?: string;
             /**
-             * Format: uuid
-             * @description Can be null or missing.
+             * Format: date
+             * @description Optional. Today when left out. A later date schedules the change for the start of that day, Lagos time.
              */
-            roleId?: string | null;
-            /** @description Can be null or missing. */
-            roleName?: string | null;
-            /** @enum {string} */
-            status: "ACTIVE" | "INVITED" | "SUSPENDED" | "DEACTIVATED";
-            /**
-             * Format: date-time
-             * @description Can be null or missing.
-             */
-            lastLoginAt?: string | null;
-            /** Format: date-time */
-            createdAt: string;
+            effectiveDate?: string;
+            /** @description Optional. Email the admin when the change takes effect. Default false. */
+            notifyAdmin?: boolean;
         };
         PlatformInviteRequest: {
             email: string;
@@ -8743,18 +9103,6 @@ export interface components {
             status: "MFA_REQUIRED" | "AUTHENTICATED" | "PASSWORD_SET";
             challenge?: components["schemas"]["Challenge"];
             session?: components["schemas"]["Tokens"];
-        };
-        Challenge: {
-            challengeId: string;
-            maskedEmail: string;
-            /** Format: int64 */
-            codeExpiresInSeconds: number;
-            /** Format: int64 */
-            resendAvailableInSeconds: number;
-            /** Format: int32 */
-            resendsRemaining: number;
-            /** @description Can be null or missing. */
-            devCode?: string | null;
         };
         ChallengeRequest: {
             challengeId: string;
@@ -10401,6 +10749,34 @@ export interface components {
             /** Format: int64 */
             notSet: number;
         };
+        MyLogin: {
+            /**
+             * @description Can be null or missing.
+             * @example SES-4DCD3ACF
+             */
+            sessionId?: string | null;
+            /**
+             * @description Can be null or missing.
+             * @example Chrome · macOS
+             */
+            device?: string | null;
+            /** @description Can be null or missing. */
+            ipAddress?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            signedInAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Can be null or missing.
+             */
+            lastActivityAt?: string | null;
+            /** @description Still signed in. */
+            active: boolean;
+            /** @description This device. */
+            current: boolean;
+        };
         PlanCards: {
             /** Format: int64 */
             total: number;
@@ -10716,6 +11092,8 @@ export interface components {
             email: string;
             /** @description Can be null or missing. */
             fullName?: string | null;
+            /** @description Can be null or missing. Photo link; works in an image tag */
+            avatarUrl?: string | null;
             /**
              * @description Account type, kept for compatibility; use assignedRole
              * @example ROLE_TENANT_ADMIN
@@ -12593,6 +12971,54 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Announcement"];
+                };
+            };
+        };
+    };
+    platformAdminDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlatformAdminDetail"];
+                };
+            };
+        };
+    };
+    editPlatformAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminEditInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlatformAdminDetail"];
                 };
             };
         };
@@ -15720,6 +16146,103 @@ export interface operations {
             };
         };
     };
+    uploadMyPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MyProfile"];
+                };
+            };
+        };
+    };
+    changeMyPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordInput"];
+            };
+        };
+        responses: {
+            /** @description Password changed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    requestMfaChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MfaChangeInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Challenge"];
+                };
+            };
+        };
+    };
+    verifyMfaChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MfaCodeInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MyProfile"];
+                };
+            };
+        };
+    };
     plans: {
         parameters: {
             query?: {
@@ -16018,7 +16541,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PlatformAdminRow"];
+                    "*/*": components["schemas"]["PlatformAdminDetail"];
+                };
+            };
+        };
+    };
+    resendPlatformInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InviteCreated"];
                 };
             };
         };
@@ -19823,6 +20368,46 @@ export interface operations {
             };
         };
     };
+    myProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MyProfile"];
+                };
+            };
+        };
+    };
+    myLogins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MyLogin"][];
+                };
+            };
+        };
+    };
     planCards: {
         parameters: {
             query?: never;
@@ -20166,6 +20751,9 @@ export interface operations {
             query?: {
                 status?: string;
                 search?: string;
+                roleIds?: string[];
+                addedFrom?: string;
+                addedTo?: string;
                 page?: number;
                 size?: number;
             };
@@ -20182,6 +20770,29 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PagePlatformAdminRow"];
+                };
+            };
+        };
+    };
+    adminPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                    "image/jpeg": string;
                 };
             };
         };
@@ -20324,6 +20935,48 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["RateDetail"];
                 };
+            };
+        };
+    };
+    cancelScheduledStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlatformAdminDetail"];
+                };
+            };
+        };
+    };
+    cancelPlatformInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

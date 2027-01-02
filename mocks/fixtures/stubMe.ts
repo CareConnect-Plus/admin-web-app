@@ -97,6 +97,7 @@ function fixtureMe(email: string): Me {
         sessionId: stubSessionId(n), // STUB: one per row, so "This device" marks only yours
         assignedRole: { id: idFor("10000000", n), name: roleName, status: "ACTIVE", isSystem }, // STUB:
         canManageAccess, // STUB:
+        avatarUrl: getMockStore().accounts[key]?.avatarUrl ?? null, // STUB:
         permissions: modules.map(moduleAccess), // STUB:
     }; // STUB:
 }

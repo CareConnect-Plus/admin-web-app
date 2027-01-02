@@ -70,13 +70,14 @@ anything that does not fit: if you already know how to build a feature, use
 | 39  | Tenant management                 | Slice 3    | in-progress |
 | 40  | Clinical management               | Slice 6    | in-progress |
 | 41  | Tenant finance                    | Slice 7    | in-progress |
+| 42  | Admin profile                     | Slice 3    | in-progress |
 
 ## Epics
 
 - [Foundations](foundations.md): A, B, 1 to 4, plus the shared patterns 17
   (realtime and alerts) and 20 (exports). 2 existing, 4 in progress, 2 planned.
-- [Access & people](access.md): 5 to 14, 34 to 36 and 39, sign in through
-  supervisors (FRD F-AD-01 to 05). 2 done, 5 in progress, 7 planned.
+- [Access & people](access.md): 5 to 14, 34 to 36, 39 and 42, sign in through
+  supervisors (FRD F-AD-01 to 05). 2 done, 6 in progress, 7 planned.
 - [Intake & clinical](care.md): 15, 16, 18, 19, 21 to 24, 37, 38 and 40 (FRD
   F-AD-06 to 12). 5 in progress, 6 planned.
 - [Finance](finance.md): 25 to 28 and 41 (FRD F-AD-13 to 16). 1 in progress, 3

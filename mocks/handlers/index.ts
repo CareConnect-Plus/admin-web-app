@@ -9,6 +9,7 @@ import { patientsHandlers } from "@/mocks/handlers/patients";
 import { pickersHandlers } from "@/mocks/handlers/pickers";
 import { platformDashboardHandlers } from "@/mocks/handlers/platformDashboard";
 import { plansHandlers } from "@/mocks/handlers/plans";
+import { profileHandlers } from "@/mocks/handlers/profile";
 import { renewalsHandlers } from "@/mocks/handlers/renewals";
 import { rolesHandlers } from "@/mocks/handlers/roles";
 import { sessionsHandlers } from "@/mocks/handlers/sessions";
@@ -29,6 +30,7 @@ export const handlersByGroup: Record<ApiGroup, RequestHandler[]> = {
     clinical: clinicalHandlers,
     finance: financeHandlers,
     platformDashboard: platformDashboardHandlers,
+    profile: profileHandlers,
 };
 
 /** The handlers of the groups that are not real (spec 0006 AC-15). */

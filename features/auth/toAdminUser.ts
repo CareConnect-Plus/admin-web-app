@@ -13,6 +13,7 @@ export function toAdminUser(me: Me): AdminUser {
         id: me.id,
         email: me.email,
         fullName: me.fullName,
+        avatarUrl: me.avatarUrl ?? null,
         portal: me.portal,
         tenantSlug: me.tenantSlug,
         organisationName: me.organisationName,

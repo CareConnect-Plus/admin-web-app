@@ -18,6 +18,7 @@ describe("toAdminUser", () => {
             id: me.id,
             email: "kyc@careconnect.test",
             fullName: "Stub KYC Officer",
+            avatarUrl: null,
             portal: "TENANT",
             tenantSlug: "brightcare",
             organisationName: "Bright Care",
@@ -26,6 +27,15 @@ describe("toAdminUser", () => {
             permissions: ["CARE_STAFF.read", "CARE_STAFF.write"],
             canManageAccess: false,
         });
+    });
+
+    it("carries the photo, and reads a missing one as none (spec 0033 AC-1)", () => {
+        const me = stubMe("kyc@careconnect.test");
+        const avatarUrl = "https://x.test/kyc.png";
+        expect(toAdminUser({ ...me, avatarUrl }).avatarUrl).toBe(avatarUrl);
+        expect(
+            toAdminUser({ ...me, avatarUrl: undefined } as never).avatarUrl,
+        ).toBeNull();
     });
 
     it("does not store the legacy role string", () => {

@@ -1,10 +1,13 @@
 import { configureStore } from "@reduxjs/toolkit";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { TestProviders } from "@/lib/test/TestProviders";
 
-import authReducer, { login } from "@/features/auth/reducer/authSlice";
+import authReducer, {
+    login,
+    setAvatarUrl,
+} from "@/features/auth/reducer/authSlice";
 import type { AdminUser } from "@/features/auth/types";
 import { stubAdminUser } from "@/mocks/fixtures/stubMe";
 
@@ -216,6 +219,51 @@ describe("AccountMenu profile link", () => {
             within(menu).getByRole("menuitem", { name: "View profile" }),
         ).toHaveAttribute("href", "/profile");
     });
+});
+
+/** jsdom never loads an image, so let every one succeed. */
+function loadImages() {
+    vi.stubGlobal(
+        "Image",
+        class {
+            complete = true;
+            naturalWidth = 1;
+        },
+    );
+    onTestFinished(() => void vi.unstubAllGlobals());
+}
+
+describe("AccountMenu photo (spec 0033 AC-3)", () => {
+    it.each(["card", "avatar"] as const)(
+        "shows a newly saved photo on the %s and in its open menu",
+        async variant => {
+            loadImages();
+            const src = "https://x.test/new.png";
+            const { store, container } = renderMenu(variant);
+            expect(container.querySelector("img")).not.toBeInTheDocument();
+
+            act(
+                () =>
+                    void store.dispatch(
+                        setAvatarUrl({
+                            userId: KYC_OFFICER.id,
+                            avatarUrl: src,
+                        }),
+                    ),
+            );
+            await waitFor(() =>
+                expect(container.querySelector("img")).toHaveAttribute(
+                    "src",
+                    src,
+                ),
+            );
+            await userEvent.setup().click(screen.getByRole("button"));
+            const menu = await screen.findByRole("menu");
+            await waitFor(() =>
+                expect(menu.querySelector("img")).toHaveAttribute("src", src),
+            );
+        },
+    );
 });
 
 describe("AccountMenu signed out", () => {

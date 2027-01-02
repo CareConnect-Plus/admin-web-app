@@ -53,7 +53,7 @@ describe("sessions domain types", () => {
             NonNullable<Schema<"SessionDetail">["endedReason"]>
         >().toEqualTypeOf<SessionEndedReason>();
         expect(SESSION_STATUSES).toHaveLength(5);
-        expect(SESSION_ENDED_REASONS).toHaveLength(5);
+        expect(SESSION_ENDED_REASONS).toHaveLength(6);
     });
 
     it("match the list query's enums exactly", () => {

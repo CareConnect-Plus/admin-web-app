@@ -42,12 +42,16 @@
       "description": "Earnings settlement, payouts, invoices, direct debit, pay bands, deductions and reports. Needs Finance: Read to view, Write to change. Amounts are in naira. No bank transfer or debit is made by the API: finance records the result."
     },
     {
-      "name": "24. Platform Settings",
-      "description": "System parameters, regulatory settings and platform admins. Needs System Configuration (Access Management for admins)."
-    },
-    {
       "name": "04. Tenant Dashboard",
       "description": "Operational Dashboard. Needs Read on Dashboard. \"Today\" and the billing month are Nigerian time."
+    },
+    {
+      "name": "27. Admin Management",
+      "description": "The platform's own admins (Settings → Admins). Add Admin is `POST /sys/admins/invites` with the roles from `GET /sys/roles`. Needs Access Management: Read to view, Configure to change."
+    },
+    {
+      "name": "24. Platform Settings",
+      "description": "System parameters and regulatory settings. Needs System Configuration."
     },
     {
       "name": "12. Pickers",
@@ -72,6 +76,10 @@
     {
       "name": "17. Support",
       "description": "Tickets opened in the mobile app. Needs Support: Read to view, Write to work on them. A ticket is due 2 hours after it was opened."
+    },
+    {
+      "name": "28. My Profile",
+      "description": "The signed-in Super Admin's own photo, password, two-factor authentication and logins. Open to every platform role."
     },
     {
       "name": "05. Visits & Operations",
@@ -2331,6 +2339,80 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/Announcement"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/sys/admins/{id}": {
+      "get": {
+        "tags": [
+          "27. Admin Management"
+        ],
+        "summary": "Admin detail",
+        "description": "Account information, Access & Security, the open invitation, and a scheduled suspension or deactivation. 404 `ADMIN_NOT_FOUND`.",
+        "operationId": "platformAdminDetail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformAdminDetail"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "27. Admin Management"
+        ],
+        "summary": "Edit admin",
+        "description": "Name and role; the email cannot be changed. 404 `ROLE_NOT_FOUND`. 409 `ROLE_INACTIVE`, `LAST_SUPER_ADMIN`, `LAST_SYSTEM_ROLE_HOLDER` or `DEACTIVATED`.",
+        "operationId": "editPlatformAdmin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminEditInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformAdminDetail"
                 }
               }
             }
@@ -7354,6 +7436,135 @@
         }
       }
     },
+    "/api/v1/admin/sys/profile/photo": {
+      "post": {
+        "tags": [
+          "28. My Profile"
+        ],
+        "summary": "Upload photo",
+        "description": "Form field `file`: PNG or JPG, at most 800 x 400 pixels and 2 MB. 400 `INVALID_IMAGE` or `IMAGE_TOO_LARGE`; 413 `FILE_TOO_LARGE`.",
+        "operationId": "uploadMyPhoto",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "required": [
+                  "file"
+                ],
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyProfile"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/sys/profile/password": {
+      "post": {
+        "tags": [
+          "28. My Profile"
+        ],
+        "summary": "Change password",
+        "description": "This device stays signed in; every other device is signed out and forgotten. 400 `INCORRECT_PASSWORD`, `PASSWORDS_DO_NOT_MATCH`, `WEAK_PASSWORD` or `PASSWORD_REUSED`; 429 `TOO_MANY_ATTEMPTS` after 5 wrong passwords, for 15 minutes.",
+        "operationId": "changeMyPassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Password changed"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/sys/profile/mfa": {
+      "post": {
+        "tags": [
+          "28. My Profile"
+        ],
+        "summary": "Turn 2FA on or off: send the code",
+        "description": "Emails a 6-digit code; nothing changes until it is verified. Resend with `POST /auth/mfa/resend` and the same `challengeId`. On dev, `devCode` holds the code. 409 `NO_CHANGE` or `MFA_COMPULSORY`.",
+        "operationId": "requestMfaChange",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaChangeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Challenge"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/sys/profile/mfa/verify": {
+      "post": {
+        "tags": [
+          "28. My Profile"
+        ],
+        "summary": "Turn 2FA on or off: verify the code",
+        "description": "400 `INVALID_CODE` (`details.attemptsRemaining`), `CODE_EXPIRED` or `CHALLENGE_INVALID`; 429 `TOO_MANY_ATTEMPTS`. With 2FA off, sign-in answers `AUTHENTICATED` straight after the password.",
+        "operationId": "verifyMfaChange",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaCodeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyProfile"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/sys/plans": {
       "get": {
         "tags": [
@@ -7779,10 +7990,10 @@
     "/api/v1/admin/sys/admins/{id}/status": {
       "post": {
         "tags": [
-          "24. Platform Settings"
+          "27. Admin Management"
         ],
         "summary": "Suspend, reactivate or deactivate admin",
-        "description": "Signs them out at once. 409 `CANNOT_CHANGE_SELF` or `LAST_SUPER_ADMIN`.",
+        "description": "Suspending or deactivating signs them out at once and needs a `reason`. With a later `effectiveDate` nothing changes yet: the change shows as `scheduledStatus` and replaces an earlier one. Deactivating is permanent. 400 `FIELD_REQUIRED` or `INVALID_DATE`. 409 `CANNOT_CHANGE_SELF`, `LAST_SUPER_ADMIN`, `NO_CHANGE`, `DEACTIVATED` or `STILL_INVITED`.",
         "operationId": "suspendReactivateOrDeactivateAdmin",
         "parameters": [
           {
@@ -7811,7 +8022,40 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/PlatformAdminRow"
+                  "$ref": "#/components/schemas/PlatformAdminDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/sys/admins/{id}/invitation/resend": {
+      "post": {
+        "tags": [
+          "27. Admin Management"
+        ],
+        "summary": "Resend invitation",
+        "description": "Emails a new link; the previous one stops working. On dev the response has `devInviteLink`. 409 `NOT_INVITED` when already accepted.",
+        "operationId": "resendPlatformInvitation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteCreated"
                 }
               }
             }
@@ -8288,7 +8532,7 @@
           "01. Authentication"
         ],
         "summary": "Resend the code",
-        "description": "Emails a new code; the old code stops working. Wait `resendAvailableInSeconds` (60) between sends; at most 5 resends.",
+        "description": "Emails a new code; the old code stops working. Also for the 2FA codes of My Profile. Wait `resendAvailableInSeconds` (60) between sends; at most 5 resends.",
         "operationId": "resend",
         "requestBody": {
           "content": {
@@ -8366,7 +8610,7 @@
           "01. Authentication"
         ],
         "summary": "Sign in (Welcome back)",
-        "description": "Checks email and password. Returns `MFA_REQUIRED` with a `challenge` (a 6-digit code is emailed), or `AUTHENTICATED` with a `session` when a valid `trustedDeviceToken` is sent. `rememberDevice` is the \"Remember for 30 days\" checkbox. On dev, `challenge.devCode` holds the code.",
+        "description": "Checks email and password. Returns `MFA_REQUIRED` with a `challenge` (a 6-digit code is emailed), or `AUTHENTICATED` with a `session` when a valid `trustedDeviceToken` is sent or the admin turned 2FA off in My Profile. `rememberDevice` is the \"Remember for 30 days\" checkbox. On dev, `challenge.devCode` holds the code.",
         "operationId": "login",
         "requestBody": {
           "content": {
@@ -13673,6 +13917,53 @@
         }
       }
     },
+    "/api/v1/admin/sys/profile": {
+      "get": {
+        "tags": [
+          "28. My Profile"
+        ],
+        "summary": "My profile",
+        "description": "Name, email and role are read-only here.",
+        "operationId": "myProfile",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyProfile"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/sys/profile/logins": {
+      "get": {
+        "tags": [
+          "28. My Profile"
+        ],
+        "summary": "Where you're logged in",
+        "description": "This device first, then the most recent; at most 10, including logins that have ended (`active` false).",
+        "operationId": "myLogins",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MyLogin"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/sys/plans/summary": {
       "get": {
         "tags": [
@@ -14262,7 +14553,7 @@
     "/api/v1/admin/sys/admins/summary": {
       "get": {
         "tags": [
-          "24. Platform Settings"
+          "27. Admin Management"
         ],
         "summary": "Platform admin cards",
         "operationId": "platformAdminCards",
@@ -14283,10 +14574,10 @@
     "/api/v1/admin/sys/admins/directory": {
       "get": {
         "tags": [
-          "24. Platform Settings"
+          "27. Admin Management"
         ],
         "summary": "Platform admin table",
-        "description": "`status` = ALL, ACTIVE, INVITED, SUSPENDED or DEACTIVATED. Invite with `POST /sys/admins/invites`.",
+        "description": "`status` = ALL, ACTIVE, INVITED (Pending Invitation), SUSPENDED or DEACTIVATED. Filters panel: `addedFrom` and `addedTo` (yyyy-mm-dd, both included), and `roleIds`, repeated or comma-separated. `search` matches name, email, role and admin ID.",
         "operationId": "platformAdminTable",
         "parameters": [
           {
@@ -14303,6 +14594,36 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "roleIds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "name": "addedFrom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "addedTo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
             }
           },
           {
@@ -14338,6 +14659,46 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/admin/avatars/{key}": {
+      "get": {
+        "tags": [
+          "28. My Profile"
+        ],
+        "summary": "Admin photo",
+        "description": "The address in `avatarUrl`. Needs no token, so it works in an image tag.",
+        "operationId": "adminPhoto",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The image",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": []
       }
     },
     "/api/v1/admin/auth/me": {
@@ -14543,6 +14904,65 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/sys/admins/{id}/scheduled-status": {
+      "delete": {
+        "tags": [
+          "27. Admin Management"
+        ],
+        "summary": "Cancel a scheduled suspension or deactivation",
+        "description": "404 `NOTHING_SCHEDULED`.",
+        "operationId": "cancelScheduledStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformAdminDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/sys/admins/{id}/invitation": {
+      "delete": {
+        "tags": [
+          "27. Admin Management"
+        ],
+        "summary": "Cancel invitation",
+        "description": "The link stops working and the admin leaves the list, so the email can be invited again. 409 `NOT_INVITED` when already accepted.",
+        "operationId": "cancelPlatformInvitation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
           }
         }
       }
@@ -17955,11 +18375,20 @@
           },
           "auditExportFormat": {
             "type": "string",
-            "description": "Optional.",
+            "description": "Optional. Use auditExportFormats.",
+            "deprecated": true,
             "enum": [
               "CSV",
               "PDF"
             ]
+          },
+          "auditExportFormats": {
+            "type": "array",
+            "description": "Optional. CSV, PDF or both.",
+            "items": {
+              "type": "string",
+              "description": "CSV, PDF or both."
+            }
           },
           "confirmResidency": {
             "type": "boolean",
@@ -17969,6 +18398,7 @@
       },
       "Regulatory": {
         "required": [
+          "auditExportFormats",
           "auditRetentionYears",
           "financialRetentionYears",
           "patientRetentionYears",
@@ -18034,12 +18464,21 @@
           },
           "auditExportFormat": {
             "type": "string",
-            "description": "Can be null or missing.",
+            "description": "Can be null or missing. The first of auditExportFormats; use that.",
             "nullable": true,
+            "deprecated": true,
             "enum": [
               "CSV",
               "PDF"
             ]
+          },
+          "auditExportFormats": {
+            "type": "array",
+            "description": "CSV, PDF or both.",
+            "items": {
+              "type": "string",
+              "description": "CSV, PDF or both."
+            }
           }
         }
       },
@@ -18485,6 +18924,215 @@
             "format": "date-time"
           }
         }
+      },
+      "AdminEditInput": {
+        "required": [
+          "fullName",
+          "roleId"
+        ],
+        "type": "object",
+        "properties": {
+          "fullName": {
+            "type": "string"
+          },
+          "roleId": {
+            "type": "string",
+            "description": "A platform role from GET /sys/roles.",
+            "format": "uuid"
+          }
+        }
+      },
+      "AdminInvitation": {
+        "required": [
+          "expired",
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sentAt": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "format": "date-time",
+            "nullable": true
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "format": "date-time",
+            "nullable": true
+          },
+          "expired": {
+            "type": "boolean"
+          }
+        },
+        "description": "Only while the status is INVITED."
+      },
+      "InvitedBy": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
+          },
+          "avatarUrl": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
+          }
+        },
+        "description": "Null for the first admin, who was not invited."
+      },
+      "PlatformAdminDetail": {
+        "required": [
+          "activeSessions",
+          "mfaEnabled"
+        ],
+        "type": "object",
+        "properties": {
+          "admin": {
+            "$ref": "#/components/schemas/PlatformAdminRow"
+          },
+          "invitedBy": {
+            "$ref": "#/components/schemas/InvitedBy"
+          },
+          "mfaEnabled": {
+            "type": "boolean"
+          },
+          "activeSessions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "invitation": {
+            "$ref": "#/components/schemas/AdminInvitation"
+          },
+          "scheduledStatus": {
+            "$ref": "#/components/schemas/ScheduledStatus"
+          }
+        }
+      },
+      "PlatformAdminRow": {
+        "required": [
+          "createdAt",
+          "id",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "adminId": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true,
+            "example": "ADM-00124"
+          },
+          "fullName": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
+          },
+          "avatarUrl": {
+            "type": "string",
+            "description": "Can be null or missing. Photo link; works in an image tag.",
+            "nullable": true
+          },
+          "roleId": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "format": "uuid",
+            "nullable": true
+          },
+          "roleName": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "description": "INVITED is Pending Invitation.",
+            "enum": [
+              "ACTIVE",
+              "INVITED",
+              "SUSPENDED",
+              "DEACTIVATED"
+            ]
+          },
+          "lastLoginAt": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "format": "date-time",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "Date added.",
+            "format": "date-time"
+          }
+        }
+      },
+      "ScheduledStatus": {
+        "required": [
+          "createdAt",
+          "notifyAdmin",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "SUSPENDED",
+              "DEACTIVATED"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
+          },
+          "details": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
+          },
+          "effectiveDate": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "format": "date",
+            "nullable": true
+          },
+          "notifyAdmin": {
+            "type": "boolean"
+          },
+          "createdByName": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "A suspension or deactivation waiting for its effective date."
       },
       "ReminderInput": {
         "required": [
@@ -19210,6 +19858,7 @@
               "IDLE_OR_MAX_LIFETIME",
               "TERMINATED_BY_ADMIN",
               "PASSWORD_RESET",
+              "PASSWORD_CHANGED",
               "ACCOUNT_DISABLED"
             ]
           },
@@ -21960,6 +22609,140 @@
           }
         }
       },
+      "MyProfile": {
+        "required": [
+          "mfaCanBeTurnedOff",
+          "mfaEnabled"
+        ],
+        "type": "object",
+        "properties": {
+          "adminId": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true,
+            "example": "ADM-00124"
+          },
+          "firstName": {
+            "type": "string",
+            "description": "Can be null or missing. The first word of the full name.",
+            "nullable": true
+          },
+          "lastName": {
+            "type": "string",
+            "description": "Can be null or missing. The rest of the full name.",
+            "nullable": true
+          },
+          "fullName": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
+          },
+          "roleName": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
+          },
+          "avatarUrl": {
+            "type": "string",
+            "description": "Can be null or missing. Photo link; works in an image tag. Changes with each upload.",
+            "nullable": true
+          },
+          "mfaEnabled": {
+            "type": "boolean"
+          },
+          "mfaCanBeTurnedOff": {
+            "type": "boolean",
+            "description": "False when the server makes 2FA compulsory: disable the switch."
+          }
+        }
+      },
+      "ChangePasswordInput": {
+        "required": [
+          "confirmPassword",
+          "currentPassword",
+          "newPassword"
+        ],
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "type": "string"
+          },
+          "newPassword": {
+            "type": "string",
+            "description": "8 to 72 characters with an uppercase letter, a lowercase letter, a number and a special character."
+          },
+          "confirmPassword": {
+            "type": "string"
+          }
+        }
+      },
+      "MfaChangeInput": {
+        "required": [
+          "enabled"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Challenge": {
+        "required": [
+          "challengeId",
+          "codeExpiresInSeconds",
+          "maskedEmail",
+          "resendAvailableInSeconds",
+          "resendsRemaining"
+        ],
+        "type": "object",
+        "properties": {
+          "challengeId": {
+            "type": "string"
+          },
+          "maskedEmail": {
+            "type": "string"
+          },
+          "codeExpiresInSeconds": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "resendAvailableInSeconds": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "resendsRemaining": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "devCode": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
+          }
+        }
+      },
+      "MfaCodeInput": {
+        "required": [
+          "challengeId",
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "challengeId": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "example": "123456"
+          }
+        }
+      },
       "RateInput": {
         "required": [
           "annualFee",
@@ -22096,61 +22879,20 @@
           },
           "reason": {
             "type": "string",
-            "description": "Optional."
-          }
-        }
-      },
-      "PlatformAdminRow": {
-        "required": [
-          "createdAt",
-          "id",
-          "status"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
+            "description": "Optional. Required to suspend or deactivate. At most 200 characters."
           },
-          "fullName": {
+          "details": {
             "type": "string",
-            "description": "Can be null or missing.",
-            "nullable": true
+            "description": "Optional. Additional details, at most 2000 characters."
           },
-          "email": {
+          "effectiveDate": {
             "type": "string",
-            "description": "Can be null or missing.",
-            "nullable": true
+            "description": "Optional. Today when left out. A later date schedules the change for the start of that day, Lagos time.",
+            "format": "date"
           },
-          "roleId": {
-            "type": "string",
-            "description": "Can be null or missing.",
-            "format": "uuid",
-            "nullable": true
-          },
-          "roleName": {
-            "type": "string",
-            "description": "Can be null or missing.",
-            "nullable": true
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "ACTIVE",
-              "INVITED",
-              "SUSPENDED",
-              "DEACTIVATED"
-            ]
-          },
-          "lastLoginAt": {
-            "type": "string",
-            "description": "Can be null or missing.",
-            "format": "date-time",
-            "nullable": true
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
+          "notifyAdmin": {
+            "type": "boolean",
+            "description": "Optional. Email the admin when the change takes effect. Default false."
           }
         }
       },
@@ -22425,41 +23167,6 @@
           },
           "session": {
             "$ref": "#/components/schemas/Tokens"
-          }
-        }
-      },
-      "Challenge": {
-        "required": [
-          "challengeId",
-          "codeExpiresInSeconds",
-          "maskedEmail",
-          "resendAvailableInSeconds",
-          "resendsRemaining"
-        ],
-        "type": "object",
-        "properties": {
-          "challengeId": {
-            "type": "string"
-          },
-          "maskedEmail": {
-            "type": "string"
-          },
-          "codeExpiresInSeconds": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "resendAvailableInSeconds": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "resendsRemaining": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "devCode": {
-            "type": "string",
-            "description": "Can be null or missing.",
-            "nullable": true
           }
         }
       },
@@ -26573,6 +27280,52 @@
           }
         }
       },
+      "MyLogin": {
+        "required": [
+          "active",
+          "current"
+        ],
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true,
+            "example": "SES-4DCD3ACF"
+          },
+          "device": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true,
+            "example": "Chrome · macOS"
+          },
+          "ipAddress": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "nullable": true
+          },
+          "signedInAt": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lastActivityAt": {
+            "type": "string",
+            "description": "Can be null or missing.",
+            "format": "date-time",
+            "nullable": true
+          },
+          "active": {
+            "type": "boolean",
+            "description": "Still signed in."
+          },
+          "current": {
+            "type": "boolean",
+            "description": "This device."
+          }
+        }
+      },
       "PlanCards": {
         "required": [
           "active",
@@ -27453,6 +28206,11 @@
           "fullName": {
             "type": "string",
             "description": "Can be null or missing.",
+            "nullable": true
+          },
+          "avatarUrl": {
+            "type": "string",
+            "description": "Can be null or missing. Photo link; works in an image tag",
             "nullable": true
           },
           "role": {

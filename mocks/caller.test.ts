@@ -57,6 +57,7 @@ describe("mockCaller with auth mocked", () => {
         expect(result.caller).toEqual({
             email: PLATFORM_EMAIL,
             fullName: stubMe(PLATFORM_EMAIL).fullName,
+            roleName: "Platform Owner",
             portal: "PLATFORM",
             sessionId: stubMe(PLATFORM_EMAIL).sessionId,
             permissions: stubAdminUser(PLATFORM_EMAIL).permissions,
@@ -104,6 +105,7 @@ describe("mockCaller with auth real", () => {
         expect(result.caller).toEqual({
             email: "real.admin@example.com",
             fullName: "Real Admin",
+            roleName: "Platform Owner",
             portal: "PLATFORM",
             sessionId: realAdmin.sessionId,
             permissions: realAdmin.permissions,

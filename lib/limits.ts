@@ -37,4 +37,9 @@ export const LIMITS = {
         name: { min: 2, max: 60 },
         description: { min: 1, max: 500 },
     },
+    /**
+     * Only described in the doc. The shortest length is the sign in rule
+     * (`meetsPasswordRules`), which is stricter than the API's 8.
+     */
+    password: { min: 12, max: 72 },
 } as const;

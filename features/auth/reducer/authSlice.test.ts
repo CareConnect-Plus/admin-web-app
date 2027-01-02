@@ -8,6 +8,7 @@ import reducer, {
     login,
     logout,
     selectPermissions,
+    setAvatarUrl,
     setPermissions,
 } from "./authSlice";
 
@@ -66,5 +67,28 @@ describe("authSlice permissions", () => {
     it("clears permissions on logout", () => {
         const state = reducer(signedIn(), logout());
         expect(selectPermissions({ auth: state })).toEqual([]);
+    });
+});
+
+describe("authSlice photo (spec 0033 AC-3)", () => {
+    const photo = (avatarUrl: string | null, userId = user.id) =>
+        setAvatarUrl({ userId, avatarUrl });
+
+    it("replaces only the photo, and can remove it", () => {
+        const before = signedIn();
+        const changed = reducer(before, photo("https://x.test/new.png"));
+        expect(changed.user).toEqual({
+            ...before.user,
+            avatarUrl: "https://x.test/new.png",
+        });
+        expect(reducer(changed, photo(null)).user?.avatarUrl).toBeNull();
+    });
+
+    it("ignores a late answer after signing out, or for another admin", () => {
+        const late = photo("https://x.test/new.png");
+        expect(reducer(signedOut(), late)).toEqual(signedOut());
+        const other = photo("https://x.test/new.png", "someone-else");
+        const before = signedIn();
+        expect(reducer(before, other)).toEqual(before);
     });
 });

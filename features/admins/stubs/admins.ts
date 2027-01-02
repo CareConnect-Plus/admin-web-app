@@ -91,6 +91,8 @@ function sample(
     return {
         admin: {
             id: `${prefix}-${code}`,
+            adminId: `ADM-${code}`,
+            avatarUrl: more.avatarUrl ?? null,
             fullName,
             email: `${fullName.toLowerCase().replace(" ", ".")}@${domain}`,
             roleId: role.id,
@@ -100,7 +102,6 @@ function sample(
             createdAt,
         },
         reference: `ADM-${code}`,
-        avatarUrl: more.avatarUrl ?? null,
         mfaEnabled: status !== "INVITED",
         activeSessions: more.sessions ?? 0,
         invitedBy,
@@ -324,6 +325,8 @@ export async function inviteAdminStub(
         {
             admin: {
                 id: `${SAMPLE_BASE[portal].prefix}-${code}`,
+                adminId: `ADM-${code}`,
+                avatarUrl: null,
                 ...input,
                 roleName: roleName(portal, input.roleId),
                 status: "INVITED",
@@ -331,7 +334,6 @@ export async function inviteAdminStub(
                 createdAt: new Date().toISOString(),
             },
             reference: `ADM-${code}`,
-            avatarUrl: null,
             mfaEnabled: false,
             activeSessions: 0,
             invitedBy,

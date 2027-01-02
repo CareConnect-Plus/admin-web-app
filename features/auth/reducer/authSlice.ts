@@ -30,6 +30,18 @@ const authSlice = createSlice({
                 state.user.permissions = action.payload;
             }
         },
+        /**
+         * An admin's new photo. Does nothing once they have signed out, so a
+         * late answer never lands on whoever signed in next.
+         */
+        setAvatarUrl(
+            state,
+            action: PayloadAction<{ userId: string; avatarUrl: string | null }>,
+        ) {
+            if (state.user?.id === action.payload.userId) {
+                state.user.avatarUrl = action.payload.avatarUrl;
+            }
+        },
         logout(state) {
             state.isAuthenticated = false;
             state.user = null;
@@ -38,7 +50,8 @@ const authSlice = createSlice({
     },
 });
 
-export const { login, logout, setPermissions } = authSlice.actions;
+export const { login, logout, setAvatarUrl, setPermissions } =
+    authSlice.actions;
 
 export const selectIsAuthenticated = (state: { auth: AuthState }) =>
     state.auth.isAuthenticated;

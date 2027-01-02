@@ -73,6 +73,11 @@ describe("LIMITS", () => {
         });
     });
 
+    it("keeps the longest password the API accepts", () => {
+        // From the `ChangePasswordInput` description (spec 0033).
+        expect(LIMITS.password).toEqual({ min: 12, max: 72 });
+    });
+
     it("exposes nested values", () => {
         expect(LIMITS.shift.cancelReason).toBe(500);
     });

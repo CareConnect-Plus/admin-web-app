@@ -63,7 +63,7 @@ export type ModuleAccess = Domain<Schema<"ModuleAccess">>;
 /** `GET /auth/me`: the signed in admin, as the API returns it. */
 export type Me = Domain<
     Schema<"MeResponse">,
-    "tenantSlug",
+    "tenantSlug" | "avatarUrl",
     {
         portal: Portal;
         assignedRole: AssignedRole;
@@ -104,6 +104,8 @@ export type AdminUser = {
     id: UserId;
     email: string;
     fullName: string;
+    /** Their photo, which needs no token to load; null without one. */
+    avatarUrl: string | null;
     portal: Portal;
     tenantSlug: string | null;
     organisationName: string;

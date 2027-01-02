@@ -253,6 +253,31 @@ sent again; an admin who may only view sees no action.
 - Spec: [0029](../specs/0029-tenant-management-ui/index.md) · code in
   `features/tenants/`, `app/(admin)/tenants/`
 
+### 42. Admin profile · in-progress · GA · from spec 0033
+
+An admin's own account, at `/profile`. Super Admins change their photo and
+password, turn emailed sign in codes on or off, and see their logins. Tenant
+admins see their details only, until the backend has profile endpoints for them.
+**Done when:** a Super Admin can do all four and is told the effect before
+turning codes off or changing a password; the switch always shows the server's
+setting; a lost answer never claims success or failure; a tenant admin sees no
+control and is told what cannot be changed yet.
+
+- [x] Design it (spec): `/architect admin profile`
+- [x] Build it: `/develop admin profile`
+    - [x] First build, connected to the API: photo, password, email
+          authentication, logins, and the tenant view (AC-1 to AC-6, AC-8,
+          AC-14)
+    - [x] Lost answers and missing values: code ended, header photo, sign in
+          time (AC-5, AC-7, AC-9)
+    - [x] Warnings and wording on the cards and the code dialog (AC-10 to AC-13)
+- [ ] Verify it: `/check verify admin profile`
+- [x] Test it: `/test admin profile`
+- [x] Review it (fresh model): `/check review admin profile`
+- [x] Document it: `/document admin profile`
+- Spec: [0033](../specs/0033-admin-profile-ui/index.md) · code in
+  `features/profile/`, `app/(admin)/profile/`
+
 ### 34. Role editing extras · needs a decision · from spec 0007
 
 The parts of role management that the Figma and the API do not cover yet: clone

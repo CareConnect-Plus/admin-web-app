@@ -67,6 +67,7 @@ const REASON_LABELS: Record<SessionEndedReason, string> = {
     IDLE_OR_MAX_LIFETIME: "Idle or time limit reached",
     TERMINATED_BY_ADMIN: "Terminated by an admin",
     PASSWORD_RESET: "Password reset",
+    PASSWORD_CHANGED: "Password changed",
     ACCOUNT_DISABLED: "Account disabled",
 };
 

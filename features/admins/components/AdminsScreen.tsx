@@ -78,11 +78,11 @@ const COLUMNS: DataTableColumn<PlatformAdminDetail>[] = [
     {
         id: "name",
         header: "Admin Name",
-        cell: ({ admin, avatarUrl }) => (
+        cell: ({ admin }) => (
             <span className="flex items-center gap-3 text-base leading-5.25">
                 <Avatar
                     name={adminName(admin)}
-                    src={avatarUrl}
+                    src={admin.avatarUrl}
                     size="md"
                     decorative
                 />

@@ -66,6 +66,7 @@ describe("sessionEndedReasonLabel (AC-16)", () => {
         ["IDLE_OR_MAX_LIFETIME", "Idle or time limit reached"],
         ["TERMINATED_BY_ADMIN", "Terminated by an admin"],
         ["PASSWORD_RESET", "Password reset"],
+        ["PASSWORD_CHANGED", "Password changed"],
         ["ACCOUNT_DISABLED", "Account disabled"],
     ])("labels %s as %s", (reason, label) => {
         expect(sessionEndedReasonLabel(reason)).toBe(label);

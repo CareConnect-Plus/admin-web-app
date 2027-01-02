@@ -58,7 +58,13 @@ export type AssignRoleInput = Input<Schema<"AssignRequest">>;
  */
 export type PlatformAdmin = Domain<
     Schema<"PlatformAdminRow">,
-    "fullName" | "email" | "roleId" | "roleName" | "lastLoginAt"
+    | "adminId"
+    | "avatarUrl"
+    | "fullName"
+    | "email"
+    | "roleId"
+    | "roleName"
+    | "lastLoginAt"
 >;
 
 export type PlatformAdminStatus = PlatformAdmin["status"];
@@ -73,7 +79,6 @@ export type PlatformAdminDetail = {
     admin: PlatformAdmin;
     /** "ADM-00124". */
     reference: string;
-    avatarUrl: string | null;
     mfaEnabled: boolean;
     activeSessions: number;
     invitedBy: { name: string; avatarUrl: string | null } | null;

@@ -56,7 +56,7 @@ export function AccountMenu({ variant }: AccountMenuProps) {
         <DropdownMenu>
             {variant === "card" ? (
                 <DropdownMenuTrigger className="border-sidebar-border bg-background hover:bg-accent aria-expanded:bg-accent focus-ring flex w-full items-center gap-2 rounded-xl border p-3 text-left transition-colors">
-                    <UserAvatar name={user.fullName} />
+                    <UserAvatar name={user.fullName} src={user.avatarUrl} />
                     <span className="flex min-w-0 flex-1 flex-col">
                         <span className="text-foreground truncate text-sm font-semibold">
                             {user.fullName}
@@ -72,7 +72,11 @@ export function AccountMenu({ variant }: AccountMenuProps) {
                     aria-label={`Account menu for ${user.fullName}`}
                     className="focus-ring rounded-full"
                 >
-                    <UserAvatar name={user.fullName} dot="lg" />
+                    <UserAvatar
+                        name={user.fullName}
+                        src={user.avatarUrl}
+                        dot="lg"
+                    />
                 </DropdownMenuTrigger>
             )}
             {variant === "avatar" ? (
@@ -83,7 +87,11 @@ export function AccountMenu({ variant }: AccountMenuProps) {
                     className="w-auto min-w-69.75 rounded-md p-0 shadow-(--shadow-menu)"
                 >
                     <div className="border-border flex items-center gap-2 border-b p-3">
-                        <UserAvatar name={user.fullName} dot="lg" />
+                        <UserAvatar
+                            name={user.fullName}
+                            src={user.avatarUrl}
+                            dot="lg"
+                        />
                         <div className="flex min-w-0 flex-col leading-4.5">
                             <span className="text-foreground truncate font-semibold">
                                 {user.fullName}
@@ -117,7 +125,7 @@ export function AccountMenu({ variant }: AccountMenuProps) {
             ) : (
                 <DropdownMenuContent side="top" align="start" sideOffset={8}>
                     <div className="flex items-center gap-3 px-2.5 py-2">
-                        <UserAvatar name={user.fullName} />
+                        <UserAvatar name={user.fullName} src={user.avatarUrl} />
                         <div className="flex min-w-0 flex-col">
                             <span className="text-foreground truncate font-semibold">
                                 {user.fullName}

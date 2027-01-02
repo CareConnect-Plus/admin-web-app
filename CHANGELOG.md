@@ -101,6 +101,26 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   can no longer take that action. Editing a pay band, deduction set or draft
   invoice that someone else changed asks whether to reload or save anyway.
 - Mock handlers for the finance endpoints, as the `finance` API group.
+- My Profile at `/profile` (see spec 0033), connected to the API for Super
+  Admins. They can change their photo and password, turn emailed sign in codes
+  on or off, and see where their account has signed in. Name, email and role are
+  read only.
+- Tenant admins see their own details and photo only, because the backend has no
+  profile endpoints for them yet. A note says who can change their role.
+- A profile photo can be a PNG or JPG up to 800 by 400 pixels and 2 MB. It shows
+  as a preview until it is saved, then in the header and account menus too.
+- A new password needs 12 to 72 characters and must differ from the current one.
+  Saving it signs the admin out on their other devices, and the card says so
+  first.
+- Turning emailed sign in codes on or off needs a code sent to the admin's
+  email. Turning them off warns that the password alone will then sign them in.
+  If the server makes the codes compulsory, the switch is blocked and says why.
+- The logins list shows up to 10 recent logins, open and ended, with the device,
+  IP address and sign in time.
+- If the answer to a photo, password or code is lost, nothing is sent again by
+  itself. A photo or password says it could not be confirmed. A code check reads
+  the setting again and follows what the server has.
+- Mock handlers for the profile endpoints, as the `profile` API group.
 
 ### Changed
 
@@ -119,6 +139,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `MetricCard` takes a `hintHref`, which makes the whole card a link.
 - `TextField` takes `suggestions` to offer while typing, and
   `CheckboxGroupField` takes a roomier `size="lg"`.
+- The header and account menus show the admin's photo when they have one, and
+  initials otherwise.
+- Session Management can name "Password changed" as the reason a session ended.
 
 ### Fixed
 

@@ -14,7 +14,17 @@ import { seedVisits, type MockVisit } from "@/mocks/fixtures/visits";
  * each test. It never exists in production.
  */
 
+/** What an admin changed in My Profile (spec 0033). */
+export type MockAccount = {
+    avatarUrl: string | null;
+    mfaEnabled: boolean;
+    /** The setting a sent code would apply, until it is verified. */
+    mfaRequested: boolean | null;
+};
+
 export type MockStore = {
+    /** Keyed by email; an admin who changed nothing has no entry. */
+    accounts: Record<string, MockAccount>;
     roles: Record<Portal, RoleDetail[]>;
     /** Who holds each role, keyed by role id (spec 0007 AC-12). */
     roleUsers: Record<string, AssignedUser[]>;
@@ -40,6 +50,7 @@ export type MockStore = {
 function seed(): MockStore {
     return {
         ...seedRolesAndUsers(),
+        accounts: {},
         sessions: null,
         patients: seedPatients(),
         visits: seedVisits(),

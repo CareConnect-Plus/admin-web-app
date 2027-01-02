@@ -105,7 +105,10 @@ export function OrganizationMenu({
                             Admin account
                         </p>
                         <div className="flex items-center gap-2 px-3.5 py-1.5">
-                            <UserAvatar name={user.fullName} />
+                            <UserAvatar
+                                name={user.fullName}
+                                src={user.avatarUrl}
+                            />
                             <div className="flex min-w-0 flex-col">
                                 <span className="text-foreground truncate text-sm leading-[18px] font-semibold">
                                     {user.fullName}

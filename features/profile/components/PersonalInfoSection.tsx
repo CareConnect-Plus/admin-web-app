@@ -22,22 +22,27 @@ import {
 } from "@/features/profile/hooks/useProfilePhotoController";
 import { UserOutlineIcon } from "@/features/profile/icons";
 import { splitName } from "@/features/profile/profileLabels";
+import type { MyProfile } from "@/features/profile/types";
 import { CloudUploadSolidIcon } from "@/features/training/icons";
 import { cn } from "@/lib/utils";
 
-const PHOTO_RULE = `PNG or JPG (max. ${PHOTO_MAX.width}x${PHOTO_MAX.height}px)`;
+const PHOTO_RULE = `PNG or JPG (max. ${PHOTO_MAX.width}x${PHOTO_MAX.height}px, ${PHOTO_MAX.megabytes}MB)`;
 
 /** Who you are, which only an admin manager can change, and your photo. */
 export function PersonalInfoSection({
     user,
-    initialPhotoUrl,
+    profile,
 }: {
     user: AdminUser;
-    initialPhotoUrl: string | null;
+    /** Until it loads, the details from sign in show. */
+    profile: MyProfile | undefined;
 }) {
     const titleId = React.useId();
-    const photo = useProfilePhotoController(initialPhotoUrl);
-    const { firstName, lastName } = splitName(user.fullName);
+    const photo = useProfilePhotoController(
+        user.id,
+        profile ? profile.avatarUrl : user.avatarUrl,
+    );
+    const name = profile?.fullName ?? user.fullName;
 
     const save = (
         <Button
@@ -58,25 +63,14 @@ export function PersonalInfoSection({
             className="pb-5.25 [&>div:last-child]:shadow-xs"
         >
             <div className="grid gap-6 p-6 sm:grid-cols-2">
-                <Detail label="First name" value={firstName} />
-                <Detail label="Last name" value={lastName} />
-                <Detail label="Email address" value={user.email.trim()} />
-                <Detail label="Role" value={user.role.name} />
+                <Details
+                    name={name}
+                    email={profile?.email ?? user.email}
+                    role={profile?.roleName ?? user.role.name}
+                />
                 <div className="flex flex-col gap-1.5 sm:col-span-2">
                     <div className="flex items-start gap-5">
-                        {photo.photoUrl ? (
-                            <Avatar
-                                key={photo.photoUrl}
-                                name={user.fullName}
-                                src={photo.photoUrl}
-                                className="size-16 text-lg"
-                            />
-                        ) : (
-                            <span className="border-border bg-muted text-sidebar-icon-soft flex size-16 shrink-0 items-center justify-center rounded-full border">
-                                <UserOutlineIcon />
-                                <span className="sr-only">No photo yet</span>
-                            </span>
-                        )}
+                        <Photo name={name} url={photo.photoUrl} />
                         <PhotoDropArea
                             error={photo.error}
                             disabled={photo.isLoading}
@@ -107,6 +101,70 @@ export function PersonalInfoSection({
                 )}
             </CardFooter>
         </ProfileSection>
+    );
+}
+
+/** The same card with nothing to change, for a portal with no profile API. */
+export function ReadOnlyInfoSection({ user }: { user: AdminUser }) {
+    const titleId = React.useId();
+    return (
+        <ProfileSection
+            titleId={titleId}
+            title="Personal Info"
+            description="Your details and role"
+            className="[&>div:last-child]:shadow-xs"
+        >
+            <div className="grid gap-6 p-6 sm:grid-cols-2">
+                <Details
+                    name={user.fullName}
+                    email={user.email}
+                    role={user.role.name}
+                />
+                <Photo name={user.fullName} url={user.avatarUrl} />
+                <p className="text-muted-foreground text-sm sm:col-span-2">
+                    These details cannot be changed here yet. An admin who
+                    manages access in your organisation can change your role.
+                </p>
+            </div>
+        </ProfileSection>
+    );
+}
+
+function Details({
+    name,
+    email,
+    role,
+}: {
+    name: string;
+    email: string;
+    role: string;
+}) {
+    const { firstName, lastName } = splitName(name);
+    return (
+        <>
+            <Detail label="First name" value={firstName} />
+            <Detail label="Last name" value={lastName} />
+            <Detail label="Email address" value={email.trim()} />
+            <Detail label="Role" value={role} />
+        </>
+    );
+}
+
+function Photo({ name, url }: { name: string; url: string | null }) {
+    if (url)
+        return (
+            <Avatar
+                key={url}
+                name={name}
+                src={url}
+                className="size-16 text-lg"
+            />
+        );
+    return (
+        <span className="border-border bg-muted text-sidebar-icon-soft flex size-16 shrink-0 items-center justify-center rounded-full border">
+            <UserOutlineIcon />
+            <span className="sr-only">No photo yet</span>
+        </span>
     );
 }
 

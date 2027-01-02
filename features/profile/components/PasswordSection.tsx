@@ -34,7 +34,7 @@ export function PasswordSection() {
         <ProfileSection
             titleId={titleId}
             title="Password"
-            description="Enter your current password to change your password."
+            description="Enter your current password to change your password. Saving signs you out on your other devices."
             className="[&>div:last-child]:shadow-xs"
         >
             <Form formik={formik} aria-labelledby={titleId} className="gap-0">

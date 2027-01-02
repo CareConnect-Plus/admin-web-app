@@ -16,6 +16,7 @@ import { store } from "@/redux/store";
 export type Caller = {
     email: string;
     fullName: string;
+    roleName: string;
     portal: Portal;
     /** The session this request belongs to; the sessions group marks it `current`. */
     sessionId: string;
@@ -56,6 +57,7 @@ export function mockCaller(
         caller = {
             email: user.email,
             fullName: user.fullName,
+            roleName: user.role.name,
             portal: user.portal,
             sessionId: user.sessionId,
             permissions: user.permissions,
@@ -67,6 +69,7 @@ export function mockCaller(
         caller = {
             email: user.email,
             fullName: user.fullName || user.email,
+            roleName: user.role.name,
             portal: user.portal,
             sessionId: user.sessionId,
             permissions: user.permissions,

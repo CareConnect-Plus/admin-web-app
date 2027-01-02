@@ -1,4 +1,8 @@
 import type { ReactNode } from "react";
+import type { UseQueryResult } from "@tanstack/react-query";
+
+import { QueryErrorState } from "@/components/patterns/states";
+import { Skeleton } from "@/components/ui/skeleton";
 
 import { cn } from "@/lib/utils";
 
@@ -46,6 +50,38 @@ export function ProfileSection({
                 {children}
             </div>
         </section>
+    );
+}
+
+/**
+ * A card's data, or its loading and error states. Data already on screen stays
+ * when a later refetch fails.
+ */
+export function CardData<Data>({
+    query,
+    label,
+    children,
+}: {
+    query: UseQueryResult<Data>;
+    /** What is loading, such as "your logins". */
+    label: string;
+    children: (data: Data) => ReactNode;
+}) {
+    if (query.data !== undefined) return children(query.data);
+    if (query.isError)
+        return (
+            <QueryErrorState
+                error={query.error}
+                onRetry={() => void query.refetch()}
+                title={`We could not load ${label}`}
+            />
+        );
+    return (
+        <div aria-busy="true" className="flex flex-col gap-2 p-6">
+            <span className="sr-only" role="status">{`Loading ${label}`}</span>
+            <Skeleton className="h-5 w-1/2" />
+            <Skeleton className="h-5 w-3/4" />
+        </div>
     );
 }
 
