@@ -682,3 +682,272 @@ describe("BillingRateDetailScreen", () => {
         expect(screen.getByText("Archived")).toBeVisible();
     });
 });
+
+/** Answers the next saves or cancels with an error, after `first` happened. */
+function refuse(
+    method: "post" | "delete",
+    status: number,
+    message: string,
+    first: () => void = () => {},
+) {
+    const sent = vi.fn();
+    const url = method === "post" ? RATE_URL : `${RATE_URL}/scheduled`;
+    server.use(
+        http[method](url, () => {
+            sent();
+            first();
+            return HttpResponse.json({ error: "REFUSED", message }, { status });
+        }),
+    );
+    return sent;
+}
+
+const setTenants = (assignedTenants: number) => {
+    const store = getMockStore();
+    store.plans = store.plans.map(plan =>
+        plan.id === ENTERPRISE ? { ...plan, assignedTenants } : plan,
+    );
+};
+
+describe("BillingRateDetailScreen: the starts today question (AC-10)", () => {
+    it("starts on Cancel, and Escape keeps the form and sends nothing", async () => {
+        const user = await renderScreen(ENTERPRISE);
+        const sent = countSends("post");
+        const { dialog, save } = await updateToday(user);
+        await save();
+        const question = await startQuestion();
+        await waitFor(() =>
+            expect(
+                question.getByRole("button", { name: "Cancel" }),
+            ).toHaveFocus(),
+        );
+        await user.keyboard("{Escape}");
+        await dialogClosed();
+        expect(dialog.getByLabelText("Monthly Fee")).toHaveValue("₦500,000");
+        expect(sent).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        [0, 1, "1 organisation is on this plan."],
+        [2, 3, "3 organisations are on this plan."],
+    ])(
+        "counts the organisations now: %i when opened, %i since",
+        async (before, now, words) => {
+            setTenants(before);
+            const user = await renderScreen(ENTERPRISE);
+            const { save } = await updateToday(user);
+            setTenants(now);
+            await save();
+            expect(
+                (await startQuestion()).getByText(words, { exact: false }),
+            ).toBeVisible();
+        },
+    );
+
+    it("asks nothing when the last organisation left meanwhile", async () => {
+        const user = await renderScreen(ENTERPRISE);
+        const sent = countSends("post");
+        const { save } = await updateToday(user);
+        setTenants(0);
+        await save();
+        await waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
+        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
+
+    it("sends nothing when the rate cannot be read after confirming", async () => {
+        const error = vi.spyOn(notify, "error");
+        const user = await renderScreen(ENTERPRISE);
+        const sent = countSends("post");
+        const { dialog, save } = await updateToday(user);
+        await save();
+        await startQuestion();
+        server.use(http.get(RATE_URL, () => HttpResponse.error()));
+        await startToday(user);
+        await waitFor(() =>
+            expect(error).toHaveBeenCalledWith(
+                "Nothing was saved",
+                expect.any(String),
+            ),
+        );
+        expect(sent).not.toHaveBeenCalled();
+        expect(dialog.getByLabelText("Monthly Fee")).toHaveValue("₦500,000");
+    });
+
+    it("only offers Reload when a change was scheduled during the question", async () => {
+        const user = await renderScreen(ENTERPRISE);
+        const sent = countSends("post");
+        const { save } = await updateToday(user);
+        await save();
+        await startQuestion();
+        elsewhere({ schedule: { id: "theirs", fee: 480000 } });
+        await startToday(user);
+        await screen.findByText("Someone else changed this record");
+        expect(
+            screen.queryByRole("button", { name: "Save anyway" }),
+        ).not.toBeInTheDocument();
+        expect(sent).not.toHaveBeenCalled();
+    });
+
+    it("asks as a change when someone else set the first rate meanwhile", async () => {
+        const store = getMockStore();
+        const rates = store.billingRates;
+        store.billingRates = rates.filter(r => r.planId !== ENTERPRISE);
+        const user = await renderScreen(ENTERPRISE);
+        const sent = countSends("post");
+        await user.click(button("Configure Rate"));
+        const dialog = within(
+            await screen.findByRole("dialog", {
+                name: "Configure Billing Rate",
+            }),
+        );
+        await user.type(dialog.getByLabelText("Monthly Fee"), "500000");
+        await user.type(dialog.getByLabelText("Annual Fee"), "4860000");
+        await user.type(dialog.getByLabelText("Overage per Patient"), "400");
+        await user.type(dialog.getByLabelText("Overage per Carer"), "600");
+        await pickDay(user, dialog, "today");
+        store.billingRates = rates;
+        await user.click(
+            dialog.getByRole("button", { name: "Configure Billing Rate" }),
+        );
+
+        await screen.findByText("Someone else changed this record");
+        await user.click(button("Save anyway"));
+        expect(linesOf(await startQuestion())).toEqual([
+            "Monthly fee: from ₦450,000 to ₦500,000",
+        ]);
+        expect(sent).not.toHaveBeenCalled();
+    });
+});
+
+describe("BillingRateDetailScreen: a save the server refuses", () => {
+    it("says why when a change was scheduled between the read and the save (AC-13)", async () => {
+        const error = vi.spyOn(notify, "error");
+        const user = await renderScreen(ENTERPRISE);
+        const { dialog, save } = await updateToday(user);
+        const sent = refuse("post", 409, "A change is already waiting.", () =>
+            elsewhere({ schedule: { id: "theirs", fee: 480000 } }),
+        );
+        await save();
+        await startToday(user);
+        await waitFor(() =>
+            expect(error).toHaveBeenCalledWith("A change is already waiting."),
+        );
+        expect(dialog.getByLabelText("Monthly Fee")).toHaveValue("₦500,000");
+
+        // The next try finds their change, and sends nothing more.
+        await waitFor(() =>
+            expect(dialog.getByLabelText("Monthly Fee")).toBeEnabled(),
+        );
+        await save();
+        await screen.findByText("Someone else changed this record");
+        expect(sent).toHaveBeenCalledTimes(1);
+    });
+
+    it("shows a refused date beside its box (AC-16)", async () => {
+        const user = await renderScreen(ENTERPRISE);
+        const { dialog, save } = await updateToday(user);
+        refuse("post", 400, "The effective date must be today or later.");
+        await save();
+        await startToday(user);
+        const text = await dialog.findByText(
+            "The effective date must be today or later.",
+        );
+        expect(text).toBeVisible();
+        expect(
+            dialog.getByRole("button", { name: /^Effective Date/ }),
+        ).toHaveAccessibleDescription(
+            "The effective date must be today or later.",
+        );
+    });
+
+    it("changes nothing when the admin lost the right to write (AC-8)", async () => {
+        const error = vi.spyOn(notify, "error");
+        const user = await renderScreen(ENTERPRISE);
+        const { dialog, save } = await updateToday(user);
+        refuse("post", 403, "You don't have access to this.");
+        await save();
+        await startToday(user);
+        await waitFor(() =>
+            expect(error).toHaveBeenCalledWith(
+                "You don't have access to this.",
+            ),
+        );
+        expect(dialog.getByLabelText("Monthly Fee")).toHaveValue("₦500,000");
+    });
+
+    it("asks again before resending when a lost save did not go through (AC-16)", async () => {
+        const error = vi.spyOn(notify, "error");
+        const user = await renderScreen(ENTERPRISE);
+        const { dialog, save } = await updateToday(user);
+        const sent = refuse("post", 503, "Down.");
+        await save();
+        await startToday(user);
+        await waitFor(() =>
+            expect(error).toHaveBeenCalledWith(
+                "We could not confirm this was saved.",
+                expect.any(String),
+            ),
+        );
+        expect(sent).toHaveBeenCalledTimes(1);
+        await waitFor(() =>
+            expect(
+                dialog.getByRole("button", { name: "Cancel" }),
+            ).toBeEnabled(),
+        );
+        await save();
+        await startQuestion();
+        expect(sent).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("BillingRateDetailScreen: a cancel the server refuses (AC-15)", () => {
+    it("counts as cancelled when another admin cancelled it first", async () => {
+        const success = vi.spyOn(notify, "success");
+        const error = vi.spyOn(notify, "error");
+        const user = await renderScreen(PROFESSIONAL);
+        refuse("delete", 409, "Nothing is scheduled.", () =>
+            elsewhere({ unschedule: true }),
+        );
+        await user.click(button("Cancel Scheduled Rate"));
+        await confirmCancel(user);
+        await waitFor(() =>
+            expect(success).toHaveBeenCalledWith(
+                "Scheduled rate change cancelled",
+                expect.any(String),
+            ),
+        );
+        expect(error).not.toHaveBeenCalled();
+        await dialogClosed();
+        expect(
+            await screen.findByText("No scheduled rate changes"),
+        ).toBeVisible();
+    });
+
+    it("keeps the question open with the reason while the change still waits", async () => {
+        const error = vi.spyOn(notify, "error");
+        const success = vi.spyOn(notify, "success");
+        const user = await renderScreen(PROFESSIONAL);
+        refuse("delete", 403, "You don't have access to this.");
+        await user.click(button("Cancel Scheduled Rate"));
+        await confirmCancel(user);
+        await waitFor(() =>
+            expect(error).toHaveBeenCalledWith(
+                "You don't have access to this.",
+            ),
+        );
+        expect(screen.getByRole("alertdialog")).toBeVisible();
+        expect(success).not.toHaveBeenCalled();
+    });
+
+    it("sends nothing when the rate cannot be read first", async () => {
+        const error = vi.spyOn(notify, "error");
+        const user = await renderScreen(PROFESSIONAL);
+        const sent = countSends("delete");
+        await user.click(button("Cancel Scheduled Rate"));
+        server.use(http.get(RATE_URL, () => HttpResponse.error()));
+        await confirmCancel(user);
+        await waitFor(() => expect(error).toHaveBeenCalledTimes(1));
+        expect(sent).not.toHaveBeenCalled();
+        expect(screen.getByRole("alertdialog")).toBeVisible();
+    });
+});

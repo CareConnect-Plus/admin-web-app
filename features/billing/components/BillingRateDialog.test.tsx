@@ -115,6 +115,23 @@ describe("BillingRateDialog", () => {
         expect(fee).toHaveAccessibleDescription("Enter the annual fee");
     });
 
+    // covers: AC-11
+    it("ties the annual fee hint to its box, and still saves", async () => {
+        const onSave = vi.fn(async (): Promise<RateSaveResult> => "saved");
+        const { user, dialog } = await openFilled(onSave);
+        const annual = dialog.getByLabelText("Annual Fee");
+        await user.clear(annual);
+        await user.type(annual, "6000000.01");
+        expect(annual).toHaveAccessibleDescription(
+            "This is more than 12 monthly fees (₦6,000,000).",
+        );
+        expect(annual).toBeValid();
+        await user.click(
+            dialog.getByRole("button", { name: "Update Billing Rate" }),
+        );
+        await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    });
+
     it("returns focus to the button that opened it", async () => {
         const { user } = await openFilled(async () => "saved");
         await user.keyboard("{Escape}");

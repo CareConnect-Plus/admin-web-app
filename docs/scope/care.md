@@ -52,7 +52,7 @@ under Billings.
           backend's answers on when organisations pay and whose "today" counts,
           needed before release
 - [ ] Verify it: `/check verify subscription plan configuration`
-- [ ] Test it: `/test subscription plan configuration`
+- [x] Test it: `/test subscription plan configuration`
 - Code in `features/plans/`, `app/(admin)/plans/`, `features/billing/` and
   `app/(admin)/billing/`.
 
