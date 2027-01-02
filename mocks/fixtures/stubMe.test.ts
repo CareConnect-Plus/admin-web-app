@@ -230,6 +230,7 @@ describe("stubMe", () => {
             "VISITS_OPERATIONS.write",
             "CLINICAL_MANAGEMENT.read",
             "CLINICAL_MANAGEMENT.write",
+            "CLINICAL_MANAGEMENT.configure",
             "REPORTS_ANALYTICS.read",
         ]);
     });

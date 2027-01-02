@@ -210,6 +210,29 @@ describe("buildVisibleNav", () => {
         }
     });
 
+    // covers: spec 0011 AC-1 (the five clinical pages, tenant portal only)
+    it("lists the five clinical pages to Clinical Management read only", () => {
+        const clinical = (portal: Portal, permissions: readonly Permission[]) =>
+            buildVisibleNav(portal, permissions).find(
+                e => e.label === "Clinical Management",
+            );
+        const group = clinical("TENANT", ["CLINICAL_MANAGEMENT.read"]);
+        expect(group && hrefsOf([group])).toEqual([
+            "/clinical/incidents",
+            "/clinical/ews",
+            "/clinical/emar",
+            "/clinical/biometrics",
+            "/clinical/reviews",
+        ]);
+        expect(
+            clinical(
+                "TENANT",
+                ALL.filter(p => !p.startsWith("CLINICAL_MANAGEMENT.")),
+            ),
+        ).toBeUndefined();
+        expect(clinical("PLATFORM", ALL)).toBeUndefined();
+    });
+
     // covers: spec 0019 (System parameters is on the platform portal only)
     it("shows System parameters after Sessions, never to a tenant", () => {
         const settings = buildVisibleNav("PLATFORM", ALL).find(

@@ -1,112 +1,66 @@
 "use client";
 
 import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
 import { HeartPulseIcon, PlusIcon } from "lucide-react";
 
+import { SelectField } from "@/components/form/select-field";
 import {
-    MetricCard,
-    MetricGroup,
-    PageHeader,
-} from "@/components/patterns/page";
+    FiltersPopover,
+    tableFilter,
+    useTableParams,
+    useTableSearch,
+} from "@/components/patterns/data-table";
+import { PageHeader } from "@/components/patterns/page";
 import { Button } from "@/components/ui/button";
+import { clinicalQueries } from "@/features/clinical/api/clinicalQueries";
 import {
     CardRow,
+    NOT_RECORDED,
     RecordCard,
-    wait,
+    StateBadge,
+    patientTitle,
 } from "@/features/clinical/components/ClinicalBits";
-import { REVIEW_STATUS } from "@/features/clinical/components/clinicalStatus";
+import {
+    ClinicalFigures,
+    ClinicalList,
+    ListBoundary,
+    listParams,
+    tabValues,
+    type ClinicalTab,
+} from "@/features/clinical/components/ClinicalList";
+import {
+    REVIEW_CYCLE,
+    REVIEW_STATUS,
+} from "@/features/clinical/components/clinicalStatus";
+import { RefreshNotice } from "@/features/clinical/components/RefreshNotice";
 import { ScheduleReviewDialog } from "@/features/clinical/components/reviews/ScheduleReviewDialog";
-import type { ScheduleReviewInput } from "@/features/clinical/hooks/useScheduleReviewController";
-import { nextDueFrom } from "@/features/clinical/lib/reviewDates";
 import {
-    CLINICAL_PATIENTS,
-    findClinicalPatient,
-} from "@/features/clinical/stubs/people";
-import {
-    REVIEWS_STUB,
     REVIEW_CYCLES,
-    type ReviewSchedule,
-} from "@/features/clinical/stubs/reviews";
-import { StatusBadge } from "@/features/finance/components/FinanceBits";
-import {
-    FinanceTable,
-    type FinanceTab,
-} from "@/features/finance/components/FinanceTable";
+    type Review,
+    type ReviewStatus,
+} from "@/features/clinical/types";
+import { optionsOf, wordOf } from "@/features/patients/patientLabels";
 import { Can } from "@/features/permissions/components/Can";
 import { formatDate } from "@/lib/format";
-import { notify } from "@/lib/notify";
 
-const TABS: FinanceTab<ReviewSchedule>[] = [
+const TABS: readonly ClinicalTab<ReviewStatus>[] = [
     { value: "all", label: "All" },
-    {
-        value: "completed",
-        label: "Completed",
-        match: r => r.status === "COMPLETED",
-    },
-    {
-        value: "upcoming",
-        label: "Upcoming",
-        match: r => r.status === "UPCOMING" || r.status === "DUE_SOON",
-    },
-    { value: "overdue", label: "Overdue", match: r => r.status === "OVERDUE" },
+    { value: "completed", label: "Completed", status: "COMPLETED" },
+    // The API counts "due soon" as upcoming too.
+    { value: "upcoming", label: "Upcoming", status: "UPCOMING" },
+    { value: "overdue", label: "Overdue", status: "OVERDUE" },
 ];
 
-const href = (r: ReviewSchedule) =>
-    `/clinical/reviews/${encodeURIComponent(r.id)}`;
+const FILTERS = { cycle: tableFilter.oneOf(REVIEW_CYCLES) };
 
 /**
- * Clinical Review Schedule (spec 0011): review totals and each patient's
- * schedule as a card, plus scheduling a new review. UI only.
+ * Clinical Review Schedule (spec 0011): the figures and each patient's review
+ * as a card, plus scheduling a new one.
  */
 export function ReviewsScreen() {
-    // STUB: the schedules query, plus any scheduled in this session.
-    const [rows, setRows] = React.useState(REVIEWS_STUB);
-    const [scheduleOpen, setScheduleOpen] = React.useState(false);
-    const count = (...statuses: ReviewSchedule["status"][]) =>
-        rows.filter(r => statuses.includes(r.status)).length;
-    const unscheduled = CLINICAL_PATIENTS.filter(
-        p => !rows.some(r => r.patient.id === p.id),
-    );
-
-    const schedule = async (input: ScheduleReviewInput) => {
-        const patient = findClinicalPatient(input.patientId);
-        if (!patient) return;
-        await wait(600); // STUB: becomes the schedule review mutation
-        const due = nextDueFrom(new Date(), input.cycle).toISOString();
-        setRows(current => [
-            {
-                id: `rev-new-${patient.id}`,
-                patient,
-                status: "UPCOMING",
-                cycle: input.cycle,
-                lastReviewAt: null,
-                nextDueAt: due,
-                overdueAfterDays: input.overdueDays,
-                notes: input.notes,
-                completionNote: null,
-                completedBy: null,
-                completedAt: null,
-                events: [],
-            },
-            ...current,
-        ]);
-        notify.success(
-            "Review scheduled",
-            `${patient.name}’s ${REVIEW_CYCLES[input.cycle].label.toLowerCase()} review is due ${formatDate(due)}.`,
-        );
-    };
-
-    const scheduleButton = (variant: "primary" | "secondary") => (
-        <Button
-            size={variant === "primary" ? "lg" : "md"}
-            variant={variant}
-            onClick={() => setScheduleOpen(true)}
-        >
-            <PlusIcon data-icon="inline-start" aria-hidden="true" />
-            Schedule Review
-        </Button>
-    );
-
+    const [scheduling, setScheduling] = React.useState(false);
+    const schedule = () => setScheduling(true);
     return (
         <div className="flex flex-col gap-8">
             <PageHeader
@@ -114,100 +68,162 @@ export function ReviewsScreen() {
                 description="Configure patient review schedules, track upcoming reviews, and ensure clinical reviews are completed on time."
                 actions={
                     <Can permission="CLINICAL_MANAGEMENT.write">
-                        {scheduleButton("primary")}
+                        <Button size="lg" onClick={schedule}>
+                            <PlusIcon
+                                data-icon="inline-start"
+                                aria-hidden="true"
+                            />
+                            Schedule Review
+                        </Button>
                     </Can>
                 }
             />
+            <ListBoundary label="clinical reviews">
+                <Reviews onSchedule={schedule} />
+            </ListBoundary>
+            <ScheduleReviewDialog
+                open={scheduling}
+                onOpenChange={setScheduling}
+            />
+        </div>
+    );
+}
 
-            <MetricGroup className="lg:grid-cols-4">
-                <MetricCard
-                    label="Total scheduled"
-                    value={rows.length}
-                    hint="Active review schedules"
-                />
-                <MetricCard
-                    label="Upcoming reviews"
-                    value={count("UPCOMING", "DUE_SOON")}
-                    hint="Due within 7 days"
-                />
-                <MetricCard
-                    label="Overdue reviews"
-                    value={count("OVERDUE")}
-                    hint="Require attention"
-                />
-                <MetricCard
-                    label="Completed reviews"
-                    value={count("COMPLETED")}
-                    hint="This month"
-                />
-            </MetricGroup>
+function Reviews({ onSchedule }: { onSchedule: () => void }) {
+    const params = useTableParams({
+        prefix: "reviews",
+        tabs: tabValues(TABS),
+        sortableFields: [],
+        filters: FILTERS,
+    });
+    const search = useTableSearch(params);
+    const { cycle } = params.filters;
+    const summary = useQuery(clinicalQueries.reviewSummary());
+    const list = useQuery(
+        clinicalQueries.reviews({
+            ...listParams(TABS, params, search.search),
+            ...(cycle ? { cycle } : {}),
+        }),
+    );
 
-            <FinanceTable
+    return (
+        <>
+            <RefreshNotice queries={[summary, list]} />
+            <ClinicalFigures
+                label="review figures"
+                query={summary}
+                figures={[
+                    {
+                        label: "Total scheduled",
+                        value: s => s.totalScheduled,
+                        hint: "Active review schedules",
+                    },
+                    {
+                        label: "Upcoming reviews",
+                        value: s => s.upcoming,
+                        hint: "Due within 7 days",
+                    },
+                    {
+                        label: "Overdue reviews",
+                        value: s => s.overdue,
+                        hint: "Require attention",
+                    },
+                    {
+                        label: "Completed reviews",
+                        value: s => s.completedThisMonth,
+                        hint: "This month",
+                    },
+                ]}
+            />
+            <ClinicalList
                 label="Clinical reviews"
-                prefix="reviews"
+                query={list}
+                params={params}
+                search={search}
+                searchPlaceholder="Search reviews"
                 tabs={TABS}
-                rows={rows}
-                pageSize={6}
-                getRowId={r => r.id}
-                getRowHref={href}
-                getDate={r => r.nextDueAt}
-                dateLabel="Next due date"
-                renderCard={r => <ReviewCard review={r} />}
+                filters={
+                    <FiltersPopover
+                        values={params.filters}
+                        defaults={params.defaultFilters}
+                        activeCount={params.activeFilterCount}
+                        onApply={params.setFilters}
+                        title="Filter clinical reviews"
+                    >
+                        {formik => (
+                            <SelectField
+                                label="Review cycle"
+                                placeholder="Any cycle"
+                                options={optionsOf(REVIEW_CYCLE)}
+                                field={formik.getFieldProps("cycle")}
+                                meta={formik.getFieldMeta("cycle")}
+                                helpers={formik.getFieldHelpers("cycle")}
+                            />
+                        )}
+                    </FiltersPopover>
+                }
+                getRowId={review => review.id}
+                renderCard={review => <ReviewCard review={review} />}
                 empty={{
                     icon: HeartPulseIcon,
                     title: "No clinical review scheduled yet",
                     text: "No clinical reviews have been scheduled yet. Schedule a review to start tracking patient review dates and upcoming follow-ups.",
                     action: (
                         <Can permission="CLINICAL_MANAGEMENT.write">
-                            {scheduleButton("secondary")}
+                            <Button variant="secondary" onClick={onSchedule}>
+                                <PlusIcon
+                                    data-icon="inline-start"
+                                    aria-hidden="true"
+                                />
+                                Schedule Review
+                            </Button>
                         </Can>
                     ),
                 }}
             />
-
-            <ScheduleReviewDialog
-                open={scheduleOpen}
-                onOpenChange={setScheduleOpen}
-                patients={unscheduled.length ? unscheduled : CLINICAL_PATIENTS}
-                onSave={schedule}
-            />
-        </div>
+        </>
     );
 }
 
-/** One patient's schedule card; the whole card opens the review. */
-function ReviewCard({ review: r }: { review: ReviewSchedule }) {
+/** One review's card; the whole card opens it. */
+function ReviewCard({ review }: { review: Review }) {
+    const cycle = wordOf(REVIEW_CYCLE, review.cycle) || NOT_RECORDED;
     return (
-        <RecordCard href={href(r)} label={`${r.patient.name}, review`}>
+        <RecordCard
+            href={`/clinical/reviews/${encodeURIComponent(review.id)}`}
+            label={`${patientTitle(review)}, ${cycle} review`}
+        >
             <span>
-                <StatusBadge status={r.status} styles={REVIEW_STATUS} />
+                <StateBadge styles={REVIEW_STATUS} value={review.status} />
             </span>
             <span className="flex flex-col gap-2">
                 <span className="text-foreground text-lg font-bold">
-                    {r.patient.name}
+                    {patientTitle(review)}
                 </span>
-                <span className="text-subtle-foreground text-sm">
-                    {r.patient.code}
-                </span>
+                {review.patientName && review.patientCode && (
+                    <span className="text-subtle-foreground text-sm">
+                        {review.patientCode}
+                    </span>
+                )}
             </span>
-            <CardRow label="Review cycle">
-                {REVIEW_CYCLES[r.cycle].card}
-            </CardRow>
+            <CardRow label="Review cycle">{cycle}</CardRow>
             <span className="flex items-end justify-between gap-4 text-sm">
                 <span className="flex flex-col gap-1.5">
                     <span className="text-subtle-foreground">Last review</span>
                     <span className="text-foreground font-medium">
-                        {r.lastReviewAt
-                            ? formatDate(r.lastReviewAt)
+                        {review.lastReviewOn
+                            ? formatDate(review.lastReviewOn)
                             : "None yet"}
                     </span>
                 </span>
                 <span className="flex flex-col items-end gap-1.5">
                     <span className="text-subtle-foreground">
-                        Next due date
+                        {review.status === "COMPLETED"
+                            ? "Was due"
+                            : "Next due date"}
                     </span>
                     <span className="text-foreground font-medium">
-                        {formatDate(r.nextDueAt)}
+                        {review.dueOn ? formatDate(review.dueOn) : NOT_RECORDED}
                     </span>
                 </span>
             </span>

@@ -1,22 +1,37 @@
 "use client";
 
-import { notFound } from "next/navigation";
-import { ArrowRightIcon } from "lucide-react";
+import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
 
+import { Pagination } from "@/components/patterns/data-table";
 import {
     DetailGrid,
     PageHeader,
     SectionCard,
 } from "@/components/patterns/page";
-import { Button } from "@/components/ui/button";
+import { Alert } from "@/components/ui/alert";
+import { clinicalQueries } from "@/features/clinical/api/clinicalQueries";
 import {
+    NOT_RECORDED,
+    PatientLink,
+    StateBadge,
     clinicalBreadcrumb,
-    comingSoon,
+    patientTitle,
+    plural,
+    when,
 } from "@/features/clinical/components/ClinicalBits";
-import { EWS_STATUS } from "@/features/clinical/components/clinicalStatus";
-import { findEwsRecord, type EwsRecord } from "@/features/clinical/stubs/ews";
-import { NotYet, StatusBadge } from "@/features/finance/components/FinanceBits";
-import { formatDate, formatDateTime, formatTime } from "@/lib/format";
+import {
+    EWS_PARAMETER,
+    EWS_STATUS,
+} from "@/features/clinical/components/clinicalStatus";
+import { RecordPage } from "@/features/clinical/components/RecordPage";
+import {
+    NEWS2_PARAMETERS,
+    SINGLE_BREACH_POINTS,
+} from "@/features/clinical/rules";
+import type { EwsDetail, EwsReading } from "@/features/clinical/types";
+import { wordOf } from "@/features/patients/patientLabels";
+import { formatDate, formatTime, humanizeEnum } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const BREADCRUMB = clinicalBreadcrumb(
@@ -24,45 +39,54 @@ const BREADCRUMB = clinicalBreadcrumb(
     "EWS/NEWS2 detail",
 );
 
+const HISTORY_ROWS = 10;
+const NO_READINGS = "No readings in the last 90 days";
+
 /** "8 Dec 2026 · 10:20", a reading time in the trend and history. */
-const shortTime = (at: string) => `${formatDate(at)} · ${formatTime(at)}`;
+const shortTime = (at: string | null) =>
+    at ? `${formatDate(at)} · ${formatTime(at)}` : NOT_RECORDED;
 
 /**
  * One patient's NEWS2 (spec 0011): the latest score, its trend, the score
- * history and how the latest total breaks down. Read only. UI only.
+ * history and the parts of the latest score. Read only.
  */
 export function EwsDetailScreen({ patientId }: { patientId: string }) {
-    const record = findEwsRecord(patientId); // STUB: becomes the EWS detail query
-    if (!record) notFound();
+    const query = useQuery(clinicalQueries.score(patientId));
+    return (
+        <RecordPage query={query} label="this patient's scores">
+            {detail => <ScoreRecord detail={detail} patientId={patientId} />}
+        </RecordPage>
+    );
+}
 
-    const latest = record.history[0];
-    const total = record.components.reduce((sum, c) => sum + c.points, 0);
-
+function ScoreRecord({
+    detail: { patient, latest, history },
+    patientId,
+}: {
+    detail: EwsDetail;
+    patientId: string;
+}) {
     return (
         <div className="flex flex-col gap-8">
             <PageHeader
-                title={record.patient.name}
+                title={patientTitle(patient)}
                 titleAddon={
-                    <StatusBadge
-                        status={record.alertStatus}
-                        styles={EWS_STATUS}
-                    />
+                    <StateBadge styles={EWS_STATUS} value={patient.status} />
                 }
-                description={`${record.patient.code} · Active patient`}
+                description={
+                    patient.patientName && patient.patientCode
+                        ? patient.patientCode
+                        : undefined
+                }
                 breadcrumb={BREADCRUMB}
                 actions={
-                    <Button
-                        size="lg"
-                        onClick={() => comingSoon("The patient record")}
-                    >
+                    <PatientLink patientId={patientId}>
                         Open patient record
-                        <ArrowRightIcon
-                            data-icon="inline-end"
-                            aria-hidden="true"
-                        />
-                    </Button>
+                    </PatientLink>
                 }
             />
+
+            {latest && <LatestNotices latest={latest} />}
 
             <section
                 aria-label="Latest reading"
@@ -73,153 +97,220 @@ export function EwsDetailScreen({ patientId }: { patientId: string }) {
                     items={[
                         {
                             label: "Latest NEWS2",
-                            value:
-                                record.latestScore === null ? (
-                                    <NotYet label="No recent score" />
-                                ) : (
-                                    String(record.latestScore)
-                                ),
+                            value: latest ? String(latest.score) : NO_READINGS,
                         },
                         {
                             label: "Latest reading",
-                            value: formatDateTime(record.lastReadingAt),
+                            value: latest ? when(latest.readAt) : NO_READINGS,
                         },
-                        { label: "Visit reference", value: record.visitRef },
+                        {
+                            label: "Visit reference",
+                            value: latest?.visitRef || NOT_RECORDED,
+                        },
                     ]}
                 />
             </section>
 
-            <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_390px]">
+            {/* One column may shrink, so the history table scrolls in its card. */}
+            <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_390px]">
                 <div className="flex flex-col gap-6">
                     <SectionCard
                         title="Score trend"
                         description="Last 3 readings · oldest to newest"
                     >
-                        <TrendBars record={record} />
+                        <TrendBars history={history} />
                     </SectionCard>
-
-                    <SectionCard title="Score history">
-                        <table className="w-full text-left">
-                            <caption className="sr-only">
-                                NEWS2 scores, newest first
-                            </caption>
-                            <thead className="border-border text-muted-foreground border-y text-sm">
-                                <tr>
-                                    <th
-                                        scope="col"
-                                        className="py-3 font-normal"
-                                    >
-                                        Date
-                                    </th>
-                                    <th
-                                        scope="col"
-                                        className="py-3 font-normal"
-                                    >
-                                        NEWS2
-                                    </th>
-                                    <th
-                                        scope="col"
-                                        className="py-3 font-normal"
-                                    >
-                                        Submitted by
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody className="text-foreground text-base">
-                                {record.history.map(reading => (
-                                    <tr key={reading.at}>
-                                        <td className="py-5">
-                                            {shortTime(reading.at)}
-                                        </td>
-                                        <td className="py-5 tabular-nums">
-                                            {reading.score}
-                                        </td>
-                                        <td className="py-5">
-                                            {reading.submittedBy}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </SectionCard>
+                    <ScoreHistory history={history} />
                 </div>
+                <ScoreParts latest={latest} />
+            </div>
+        </div>
+    );
+}
 
-                <SectionCard title="Score components">
+/** Why the latest score may mislead: too few readings, or a low total that is still a breach. */
+function LatestNotices({ latest }: { latest: EwsReading }) {
+    const thresholds = useQuery(clinicalQueries.thresholds()).data;
+    const partial = latest.parametersScored < NEWS2_PARAMETERS;
+    const singleBreach =
+        thresholds !== undefined &&
+        latest.breach &&
+        latest.score < thresholds.breachScore &&
+        latest.components.some(part => part.points === SINGLE_BREACH_POINTS);
+    return (
+        <>
+            {partial && (
+                <Alert
+                    tone="warning"
+                    title={`Scored from ${latest.parametersScored} of ${NEWS2_PARAMETERS} readings, so it may be too low`}
+                />
+            )}
+            {singleBreach && (
+                <Alert
+                    tone="danger"
+                    title="One reading scored 3 points, which counts as a breach."
+                />
+            )}
+        </>
+    );
+}
+
+const HEAD = "py-3 pr-3 font-normal";
+
+/** The API sends every reading at once, so paging happens here. */
+function ScoreHistory({ history }: { history: readonly EwsReading[] }) {
+    const [wanted, setPage] = React.useState(1);
+    const totalPages = Math.max(1, Math.ceil(history.length / HISTORY_ROWS));
+    const page = Math.min(wanted, totalPages);
+    const start = (page - 1) * HISTORY_ROWS;
+    return (
+        <SectionCard title="Score history">
+            {history.length === 0 ? (
+                <p className="text-muted-foreground text-sm">{NO_READINGS}.</p>
+            ) : (
+                <div className="overflow-x-auto">
                     <table className="w-full text-left">
                         <caption className="sr-only">
-                            {latest
-                                ? `How the reading at ${shortTime(latest.at)} adds up`
-                                : "How the latest reading adds up"}
+                            NEWS2 scores, newest first
                         </caption>
                         <thead className="border-border text-muted-foreground border-y text-sm">
                             <tr>
-                                <th scope="col" className="py-3 font-normal">
-                                    Parameter
+                                <th scope="col" className={HEAD}>
+                                    Date
                                 </th>
-                                <th scope="col" className="py-3 font-normal">
-                                    Recorded value
+                                <th scope="col" className={HEAD}>
+                                    NEWS2
                                 </th>
-                                <th
-                                    scope="col"
-                                    className="py-3 text-right font-normal"
-                                >
-                                    Points
+                                <th scope="col" className={HEAD}>
+                                    Readings scored
+                                </th>
+                                <th scope="col" className={HEAD}>
+                                    Submitted by
                                 </th>
                             </tr>
                         </thead>
                         <tbody className="text-foreground text-base">
-                            {record.components.map(c => (
-                                <tr key={c.parameter}>
-                                    <th
-                                        scope="row"
-                                        className="py-4 pr-3 font-normal"
+                            {history
+                                .slice(start, start + HISTORY_ROWS)
+                                .map((reading, index) => (
+                                    <tr
+                                        key={`${reading.readAt}-${start + index}`}
                                     >
-                                        {c.parameter}
-                                    </th>
-                                    <td className="py-4 pr-3 whitespace-nowrap">
-                                        {c.value}
-                                    </td>
-                                    <td className="py-4 text-right tabular-nums">
-                                        {c.points}
-                                    </td>
-                                </tr>
-                            ))}
+                                        <td className="py-4 pr-3 whitespace-nowrap">
+                                            {shortTime(reading.readAt)}
+                                        </td>
+                                        <td className="py-4 pr-3 tabular-nums">
+                                            {reading.score}
+                                        </td>
+                                        <td
+                                            className={cn(
+                                                "py-4 pr-3 tabular-nums",
+                                                reading.parametersScored <
+                                                    NEWS2_PARAMETERS &&
+                                                    "text-warning font-medium",
+                                            )}
+                                        >
+                                            {`${reading.parametersScored} of ${NEWS2_PARAMETERS}`}
+                                        </td>
+                                        <td className="py-4 pr-3">
+                                            {reading.submittedBy ||
+                                                NOT_RECORDED}
+                                        </td>
+                                    </tr>
+                                ))}
                         </tbody>
                     </table>
-                    <div className="bg-muted flex items-center justify-between rounded-lg px-3 py-3">
-                        <span className="text-foreground text-sm">
-                            Total NEWS2
-                        </span>
-                        <span className="text-foreground text-base font-semibold">
-                            {`${total} ${total === 1 ? "point" : "points"}`}
-                        </span>
-                    </div>
-                </SectionCard>
-            </div>
-        </div>
+                </div>
+            )}
+            <Pagination
+                page={page}
+                totalPages={totalPages}
+                onPageChange={setPage}
+                label="Score history pages"
+            />
+        </SectionCard>
     );
+}
+
+function ScoreParts({ latest }: { latest: EwsReading | null }) {
+    if (!latest)
+        return (
+            <SectionCard title="Score components">
+                <p className="text-muted-foreground text-sm">{NO_READINGS}.</p>
+            </SectionCard>
+        );
+    return (
+        <SectionCard title="Score components">
+            <table className="w-full text-left">
+                <caption className="sr-only">
+                    {`The parts of the reading at ${shortTime(latest.readAt)}`}
+                </caption>
+                <thead className="border-border text-muted-foreground border-y text-sm">
+                    <tr>
+                        <th scope="col" className={HEAD}>
+                            Parameter
+                        </th>
+                        <th scope="col" className={HEAD}>
+                            Recorded value
+                        </th>
+                        <th scope="col" className="py-3 text-right font-normal">
+                            Points
+                        </th>
+                    </tr>
+                </thead>
+                <tbody className="text-foreground text-base">
+                    {latest.components.map((part, index) => (
+                        <tr key={part.parameter ?? index}>
+                            <th scope="row" className="py-4 pr-3 font-normal">
+                                {partName(part.parameter)}
+                            </th>
+                            <td className="py-4 pr-3">
+                                {part.value || NOT_RECORDED}
+                            </td>
+                            <td className="py-4 text-right tabular-nums">
+                                {part.points ?? "Not scored"}
+                            </td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+            <div className="bg-muted flex items-center justify-between rounded-lg px-3 py-3">
+                <span className="text-foreground text-sm">Total NEWS2</span>
+                <span className="text-foreground text-base font-semibold">
+                    {plural(latest.score, "point", "points")}
+                </span>
+            </div>
+        </SectionCard>
+    );
+}
+
+function partName(parameter: string | null) {
+    if (!parameter) return NOT_RECORDED;
+    return parameter in EWS_PARAMETER
+        ? wordOf(EWS_PARAMETER, parameter)
+        : humanizeEnum(parameter);
 }
 
 /** Oldest to newest, each tint darker than the last. */
 const BAR_TINTS = ["bg-primary/20", "bg-primary/45", "bg-primary"];
 const MAX_BAR = 64;
 
-function TrendBars({ record }: { record: EwsRecord }) {
-    const readings = record.history.slice(0, 3).reverse();
-    if (record.trend.length === 0 || readings.length === 0) {
+function TrendBars({ history }: { history: readonly EwsReading[] }) {
+    const readings = history.slice(0, 3).reverse();
+    if (readings.length === 0) {
         return (
             <p className="text-muted-foreground py-6 text-center text-sm">
-                No readings in the last 24 hours.
+                {NO_READINGS}.
             </p>
         );
     }
-    const highest = Math.max(...readings.map(r => r.score), 1);
+    const highest = Math.max(...readings.map(({ score }) => score), 1);
 
     return (
         <ol className="flex items-end justify-around gap-4 pt-6">
             {readings.map((reading, index) => (
                 <li
-                    key={reading.at}
+                    key={`${reading.readAt}-${index}`}
                     className="flex flex-col items-center gap-2"
                 >
                     <span className="text-foreground text-base font-semibold tabular-nums">
@@ -238,8 +329,8 @@ function TrendBars({ record }: { record: EwsRecord }) {
                             )}px`,
                         }}
                     />
-                    <span className="text-subtle-foreground text-sm">
-                        {shortTime(reading.at)}
+                    <span className="text-subtle-foreground text-center text-sm">
+                        {shortTime(reading.readAt)}
                     </span>
                 </li>
             ))}

@@ -1,164 +1,253 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import { HeartPulseIcon } from "lucide-react";
 
+import { DateRangeField } from "@/components/form/date-range-field";
+import { SelectField } from "@/components/form/select-field";
 import {
-    MetricCard,
-    MetricGroup,
-    PageHeader,
-} from "@/components/patterns/page";
+    FiltersPopover,
+    tableFilter,
+    useTableParams,
+    useTableSearch,
+} from "@/components/patterns/data-table";
+import { PageHeader } from "@/components/patterns/page";
 import { Alert } from "@/components/ui/alert";
-import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { clinicalQueries } from "@/features/clinical/api/clinicalQueries";
 import {
     CardRow,
+    NOT_RECORDED,
+    PersonInline,
     RecordCard,
+    StateBadge,
+    patientTitle,
     plural,
 } from "@/features/clinical/components/ClinicalBits";
+import {
+    ClinicalFigures,
+    ClinicalList,
+    ListBoundary,
+    listParams,
+    tabValues,
+    type ClinicalTab,
+} from "@/features/clinical/components/ClinicalList";
 import {
     INCIDENT_SEVERITY,
     INCIDENT_STATUS,
 } from "@/features/clinical/components/clinicalStatus";
+import { RefreshNotice } from "@/features/clinical/components/RefreshNotice";
 import {
-    INCIDENTS_NOW,
-    INCIDENTS_STUB,
-    INCIDENT_THRESHOLD_HOURS,
-    isOverdueIncident,
-    type Incident,
-} from "@/features/clinical/stubs/incidents";
-import { StatusBadge } from "@/features/finance/components/FinanceBits";
-import {
-    FinanceTable,
-    type FinanceTab,
-} from "@/features/finance/components/FinanceTable";
-import { formatDate, formatTime } from "@/lib/format";
+    INCIDENT_SEVERITIES,
+    type IncidentRow,
+    type IncidentStatus,
+} from "@/features/clinical/types";
+import { isAccessDenied } from "@/lib/api/errors";
+import { formatDate, formatTime, humanizeEnum } from "@/lib/format";
 
-const TABS: FinanceTab<Incident>[] = [
+const TABS: readonly ClinicalTab<IncidentStatus>[] = [
     { value: "all", label: "All" },
-    { value: "open", label: "Open", match: i => i.status === "OPEN" },
-    {
-        value: "review",
-        label: "Under review",
-        match: i => i.status === "UNDER_REVIEW",
-    },
-    {
-        value: "resolved",
-        label: "Resolved",
-        match: i => i.status === "RESOLVED",
-    },
+    { value: "open", label: "Open", status: "OPEN" },
+    { value: "review", label: "Under review", status: "UNDER_REVIEW" },
+    { value: "resolved", label: "Resolved", status: "RESOLVED" },
 ];
 
-const href = (i: Incident) =>
-    `/clinical/incidents/${encodeURIComponent(i.ref)}`;
+const FILTERS = {
+    severity: tableFilter.oneOf(INCIDENT_SEVERITIES),
+    range: tableFilter.isoDateRange(),
+};
+
+const SEVERITY_OPTIONS = INCIDENT_SEVERITIES.map(value => ({
+    value,
+    label: INCIDENT_SEVERITY[value].label,
+}));
 
 /**
- * Incident Logs (spec 0011): the 48 hour warning, status totals, and every
- * incident as a card that opens its detail. UI only.
+ * Incident Logs (spec 0011): the 48 hour warning, the figures, and every
+ * incident as a card that opens its record.
  */
 export function IncidentsScreen() {
-    const rows = INCIDENTS_STUB; // STUB: becomes the incidents query
-    const count = (status: Incident["status"]) =>
-        rows.filter(i => i.status === status).length;
-    const overdue = rows.filter(i => isOverdueIncident(i, INCIDENTS_NOW));
-
     return (
         <div className="flex flex-col gap-8">
             <PageHeader
                 title="Incident Logs"
                 description="Review incidents raised during visits and formally acknowledge their resolution."
             />
+            <ListBoundary label="incidents">
+                <Incidents />
+            </ListBoundary>
+        </div>
+    );
+}
 
-            {overdue.length > 0 && (
+function Incidents() {
+    const params = useTableParams({
+        prefix: "incidents",
+        tabs: tabValues(TABS),
+        sortableFields: [],
+        filters: FILTERS,
+    });
+    const search = useTableSearch(params);
+    const { severity, range } = params.filters;
+    const summary = useQuery(clinicalQueries.incidentSummary());
+    const list = useQuery(
+        clinicalQueries.incidents({
+            ...listParams(TABS, params, search.search),
+            ...(severity ? { severity } : {}),
+            ...range,
+        }),
+    );
+    const overdue = isAccessDenied(summary.error)
+        ? 0
+        : (summary.data?.overdue ?? 0);
+
+    return (
+        <>
+            <RefreshNotice queries={[summary, list]} />
+            {overdue > 0 && (
                 <Alert
                     tone="warning"
-                    title={`${plural(overdue.length, "unresolved incident", "unresolved incidents")} exceeded the ${INCIDENT_THRESHOLD_HOURS}-hour threshold`}
+                    title={`${plural(overdue, "incident has", "incidents have")} been unresolved for more than 48 hours`}
                 />
             )}
-
-            <MetricGroup className="lg:grid-cols-4">
-                <MetricCard
-                    label="Total incidents"
-                    value={rows.length}
-                    hint="All incidents recorded"
-                />
-                <MetricCard
-                    label="Open"
-                    value={count("OPEN")}
-                    hint="Awaiting clinical manager review"
-                />
-                <MetricCard
-                    label="Under review"
-                    value={count("UNDER_REVIEW")}
-                    hint="Currently being reviewed"
-                />
-                <MetricCard
-                    label="Resolved"
-                    value={count("RESOLVED")}
-                    hint="Formally signed off"
-                />
-            </MetricGroup>
-
-            <FinanceTable
+            <ClinicalFigures
+                label="incident figures"
+                query={summary}
+                figures={[
+                    {
+                        label: "Total incidents",
+                        value: s => s.total,
+                        hint: "All incidents recorded",
+                    },
+                    {
+                        label: "Open",
+                        value: s => s.open,
+                        hint: "Awaiting clinical manager review",
+                    },
+                    {
+                        label: "Under review",
+                        value: s => s.underReview,
+                        hint: "Currently being reviewed",
+                    },
+                    {
+                        label: "Resolved",
+                        value: s => s.resolved,
+                        hint: "Formally signed off",
+                    },
+                ]}
+            />
+            <ClinicalList
                 label="Incidents"
-                prefix="incidents"
+                query={list}
+                params={params}
+                search={search}
+                searchPlaceholder="Search incidents"
                 tabs={TABS}
-                rows={rows}
-                pageSize={6}
-                getRowId={i => i.ref}
-                getRowHref={href}
-                getDate={i => i.raisedAt}
-                dateLabel="Date raised"
-                renderCard={i => <IncidentCard incident={i} />}
+                filters={
+                    <FiltersPopover
+                        values={params.filters}
+                        defaults={params.defaultFilters}
+                        activeCount={params.activeFilterCount}
+                        onApply={params.setFilters}
+                        title="Filter incidents"
+                    >
+                        {formik => (
+                            <>
+                                <SelectField
+                                    label="Severity"
+                                    placeholder="Any severity"
+                                    options={SEVERITY_OPTIONS}
+                                    field={formik.getFieldProps("severity")}
+                                    meta={formik.getFieldMeta("severity")}
+                                    helpers={formik.getFieldHelpers("severity")}
+                                />
+                                <DateRangeField
+                                    label="Date raised"
+                                    field={formik.getFieldProps("range")}
+                                    meta={formik.getFieldMeta("range")}
+                                    helpers={formik.getFieldHelpers("range")}
+                                />
+                            </>
+                        )}
+                    </FiltersPopover>
+                }
+                getRowId={row => row.id}
+                renderCard={row => <IncidentCard incident={row} />}
                 empty={{
                     icon: HeartPulseIcon,
                     title: "No incidents logged yet",
                     text: "No incidents have been logged yet. Reported incidents will appear here for review and follow-up.",
                 }}
             />
-        </div>
+        </>
     );
 }
 
 /** One incident card; the whole card opens the incident. */
-function IncidentCard({ incident: i }: { incident: Incident }) {
-    const severity = INCIDENT_SEVERITY[i.severity];
+function IncidentCard({ incident }: { incident: IncidentRow }) {
+    const type = incident.category
+        ? humanizeEnum(incident.category)
+        : NOT_RECORDED;
+    const raisedAt = incident.reportedAt ?? incident.occurredAt;
     return (
-        <RecordCard href={href(i)} label={`${i.type}, ${i.ref}`}>
+        <RecordCard
+            href={`/clinical/incidents/${encodeURIComponent(incident.id)}`}
+            label={`${type}, ${incident.reference}`}
+        >
             <span className="flex items-center justify-between gap-3">
-                <StatusBadge status={i.status} styles={INCIDENT_STATUS} />
+                <StateBadge styles={INCIDENT_STATUS} value={incident.status} />
                 <span className="text-foreground text-sm font-semibold">
-                    {i.ref}
+                    {incident.reference}
                 </span>
             </span>
             <span className="flex flex-col gap-2">
                 <span className="flex items-center justify-between gap-3">
                     <span className="text-foreground truncate text-lg font-bold">
-                        {i.type}
+                        {type}
                     </span>
-                    <Badge tone={severity.tone} className="shrink-0">
-                        {`${severity.label} Severity`}
-                    </Badge>
+                    <StateBadge
+                        styles={INCIDENT_SEVERITY}
+                        value={incident.severity}
+                        suffix="severity"
+                    />
                 </span>
                 <span className="text-subtle-foreground text-sm">
-                    {`${i.patient.name} · ${i.visitRef}`}
+                    {[patientTitle(incident), incident.visitRef]
+                        .filter(Boolean)
+                        .join(" · ")}
                 </span>
+                {(incident.escalated || incident.overdue) && (
+                    <IncidentFlags incident={incident} />
+                )}
             </span>
-            <span className="flex flex-col gap-3">
+            <span className="mt-auto flex flex-col gap-3">
                 <CardRow label="Date:">
-                    {`${formatDate(i.raisedAt)} · ${formatTime(i.raisedAt)}`}
+                    {raisedAt
+                        ? `${formatDate(raisedAt)} · ${formatTime(raisedAt)}`
+                        : NOT_RECORDED}
                 </CardRow>
                 <CardRow label="Reported by:">
-                    <span className="flex items-center gap-2">
-                        <Avatar
-                            name={i.raisedBy.name}
-                            src={i.raisedBy.avatarUrl}
-                            size="xs"
-                            decorative
-                        />
-                        {i.raisedBy.name}
-                    </span>
+                    {incident.reportedByName ? (
+                        <PersonInline name={incident.reportedByName} />
+                    ) : (
+                        NOT_RECORDED
+                    )}
                 </CardRow>
             </span>
         </RecordCard>
+    );
+}
+
+/** "Escalated" and "Over 48 hours", on the card and the record. */
+export function IncidentFlags({
+    incident: { escalated, overdue },
+}: {
+    incident: IncidentRow;
+}) {
+    return (
+        <span className="flex flex-wrap gap-2">
+            {escalated && <Badge tone="danger">Escalated</Badge>}
+            {overdue && <Badge tone="warning">Over 48 hours</Badge>}
+        </span>
     );
 }

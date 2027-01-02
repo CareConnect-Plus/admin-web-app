@@ -1,104 +1,110 @@
 "use client";
 
-import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowRightIcon, HeartPulseIcon } from "lucide-react";
 
-import type { DataTableColumn } from "@/components/patterns/data-table";
+import { DateRangeField } from "@/components/form/date-range-field";
 import {
-    MetricCard,
-    MetricGroup,
-    PageHeader,
-} from "@/components/patterns/page";
+    FiltersPopover,
+    tableFilter,
+    useTableParams,
+    useTableSearch,
+    type DataTableColumn,
+} from "@/components/patterns/data-table";
+import { PageHeader } from "@/components/patterns/page";
 import { Alert } from "@/components/ui/alert";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { clinicalQueries } from "@/features/clinical/api/clinicalQueries";
 import {
-    comingSoon,
+    NOT_RECORDED,
+    StateBadge,
+    clinicalStyle,
+    patientTitle,
     plural,
 } from "@/features/clinical/components/ClinicalBits";
 import {
-    BARCODE_LABEL,
+    ClinicalFigures,
+    ClinicalList,
+    ListBoundary,
+    listParams,
+    tabValues,
+    type ClinicalTab,
+} from "@/features/clinical/components/ClinicalList";
+import {
+    BARCODE_STATUS,
     EMAR_STATUS,
+    NO_SCAN,
 } from "@/features/clinical/components/clinicalStatus";
-import {
-    EMAR_STUB,
-    awaitsAcknowledgement,
-    type EmarEntry,
-} from "@/features/clinical/stubs/emar";
-import {
-    NotYet,
-    PersonCell,
-    StatusBadge,
-} from "@/features/finance/components/FinanceBits";
-import {
-    FinanceTable,
-    type FinanceTab,
-} from "@/features/finance/components/FinanceTable";
-import { Can } from "@/features/permissions/components/Can";
+import { RefreshNotice } from "@/features/clinical/components/RefreshNotice";
+import type { DoseRow, DoseStatus } from "@/features/clinical/types";
+import { NotYet, PersonCell } from "@/features/finance/components/FinanceBits";
+import { isAccessDenied } from "@/lib/api/errors";
 import { formatDate, formatTime } from "@/lib/format";
 
-const TABS: FinanceTab<EmarEntry>[] = [
+const TABS: readonly ClinicalTab<DoseStatus>[] = [
     { value: "all", label: "All" },
-    {
-        value: "administered",
-        label: "Administered",
-        match: e => e.status === "ADMINISTERED",
-    },
-    { value: "missed", label: "Missed", match: e => e.status === "MISSED" },
-    { value: "pending", label: "Pending", match: e => e.status === "PENDING" },
+    { value: "administered", label: "Administered", status: "ADMINISTERED" },
+    { value: "missed", label: "Missed", status: "MISSED" },
+    { value: "pending", label: "Pending", status: "PENDING" },
+    { value: "blocked", label: "Blocked", status: "BLOCKED" },
 ];
 
-export const emarHref = (e: EmarEntry) =>
-    `/clinical/emar/${encodeURIComponent(e.id)}`;
+const FILTERS = { range: tableFilter.isoDateRange() };
 
-const columns: DataTableColumn<EmarEntry>[] = [
+const COLUMNS: DataTableColumn<DoseRow>[] = [
     {
         id: "patient",
         header: "Patient Name",
-        cell: e => <span className="font-medium">{e.patient.name}</span>,
-        secondary: e => e.patient.code,
+        cell: dose => <span className="font-medium">{patientTitle(dose)}</span>,
+        secondary: dose => dose.patientName && dose.patientCode,
         rowLink: true,
         className: "min-w-40",
     },
     {
         id: "medication",
         header: "Medication Name",
-        cell: e => e.medication,
+        cell: dose => dose.medication || NOT_RECORDED,
+        secondary: dose => dose.dosage,
         className: "whitespace-nowrap",
     },
     {
         id: "visit",
         header: "Visit ID",
-        cell: e => e.visitRef,
-        secondary: e => formatDate(e.visitDate),
+        cell: dose => dose.visitRef || <NotYet label="No visit recorded" />,
+        className: "whitespace-nowrap",
+    },
+    {
+        id: "scheduled",
+        header: "Scheduled",
+        cell: dose =>
+            dose.scheduledAt ? formatDate(dose.scheduledAt) : NOT_RECORDED,
+        secondary: dose => dose.scheduledAt && formatTime(dose.scheduledAt),
         className: "whitespace-nowrap",
     },
     {
         id: "barcode",
         header: "Barcode Scan",
-        cell: e =>
-            e.barcode === "NONE" ? (
-                <NotYet label="No scan recorded" />
-            ) : (
-                BARCODE_LABEL[e.barcode]
-            ),
+        cell: dose =>
+            dose.barcodeStatus
+                ? clinicalStyle(BARCODE_STATUS, dose.barcodeStatus).label
+                : NO_SCAN,
         className: "whitespace-nowrap",
     },
     {
         id: "time",
-        header: "Timestamp",
-        cell: e =>
-            e.administeredAt ? (
-                formatTime(e.administeredAt)
-            ) : (
-                <NotYet label="Not administered" />
-            ),
+        header: "Administered",
+        cell: dose => {
+            if (dose.status !== "ADMINISTERED") return "Not administered";
+            return dose.recordedAt ? formatTime(dose.recordedAt) : NOT_RECORDED;
+        },
+        className: "whitespace-nowrap",
     },
     {
         id: "carer",
         header: "Carer",
-        cell: e =>
-            e.carer ? (
-                <PersonCell name={e.carer.name} avatarUrl={e.carer.avatarUrl} />
+        cell: dose =>
+            dose.carerName ? (
+                <PersonCell name={dose.carerName} />
             ) : (
                 <NotYet label="No carer recorded" />
             ),
@@ -106,107 +112,146 @@ const columns: DataTableColumn<EmarEntry>[] = [
     {
         id: "status",
         header: "Status",
-        cell: e => <StatusBadge status={e.status} styles={EMAR_STATUS} />,
+        cell: dose => <StateBadge styles={EMAR_STATUS} value={dose.status} />,
     },
 ];
 
 /**
- * eMAR / Medication (spec 0011): dose totals, any interaction awaiting a
- * clinician, and every scheduled dose. UI only.
+ * eMAR / Medication (spec 0011): the figures, any interaction awaiting a
+ * clinician, and every dose. It asks again every minute while it is open, so a
+ * newly blocked dose shows soon.
  */
 export function EmarScreen() {
-    const rows = EMAR_STUB; // STUB: becomes the eMAR query
-    const count = (status: EmarEntry["status"]) =>
-        rows.filter(e => e.status === status).length;
-    const awaiting = rows.filter(awaitsAcknowledgement);
-
     return (
         <div className="flex flex-col gap-8">
             <PageHeader
                 title="eMAR / Medication"
                 description="Review medication administration, missed doses and interaction flags across all patients."
-                actions={
-                    <Can permission="CLINICAL_MANAGEMENT.write">
+            />
+            <ListBoundary label="medication doses">
+                <Doses />
+            </ListBoundary>
+        </div>
+    );
+}
+
+function Doses() {
+    const params = useTableParams({
+        prefix: "emar",
+        tabs: tabValues(TABS),
+        sortableFields: [],
+        filters: FILTERS,
+    });
+    const search = useTableSearch(params);
+    const summary = useQuery(clinicalQueries.emarSummary());
+    const list = useQuery(
+        clinicalQueries.doses({
+            ...listParams(TABS, params, search.search),
+            ...params.filters.range,
+        }),
+    );
+    const waiting = isAccessDenied(summary.error)
+        ? 0
+        : (summary.data?.pendingInteractions ?? 0);
+
+    return (
+        <>
+            <RefreshNotice queries={[summary, list]} />
+            {waiting > 0 && (
+                <Alert
+                    tone="danger"
+                    title={`${plural(waiting, "interaction", "interactions")} awaiting a clinician’s decision`}
+                    action={
                         <Button
-                            size="lg"
-                            onClick={() => comingSoon("Threshold settings")}
+                            variant="link"
+                            className="text-danger h-auto p-0"
+                            onClick={() => {
+                                search.clear();
+                                void params.setView({
+                                    tab: "blocked",
+                                    filters: params.defaultFilters,
+                                });
+                            }}
                         >
-                            Threshold settings
+                            Review blocked doses
                             <ArrowRightIcon
                                 data-icon="inline-end"
                                 aria-hidden="true"
                             />
                         </Button>
-                    </Can>
-                }
-            />
-
-            {awaiting.length > 0 && (
-                <Alert
-                    tone="danger"
-                    title={`${plural(awaiting.length, "interaction", "interactions")} awaiting clinician acknowledgement`}
-                    action={
-                        <Link
-                            href={emarHref(awaiting[0])}
-                            className={buttonVariants({
-                                variant: "link",
-                                className: "text-danger h-auto p-0",
-                            })}
-                        >
-                            Review interaction
-                            <ArrowRightIcon
-                                data-icon="inline-end"
-                                aria-hidden="true"
-                            />
-                        </Link>
                     }
                 >
-                    The carer cannot complete the flagged eMAR entry. Other
-                    visit activities may continue.
+                    The carer cannot complete a blocked dose until a clinician
+                    decides. Other visit activities may continue.
                 </Alert>
             )}
-
-            <MetricGroup className="lg:grid-cols-4">
-                <MetricCard
-                    label="Scheduled doses"
-                    value={rows.length}
-                    hint="Today"
-                />
-                <MetricCard
-                    label="Administered"
-                    value={count("ADMINISTERED")}
-                    hint="Recorded doses"
-                />
-                <MetricCard
-                    label="Missed doses"
-                    value={count("MISSED")}
-                    hint="Today"
-                />
-                <MetricCard
-                    label="Pending interaction flags"
-                    value={awaiting.length}
-                    hint="Awaiting acknowledgement"
-                />
-            </MetricGroup>
-
-            <FinanceTable
+            <ClinicalFigures
+                label="medication figures"
+                query={summary}
+                figures={[
+                    {
+                        label: "Scheduled doses",
+                        value: s => s.scheduledToday,
+                        hint: "Today",
+                    },
+                    {
+                        label: "Administered",
+                        value: s => s.administeredToday,
+                        hint: "Today",
+                    },
+                    {
+                        label: "Missed doses",
+                        value: s => s.missedToday,
+                        hint: "Today",
+                    },
+                    {
+                        // ASSUMED: this counts every day, not only today.
+                        label: "Pending interaction flags",
+                        value: s => s.pendingInteractions,
+                        hint: "Awaiting a decision",
+                    },
+                ]}
+            />
+            <ClinicalList
                 label="Medication doses"
-                prefix="emar"
+                query={list}
+                params={params}
+                search={search}
+                searchPlaceholder="Search doses"
                 tabs={TABS}
-                columns={columns}
-                rows={rows}
-                pageSize={6}
-                getRowId={e => e.id}
-                getRowHref={emarHref}
-                getRowLabel={e => `${e.patient.name}, ${e.medication}`}
-                getDate={e => e.scheduledAt}
-                dateLabel="Scheduled date"
+                note={
+                    params.tab === "blocked" &&
+                    "This list can include doses already decided. Open a dose to check."
+                }
+                filters={
+                    <FiltersPopover
+                        values={params.filters}
+                        defaults={params.defaultFilters}
+                        activeCount={params.activeFilterCount}
+                        onApply={params.setFilters}
+                        title="Filter medication doses"
+                    >
+                        {formik => (
+                            <DateRangeField
+                                label="Scheduled date"
+                                field={formik.getFieldProps("range")}
+                                meta={formik.getFieldMeta("range")}
+                                helpers={formik.getFieldHelpers("range")}
+                            />
+                        )}
+                    </FiltersPopover>
+                }
+                columns={COLUMNS}
+                getRowId={dose => dose.id}
+                getRowHref={dose =>
+                    `/clinical/emar/${encodeURIComponent(dose.id)}`
+                }
                 empty={{
                     icon: HeartPulseIcon,
-                    title: "No eMAR/Medication interaction yet",
-                    text: "No medication interactions have been flagged yet. Any detected interactions will appear here for clinical review and follow-up.",
+                    title: "No medication doses yet",
+                    text: "Scheduled doses will appear here once a care plan with medication is approved.",
                 }}
             />
-        </div>
+        </>
     );
 }

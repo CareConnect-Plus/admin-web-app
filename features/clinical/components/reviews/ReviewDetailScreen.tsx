@@ -1,15 +1,15 @@
 "use client";
 
 import * as React from "react";
-import { notFound } from "next/navigation";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SaveIcon } from "lucide-react";
 
-import { CheckboxField } from "@/components/form/checkbox-field";
+import { DateField } from "@/components/form/date-field";
 import { Form } from "@/components/form/form";
-import { RadioGroupField } from "@/components/form/radio-group-field";
 import { SubmitButton } from "@/components/form/submit-button";
 import { TextField } from "@/components/form/text-field";
 import { TextareaField } from "@/components/form/textarea-field";
+import { ClashDialog } from "@/components/patterns/dialogs";
 import { DisabledReason } from "@/components/patterns/disabled-reason";
 import {
     DetailGrid,
@@ -17,34 +17,54 @@ import {
     SectionCard,
 } from "@/components/patterns/page";
 import { Alert } from "@/components/ui/alert";
+import { clinicalApi } from "@/features/clinical/api/clinicalApi";
 import {
+    askAgain,
+    clinicalMutations,
+    clinicalQueries,
+    showRecord,
+} from "@/features/clinical/api/clinicalQueries";
+import {
+    HistoryCard,
     LabelledBlock,
+    NOT_RECORDED,
     NoteBlock,
+    StateBadge,
     clinicalBreadcrumb,
-    nowIso,
-    wait,
+    patientLabel,
+    patientTitle,
+    plural,
+    when,
 } from "@/features/clinical/components/ClinicalBits";
-import { REVIEW_STATUS } from "@/features/clinical/components/clinicalStatus";
-import { CYCLE_OPTIONS } from "@/features/clinical/components/reviews/ScheduleReviewDialog";
 import {
-    useReviewNoteController,
-    type ReviewNoteValues,
-} from "@/features/clinical/hooks/useReviewNoteController";
+    REVIEW_CYCLE,
+    REVIEW_STATUS,
+} from "@/features/clinical/components/clinicalStatus";
+import { NoteForm } from "@/features/clinical/components/NoteForm";
+import { RecordPage } from "@/features/clinical/components/RecordPage";
 import {
+    todayInLagos,
     useReviewSettingsController,
     type ReviewSettings,
-} from "@/features/clinical/hooks/useReviewSettingsController";
+} from "@/features/clinical/hooks/useReviewControllers";
 import { nextDueFrom } from "@/features/clinical/lib/reviewDates";
-import { CLINICAL_MANAGER } from "@/features/clinical/stubs/people";
 import {
-    REVIEW_CYCLES,
-    REVIEW_NOTE_MAX,
-    findReview,
-    type ReviewSchedule,
-} from "@/features/clinical/stubs/reviews";
-import { StatusBadge } from "@/features/finance/components/FinanceBits";
+    checkClash,
+    decide,
+    decidedBy,
+    sendOnce,
+} from "@/features/clinical/lib/saving";
+import {
+    DECISION_NOTE_MIN,
+    SCHEDULE_NOTES_MAX,
+} from "@/features/clinical/rules";
+import type { Review, ReviewDetail } from "@/features/clinical/types";
+import { NO_CHANGES } from "@/features/patients/components/FormDialog";
+import { wordOf } from "@/features/patients/patientLabels";
 import { Can } from "@/features/permissions/components/Can";
-import { formatDate, formatDateTime, formatTime } from "@/lib/format";
+import { useCan } from "@/features/permissions/hooks/useCan";
+import { useClash } from "@/hooks/useClash";
+import { formatDate } from "@/lib/format";
 import { notify } from "@/lib/notify";
 
 const BREADCRUMB = clinicalBreadcrumb(
@@ -52,94 +72,41 @@ const BREADCRUMB = clinicalBreadcrumb(
     "Clinical review detail",
 );
 
+const day = (value: string | null) =>
+    value ? formatDate(value) : NOT_RECORDED;
+
 /**
- * One patient's review schedule (spec 0011): when it is due, the completion
- * note, the schedule settings and the event log. UI only.
+ * One scheduled review (spec 0011): when it is due, the note that completes
+ * it, its settings and history.
  */
 export function ReviewDetailScreen({ id }: { id: string }) {
-    const initial = findReview(id); // STUB: becomes the review query
-    if (!initial) notFound();
-    return <ReviewDetail initial={initial} />;
+    const query = useQuery(clinicalQueries.review(id));
+    return (
+        <RecordPage query={query} label="this review">
+            {detail => <ReviewRecord detail={detail} />}
+        </RecordPage>
+    );
 }
 
-function ReviewDetail({ initial }: { initial: ReviewSchedule }) {
-    // STUB: the server's record after each action, kept locally.
-    const [review, setReview] = React.useState(initial);
+function ReviewRecord({ detail }: { detail: ReviewDetail }) {
+    const { review, history } = detail;
+    const mayWrite = useCan("CLINICAL_MANAGEMENT.write");
     const completed = review.status === "COMPLETED";
-    const cycle = REVIEW_CYCLES[review.cycle].label;
-
-    const saveNote = async ({ note, complete }: ReviewNoteValues) => {
-        await wait(500); // STUB: becomes the review note mutation
-        const at = nowIso();
-        if (!complete) {
-            setReview(current => ({
-                ...current,
-                notes: note,
-                events: [
-                    {
-                        title: "Review note added",
-                        at,
-                        by: CLINICAL_MANAGER.name,
-                    },
-                    ...current.events,
-                ],
-            }));
-            notify.success("Note saved", "The review note is saved.");
-            return;
-        }
-        setReview(current => ({
-            ...current,
-            status: "COMPLETED",
-            completionNote: note,
-            completedBy: CLINICAL_MANAGER,
-            completedAt: at,
-            lastReviewAt: at,
-            nextDueAt: nextDueFrom(new Date(at), current.cycle).toISOString(),
-            events: [
-                {
-                    title: `${cycle} review completed`,
-                    at,
-                    by: CLINICAL_MANAGER.name,
-                },
-                ...current.events,
-            ],
-        }));
-        notify.success(
-            "Review completed",
-            `${review.patient.name}’s review is complete.`,
-        );
-    };
-
-    const saveSettings = async (settings: ReviewSettings) => {
-        await wait(500); // STUB: becomes the schedule settings mutation
-        setReview(current => ({
-            ...current,
-            cycle: settings.cycle,
-            overdueAfterDays: settings.overdueDays,
-        }));
-        notify.success(
-            "Settings saved",
-            `${review.patient.name} is now on a ${REVIEW_CYCLES[settings.cycle].label.toLowerCase()} review cycle.`,
-        );
-    };
 
     return (
         <div className="flex flex-col gap-8">
             <PageHeader
-                title={review.patient.name}
+                title={patientTitle(review)}
                 titleAddon={
-                    <StatusBadge
-                        status={review.status}
-                        styles={REVIEW_STATUS}
-                    />
+                    <StateBadge styles={REVIEW_STATUS} value={review.status} />
                 }
-                description={`Patient ${review.patient.code} · Clinical review details`}
+                description="Clinical review details"
                 breadcrumb={BREADCRUMB}
             />
 
             {review.status === "OVERDUE" && (
                 <Alert tone="danger" title="Review overdue">
-                    {`Due ${formatDate(review.nextDueAt)}. This review is flagged on the Clinical Manager dashboard until it is completed.`}
+                    {`This review was due ${day(review.dueOn)}. It stays overdue until it is completed.`}
                 </Alert>
             )}
 
@@ -150,151 +117,209 @@ function ReviewDetail({ initial }: { initial: ReviewSchedule }) {
                             columns={2}
                             items={[
                                 {
-                                    label: "Next due date",
-                                    value: formatDate(review.nextDueAt),
+                                    label: "Patient",
+                                    value: patientLabel(review),
+                                },
+                                {
+                                    label: completed
+                                        ? "Was due"
+                                        : "Next due date",
+                                    value: day(review.dueOn),
                                 },
                                 {
                                     label: "Last review",
-                                    value: review.lastReviewAt
-                                        ? formatDate(review.lastReviewAt)
+                                    value: review.lastReviewOn
+                                        ? day(review.lastReviewOn)
                                         : "None yet",
                                 },
-                                { label: "Review cycle", value: cycle },
+                                {
+                                    label: "Review cycle",
+                                    value:
+                                        wordOf(REVIEW_CYCLE, review.cycle) ||
+                                        NOT_RECORDED,
+                                },
                                 {
                                     label: "Review completed",
                                     value: completed ? "Yes" : "No",
+                                },
+                                {
+                                    label: "Scheduled by",
+                                    value:
+                                        review.scheduledByName || NOT_RECORDED,
                                 },
                             ]}
                         />
                     </SectionCard>
 
                     {completed ? (
-                        <SectionCard title="Completion note">
-                            <LabelledBlock label="Review note">
-                                <NoteBlock className="min-h-30">
-                                    {review.completionNote}
-                                </NoteBlock>
-                            </LabelledBlock>
-                            <DetailGrid
-                                columns={2}
-                                items={[
-                                    {
-                                        label: "Completed by",
-                                        value:
-                                            review.completedBy &&
-                                            `${review.completedBy.name} · ${review.completedBy.role}`,
-                                    },
-                                    {
-                                        label: "Completed at",
-                                        value:
-                                            review.completedAt &&
-                                            formatDateTime(review.completedAt),
-                                    },
-                                ]}
-                            />
-                        </SectionCard>
+                        <CompletedCard review={review} />
                     ) : (
                         <Can permission="CLINICAL_MANAGEMENT.write">
-                            <NoteCard onSave={saveNote} />
+                            <CompleteCard review={review} />
                         </Can>
                     )}
                 </div>
 
                 <div className="flex flex-col gap-6">
-                    <SettingsCard
-                        settings={{
-                            cycle: review.cycle,
-                            overdueDays: review.overdueAfterDays,
-                        }}
-                        onSave={saveSettings}
-                    />
-
-                    <SectionCard title="Event log">
-                        {review.events.length === 0 ? (
-                            <p className="text-muted-foreground text-sm">
-                                No reviews recorded yet.
-                            </p>
-                        ) : (
-                            <ol className="flex flex-col gap-5">
-                                {review.events.map(event => (
-                                    <li
-                                        key={`${event.title}-${event.at}`}
-                                        className="flex flex-col gap-1"
-                                    >
-                                        <span className="text-foreground text-base font-medium">
-                                            {event.title}
-                                        </span>
-                                        <span className="text-subtle-foreground text-sm">
-                                            {`${formatDate(event.at)} · ${formatTime(event.at)}`}
-                                        </span>
-                                        <span className="text-subtle-foreground text-sm">
-                                            {`${event.title.endsWith("completed") ? "Completed" : "Recorded"} by ${event.by}`}
-                                        </span>
-                                    </li>
-                                ))}
-                            </ol>
-                        )}
-                    </SectionCard>
+                    {mayWrite && !completed ? (
+                        <SettingsCard now={review} />
+                    ) : (
+                        <SavedSettingsCard review={review} />
+                    )}
+                    <HistoryCard title="Event log" history={history} />
                 </div>
             </div>
         </div>
     );
 }
 
-function NoteCard({
-    onSave,
-}: {
-    onSave: (values: ReviewNoteValues) => Promise<void>;
-}) {
-    const { formik, isLoading } = useReviewNoteController({ onSave });
+function CompletedCard({ review }: { review: Review }) {
     return (
         <SectionCard title="Completion note">
-            <Form formik={formik} className="flex flex-col gap-5">
-                <TextareaField
-                    label="Review Note"
-                    placeholder="Summarize the review and any follow-up actions…"
-                    required
-                    maxLength={REVIEW_NOTE_MAX}
-                    field={formik.getFieldProps("note")}
-                    meta={formik.getFieldMeta("note")}
-                />
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                    <CheckboxField
-                        label="Mark as complete"
-                        field={formik.getFieldProps({
-                            name: "complete",
-                            type: "checkbox",
-                        })}
-                        meta={formik.getFieldMeta("complete")}
-                    />
-                    <SubmitButton formik={formik} loading={isLoading} size="lg">
-                        Save note
-                    </SubmitButton>
-                </div>
-            </Form>
+            <LabelledBlock label="Review note">
+                <NoteBlock className="min-h-30">
+                    {review.reviewNote || NOT_RECORDED}
+                </NoteBlock>
+            </LabelledBlock>
+            <DetailGrid
+                columns={2}
+                items={[
+                    {
+                        label: "Completed by",
+                        value: review.completedByName || NOT_RECORDED,
+                    },
+                    { label: "Completed at", value: when(review.completedAt) },
+                ]}
+            />
         </SectionCard>
     );
 }
 
-function SettingsCard({
-    settings,
-    onSave,
-}: {
-    settings: ReviewSettings;
-    onSave: (settings: ReviewSettings) => Promise<void>;
-}) {
-    const { formik, isLoading, changed } = useReviewSettingsController({
-        settings,
-        onSave,
+/** Saving the note completes the review (AC-19). */
+function CompleteCard({ review }: { review: Review }) {
+    const queryClient = useQueryClient();
+    const completing = useMutation(
+        clinicalMutations.completeReview(queryClient, review.id),
+    );
+    const save = async (note: string) => {
+        const result = await decide({
+            read: () => clinicalApi.review(review.id),
+            takenBy: now =>
+                now.review.status === "COMPLETED"
+                    ? decidedBy(now.review.completedByName, now.history)
+                    : null,
+            show: now => showRecord(queryClient, "reviews", review.id, now),
+            send: () => completing.mutateAsync(note),
+            recheck: () => askAgain(queryClient, "reviews"),
+        });
+        if (result === "saved")
+            notify.success(
+                "Review completed",
+                review.cycle
+                    ? `The next one is due ${formatDate(nextDueFrom(todayInLagos(), review.cycle))}.`
+                    : "The next one is now scheduled.",
+            );
+        return result;
+    };
+    return (
+        <SectionCard title="Complete this review">
+            <NoteForm
+                label="Review Note"
+                placeholder="Summarize the review and any follow-up actions…"
+                hint="Saving this note completes the review and schedules the next one."
+                min={DECISION_NOTE_MIN}
+                requiredMessage="Enter a review note"
+                submitLabel="Complete Review"
+                onSave={save}
+            />
+        </SectionCard>
+    );
+}
+
+/** What a reader sees, and everyone once the review is completed. */
+function SavedSettingsCard({ review }: { review: Review }) {
+    return (
+        <SectionCard title="Schedule settings">
+            <DetailGrid
+                columns={1}
+                items={[
+                    {
+                        label: "Overdue alert threshold",
+                        value: `${plural(review.overdueAfterDays, "day", "days")} past due date`,
+                    },
+                    { label: "Notes", value: review.notes || NOT_RECORDED },
+                ]}
+            />
+        </SectionCard>
+    );
+}
+
+const same = (a: Review, b: Review) =>
+    a.dueOn === b.dueOn &&
+    a.overdueAfterDays === b.overdueAfterDays &&
+    (a.notes ?? "") === (b.notes ?? "");
+
+function SettingsCard({ now }: { now: Review }) {
+    const queryClient = useQueryClient();
+    const clash = useClash();
+    const saving = useMutation(
+        clinicalMutations.updateReview(queryClient, now.id),
+    );
+    const [opened, setOpened] = React.useState(now);
+
+    const save = async (settings: ReviewSettings) => {
+        const latest = await checkClash({
+            read: () => clinicalApi.review(now.id),
+            found: ({ review }) =>
+                review.status === "COMPLETED"
+                    ? "reload"
+                    : same(review, opened)
+                      ? "none"
+                      : "ask",
+            ask: clash.ask,
+            reload: fresh => {
+                void showRecord(queryClient, "reviews", now.id, fresh);
+                setOpened(fresh.review);
+            },
+        });
+        if (!latest) return "kept";
+        const { patientId, cycle } = latest.review;
+        if (!patientId || !cycle) {
+            // The API needs both sent back, so this record cannot be saved.
+            notify.error(
+                "Nothing was saved",
+                "This review has no patient or cycle recorded.",
+            );
+            return "kept";
+        }
+        const result = await sendOnce(
+            async () => {
+                const saved = await saving.mutateAsync({
+                    patientId,
+                    cycle,
+                    ...settings, // ASSUMED: empty notes clear the saved ones.
+                });
+                setOpened(saved.review);
+            },
+            () => askAgain(queryClient, "reviews"),
+        );
+        if (result === "saved")
+            notify.success(
+                "Settings saved",
+                `This review is due ${formatDate(settings.dueOn)}.`,
+            );
+        return result;
+    };
+    const { formik, changed } = useReviewSettingsController({
+        opened,
+        onSave: save,
     });
+    // Follow newer values until something is typed.
+    if (!formik.dirty && !formik.isSubmitting && !same(opened, now))
+        setOpened(now);
 
     const submit = (
-        <SubmitButton
-            formik={formik}
-            loading={isLoading}
-            variant="secondary"
-            ariaDisabled={!changed}
-        >
+        <SubmitButton formik={formik} variant="secondary">
             <SaveIcon data-icon="inline-start" aria-hidden="true" />
             Save settings
         </SubmitButton>
@@ -302,34 +327,49 @@ function SettingsCard({
 
     return (
         <SectionCard title="Schedule settings">
+            <DetailGrid
+                columns={1}
+                items={[
+                    {
+                        label: "Review cycle",
+                        value: wordOf(REVIEW_CYCLE, now.cycle) || NOT_RECORDED,
+                    },
+                ]}
+            />
             <Form formik={formik} className="flex flex-col gap-5">
-                <RadioGroupField
-                    label="Review cycle"
-                    columns={2}
-                    options={CYCLE_OPTIONS}
-                    field={formik.getFieldProps("cycle")}
-                    meta={formik.getFieldMeta("cycle")}
-                    helpers={formik.getFieldHelpers("cycle")}
+                <DateField
+                    label="Due date"
+                    required
+                    minDate={todayInLagos()}
+                    field={formik.getFieldProps("dueOn")}
+                    meta={formik.getFieldMeta("dueOn")}
+                    helpers={formik.getFieldHelpers("dueOn")}
                 />
                 <TextField
                     label="Overdue alert threshold"
                     inputMode="numeric"
                     suffix="days past due date"
+                    required
                     field={formik.getFieldProps("overdueDays")}
                     meta={formik.getFieldMeta("overdueDays")}
                 />
-                <Can permission="CLINICAL_MANAGEMENT.write">
-                    <div className="flex justify-end">
-                        {changed ? (
-                            submit
-                        ) : (
-                            <DisabledReason reason="No changes yet">
-                                {submit}
-                            </DisabledReason>
-                        )}
-                    </div>
-                </Can>
+                <TextareaField
+                    label="Notes (Optional)"
+                    maxLength={SCHEDULE_NOTES_MAX}
+                    field={formik.getFieldProps("notes")}
+                    meta={formik.getFieldMeta("notes")}
+                />
+                <div className="flex justify-end">
+                    {changed ? (
+                        submit
+                    ) : (
+                        <DisabledReason reason={NO_CHANGES}>
+                            {submit}
+                        </DisabledReason>
+                    )}
+                </div>
             </Form>
+            <ClashDialog {...clash.dialog} />
         </SectionCard>
     );
 }

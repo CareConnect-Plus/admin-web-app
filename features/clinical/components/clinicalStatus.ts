@@ -1,15 +1,15 @@
-import type { StatusStyle } from "@/features/finance/components/FinanceBits";
 import type {
+    BarcodeStatus,
     ConnectionStatus,
-    ConsentStatus,
-} from "@/features/clinical/stubs/devices";
-import type { EmarStatus, BarcodeStatus } from "@/features/clinical/stubs/emar";
-import type { EwsAlertStatus } from "@/features/clinical/stubs/ews";
-import type {
+    DoseStatus,
+    EwsParameter,
+    EwsStatus,
     IncidentSeverity,
     IncidentStatus,
-} from "@/features/clinical/stubs/incidents";
-import type { ReviewStatus } from "@/features/clinical/stubs/reviews";
+    ReviewCycle,
+    ReviewStatus,
+} from "@/features/clinical/types";
+import type { StatusStyle } from "@/features/finance/components/FinanceBits";
 
 /*
  * Each clinical status's words and docs/design.md tone. Status always
@@ -23,40 +23,48 @@ export const INCIDENT_STATUS: Record<IncidentStatus, StatusStyle> = {
 };
 
 export const INCIDENT_SEVERITY: Record<IncidentSeverity, StatusStyle> = {
+    CRITICAL: { label: "Critical", tone: "danger" },
     HIGH: { label: "High", tone: "danger" },
     MEDIUM: { label: "Medium", tone: "warning" },
     LOW: { label: "Low", tone: "info" },
 };
 
-export const EWS_STATUS: Record<EwsAlertStatus, StatusStyle> = {
-    WITHIN: { label: "Within threshold", tone: "success" },
-    BREACH: { label: "Threshold breach", tone: "danger" },
+export const EWS_STATUS: Record<EwsStatus, StatusStyle> = {
+    WITHIN_THRESHOLD: { label: "Within threshold", tone: "success" },
+    THRESHOLD_BREACH: { label: "Threshold breach", tone: "danger" },
     DATA_GAP: { label: "Data gap", tone: "warning" },
 };
 
-export const EMAR_STATUS: Record<EmarStatus, StatusStyle> = {
+export const EWS_PARAMETER: Record<EwsParameter, string> = {
+    RESPIRATORY_RATE: "Respiratory rate",
+    SPO2: "Oxygen saturation",
+    SUPPLEMENTAL_OXYGEN: "Supplemental oxygen",
+    BLOOD_PRESSURE: "Blood pressure",
+    HEART_RATE: "Heart rate",
+    CONSCIOUSNESS: "Consciousness",
+    TEMPERATURE: "Temperature",
+};
+
+export const EMAR_STATUS: Record<DoseStatus, StatusStyle> = {
     ADMINISTERED: { label: "Administered", tone: "success" },
     MISSED: { label: "Missed", tone: "danger" },
     BLOCKED: { label: "Blocked", tone: "danger" },
     PENDING: { label: "Pending", tone: "warning" },
 };
 
-/** The barcode scan as words, for the table and the verification card. */
-export const BARCODE_LABEL: Record<BarcodeStatus, string> = {
-    VERIFIED: "Verified",
-    NOT_VERIFIED: "Not verified",
-    NONE: "No scan recorded",
-    PENDING: "Pending",
+/** The barcode scan, for the table and the verification card. */
+export const BARCODE_STATUS: Record<BarcodeStatus, StatusStyle> = {
+    VERIFIED: { label: "Verified", tone: "success" },
+    NOT_VERIFIED: { label: "Not verified", tone: "warning" },
+    PENDING: { label: "Pending", tone: "warning" },
 };
+export const NO_SCAN = "No scan recorded";
 
 export const CONNECTION_STATUS: Record<ConnectionStatus, StatusStyle> = {
     CONNECTED: { label: "Connected", tone: "success" },
-    DISCONNECTED: { label: "Disconnected", tone: "danger" },
-};
-
-export const CONSENT_STATUS: Record<ConsentStatus, StatusStyle> = {
-    GRANTED: { label: "Granted", tone: "success" },
-    WITHDRAWN: { label: "Withdrawn", tone: "danger" },
+    INACTIVE: { label: "Inactive", tone: "danger" },
+    NEVER_CONNECTED: { label: "Never connected", tone: "neutral" },
+    UNLINKED: { label: "Unlinked", tone: "neutral" },
 };
 
 export const REVIEW_STATUS: Record<ReviewStatus, StatusStyle> = {
@@ -64,4 +72,11 @@ export const REVIEW_STATUS: Record<ReviewStatus, StatusStyle> = {
     DUE_SOON: { label: "Due soon", tone: "warning" },
     OVERDUE: { label: "Overdue", tone: "danger" },
     COMPLETED: { label: "Completed", tone: "success" },
+};
+
+export const REVIEW_CYCLE: Record<ReviewCycle, string> = {
+    TWO_WEEK: "2-week",
+    MONTHLY: "Monthly",
+    QUARTERLY: "Quarterly",
+    ANNUALLY: "Annually",
 };

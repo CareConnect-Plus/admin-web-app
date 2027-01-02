@@ -8,7 +8,7 @@ import {
     CLINICAL_MANAGER,
     type ClinicalPatient,
     type ClinicalPerson,
-} from "@/features/clinical/stubs/people";
+} from "@/features/communication/stubs/people";
 
 export type SafeguardingStatus = "OPEN" | "UNDER_REVIEW" | "RESOLVED";
 

@@ -1,6 +1,7 @@
 import type { AssignedUser, RoleDetail } from "@/features/roles/types";
 import type { SessionDetail } from "@/features/sessions/types";
 import type { Portal } from "@/lib/api/types";
+import { seedClinical, type MockClinical } from "@/mocks/fixtures/clinical";
 import { seedPatients, type MockPatient } from "@/mocks/fixtures/patients";
 import { seedRolesAndUsers } from "@/mocks/fixtures/roles";
 import { seedTenants, type MockTenant } from "@/mocks/fixtures/tenants";
@@ -25,6 +26,8 @@ export type MockStore = {
     patients: MockPatient[];
     /** The tenant's visits, latest scheduled first (spec 0017). */
     visits: MockVisit[];
+    /** Incidents, doses, scores and reviews (spec 0011). */
+    clinical: MockClinical;
     /** Every organisation on the platform, newest first (spec 0029). */
     tenants: MockTenant[];
     /** When the live map was first asked for; its clock runs from there. */
@@ -37,6 +40,7 @@ function seed(): MockStore {
         sessions: null,
         patients: seedPatients(),
         visits: seedVisits(),
+        clinical: seedClinical(),
         tenants: seedTenants(),
         liveMapOpenedAt: null,
     };

@@ -289,6 +289,13 @@ const device = (
     lastReadingAt: at("2026-11-27", "08:15"),
     alerts: 0,
 });
+/** Ids and refs are unique, as in the API. PC-000119 keeps the Figma's refs. */
+const devicesOf = (n: number) =>
+    DEVICES.map((d, i) => ({
+        ...d,
+        id: uuid(9, n * 1000 + i),
+        deviceRef: n === 119 ? d.deviceRef : `${d.deviceRef}-${n}`,
+    }));
 const DEVICES = [
     device(40, "BLOOD_PRESSURE_MONITOR", "BP-0241", "Omron", "M7"),
     device(41, "GLUCOSE_METER", "GL-002", null, null),
@@ -547,7 +554,7 @@ function toPatient([
         consents: CONSENTS,
         consentHistory: CONSENT_HISTORY.toReversed(),
         ...(assessed
-            ? { assessment: ASSESSMENT, health: HEALTH, devices: DEVICES }
+            ? { assessment: ASSESSMENT, health: HEALTH, devices: devicesOf(n) }
             : {}),
         ...(planned
             ? {

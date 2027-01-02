@@ -24,7 +24,7 @@ import {
 import {
     CLINICAL_MANAGER,
     patientLabel,
-} from "@/features/clinical/stubs/people";
+} from "@/features/communication/stubs/people";
 import {
     REVIEW_PROGRESS,
     SAFEGUARDING_STATUS,

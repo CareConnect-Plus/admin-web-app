@@ -15,6 +15,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
 
 const FIELD = "gap-1 [&>label]:leading-4.5";
 /** The Figma dialog boxes: 44px high, 6px corners, 4px under the label. */
@@ -35,6 +36,7 @@ export function FormDialog({
     description,
     returnFocusTo,
     keepFocus = false,
+    className,
     children,
 }: {
     open: boolean;
@@ -44,6 +46,8 @@ export function FormDialog({
     returnFocusTo?: React.RefObject<HTMLElement | null>;
     /** Another dialog opens as this one closes, so leave the focus to it. */
     keepFocus?: boolean;
+    /** For a wider dialog, such as Schedule Review. */
+    className?: string;
     children: React.ReactNode;
 }) {
     const [busy, setBusy] = React.useState(false);
@@ -56,7 +60,10 @@ export function FormDialog({
     return (
         <Dialog open={open} onOpenChange={next => !busy && onOpenChange(next)}>
             <DialogContent
-                className="gap-6 data-nested-dialog-open:brightness-50"
+                className={cn(
+                    "gap-6 data-nested-dialog-open:brightness-50",
+                    className,
+                )}
                 finalFocus={() => !keepFocus && finalFocus()}
             >
                 <DialogHeader className="gap-0.5">

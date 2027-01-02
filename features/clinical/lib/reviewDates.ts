@@ -1,17 +1,15 @@
-import { addMonths, addWeeks } from "date-fns";
+import { addMonths, addWeeks, format, parseISO } from "date-fns";
 
-import type { ReviewCycle } from "@/features/clinical/stubs/reviews";
+import type { ReviewCycle } from "@/features/clinical/types";
 
-/** The next due date for a cycle counted from `start`. */
-export function nextDueFrom(start: Date, cycle: ReviewCycle) {
-    switch (cycle) {
-        case "TWO_WEEK":
-            return addWeeks(start, 2);
-        case "MONTHLY":
-            return addMonths(start, 1);
-        case "QUARTERLY":
-            return addMonths(start, 3);
-        case "ANNUALLY":
-            return addMonths(start, 12);
-    }
+/** The next due day, one cycle after `day`. Both are calendar days (ISO). */
+export function nextDueFrom(day: string, cycle: ReviewCycle) {
+    const start = parseISO(day);
+    const due = {
+        TWO_WEEK: () => addWeeks(start, 2),
+        MONTHLY: () => addMonths(start, 1),
+        QUARTERLY: () => addMonths(start, 3),
+        ANNUALLY: () => addMonths(start, 12),
+    }[cycle]();
+    return format(due, "yyyy-MM-dd");
 }

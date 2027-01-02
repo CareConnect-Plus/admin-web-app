@@ -1,11 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { notFound } from "next/navigation";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { PaperclipIcon } from "lucide-react";
 
-import { Form } from "@/components/form/form";
-import { SubmitButton } from "@/components/form/submit-button";
-import { TextareaField } from "@/components/form/textarea-field";
 import {
     DetailGrid,
     PageHeader,
@@ -14,36 +12,39 @@ import {
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { clinicalApi } from "@/features/clinical/api/clinicalApi";
 import {
+    askAgain,
+    clinicalMutations,
+    clinicalQueries,
+    showRecord,
+} from "@/features/clinical/api/clinicalQueries";
+import {
+    HistoryCard,
     LabelledBlock,
+    NOT_RECORDED,
     NoteBlock,
+    StateBadge,
+    TextLink,
     clinicalBreadcrumb,
-    nowIso,
-    wait,
+    patientLabel,
+    patientTitle,
+    when,
 } from "@/features/clinical/components/ClinicalBits";
 import {
     INCIDENT_SEVERITY,
     INCIDENT_STATUS,
 } from "@/features/clinical/components/clinicalStatus";
-import { useClinicalNoteController } from "@/features/clinical/hooks/useClinicalNoteController";
-import {
-    SIGN_OFF_NOTE_MAX,
-    SIGN_OFF_NOTE_MIN,
-    findIncident,
-    type Incident,
-} from "@/features/clinical/stubs/incidents";
-import {
-    CLINICAL_MANAGER,
-    patientLabel,
-} from "@/features/clinical/stubs/people";
-import {
-    AuditList,
-    NotYet,
-    StatusBadge,
-} from "@/features/finance/components/FinanceBits";
+import { IncidentFlags } from "@/features/clinical/components/incidents/IncidentsScreen";
+import { NoteForm } from "@/features/clinical/components/NoteForm";
+import { RecordPage } from "@/features/clinical/components/RecordPage";
+import { decide, decidedBy } from "@/features/clinical/lib/saving";
+import { DECISION_NOTE_MIN } from "@/features/clinical/rules";
+import type { Attachment, IncidentDetail } from "@/features/clinical/types";
 import { Can } from "@/features/permissions/components/Can";
-import { formatDate, formatDateTime, formatTime } from "@/lib/format";
+import { useCan } from "@/features/permissions/hooks/useCan";
+import { formatFileSize } from "@/features/training/trainingLabels";
+import { humanizeEnum } from "@/lib/format";
 import { notify } from "@/lib/notify";
 
 const BREADCRUMB = clinicalBreadcrumb(
@@ -52,80 +53,45 @@ const BREADCRUMB = clinicalBreadcrumb(
 );
 
 /**
- * One incident (spec 0011): what happened, the review and sign off, its
- * resolution, safeguarding and audit trail. Only a sign off resolves it.
- * UI only.
+ * One incident (spec 0011): what was reported, the review and sign off, its
+ * resolution, safeguarding and history. Only a sign off resolves it.
  */
-export function IncidentDetailScreen({ incidentRef }: { incidentRef: string }) {
-    const initial = findIncident(incidentRef); // STUB: becomes the incident query
-    if (!initial) notFound();
-    return <IncidentDetail initial={initial} />;
+export function IncidentDetailScreen({ id }: { id: string }) {
+    const query = useQuery(clinicalQueries.incident(id));
+    return (
+        <RecordPage query={query} label="this incident">
+            {detail => <IncidentRecord detail={detail} />}
+        </RecordPage>
+    );
 }
 
-function IncidentDetail({ initial }: { initial: Incident }) {
-    // STUB: the server's record after each action, kept locally.
-    const [incident, setIncident] = React.useState(initial);
+function IncidentRecord({ detail }: { detail: IncidentDetail }) {
+    const { incident } = detail;
+    const mayReadVisits = useCan("VISITS_OPERATIONS.read");
     const resolved = incident.status === "RESOLVED";
-
-    const startReview = async () => {
-        await wait(300); // STUB: becomes the start review mutation
-        setIncident(current => ({
-            ...current,
-            status: "UNDER_REVIEW",
-            audit: [
-                {
-                    title: `Review started by ${CLINICAL_MANAGER.name}`,
-                    at: nowIso(),
-                },
-                ...current.audit,
-            ],
-        }));
-        notify.success(
-            "Marked as under review",
-            `${incident.ref} is now under review.`,
-        );
-    };
-
-    const signOff = async (note: string) => {
-        await wait(600); // STUB: becomes the sign off mutation
-        const at = nowIso();
-        setIncident(current => ({
-            ...current,
-            status: "RESOLVED",
-            reviewNote: note,
-            signedOffBy: CLINICAL_MANAGER,
-            signedOffAt: at,
-            audit: [
-                { title: `Signed off by ${CLINICAL_MANAGER.name}`, at },
-                ...current.audit,
-            ],
-        }));
-        notify.success(
-            "Incident signed off successfully",
-            `Resolved by ${CLINICAL_MANAGER.name} on ${formatDate(at)} at ${formatTime(at)}. This record is retained permanently.`,
-        );
-    };
-
-    const severity = INCIDENT_SEVERITY[incident.severity];
+    const type = incident.category
+        ? humanizeEnum(incident.category)
+        : NOT_RECORDED;
+    const raisedAt = incident.reportedAt ?? incident.occurredAt;
 
     return (
         <div className="flex flex-col gap-8">
             <PageHeader
-                title={incident.ref}
+                title={incident.reference}
                 titleAddon={
-                    <StatusBadge
-                        status={incident.status}
+                    <StateBadge
                         styles={INCIDENT_STATUS}
+                        value={incident.status}
                     />
                 }
-                description={`${incident.patient.name} · ${incident.type} · Raised ${formatDate(incident.raisedAt)} at ${formatTime(incident.raisedAt)}`}
+                description={`${patientTitle(incident)} · ${type} · Raised ${when(raisedAt)}`}
                 breadcrumb={BREADCRUMB}
             />
 
             {!resolved && (
                 <Alert tone="neutral" title="Open until formally signed off">
-                    Adding notes or reviewing an incident does not resolve it.
-                    Only a Clinical Manager can sign off.
+                    Marking an incident as under review does not resolve it.
+                    Only a sign off does.
                 </Alert>
             )}
 
@@ -135,74 +101,67 @@ function IncidentDetail({ initial }: { initial: Incident }) {
                         <DetailGrid
                             columns={2}
                             items={[
-                                { label: "Incident ID", value: incident.ref },
+                                {
+                                    label: "Incident ID",
+                                    value: incident.reference,
+                                },
                                 {
                                     label: "Visit reference",
-                                    value: incident.visitRef,
+                                    value:
+                                        incident.visitId && mayReadVisits ? (
+                                            <TextLink
+                                                href={`/visits/${encodeURIComponent(incident.visitId)}`}
+                                            >
+                                                {incident.visitRef ||
+                                                    "Open visit"}
+                                            </TextLink>
+                                        ) : (
+                                            incident.visitRef || NOT_RECORDED
+                                        ),
                                 },
                                 {
                                     label: "Patient",
-                                    value: patientLabel(incident.patient),
+                                    value: patientLabel(incident),
                                 },
-                                {
-                                    label: "Incident type",
-                                    value: incident.type,
-                                },
+                                { label: "Incident type", value: type },
                                 {
                                     label: "Raised by (carer)",
-                                    value: incident.raisedBy.name,
+                                    value:
+                                        incident.reportedByName || NOT_RECORDED,
                                 },
                                 {
                                     label: "Date and time raised",
-                                    value: formatDateTime(incident.raisedAt),
+                                    value: when(raisedAt),
+                                },
+                                ...(incident.reportedAt && incident.occurredAt
+                                    ? [
+                                          {
+                                              label: "Date and time it happened",
+                                              value: when(incident.occurredAt),
+                                          },
+                                      ]
+                                    : []),
+                                {
+                                    label: "NEWS2 score",
+                                    value: detail.news2Score ?? NOT_RECORDED,
                                 },
                             ]}
                         />
                         <LabelledBlock label="Incident description">
-                            <p className="text-foreground text-base text-pretty">
-                                {incident.description}
-                            </p>
+                            <Words>{detail.description}</Words>
+                        </LabelledBlock>
+                        <LabelledBlock label="Action taken">
+                            <Words>{detail.actionTaken}</Words>
                         </LabelledBlock>
                         <LabelledBlock label="Attachments">
-                            <Attachments incident={incident} />
+                            <Attachments files={detail.attachments} />
                         </LabelledBlock>
                     </SectionCard>
 
                     {resolved ? (
-                        <SectionCard title="Clinical manager review">
-                            <LabelledBlock label="Review note">
-                                <NoteBlock className="min-h-30">
-                                    {incident.reviewNote}
-                                </NoteBlock>
-                            </LabelledBlock>
-                            <DetailGrid
-                                columns={2}
-                                items={[
-                                    {
-                                        label: "Signed off by",
-                                        value:
-                                            incident.signedOffBy &&
-                                            `${incident.signedOffBy.name} · ${incident.signedOffBy.role}`,
-                                    },
-                                    {
-                                        label: "Signed off at",
-                                        value:
-                                            incident.signedOffAt &&
-                                            formatDateTime(
-                                                incident.signedOffAt,
-                                            ),
-                                    },
-                                ]}
-                            />
-                        </SectionCard>
+                        <SignedOffCard detail={detail} />
                     ) : (
-                        <Can permission="CLINICAL_MANAGEMENT.write">
-                            <SignOffCard
-                                underReview={incident.status === "UNDER_REVIEW"}
-                                onStartReview={startReview}
-                                onSignOff={signOff}
-                            />
-                        </Can>
+                        <ReviewCard detail={detail} />
                     )}
                 </div>
 
@@ -214,9 +173,10 @@ function IncidentDetail({ initial }: { initial: Incident }) {
                                 {
                                     label: "Severity",
                                     value: (
-                                        <Badge tone={severity.tone}>
-                                            {severity.label}
-                                        </Badge>
+                                        <StateBadge
+                                            styles={INCIDENT_SEVERITY}
+                                            value={incident.severity}
+                                        />
                                     ),
                                 },
                                 {
@@ -227,37 +187,46 @@ function IncidentDetail({ initial }: { initial: Incident }) {
                                         RESOLVED: "Done",
                                     }[incident.status],
                                 },
+                                ...(incident.escalated || incident.overdue
+                                    ? [
+                                          {
+                                              label: "Needs attention",
+                                              value: (
+                                                  <IncidentFlags
+                                                      incident={incident}
+                                                  />
+                                              ),
+                                          },
+                                      ]
+                                    : []),
                                 {
                                     label: "Signed off by",
-                                    value: incident.signedOffBy
-                                        ? incident.signedOffBy.name
+                                    value: resolved
+                                        ? detail.signedOffByName || NOT_RECORDED
                                         : "Not signed off",
-                                },
-                                {
-                                    label: "Signed-off timestamp",
-                                    value: incident.signedOffAt ? (
-                                        formatDateTime(incident.signedOffAt)
-                                    ) : (
-                                        <NotYet label="Not signed off" />
-                                    ),
                                 },
                             ]}
                         />
                     </SectionCard>
 
                     <SectionCard title="Safeguarding">
-                        <span>
+                        <span className="flex flex-wrap items-center gap-2">
                             <Badge
                                 tone={
-                                    incident.safeguardingFlagged
+                                    detail.safeguardingRef
                                         ? "danger"
                                         : "neutral"
                                 }
                             >
-                                {incident.safeguardingFlagged
+                                {detail.safeguardingRef
                                     ? "Flagged"
                                     : "Not flagged"}
                             </Badge>
+                            {detail.safeguardingRef && (
+                                <span className="text-foreground text-sm font-medium">
+                                    {detail.safeguardingRef}
+                                </span>
+                            )}
                         </span>
                         <p className="text-subtle-foreground text-sm">
                             Safeguarding concerns are automatically flagged for
@@ -265,139 +234,166 @@ function IncidentDetail({ initial }: { initial: Incident }) {
                         </p>
                     </SectionCard>
 
-                    <SectionCard title="Audit history">
-                        <AuditList
-                            items={incident.audit.map(entry => ({
-                                title: entry.title,
-                                at: `${formatDate(entry.at)} · ${formatTime(entry.at)}`,
-                            }))}
-                        />
-                    </SectionCard>
+                    <HistoryCard history={detail.history} />
                 </div>
             </div>
         </div>
     );
 }
 
-function Attachments({ incident }: { incident: Incident }) {
-    if (incident.attachments.length === 0) {
-        return <p className="text-muted-foreground text-sm">No attachments</p>;
-    }
+function Words({ children }: { children: string | null }) {
     return (
-        <ul className="flex flex-col gap-3">
-            {incident.attachments.map(file => (
-                <li key={file.name} className="flex items-start gap-3">
-                    <a
-                        href={file.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="focus-ring shrink-0 rounded-lg"
-                    >
-                        {/* eslint-disable-next-line @next/next/no-img-element -- STUB: becomes a signed upload URL */}
-                        <img
-                            src={file.url}
-                            alt={`Attachment ${file.name}`}
-                            width={106}
-                            height={79}
-                            className="h-[79px] w-[106px] rounded-lg object-cover"
+        <p className="text-foreground text-base text-pretty wrap-break-word whitespace-pre-line">
+            {children || NOT_RECORDED}
+        </p>
+    );
+}
+
+/** The API has no way to open a file yet, so each one is only named. */
+function Attachments({ files }: { files: readonly Attachment[] }) {
+    if (files.length === 0)
+        return <p className="text-muted-foreground text-sm">No attachments</p>;
+    return (
+        <>
+            <ul className="flex flex-col gap-2">
+                {files.map(file => (
+                    <li key={file.id} className="flex items-center gap-2">
+                        <PaperclipIcon
+                            aria-hidden="true"
+                            className="text-muted-foreground size-4 shrink-0"
                         />
-                    </a>
-                    <span className="flex flex-col gap-1">
-                        <span className="text-subtle-foreground text-sm">
-                            {file.name}
+                        <span className="text-foreground min-w-0 text-sm wrap-break-word">
+                            {file.fileName || "Unnamed file"}
                         </span>
-                        <span className="text-subtle-foreground text-xs">
-                            {`Uploaded by ${file.uploadedBy}`}
+                        <span className="text-muted-foreground shrink-0 text-sm">
+                            {formatFileSize(file.sizeBytes)}
                         </span>
-                        <span className="text-subtle-foreground text-xs">
-                            {formatTime(file.uploadedAt)}
-                        </span>
-                    </span>
-                </li>
-            ))}
-        </ul>
+                    </li>
+                ))}
+            </ul>
+            <p className="text-subtle-foreground text-sm">
+                Attachments cannot be opened here yet.
+            </p>
+        </>
+    );
+}
+
+function SignedOffCard({ detail }: { detail: IncidentDetail }) {
+    return (
+        <SectionCard title="Clinical manager review">
+            <LabelledBlock label="Review note">
+                <NoteBlock className="min-h-30">
+                    {detail.signOffNote || NOT_RECORDED}
+                </NoteBlock>
+            </LabelledBlock>
+            <DetailGrid
+                columns={2}
+                items={[
+                    {
+                        label: "Signed off by",
+                        value: detail.signedOffByName || NOT_RECORDED,
+                    },
+                    {
+                        label: "Signed off at",
+                        value: when(detail.signedOffAt),
+                    },
+                ]}
+            />
+        </SectionCard>
     );
 }
 
 /**
- * Review and sign-off: the review note, then either "Mark as Under Review"
- * (open) or Cancel (under review) beside Sign Off Incident.
+ * Review and sign off. Write marks the incident as under review, Configure
+ * signs it off, and each works without the other (AC-4).
  */
-function SignOffCard({
-    underReview,
-    onStartReview,
-    onSignOff,
-}: {
-    underReview: boolean;
-    onStartReview: () => Promise<void>;
-    onSignOff: (note: string) => Promise<void>;
-}) {
-    const [starting, setStarting] = React.useState(false);
-    const reviewId = React.useId();
-    const { formik, isLoading } = useClinicalNoteController({
-        min: SIGN_OFF_NOTE_MIN,
-        max: SIGN_OFF_NOTE_MAX,
-        requiredMessage: "Enter a review note before signing off",
-        onSave: onSignOff,
-    });
+function ReviewCard({ detail }: { detail: IncidentDetail }) {
+    const { incident } = detail;
+    const queryClient = useQueryClient();
+    const mayWrite = useCan("CLINICAL_MANAGEMENT.write");
+    const maySignOff = useCan("CLINICAL_MANAGEMENT.configure");
+    const starting = useMutation(
+        clinicalMutations.startReview(queryClient, incident.id),
+    );
+    const signingOff = useMutation(
+        clinicalMutations.signOff(queryClient, incident.id),
+    );
+    const [busy, setBusy] = React.useState(false);
+    if (!mayWrite && !maySignOff) return null;
+
+    const decision = {
+        read: () => clinicalApi.incident(incident.id),
+        show: (now: IncidentDetail) =>
+            showRecord(queryClient, "incidents", incident.id, now),
+        recheck: () => askAgain(queryClient, "incidents"),
+    };
+    const who = (now: IncidentDetail) =>
+        decidedBy(now.signedOffByName, now.history);
+
+    const startReview = async () => {
+        setBusy(true);
+        const result = await decide({
+            ...decision,
+            takenBy: now => (now.incident.status === "OPEN" ? null : who(now)),
+            send: () => starting.mutateAsync(),
+        });
+        setBusy(false);
+        if (result === "saved")
+            notify.success(
+                "Marked as under review",
+                `${incident.reference} is now under review.`,
+            );
+        else if (result !== "kept") notify.error(result.refused);
+    };
+
+    const signOff = async (note: string) => {
+        const result = await decide({
+            ...decision,
+            takenBy: now =>
+                now.incident.status === "RESOLVED" ? who(now) : null,
+            send: () => signingOff.mutateAsync(note),
+        });
+        if (result === "saved")
+            notify.success(
+                "Incident signed off successfully",
+                `${incident.reference} is resolved. Your note goes to the carer.`,
+            );
+        return result;
+    };
 
     return (
-        <SectionCard title="Review and sign-off">
-            <Form formik={formik} className="flex flex-col gap-5">
-                <TextareaField
+        <SectionCard
+            title="Review and sign off"
+            actions={
+                incident.status === "OPEN" && (
+                    <Can permission="CLINICAL_MANAGEMENT.write">
+                        <Button
+                            variant="secondary"
+                            loading={busy}
+                            disabled={signingOff.isPending}
+                            onClick={() => void startReview()}
+                        >
+                            Mark as Under Review
+                        </Button>
+                    </Can>
+                )
+            }
+        >
+            {maySignOff ? (
+                <NoteForm
                     label="Clinical manager review note"
                     placeholder="Record your findings, actions taken and how the incident was resolved…"
-                    required
-                    maxLength={SIGN_OFF_NOTE_MAX}
-                    field={formik.getFieldProps("note")}
-                    meta={formik.getFieldMeta("note")}
+                    hint="This note goes to the carer who raised the incident."
+                    min={DECISION_NOTE_MIN}
+                    requiredMessage="Enter a review note before signing off"
+                    submitLabel="Sign Off Incident"
+                    onSave={signOff}
                 />
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                    {underReview ? (
-                        <span />
-                    ) : (
-                        <label
-                            htmlFor={reviewId}
-                            className="text-foreground flex items-center gap-2 text-sm"
-                        >
-                            <Checkbox
-                                id={reviewId}
-                                checked={starting}
-                                disabled={starting || isLoading}
-                                onCheckedChange={async checked => {
-                                    if (!checked) return;
-                                    setStarting(true);
-                                    try {
-                                        await onStartReview();
-                                    } finally {
-                                        setStarting(false);
-                                    }
-                                }}
-                            />
-                            Mark as Under Review
-                        </label>
-                    )}
-                    <div className="flex items-center gap-3">
-                        {underReview && (
-                            <Button
-                                variant="secondary"
-                                size="lg"
-                                disabled={isLoading}
-                                onClick={() => formik.resetForm()}
-                            >
-                                Cancel
-                            </Button>
-                        )}
-                        <SubmitButton
-                            formik={formik}
-                            loading={isLoading}
-                            size="lg"
-                        >
-                            Sign Off Incident
-                        </SubmitButton>
-                    </div>
-                </div>
-            </Form>
+            ) : (
+                <p className="text-subtle-foreground text-sm">
+                    Signing off needs the Configure permission.
+                </p>
+            )}
         </SectionCard>
     );
 }

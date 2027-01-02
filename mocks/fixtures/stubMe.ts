@@ -22,7 +22,8 @@ const all = (modules: readonly ModuleKey[], levels: Levels): Grant[] => modules.
 // prettier-ignore
 const FIXTURES: readonly Fixture[] = [ // STUB:
     ["platform@careconnect.test", "PLATFORM", "Platform Owner", true, all(PLATFORM_MODULES, "rwc")], // STUB:
-    ["clinical@careconnect.test", "TENANT", "Clinical Manager", false, [["CLINICAL_MANAGEMENT", "rw"], ["VISITS_OPERATIONS", "rw"], ["CARE_STAFF", "r"], ["REPORTS_ANALYTICS", "r"]]], // STUB:
+    // ASSUMED: the Clinical Manager has Configure, which sign off needs (spec 0011).
+    ["clinical@careconnect.test", "TENANT", "Clinical Manager", false, [["CLINICAL_MANAGEMENT", "rwc"], ["VISITS_OPERATIONS", "rw"], ["CARE_STAFF", "r"], ["REPORTS_ANALYTICS", "r"]]], // STUB:
     ["finance@careconnect.test", "TENANT", "Finance Manager", false, [["FINANCE", "rwc"], ["REPORTS_ANALYTICS", "r"], ["CARE_STAFF", "r"]]], // STUB:
     ["kyc@careconnect.test", "TENANT", "KYC Officer", false, [["CARE_STAFF", "rw"]]], // STUB:
     ["supervisors@careconnect.test", "TENANT", "Supervisor Manager", false, [["CARE_STAFF", "rw"], ["VISITS_OPERATIONS", "r"]]], // STUB:

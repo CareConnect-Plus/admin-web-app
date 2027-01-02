@@ -227,7 +227,8 @@ function seedAll(): Record<Portal, Seeded[]> {
                 name: "Clinical Manager",
                 description: "Runs clinical care and visits.",
                 grants: [
-                    ["CLINICAL_MANAGEMENT", "rw"],
+                    // ASSUMED: signing off incidents needs Configure, so this role has it.
+                    ["CLINICAL_MANAGEMENT", "rwc"],
                     ["VISITS_OPERATIONS", "rw"],
                     ["CARE_STAFF", "r"],
                     ["REPORTS_ANALYTICS", "r"],

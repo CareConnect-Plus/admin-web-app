@@ -707,8 +707,8 @@ describe("Health profile", () => {
                 status,
             ]),
         ).toEqual([
-            ["BP-0241", "ACTIVE"],
-            ["GL-002", "UNPAIRED"],
+            ["BP-0241-128", "ACTIVE"],
+            ["GL-002-128", "UNPAIRED"],
         ]);
         await waitFor(() =>
             expect(

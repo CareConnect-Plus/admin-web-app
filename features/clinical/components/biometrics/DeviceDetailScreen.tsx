@@ -1,13 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { notFound, useRouter } from "next/navigation";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { Trash2Icon } from "lucide-react";
 
 import { Form } from "@/components/form/form";
 import { SubmitButton } from "@/components/form/submit-button";
 import { TextField } from "@/components/form/text-field";
-import { ConfirmDialog } from "@/components/patterns/dialogs";
+import { ClashDialog, ConfirmDialog } from "@/components/patterns/dialogs";
 import { DisabledReason } from "@/components/patterns/disabled-reason";
 import {
     DetailGrid,
@@ -16,26 +17,38 @@ import {
 } from "@/components/patterns/page";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { clinicalApi } from "@/features/clinical/api/clinicalApi";
 import {
+    askAgain,
+    clinicalMutations,
+    clinicalQueries,
+    showRecord,
+} from "@/features/clinical/api/clinicalQueries";
+import {
+    HistoryCard,
+    NOT_RECORDED,
+    StateBadge,
     ToneText,
     clinicalBreadcrumb,
-    wait,
+    clinicalStyle,
+    plural,
+    when,
 } from "@/features/clinical/components/ClinicalBits";
-import {
-    CONNECTION_STATUS,
-    CONSENT_STATUS,
-} from "@/features/clinical/components/clinicalStatus";
+import { CONNECTION_STATUS } from "@/features/clinical/components/clinicalStatus";
+import { RecordPage } from "@/features/clinical/components/RecordPage";
 import { useDeviceThresholdController } from "@/features/clinical/hooks/useDeviceThresholdController";
+import { checkClash, sendOnce } from "@/features/clinical/lib/saving";
+import type { Device, DeviceDetail } from "@/features/clinical/types";
+import { NO_CHANGES } from "@/features/patients/components/FormDialog";
 import {
+    CONSENT_STATE,
     DEVICE_TYPES,
-    PATIENT_CONSENT,
-    findDevice,
-    type BiometricDevice,
-} from "@/features/clinical/stubs/devices";
-import { patientLabel } from "@/features/clinical/stubs/people";
-import { NotYet, StatusBadge } from "@/features/finance/components/FinanceBits";
+    wordOf,
+} from "@/features/patients/patientLabels";
 import { Can } from "@/features/permissions/components/Can";
-import { formatDateTime } from "@/lib/format";
+import { useCan } from "@/features/permissions/hooks/useCan";
+import { useClash } from "@/hooks/useClash";
+import { humanizeEnum } from "@/lib/format";
 import { notify } from "@/lib/notify";
 
 const BREADCRUMB = clinicalBreadcrumb(
@@ -43,42 +56,52 @@ const BREADCRUMB = clinicalBreadcrumb(
     "Biometric device detail",
 );
 
-/**
- * One linked BLE device (spec 0011): its health, the inactivity alert
- * threshold, and the patient association, which can be unlinked. UI only.
- */
-export function DeviceDetailScreen({ deviceId }: { deviceId: string }) {
-    const initial = findDevice(deviceId); // STUB: becomes the device query
-    if (!initial) notFound();
-    return <DeviceDetail initial={initial} />;
+/** The device's type in words. */
+export function deviceName({ deviceType }: Device) {
+    if (!deviceType) return "Device";
+    return deviceType in DEVICE_TYPES
+        ? wordOf(DEVICE_TYPES, deviceType)
+        : humanizeEnum(deviceType);
 }
 
-function DeviceDetail({ initial }: { initial: BiometricDevice }) {
-    const router = useRouter();
-    // STUB: the server's record after each action, kept locally.
-    const [device, setDevice] = React.useState(initial);
-    const [unlinkOpen, setUnlinkOpen] = React.useState(false);
-    const type = DEVICE_TYPES[device.type];
-    const consent = PATIENT_CONSENT[device.patient.id];
-    const connection = CONNECTION_STATUS[device.connection];
+export const isUnlinked = ({ status }: Device) => status === "UNPAIRED";
+
+/**
+ * One BLE device (spec 0011): its state, the inactivity limit, and the
+ * patient it is linked to. An unlinked one can only be read.
+ */
+export function DeviceDetailScreen({ deviceId }: { deviceId: string }) {
+    const query = useQuery(clinicalQueries.device(deviceId));
+    return (
+        <RecordPage query={query} label="this device">
+            {detail => <DeviceRecord detail={detail} />}
+        </RecordPage>
+    );
+}
+
+function DeviceRecord({ detail }: { detail: DeviceDetail }) {
+    const { device, consentStatus, history } = detail;
+    const mayWrite = useCan("CLINICAL_MANAGEMENT.write");
+    const unlinked = isUnlinked(device);
+    const consent = clinicalStyle(CONSENT_STATE, consentStatus);
 
     return (
         <div className="flex flex-col gap-8">
             <PageHeader
-                title={type.name}
+                title={deviceName(device)}
                 titleAddon={
-                    <StatusBadge
-                        status={device.connection}
+                    <StateBadge
                         styles={CONNECTION_STATUS}
+                        value={device.connectionStatus}
                     />
                 }
                 description="Review device health and manage this patient association."
                 breadcrumb={BREADCRUMB}
             />
 
-            {device.alertRaisedAt && (
+            {device.connectionStatus === "INACTIVE" && (
                 <Alert tone="warning" title="Inactivity threshold reached">
-                    {`No reading within ${device.inactivityHours} hours · Alert raised ${formatDateTime(device.alertRaisedAt)}.`}
+                    {`No reading within ${plural(device.inactivityHours, "hour", "hours")}. Last seen: ${when(device.lastSeenAt)}.`}
                 </Alert>
             )}
 
@@ -88,44 +111,70 @@ function DeviceDetail({ initial }: { initial: BiometricDevice }) {
                         <DetailGrid
                             columns={2}
                             items={[
-                                { label: "Device type", value: type.label },
-                                { label: "Device ID", value: device.deviceId },
+                                {
+                                    label: "Device type",
+                                    value: deviceName(device),
+                                },
+                                {
+                                    label: "Device ID",
+                                    value: device.deviceRef || NOT_RECORDED,
+                                },
                                 {
                                     label: "Connection status",
-                                    value: connection.label,
+                                    value: clinicalStyle(
+                                        CONNECTION_STATUS,
+                                        device.connectionStatus,
+                                    ).label,
                                 },
                                 {
                                     label: "BLE pairing status",
-                                    value: device.paired
-                                        ? "Paired"
-                                        : "Not paired",
+                                    value: unlinked ? "Not paired" : "Paired",
+                                },
+                                {
+                                    label: "Battery",
+                                    value:
+                                        device.batteryPercent === null
+                                            ? NOT_RECORDED
+                                            : `${device.batteryPercent}%`,
                                 },
                                 {
                                     label: "Last successful reading",
-                                    value: device.lastReadingAt ? (
-                                        formatDateTime(device.lastReadingAt)
-                                    ) : (
-                                        <NotYet label="No reading yet" />
-                                    ),
+                                    value: device.lastReadingAt
+                                        ? [
+                                              device.lastReading,
+                                              when(device.lastReadingAt),
+                                          ]
+                                              .filter(Boolean)
+                                              .join(" · ")
+                                        : "No reading yet",
+                                },
+                                {
+                                    label: "Alerts",
+                                    value: alertWords(device),
                                 },
                             ]}
                         />
                     </SectionCard>
 
-                    <ThresholdCard
-                        hours={device.inactivityHours}
-                        onSave={async hours => {
-                            await wait(500); // STUB: becomes the threshold mutation
-                            setDevice(current => ({
-                                ...current,
-                                inactivityHours: hours,
-                            }));
-                            notify.success(
-                                "Threshold saved",
-                                `An alert is raised after ${hours} hours with no reading.`,
-                            );
-                        }}
-                    />
+                    {mayWrite && !unlinked ? (
+                        <ThresholdCard now={device} />
+                    ) : (
+                        <SectionCard title="Inactivity alert settings">
+                            <DetailGrid
+                                columns={1}
+                                items={[
+                                    {
+                                        label: "Inactivity alert threshold",
+                                        value: plural(
+                                            device.inactivityHours,
+                                            "hour",
+                                            "hours",
+                                        ),
+                                    },
+                                ]}
+                            />
+                        </SectionCard>
+                    )}
                 </div>
 
                 <div className="flex flex-col gap-6">
@@ -135,110 +184,155 @@ function DeviceDetail({ initial }: { initial: BiometricDevice }) {
                             items={[
                                 {
                                     label: "Patient",
-                                    value: patientLabel(device.patient),
+                                    value: device.patientName || NOT_RECORDED,
                                 },
                                 {
                                     label: "Device/Data Integration Consent",
-                                    value: consent && (
-                                        <ToneText
-                                            tone={CONSENT_STATUS[consent].tone}
-                                        >
-                                            {CONSENT_STATUS[consent].label}
+                                    value: (
+                                        <ToneText tone={consent.tone}>
+                                            {consent.label}
                                         </ToneText>
                                     ),
                                 },
                                 {
                                     label: "Linked by",
-                                    value: `${device.linkedBy.name} · ${device.linkedBy.role}`,
+                                    value: device.linkedByName || NOT_RECORDED,
                                 },
                                 {
                                     label: "Linked on",
-                                    value: formatDateTime(device.linkedAt),
+                                    value: when(device.linkedAt),
                                 },
+                                ...(unlinked
+                                    ? [
+                                          {
+                                              label: "Unlinked on",
+                                              value: when(device.unlinkedAt),
+                                          },
+                                      ]
+                                    : []),
                             ]}
                         />
-                        <Can permission="CLINICAL_MANAGEMENT.write">
-                            <hr className="border-border" />
-                            <div className="flex justify-end">
-                                <Button
-                                    variant="destructive-outline"
-                                    size="lg"
-                                    onClick={() => setUnlinkOpen(true)}
-                                >
-                                    <Trash2Icon
-                                        data-icon="inline-start"
-                                        aria-hidden="true"
-                                    />
-                                    Unlink device
-                                </Button>
-                            </div>
-                        </Can>
+                        {!unlinked && (
+                            <Can permission="CLINICAL_MANAGEMENT.write">
+                                <UnlinkDevice device={device} />
+                            </Can>
+                        )}
                     </SectionCard>
-
-                    <SectionCard title="Association history">
-                        <ol className="flex flex-col gap-4">
-                            {device.history.map(item => (
-                                <li
-                                    key={`${item.title}-${item.at}`}
-                                    className="flex flex-col gap-0.5 text-sm"
-                                >
-                                    <span className="text-foreground font-semibold">
-                                        {item.title}
-                                    </span>
-                                    <span className="text-subtle-foreground">
-                                        {item.detail}
-                                    </span>
-                                    <span className="text-muted-foreground pt-1.5">
-                                        {formatDateTime(item.at)}
-                                    </span>
-                                </li>
-                            ))}
-                        </ol>
-                    </SectionCard>
+                    <HistoryCard
+                        title="Association history"
+                        history={history}
+                    />
                 </div>
             </div>
-
-            <ConfirmDialog
-                open={unlinkOpen}
-                onOpenChange={setUnlinkOpen}
-                tone="danger"
-                title="Unlink biometric device?"
-                description="Are you sure you want to unassign this device from this patient? The device will no longer be available for use during their visits."
-                confirmLabel="Unlink"
-                onConfirm={async () => {
-                    await wait(600); // STUB: becomes the unlink device mutation
-                    notify.success(
-                        "Device unlinked successfully",
-                        "The biometric device has been successfully unassigned from the patient.",
-                    );
-                    router.push(
-                        `/clinical/biometrics?patient=${encodeURIComponent(device.patient.id)}`,
-                    );
-                }}
-            />
         </div>
     );
 }
 
-function ThresholdCard({
-    hours,
-    onSave,
-}: {
-    hours: number;
-    onSave: (hours: number) => Promise<void>;
-}) {
-    const { formik, isLoading, changed } = useDeviceThresholdController({
-        hours,
-        onSave,
+export const alertWords = ({ alerts }: Device) =>
+    alerts > 0 ? plural(alerts, "alert", "alerts") : "No alerts";
+
+function UnlinkDevice({ device }: { device: Device }) {
+    const router = useRouter();
+    const queryClient = useQueryClient();
+    const [open, setOpen] = React.useState(false);
+    const unlinking = useMutation(
+        clinicalMutations.unlinkDevice(
+            queryClient,
+            device.id,
+            device.patientId,
+        ),
+    );
+    const unlink = async () => {
+        const result = await sendOnce(
+            () => unlinking.mutateAsync(),
+            () => askAgain(queryClient, "devices"),
+        );
+        if (typeof result === "object") notify.error(result.refused);
+        if (result !== "saved") return;
+        notify.success(
+            "Device unlinked successfully",
+            "The biometric device has been successfully unassigned from the patient.",
+        );
+        router.push(
+            device.patientId
+                ? `/clinical/biometrics?patient=${encodeURIComponent(device.patientId)}`
+                : "/clinical/biometrics",
+        );
+    };
+    return (
+        <>
+            <hr className="border-border" />
+            <div className="flex justify-end">
+                <Button
+                    variant="destructive-outline"
+                    size="lg"
+                    onClick={() => setOpen(true)}
+                >
+                    <Trash2Icon data-icon="inline-start" aria-hidden="true" />
+                    Unlink device
+                </Button>
+            </div>
+            <ConfirmDialog
+                open={open}
+                onOpenChange={setOpen}
+                tone="danger"
+                title="Unlink biometric device?"
+                description="Are you sure you want to unassign this device from this patient? The device will no longer be available for use during their visits."
+                confirmLabel="Unlink"
+                onConfirm={unlink}
+            />
+        </>
+    );
+}
+
+function ThresholdCard({ now }: { now: Device }) {
+    const queryClient = useQueryClient();
+    const clash = useClash();
+    const saving = useMutation(
+        clinicalMutations.setInactivity(queryClient, now.id),
+    );
+    const [opened, setOpened] = React.useState(now.inactivityHours);
+
+    const save = async (hours: number) => {
+        const latest = await checkClash({
+            read: () => clinicalApi.device(now.id),
+            found: ({ device }) =>
+                isUnlinked(device)
+                    ? "reload"
+                    : device.inactivityHours === opened
+                      ? "none"
+                      : "ask",
+            ask: clash.ask,
+            reload: fresh => {
+                void showRecord(queryClient, "devices", now.id, fresh);
+                setOpened(fresh.device.inactivityHours);
+            },
+        });
+        if (!latest) return "kept";
+        const result = await sendOnce(
+            async () => {
+                const saved = await saving.mutateAsync(hours);
+                setOpened(saved.device.inactivityHours);
+            },
+            () => askAgain(queryClient, "devices"),
+        );
+        if (result === "saved")
+            notify.success(
+                "Threshold saved",
+                `An alert is raised after ${plural(hours, "hour", "hours")} with no reading.`,
+            );
+        return result;
+    };
+    const { formik, changed } = useDeviceThresholdController({
+        opened,
+        onSave: save,
     });
+    // Follow a newer limit until something is typed.
+    if (!formik.dirty && !formik.isSubmitting && opened !== now.inactivityHours)
+        setOpened(now.inactivityHours);
 
     const submit = (
-        <SubmitButton
-            formik={formik}
-            loading={isLoading}
-            size="lg"
-            ariaDisabled={!changed}
-        >
+        <SubmitButton formik={formik} size="lg">
             Save threshold
         </SubmitButton>
     );
@@ -254,18 +348,17 @@ function ThresholdCard({
                     field={formik.getFieldProps("hours")}
                     meta={formik.getFieldMeta("hours")}
                 />
-                <Can permission="CLINICAL_MANAGEMENT.write">
-                    <div className="flex justify-end">
-                        {changed ? (
-                            submit
-                        ) : (
-                            <DisabledReason reason="No changes yet">
-                                {submit}
-                            </DisabledReason>
-                        )}
-                    </div>
-                </Can>
+                <div className="flex justify-end">
+                    {changed ? (
+                        submit
+                    ) : (
+                        <DisabledReason reason={NO_CHANGES}>
+                            {submit}
+                        </DisabledReason>
+                    )}
+                </div>
             </Form>
+            <ClashDialog {...clash.dialog} />
         </SectionCard>
     );
 }

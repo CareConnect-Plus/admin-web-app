@@ -21,6 +21,7 @@ export const API_GROUPS = {
     tenants: ["/api/v1/admin/sys/tenants"],
     plans: ["/api/v1/admin/sys/plans"],
     renewals: ["/api/v1/admin/sys/renewals"],
+    clinical: ["/api/v1/admin/tenant/clinical"],
     platformDashboard: ["/api/v1/admin/sys/dashboard"],
 } as const satisfies Record<string, readonly string[]>;
 

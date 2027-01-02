@@ -1,53 +1,48 @@
 "use client";
 
-import * as React from "react";
-import { notFound } from "next/navigation";
-import { ArrowRightIcon } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { Form } from "@/components/form/form";
-import { SubmitButton } from "@/components/form/submit-button";
-import { TextareaField } from "@/components/form/textarea-field";
 import {
     DetailGrid,
     PageHeader,
     SectionCard,
 } from "@/components/patterns/page";
 import { Alert } from "@/components/ui/alert";
-import type { BadgeTone } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
-    EventList,
-    LabelledBlock,
-    NoteBlock,
+    askAgain,
+    clinicalMutations,
+    clinicalQueries,
+} from "@/features/clinical/api/clinicalQueries";
+import {
+    HistoryCard,
+    NOT_RECORDED,
+    PatientLink,
     PersonInline,
+    StateBadge,
     ToneText,
     clinicalBreadcrumb,
-    comingSoon,
-    nowIso,
+    clinicalStyle,
+    patientLabel,
     plural,
-    wait,
+    when,
 } from "@/features/clinical/components/ClinicalBits";
 import {
-    BARCODE_LABEL,
+    BARCODE_STATUS,
     EMAR_STATUS,
+    NO_SCAN,
 } from "@/features/clinical/components/clinicalStatus";
-import { useClinicalNoteController } from "@/features/clinical/hooks/useClinicalNoteController";
 import {
-    CLINICAL_NOTE_MAX,
-    FOLLOW_UP_NOTE_MIN,
-    INTERACTION_NOTE_MIN,
-    awaitsAcknowledgement,
-    findEmarEntry,
-    type BarcodeStatus,
-    type EmarEntry,
-} from "@/features/clinical/stubs/emar";
-import {
-    CLINICAL_MANAGER,
-    patientLabel,
-} from "@/features/clinical/stubs/people";
-import { StatusBadge } from "@/features/finance/components/FinanceBits";
+    INTERACTION_STATUS,
+    InteractionCard,
+} from "@/features/clinical/components/emar/InteractionCard";
+import { NoteForm } from "@/features/clinical/components/NoteForm";
+import { RecordPage } from "@/features/clinical/components/RecordPage";
+import { sendOnce } from "@/features/clinical/lib/saving";
+import { FOLLOW_UP_NOTE_MIN } from "@/features/clinical/rules";
+import type { DoseDetail } from "@/features/clinical/types";
+import { ROUTES, wordOf } from "@/features/patients/patientLabels";
 import { Can } from "@/features/permissions/components/Can";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { humanizeEnum } from "@/lib/format";
 import { notify } from "@/lib/notify";
 
 const BREADCRUMB = clinicalBreadcrumb(
@@ -55,100 +50,57 @@ const BREADCRUMB = clinicalBreadcrumb(
     "eMAR / Medication detail",
 );
 
-const BARCODE_TONE: Record<BarcodeStatus, BadgeTone> = {
-    VERIFIED: "success",
-    NOT_VERIFIED: "warning",
-    NONE: "neutral",
-    PENDING: "warning",
-};
-
 /**
  * One scheduled dose (spec 0011): what was prescribed, what happened, its
- * barcode scan and oversight, plus the follow up a missed dose needs or the
- * acknowledgement a drug interaction needs. UI only.
+ * barcode scan and oversight, plus the decision a drug interaction needs or
+ * the follow up a missed dose needs.
  */
 export function EmarDetailScreen({ id }: { id: string }) {
-    const initial = findEmarEntry(id); // STUB: becomes the eMAR entry query
-    if (!initial) notFound();
-    return <EmarDetail initial={initial} />;
+    const query = useQuery(clinicalQueries.dose(id));
+    return (
+        <RecordPage query={query} label="this dose">
+            {detail => <DoseRecord detail={detail} />}
+        </RecordPage>
+    );
 }
 
-function EmarDetail({ initial }: { initial: EmarEntry }) {
-    // STUB: the server's record after each action, kept locally.
-    const [entry, setEntry] = React.useState(initial);
-    const visit = `${entry.visitRef} · ${formatDate(entry.visitDate)}`;
-
-    const log = (title: string, patch: Partial<EmarEntry>) =>
-        setEntry(current => ({
-            ...current,
-            ...patch,
-            audit: [
-                { title, at: nowIso(), by: CLINICAL_MANAGER.name },
-                ...current.audit,
-            ],
-        }));
-
-    const saveFollowUp = async (note: string) => {
-        await wait(500); // STUB: becomes the missed dose follow up mutation
-        log("Missed dose follow-up recorded", { followUpNote: note });
-        notify.success(
-            "Follow-up saved",
-            `The follow-up for ${entry.patient.name}’s ${entry.medication} is recorded.`,
-        );
-    };
-
-    const acknowledge = async (note: string) => {
-        if (!entry.interaction) return;
-        await wait(600); // STUB: becomes the acknowledge interaction mutation
-        log("Interaction acknowledged", {
-            interaction: { ...entry.interaction, reviewNote: note },
-        });
-        notify.success(
-            "Interaction acknowledged",
-            "The carer can now continue the eMAR entry under your instruction.",
-        );
-    };
+function DoseRecord({ detail }: { detail: DoseDetail }) {
+    const { dose, interaction, consecutiveMissed, missedLast7Days } = detail;
+    const pending = interaction?.status === "PENDING";
 
     return (
         <div className="flex flex-col gap-8">
             <PageHeader
-                title={entry.medication}
+                title={dose.medication || "Medication not recorded"}
                 titleAddon={
-                    <StatusBadge status={entry.status} styles={EMAR_STATUS} />
+                    <StateBadge styles={EMAR_STATUS} value={dose.status} />
                 }
-                description={`${patientLabel(entry.patient)}  /  ${visit}`}
+                description={[patientLabel(dose), dose.visitRef]
+                    .filter(Boolean)
+                    .join("  /  ")}
                 breadcrumb={BREADCRUMB}
                 actions={
-                    <Button
-                        size="lg"
-                        onClick={() => comingSoon("The patient eMAR")}
-                    >
-                        View patient eMAR
-                        <ArrowRightIcon
-                            data-icon="inline-end"
-                            aria-hidden="true"
-                        />
-                    </Button>
+                    <PatientLink patientId={dose.patientId} tab="emar">
+                        Open patient eMAR
+                    </PatientLink>
                 }
             />
 
-            {entry.status === "MISSED" && entry.consecutiveMisses >= 2 && (
+            {dose.status === "MISSED" && consecutiveMissed >= 2 && (
                 <Alert
                     tone="danger"
-                    title={`${entry.consecutiveMisses} consecutive missed doses`}
+                    title={`${consecutiveMissed} consecutive missed doses`}
                 >
-                    {`${plural(entry.missedLast7Days, "dose was", "doses were")} missed in the last 7 days for this medication. Review the reason and record a follow-up.`}
+                    {`${plural(missedLast7Days, "dose was", "doses were")} missed in the last 7 days for this medication. Review the reason and record a follow-up.`}
                 </Alert>
             )}
-
-            {awaitsAcknowledgement(entry) && (
+            {pending && (
                 <Alert
                     tone="danger"
-                    title="Drug interaction requires clinician acknowledgement"
+                    title="Drug interaction requires a clinician’s decision"
                 >
-                    Other visit activities may continue. If no clinician is
-                    available, the eMAR entry stays blocked and unresolved until
-                    one acknowledges the flag.
+                    Other visit activities may continue. The dose stays blocked
+                    until a clinician approves or withholds it.
                 </Alert>
             )}
 
@@ -158,73 +110,67 @@ function EmarDetail({ initial }: { initial: EmarEntry }) {
                         <DetailGrid
                             columns={2}
                             items={[
+                                { label: "Patient", value: patientLabel(dose) },
                                 {
-                                    label: "Patient",
-                                    value: patientLabel(entry.patient),
+                                    label: "Visit reference",
+                                    value: dose.visitRef || NOT_RECORDED,
                                 },
-                                { label: "Visit reference", value: visit },
                                 {
                                     label: "Medication",
-                                    value: entry.medication,
+                                    value: dose.medication || NOT_RECORDED,
+                                },
+                                {
+                                    label: "Dosage",
+                                    value: dose.dosage || NOT_RECORDED,
+                                },
+                                {
+                                    label: "Route",
+                                    value:
+                                        wordOf(ROUTES, dose.route) ||
+                                        NOT_RECORDED,
                                 },
                                 {
                                     label: "Medication schedule",
-                                    value: entry.schedule,
+                                    value: detail.frequency || NOT_RECORDED,
                                 },
                                 {
                                     label: "Scheduled dose",
-                                    value: formatDateTime(entry.scheduledAt),
+                                    value: when(dose.scheduledAt),
                                 },
                                 {
                                     label: "Administering carer",
-                                    value: entry.carer?.name ?? "Not assigned",
+                                    value: dose.carerName || NOT_RECORDED,
+                                },
+                                {
+                                    label: "Instructions",
+                                    value: detail.instructions || NOT_RECORDED,
                                 },
                             ]}
                         />
                     </SectionCard>
 
-                    <AdministrationCard entry={entry} />
-
-                    {entry.status === "MISSED" && (
-                        <FollowUpCard entry={entry} onSave={saveFollowUp} />
+                    <AdministrationCard detail={detail} />
+                    {interaction && (
+                        <InteractionCard
+                            detail={detail}
+                            interaction={interaction}
+                        />
                     )}
-                    {entry.status === "BLOCKED" && entry.interaction && (
-                        <InteractionCard entry={entry} onSave={acknowledge} />
+                    {dose.status === "MISSED" && (
+                        <FollowUpCard detail={detail} />
                     )}
-                    {entry.status === "PENDING" && (
-                        <OutstandingStepsCard entry={entry} />
-                    )}
+                    {dose.status === "PENDING" && <OutstandingStepsCard />}
                 </div>
 
                 <div className="flex flex-col gap-6">
-                    <SectionCard title="Barcode verification">
-                        <DetailGrid
-                            columns={1}
-                            items={[
-                                {
-                                    label: "Medication packaging · EAN/GS1",
-                                    value: (
-                                        <ToneText
-                                            tone={BARCODE_TONE[entry.barcode]}
-                                        >
-                                            {BARCODE_LABEL[entry.barcode]}
-                                        </ToneText>
-                                    ),
-                                },
-                            ]}
-                        />
-                        <p className="text-subtle-foreground text-sm">
-                            {barcodeHelp(entry)}
-                        </p>
-                    </SectionCard>
-
+                    <BarcodeCard detail={detail} />
                     <SectionCard title="Medication oversight">
                         <DetailGrid
                             columns={1}
                             items={[
                                 {
                                     label: "Medication interaction",
-                                    value: oversight(entry),
+                                    value: <Oversight detail={detail} />,
                                 },
                             ]}
                         />
@@ -232,54 +178,64 @@ function EmarDetail({ initial }: { initial: EmarEntry }) {
                         <dl className="grid grid-cols-2 gap-4">
                             <Stat
                                 label="Missed in last 7 days"
-                                value={entry.missedLast7Days}
+                                value={missedLast7Days}
                             />
                             <Stat
                                 label="Consecutive misses"
-                                value={entry.consecutiveMisses}
+                                value={consecutiveMissed}
                             />
                         </dl>
                     </SectionCard>
-
-                    <SectionCard title="Audit history">
-                        <EventList
-                            items={entry.audit.map(item => ({
-                                title: item.title,
-                                detail: `${formatDateTime(item.at)} · ${item.by}`,
-                            }))}
-                        />
-                    </SectionCard>
+                    <HistoryCard history={detail.history} />
                 </div>
             </div>
         </div>
     );
 }
 
-function barcodeHelp(entry: EmarEntry) {
-    switch (entry.barcode) {
-        case "VERIFIED":
-            return entry.scannedAt
-                ? `Scanned ${formatDateTime(entry.scannedAt)}`
-                : "The packaging matched the prescription.";
-        case "NOT_VERIFIED":
-            return "The scanned packaging did not match the prescribed medication.";
-        case "NONE":
-            return "No packaging barcode was scanned for this dose.";
-        case "PENDING":
-            return "Waiting for the carer to scan the packaging.";
-    }
+function Oversight({ detail: { interaction } }: { detail: DoseDetail }) {
+    if (!interaction) return <>No interaction flagged</>;
+    const { label, tone } = clinicalStyle(
+        INTERACTION_STATUS,
+        interaction.status,
+    );
+    return <ToneText tone={tone}>{label}</ToneText>;
 }
 
-function oversight(entry: EmarEntry) {
-    if (!entry.interaction) return "No active block";
-    if (entry.interaction.reviewNote === null) {
-        return (
-            <ToneText tone="danger">
-                Awaiting clinician acknowledgement
-            </ToneText>
-        );
-    }
-    return <ToneText tone="success">Acknowledged by a clinician</ToneText>;
+function BarcodeCard({
+    detail: { dose, verificationMethod, barcodeIssue },
+}: {
+    detail: DoseDetail;
+}) {
+    const { label, tone } = clinicalStyle(BARCODE_STATUS, dose.barcodeStatus);
+    return (
+        <SectionCard title="Barcode verification">
+            <DetailGrid
+                columns={1}
+                items={[
+                    {
+                        label: "Medication packaging · EAN/GS1",
+                        value: dose.barcodeStatus ? (
+                            <ToneText tone={tone}>{label}</ToneText>
+                        ) : (
+                            NO_SCAN
+                        ),
+                    },
+                    ...(verificationMethod
+                        ? [
+                              {
+                                  label: "Checked by",
+                                  value: humanizeEnum(verificationMethod),
+                              },
+                          ]
+                        : []),
+                    ...(barcodeIssue
+                        ? [{ label: "Barcode issue", value: barcodeIssue }]
+                        : []),
+                ]}
+            />
+        </SectionCard>
+    );
 }
 
 function Stat({ label, value }: { label: string; value: number }) {
@@ -293,9 +249,8 @@ function Stat({ label, value }: { label: string; value: number }) {
     );
 }
 
-function AdministrationCard({ entry }: { entry: EmarEntry }) {
-    const pending = entry.status === "PENDING";
-    const given = entry.administeredAt !== null;
+function AdministrationCard({ detail: { dose } }: { detail: DoseDetail }) {
+    const given = dose.status === "ADMINISTERED";
     return (
         <SectionCard title="Administration record">
             <DetailGrid
@@ -305,23 +260,21 @@ function AdministrationCard({ entry }: { entry: EmarEntry }) {
                         label: "Dose administered",
                         value: given
                             ? "Yes"
-                            : pending
-                              ? "No — not yet recorded"
+                            : dose.status === "PENDING"
+                              ? "No, not yet recorded"
                               : "No",
                     },
                     {
-                        label: "Administration timestamp",
-                        value: entry.administeredAt
-                            ? formatDateTime(entry.administeredAt)
-                            : pending
-                              ? "Not yet recorded"
-                              : "Not administered",
+                        label: "Administration time",
+                        value: given
+                            ? when(dose.recordedAt)
+                            : "Not administered",
                     },
-                    ...(entry.carer && !pending && entry.status !== "BLOCKED"
+                    ...(given && dose.carerName
                         ? [
                               {
                                   label: "Recorded by",
-                                  value: <PersonInline person={entry.carer} />,
+                                  value: <PersonInline name={dose.carerName} />,
                               },
                           ]
                         : []),
@@ -331,21 +284,21 @@ function AdministrationCard({ entry }: { entry: EmarEntry }) {
     );
 }
 
-function FollowUpCard({
-    entry,
-    onSave,
-}: {
-    entry: EmarEntry;
-    onSave: (note: string) => Promise<void>;
-}) {
-    const { formik, isLoading } = useClinicalNoteController({
-        min: FOLLOW_UP_NOTE_MIN,
-        max: CLINICAL_NOTE_MAX,
-        requiredMessage: "Describe the follow-up action",
-        onSave,
-    });
-    const recorded = entry.followUpNote !== null;
-
+/** A missed dose takes as many follow up notes as it needs (AC-13). */
+function FollowUpCard({ detail: { dose } }: { detail: DoseDetail }) {
+    const queryClient = useQueryClient();
+    const saving = useMutation(
+        clinicalMutations.followUp(queryClient, dose.id),
+    );
+    const save = async (note: string) => {
+        const result = await sendOnce(
+            () => saving.mutateAsync(note),
+            () => askAgain(queryClient, "emar"),
+        );
+        if (result === "saved")
+            notify.success("Follow-up saved", "It is now in the history.");
+        return result;
+    };
     return (
         <SectionCard title="Missed dose follow-up">
             <DetailGrid
@@ -353,129 +306,20 @@ function FollowUpCard({
                 items={[
                     {
                         label: "Reason",
-                        value: entry.missedReason ?? "No reason recorded",
-                    },
-                    {
-                        label: "Follow-up status",
-                        value: recorded ? (
-                            <ToneText tone="success">
-                                Closed · follow-up recorded
-                            </ToneText>
-                        ) : (
-                            <ToneText tone="warning">
-                                Open · needs clinical review
-                            </ToneText>
-                        ),
+                        value: dose.reason || "No reason recorded",
                     },
                 ]}
             />
-            {recorded ? (
-                <LabelledBlock label="Review note">
-                    <NoteBlock className="min-h-30">
-                        {entry.followUpNote}
-                    </NoteBlock>
-                </LabelledBlock>
-            ) : (
-                <Can permission="CLINICAL_MANAGEMENT.write">
-                    <Form formik={formik} className="flex flex-col gap-4">
-                        <TextareaField
-                            label="Record Follow-up Action"
-                            placeholder="Describe what was done and who was contacted, if applicable…"
-                            required
-                            maxLength={CLINICAL_NOTE_MAX}
-                            field={formik.getFieldProps("note")}
-                            meta={formik.getFieldMeta("note")}
-                        />
-                        <div className="flex justify-end">
-                            <SubmitButton
-                                formik={formik}
-                                loading={isLoading}
-                                size="lg"
-                            >
-                                Save Follow-up
-                            </SubmitButton>
-                        </div>
-                    </Form>
-                </Can>
-            )}
-        </SectionCard>
-    );
-}
-
-function InteractionCard({
-    entry,
-    onSave,
-}: {
-    entry: EmarEntry;
-    onSave: (note: string) => Promise<void>;
-}) {
-    const { formik, isLoading } = useClinicalNoteController({
-        min: INTERACTION_NOTE_MIN,
-        max: CLINICAL_NOTE_MAX,
-        requiredMessage: "Enter a review note before acknowledging",
-        onSave,
-    });
-    const interaction = entry.interaction;
-    if (!interaction) return null;
-
-    return (
-        <SectionCard title="Interaction review">
-            <DetailGrid
-                columns={2}
-                items={[
-                    {
-                        label: "Potential interaction",
-                        value: interaction.drugs,
-                    },
-                    {
-                        label: "Flag raised",
-                        value: `${formatDateTime(interaction.flaggedAt)} · ${interaction.stage}`,
-                    },
-                ]}
-            />
-            <LabelledBlock label="Interaction Description">
-                <NoteBlock className="min-h-0 text-sm">
-                    {interaction.description}
-                </NoteBlock>
-            </LabelledBlock>
-            <LabelledBlock label="Potential Risks">
-                <NoteBlock className="min-h-0 text-sm">
-                    <ul className="list-disc pl-5">
-                        {interaction.risks.map(risk => (
-                            <li key={risk}>{risk}</li>
-                        ))}
-                    </ul>
-                </NoteBlock>
-            </LabelledBlock>
-            {interaction.reviewNote !== null ? (
-                <LabelledBlock label="Review note">
-                    <NoteBlock className="min-h-30">
-                        {interaction.reviewNote}
-                    </NoteBlock>
-                </LabelledBlock>
-            ) : (
-                <Can permission="CLINICAL_MANAGEMENT.write">
-                    <Form formik={formik} className="flex flex-col gap-4">
-                        <TextareaField
-                            label="Review Note"
-                            placeholder="Summarize your assessment and any follow-up needed…"
-                            required
-                            maxLength={CLINICAL_NOTE_MAX}
-                            field={formik.getFieldProps("note")}
-                            meta={formik.getFieldMeta("note")}
-                        />
-                        <div className="flex justify-end">
-                            <SubmitButton
-                                formik={formik}
-                                loading={isLoading}
-                                size="lg"
-                            >
-                                Acknowledge Interaction
-                            </SubmitButton>
-                        </div>
-                    </Form>
-                </Can>
-            )}
+            <Can permission="CLINICAL_MANAGEMENT.write">
+                <NoteForm
+                    label="Record Follow-up Action"
+                    placeholder="Describe what was done and who was contacted, if applicable…"
+                    min={FOLLOW_UP_NOTE_MIN}
+                    requiredMessage="Describe the follow-up action"
+                    submitLabel="Save Follow-up"
+                    onSave={save}
+                />
+            </Can>
         </SectionCard>
     );
 }
@@ -491,13 +335,9 @@ const STEPS = [
     },
 ];
 
-function OutstandingStepsCard({ entry }: { entry: EmarEntry }) {
+function OutstandingStepsCard() {
     return (
         <SectionCard title="Outstanding steps">
-            <DetailGrid
-                columns={1}
-                items={[{ label: "Visit status", value: entry.visitStatus }]}
-            />
             <ol className="flex flex-col gap-4">
                 {STEPS.map((step, index) => (
                     <li key={step.title} className="flex items-start gap-3">

@@ -129,7 +129,9 @@ Manager. **Done when:** the queue shows escalated and overdue incidents with
 Critical in red and High in amber; status, severity, date, and patient filters
 combine; the detail shows the full chain (carer, supervisor, admin); resolving
 needs a 20 char note and a resolution status; Referred to External Authority
-requires an authority name; resolved incidents can generate a report PDF.
+requires an authority name; resolved incidents can generate a report PDF. (The
+list, the record and sign off moved to feature 40. Left here: resolution status,
+referral and the report PDF, which wait for the API.)
 
 - [ ] `/develop incident log management`
 
@@ -139,7 +141,10 @@ A read only audit of every medication record, with exports for regulators.
 **Done when:** a date range is required; the table shows all FRD columns; Missed
 and Refused rows show amber; filters combine; the detail shows reasons and
 supervisor notes, with the Returned reason inline; PDF and CSV export work; no
-edit control exists anywhere; the empty state uses the FRD wording.
+edit control exists anywhere; the empty state uses the FRD wording. (The dose
+list and record moved to feature 40, where clinicians also act on them. Left
+here: the read only audit view for regulators and its exports, which wait for
+the API.)
 
 - [ ] `/develop eMAR audit`
 
@@ -162,6 +167,31 @@ Builds on 17. **Done when:** the per patient form covers heart rate, systolic
 and diastolic BP, glucose, and geofence with the FRD ranges and the "Minimum
 value must be less than maximum value." message; a pending configuration list
 shows patients with no thresholds; the device status panel per active visit
-updates live; device offline alerts reach the alert center.
+updates live; device offline alerts reach the alert center. (Linking, inactivity
+limits and tenant wide EWS thresholds moved to feature 40. Left here: ranges for
+each patient, the live panel and the alerts, which wait for the API.)
 
 - [ ] `/develop safe ranges & device status`
+
+### 40. Clinical management · in-progress · from spec 0011
+
+Clinicians review incidents, doses, early warning scores, devices and review
+dates on five pages, on the live clinical API. **Done when:** incidents can be
+reviewed and signed off; a dose blocked by an interaction is approved or
+withheld on purpose, and a new block shows within a minute; a score from too few
+readings says so; thresholds, reviews and devices can be managed; a colleague's
+decision is never silently replaced; a reader sees no controls.
+
+- [x] Design it (spec): `/architect clinical management`
+- [ ] Build it: `/develop clinical management`
+    - [x] Incidents: list, record, review and sign off (AC-1 to AC-8)
+    - [x] eMAR: list, refresh, approve or withhold, follow ups (AC-5, AC-9 to
+          AC-13)
+    - [x] EWS and its thresholds (AC-14 to AC-16, AC-24)
+    - [x] Clinical reviews and Biometrics (AC-17 to AC-24)
+    - [ ] Stubs removed, and a live API pass with a tenant login, needed before
+          release (AC-1 to AC-24)
+- [ ] Verify it: `/check verify clinical management`
+- [x] Test it: `/test clinical management`
+- Spec: [0011](../specs/0011-clinical-management-ui/index.md) · code in
+  `features/clinical/` and `app/(admin)/clinical/`, tried on the mock API only

@@ -279,7 +279,7 @@ describe("ROUTE_PERMISSIONS", () => {
         const reader: typeof ALL = ["CLINICAL_MANAGEMENT.read"];
         for (const path of [
             "/clinical",
-            "/clinical/incidents/INC-00128",
+            "/clinical/incidents/00000000-0000-4000-8000-000000000128",
             "/clinical/ews/pc-128",
             "/clinical/emar/emar-0123",
             "/clinical/biometrics/OX-73042",

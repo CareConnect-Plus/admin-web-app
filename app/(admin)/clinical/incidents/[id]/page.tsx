@@ -6,10 +6,10 @@ export const metadata: Metadata = {
     title: "Incident detail",
 };
 
-/** One incident and its sign off (spec 0011). */
+/** One incident and its sign off (spec 0011). The API knows it by id. */
 export default async function IncidentDetailScreenPage(
-    props: PageProps<"/clinical/incidents/[ref]">,
+    props: PageProps<"/clinical/incidents/[id]">,
 ) {
-    const { ref } = await props.params;
-    return <IncidentDetailScreen incidentRef={decodeURIComponent(ref)} />;
+    const { id } = await props.params;
+    return <IncidentDetailScreen id={decodeURIComponent(id)} />;
 }
