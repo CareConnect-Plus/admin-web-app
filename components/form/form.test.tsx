@@ -96,6 +96,26 @@ describe("sign in form (Form + TextField + CheckboxField + SubmitButton)", () =>
         expect(signIn()).not.toHaveAttribute("aria-disabled");
     });
 
+    // An error shown between press and release moves the button, and the
+    // browser then sends no click.
+    it("shows no error while the mouse is down on Sign in, then submits", async () => {
+        const user = userEvent.setup();
+        render(<SignIn onSubmit={vi.fn()} />);
+        await user.type(email(), "not an email");
+
+        await user.pointer({ keys: "[MouseLeft>]", target: signIn() });
+        expect(email()).toHaveFocus();
+        await expect(
+            screen.findByText("Enter a valid email", {}, { timeout: 200 }),
+        ).rejects.toThrow();
+
+        await user.pointer({ keys: "[/MouseLeft]", target: signIn() });
+        expect(
+            await screen.findByText("Enter a valid email"),
+        ).toBeInTheDocument();
+        expect(screen.getByText("Enter your password")).toBeInTheDocument();
+    });
+
     it("on an empty submit shows both errors, focuses Email and announces the count", async () => {
         const user = userEvent.setup();
         const onSubmit = vi.fn();
