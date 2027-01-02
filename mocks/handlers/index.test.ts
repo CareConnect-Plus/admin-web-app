@@ -9,6 +9,7 @@ import { billingRatesHandlers } from "@/mocks/handlers/billingRates";
 import { clinicalHandlers } from "@/mocks/handlers/clinical";
 import { complianceHandlers } from "@/mocks/handlers/compliance";
 import { messagesHandlers } from "@/mocks/handlers/messages";
+import { monitoringHandlers } from "@/mocks/handlers/monitoring";
 import { patientsHandlers } from "@/mocks/handlers/patients";
 import { pickersHandlers } from "@/mocks/handlers/pickers";
 import { financeHandlers } from "@/mocks/handlers/finance";
@@ -60,6 +61,7 @@ describe("mockedHandlers", () => {
             ...adminsHandlers,
             ...profileHandlers,
             ...complianceHandlers,
+            ...monitoringHandlers,
         ]);
     });
 
@@ -83,6 +85,7 @@ describe("mockedHandlers", () => {
             ...adminsHandlers,
             ...profileHandlers,
             ...complianceHandlers,
+            ...monitoringHandlers,
         ]);
     });
 

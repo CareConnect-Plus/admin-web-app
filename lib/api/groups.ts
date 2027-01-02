@@ -31,6 +31,12 @@ export const API_GROUPS = {
     admins: ["/api/v1/admin/sys/admins"],
     profile: ["/api/v1/admin/sys/profile"],
     compliance: ["/api/v1/admin/tenant/compliance"],
+    // API group 23: Platform Health, Operational Metrics and the audit log.
+    monitoring: [
+        "/api/v1/admin/sys/monitoring",
+        "/api/v1/admin/sys/metrics",
+        "/api/v1/admin/sys/audit-logs",
+    ],
 } as const satisfies Record<string, readonly string[]>;
 
 export type ApiGroup = keyof typeof API_GROUPS;

@@ -4,9 +4,12 @@ import { server } from "@/mocks/node";
 
 type Method = "get" | "post" | "put" | "patch" | "delete";
 
-/** Watches and breaks one tenant module's mocked calls, such as "/finance". */
-export function moduleApi(module: string) {
-    const url = (path: string) => `*/api/v1/admin/tenant${module}${path}`;
+/**
+ * Watches and breaks one module's mocked calls, such as "/finance". `portal` is
+ * "sys" for a platform module.
+ */
+export function moduleApi(module: string, portal: "tenant" | "sys" = "tenant") {
+    const url = (path: string) => `*/api/v1/admin/${portal}${module}${path}`;
     /** A live list, so a test can read it after each step. */
     const record = (
         want: (method: string) => boolean,
@@ -15,8 +18,8 @@ export function moduleApi(module: string) {
         const lines: string[] = [];
         server.events.on("request:start", ({ request }) => {
             const { pathname, search } = new URL(request.url);
-            const path = pathname.split(`/tenant${module}`)[1];
-            if (path && want(request.method))
+            const path = pathname.split(`/${portal}${module}`)[1];
+            if (path !== undefined && want(request.method))
                 lines.push(text(request.method, path, search));
         });
         return lines;

@@ -1,19 +1,20 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CRITICAL_STUB } from "@/features/monitoring/stubs/health";
 import type { HealthPoint } from "@/features/monitoring/types";
+import { seedHealth } from "@/mocks/fixtures/monitoring";
 
 import { ErrorRatePanel, ResponseTimePanel } from "./HealthCharts";
 
-// covers: spec 0024 AC-11, every chart value on hover and for screen readers
+// covers: spec 0024 AC-3 and AC-4 (colours), and AC-11, every chart value on
+// hover and for screen readers
 
 const WIDTH = 600;
 const HEIGHT = 240;
 /** The scale's labels, left of the plot. */
 const SCALE_WIDTH = 48;
 /** The bar chart insets its first and last bars by this much. */
-const BAR_INSET = 16;
+const BAR_INSET = 24;
 
 /** Recharts reads the element's size itself; this only has to exist. */
 class QuietResizeObserver implements ResizeObserver {
@@ -55,11 +56,11 @@ const SERIES: HealthPoint[] = [
     errorRatePercent: errors,
 }));
 
-const renderResponse = (series = SERIES) =>
+const renderResponse = (series = SERIES, averageResponseMs = 463) =>
     render(
         <ResponseTimePanel
             series={series}
-            p95ResponseMs={300}
+            averageResponseMs={averageResponseMs}
             maxResponseMs={300}
         />,
     ).container;
@@ -115,7 +116,7 @@ describe("ResponseTimePanel", () => {
     it("gives screen readers every reading and the verdict", () => {
         renderResponse();
 
-        const rows = tableRows("Average response time by time of day");
+        const rows = tableRows(/^Average response time by time of day/);
         expect(rows.map(([time]) => time)).toEqual([
             "00:00",
             "06:00",
@@ -130,19 +131,52 @@ describe("ResponseTimePanel", () => {
             "180ms",
             "1,210ms",
         ]);
-        expect(
-            screen.getByText(
-                "The day averaged 463ms, above the 300ms threshold.",
-            ),
-        ).toBeInTheDocument();
+        const panel = within(
+            screen.getByRole("region", { name: "API response time" }),
+        );
+        expect(panel.getByText("463ms")).toBeInTheDocument();
+        expect(panel.getByText("Critical")).toBeInTheDocument();
+        expect(panel.getByText(/threshold 300ms$/)).toBeInTheDocument();
+    });
+
+    it("is red by the server's average, not by a single high reading", () => {
+        const line = (average: number) =>
+            renderResponse(SERIES, average)
+                .querySelector(".recharts-line-curve")!
+                .getAttribute("stroke");
+
+        // AC-3. One reading is 1,210ms in both.
+        expect(line(301)).toBe("var(--meter-danger)");
+        expect(line(300)).toBe("var(--chart-2)");
+    });
+
+    it("centres the time under a single reading", () => {
+        renderResponse([SERIES[0]]);
+        const label = screen.getByText("12AM", { selector: "svg text" });
+        expect(label).toHaveAttribute("text-anchor", "middle");
+    });
+
+    it("draws a dot only for a reading with no neighbour", () => {
+        const dots = (series: HealthPoint[]) =>
+            [
+                ...renderResponse(series).querySelectorAll(
+                    ".recharts-line-dots circle",
+                ),
+            ].filter(dot => dot.getAttribute("r") !== "0");
+        const at = (i: number) => ({ ...SERIES[0], at: SERIES[i].at });
+        const gap = { ...SERIES[2], at: SERIES[1].at };
+
+        expect(dots([at(0)])).toHaveLength(1);
+        expect(dots([at(0), gap, at(2), at(3)])).toHaveLength(1);
+        expect(dots([at(0), at(1)])).toHaveLength(0);
     });
 
     it("says the same on hover as in the table, for a whole day", () => {
-        const { series } = CRITICAL_STUB;
+        const { series } = seedHealth();
         const container = renderResponse([...series]);
 
         expect(tips(container, series.length)).toEqual(
-            tableRows("Average response time by time of day").map(
+            tableRows(/^Average response time by time of day/).map(
                 ([time, value]) => `${time}${value} average response`,
             ),
         );
@@ -158,6 +192,18 @@ describe("ErrorRatePanel", () => {
             "Around 6PM1.25% of requests failed",
             "Around 12AM0% of requests failed",
         ]);
+    });
+
+    it("turns only the bars past the limit red", () => {
+        const fills = [
+            ...renderErrors().querySelectorAll(".recharts-bar-rectangle path"),
+        ].map(bar => bar.getAttribute("fill"));
+
+        // AC-4. 0.5%, 2%, 1.25% and 0%, with no bar for the missing one.
+        expect(fills.filter(fill => fill === "var(--meter-danger)")).toEqual([
+            "var(--meter-danger)",
+        ]);
+        expect(fills[1]).toBe("var(--meter-danger)");
     });
 
     it("gives screen readers every bar and the threshold", () => {
@@ -180,5 +226,17 @@ it("hides both drawings from screen readers, which get the tables", () => {
                 .querySelector(".recharts-wrapper")!
                 .closest("[aria-hidden]"),
         ).toHaveAttribute("aria-hidden", "true");
+    }
+});
+
+it("keeps the hidden tables from stretching the page", () => {
+    // `sr-only` on a table does not limit its height, so a day of readings once
+    // left thousands of blank pixels below the page. jsdom has no layout, so
+    // this checks the wrapper that fixed it.
+    renderResponse();
+    renderErrors();
+    for (const table of screen.getAllByRole("table")) {
+        expect(table).not.toHaveClass("sr-only");
+        expect(table.parentElement).toHaveClass("sr-only");
     }
 });

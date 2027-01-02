@@ -1,4 +1,5 @@
 import type { PlanRate } from "@/features/billing/types";
+import type { HealthReport } from "@/features/monitoring/types";
 import { PLANS_STUB } from "@/features/plans/stubs/plans";
 import type { Plan } from "@/features/plans/types";
 import type { AssignedUser, RoleDetail } from "@/features/roles/types";
@@ -12,6 +13,7 @@ import {
 } from "@/mocks/fixtures/compliance";
 import { seedFinance, type MockFinance } from "@/mocks/fixtures/finance";
 import { seedChats, type MockChats } from "@/mocks/fixtures/messages";
+import { seedHealth } from "@/mocks/fixtures/monitoring";
 import { seedPatients, type MockPatient } from "@/mocks/fixtures/patients";
 import { seedRolesAndUsers } from "@/mocks/fixtures/roles";
 import { seedSupport, type MockSupport } from "@/mocks/fixtures/support";
@@ -62,6 +64,8 @@ export type MockStore = {
     support: MockSupport;
     /** Consent events and NDPR reports (spec 0013). */
     compliance: MockCompliance;
+    /** What Platform Health reports, limits included (spec 0024). */
+    health: HealthReport;
     /** Conversations with their messages, keyed by conversation id. */
     chats: MockChats;
     /** Every organisation on the platform, newest first (spec 0029). */
@@ -84,6 +88,7 @@ function seed(): MockStore {
         billingRates: seedBillingRates(),
         support: seedSupport(),
         compliance: seedCompliance(),
+        health: seedHealth(),
         chats: seedChats(),
         tenants: seedTenants(),
         liveMapOpenedAt: null,

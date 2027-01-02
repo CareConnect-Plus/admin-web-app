@@ -7,6 +7,7 @@ import type {
     MonitoringThresholds,
     MonitoringThresholdsInput,
 } from "@/features/monitoring/types";
+import type { SaveResult } from "@/lib/saving";
 
 export type ThresholdsValues = Record<keyof MonitoringThresholdsInput, string>;
 
@@ -49,7 +50,7 @@ const whole = (required: string, unit: "ms" | "", min: number) =>
 
 const schema = Yup.object({
     maxResponseMs: whole("Enter the maximum API response time", "ms", 1),
-    minUptimePercent: percent("Enter the minimum API uptime"),
+    minUptimePercent: percent("Enter the minimum API success rate"),
     maxFailedJobs: whole("Enter the maximum failed jobs", "", 0),
     maxErrorRatePercent: percent("Enter the maximum 24h error rate"),
     minBleSyncPercent: percent("Enter the minimum BLE sync success rate"),
@@ -63,23 +64,22 @@ const toValues = (limits: MonitoringThresholds | null): ThresholdsValues => ({
     minBleSyncPercent: limits ? `${limits.minBleSyncPercent}%` : "",
 });
 
-/**
- * Configure Thresholds: all five limits are required, as in the contract.
- * `onSave` runs the (stubbed) request; reject to keep the edits.
- */
+/** Configure Thresholds: all five limits are required, as in the contract. */
 export function useThresholdsController({
-    thresholds,
+    opened,
     onSave,
 }: {
-    thresholds: MonitoringThresholds | null;
-    onSave: (input: MonitoringThresholdsInput) => Promise<void>;
+    /** The limits the form starts from, or null the first time. */
+    opened: MonitoringThresholds | null;
+    onSave: (input: MonitoringThresholdsInput) => Promise<SaveResult>;
 }) {
     const formik = useFormik<ThresholdsValues>({
-        initialValues: toValues(thresholds),
+        initialValues: toValues(opened),
         enableReinitialize: true,
         validationSchema: schema,
-        onSubmit: async values => {
-            await onSave({
+        onSubmit: async (values, { setStatus }) => {
+            setStatus(undefined);
+            const result = await onSave({
                 // The schema has already refused anything that is not a number.
                 maxResponseMs: parseLimit(values.maxResponseMs, "ms")!,
                 minUptimePercent: parseLimit(values.minUptimePercent, "%")!,
@@ -90,8 +90,13 @@ export function useThresholdsController({
                 )!,
                 minBleSyncPercent: parseLimit(values.minBleSyncPercent, "%")!,
             });
+            if (typeof result === "object") setStatus(result.refused);
         },
     });
 
-    return { formik, isLoading: formik.isSubmitting };
+    return {
+        formik,
+        /** Why the server refused the limits. It does not say which one. */
+        refused: formik.status as string | undefined,
+    };
 }

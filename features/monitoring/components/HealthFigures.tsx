@@ -1,9 +1,8 @@
-import {
-    changeText,
-    msText,
-    percentText,
-} from "@/features/monitoring/lib/health";
-import type { PlatformHealth } from "@/features/monitoring/types";
+import { msText, percentText } from "@/features/monitoring/lib/health";
+import type {
+    HealthReport,
+    MonitoringThresholds,
+} from "@/features/monitoring/types";
 import { Dash } from "@/features/reports/components/ReportBits";
 import { formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -11,68 +10,83 @@ import { cn } from "@/lib/utils";
 type Figure = {
     label: string;
     value: string | null;
-    change: number;
-    unit: "%" | "ms";
+    /** What is wrong, or null within the limit. A figure at its limit is fine. */
+    breach: string | null;
 };
 
-const figuresOf = (health: PlatformHealth): Figure[] => {
-    const { lastHour, successPercent, averageResponseMs, bleSync } = health;
-    const syncPercent = bleSync?.syncPercent ?? null;
+const below = (value: number | null, limit: number) =>
+    value !== null && value < limit
+        ? `Below the ${percentText(limit)} limit`
+        : null;
+
+const figuresOf = (
+    health: HealthReport,
+    limits: MonitoringThresholds,
+): Figure[] => {
+    const { successPercent, averageResponseMs } = health;
+    const syncPercent = health.bleSync?.syncPercent ?? null;
 
     return [
         {
-            label: "API uptime & Latency",
+            // Not uptime: it cannot fall while nothing answers (spec 0024).
+            label: "API success rate",
             value: successPercent === null ? null : percentText(successPercent),
-            change: lastHour.uptimePoints,
-            unit: "%",
+            breach: below(successPercent, limits.minUptimePercent),
         },
         {
             label: "Avg response time",
             value:
                 averageResponseMs === null ? null : msText(averageResponseMs),
-            change: lastHour.responseMs,
-            unit: "ms",
+            breach:
+                averageResponseMs !== null &&
+                averageResponseMs > limits.maxResponseMs
+                    ? `Above the ${msText(limits.maxResponseMs)} limit`
+                    : null,
         },
         {
             label: "BLE device sync rate",
             value: syncPercent === null ? null : percentText(syncPercent),
-            change: lastHour.bleSyncPoints,
-            unit: "%",
+            breach: below(syncPercent, limits.minBleSyncPercent),
         },
         {
-            label: "Active user sessions",
+            label: "Active admin sessions",
             value: formatNumber(health.activeAdminSessions),
-            change: lastHour.sessionsPercent,
-            unit: "%",
+            breach: null,
         },
     ];
 };
 
-/** The four headline figures. As in the Figma, a rise is green and a fall amber. */
-export function HealthFigures({ health }: { health: PlatformHealth }) {
+/** The four headline figures, in danger text past their limit. */
+export function HealthFigures({
+    health,
+    limits,
+}: {
+    health: HealthReport;
+    limits: MonitoringThresholds;
+}) {
     return (
         <dl className="grid grid-cols-2 gap-6 xl:grid-cols-4">
-            {figuresOf(health).map(({ label, value, change, unit }) => (
+            {figuresOf(health, limits).map(({ label, value, breach }) => (
                 <div
                     key={label}
-                    className="border-border bg-card text-muted-foreground flex flex-col gap-2 rounded-lg border p-4.75 leading-[normal]"
+                    className="border-border bg-card flex flex-col gap-2 rounded-lg border p-4.75 leading-[normal]"
                 >
-                    <dt className="text-base leading-[normal]">{label}</dt>
-                    <dd className="text-foreground text-[2rem] leading-[normal] font-bold">
+                    <dt className="text-muted-foreground text-base leading-[normal]">
+                        {label}
+                    </dt>
+                    <dd
+                        className={cn(
+                            "text-foreground text-[2rem] leading-[normal] font-bold",
+                            breach && "text-danger",
+                        )}
+                    >
                         {value ?? <Dash />}
                     </dd>
-                    <dd className="flex flex-wrap gap-x-2 text-sm leading-[normal]">
-                        <span
-                            className={cn(
-                                "font-medium",
-                                change > 0 && "text-success",
-                                change < 0 && "text-warning",
-                            )}
-                        >
-                            {changeText(change, unit)}
-                        </span>
-                        vs. last hour
-                    </dd>
+                    {breach && (
+                        <dd className="text-danger text-sm leading-[normal] font-medium">
+                            {breach}
+                        </dd>
+                    )}
                 </div>
             ))}
         </dl>

@@ -18,7 +18,7 @@ import { HealthPanel } from "@/features/monitoring/components/HealthPanel";
 import {
     chartMarks,
     errorBars,
-    meanOf,
+    isAlone,
     msText,
     percentText,
     responsePoints,
@@ -90,7 +90,10 @@ function NoReadings() {
     );
 }
 
-/** The first label starts at the scale and the last ends at the chart's edge. */
+/**
+ * The first label starts at the scale and the last ends at the chart's edge.
+ * A single label sits under its reading.
+ */
 function TimeTick({
     x,
     y,
@@ -104,7 +107,8 @@ function TimeTick({
     last: number;
     payload?: { value: number };
 }) {
-    const anchor = index === 0 ? "start" : index === last ? "end" : "middle";
+    const atEdge = index === 0 ? "start" : index === last ? "end" : "middle";
+    const anchor = last === 0 ? "middle" : atEdge;
     return (
         <text x={x} y={y} dy="0.71em" textAnchor={anchor} {...axisTick}>
             {payload && formatHour(new Date(payload.value))}
@@ -115,38 +119,46 @@ function TimeTick({
 /** Response time over the last 24 hours, against its limit. */
 export function ResponseTimePanel({
     series,
-    p95ResponseMs,
+    averageResponseMs,
     maxResponseMs,
 }: {
     series: readonly HealthPoint[];
-    p95ResponseMs: number;
+    /** The server's average, which decides the status. */
+    averageResponseMs: number | null;
     maxResponseMs: number;
 }) {
     const points = responsePoints(series);
     const times = timeMarks(series);
-    const mean = meanOf(series, "averageResponseMs");
-    const slow = mean !== null && mean > maxResponseMs;
+    const slow =
+        averageResponseMs !== null && averageResponseMs > maxResponseMs;
     const highest = Math.max(
         maxResponseMs * 1.1,
         ...points.map(point => point.responseMs ?? 0),
     );
-    const text = msText(p95ResponseMs);
 
     return (
         <HealthPanel
-            title="API Uptime & Response time"
-            figure={text}
-            description={`95% of requests responded within ${text}`}
+            title="API response time"
+            figure={
+                averageResponseMs === null ? (
+                    <Dash />
+                ) : (
+                    msText(averageResponseMs)
+                )
+            }
+            status={
+                averageResponseMs === null
+                    ? undefined
+                    : slow
+                      ? { tone: "danger", label: "Critical" }
+                      : { tone: "success", label: "Healthy" }
+            }
+            description="Average across all requests since measuring began"
         >
-            {mean === null ? (
+            {points.every(point => point.responseMs === null) ? (
                 <NoReadings />
             ) : (
                 <>
-                    <p className="sr-only">
-                        The day averaged {msText(mean)},{" "}
-                        {slow ? "above" : "within"} the {msText(maxResponseMs)}{" "}
-                        threshold.
-                    </p>
                     {/* The picture is for sighted readers; the table below carries the values. */}
                     <div aria-hidden="true" className="w-full">
                         <LineChart
@@ -217,37 +229,52 @@ export function ResponseTimePanel({
                                 strokeWidth={2}
                                 strokeLinecap="round"
                                 strokeLinejoin="round"
-                                dot={false}
+                                dot={({ cx, cy, index, stroke }) => (
+                                    <circle
+                                        key={index}
+                                        cx={cx}
+                                        cy={cy}
+                                        // Drawn only where there is no line.
+                                        r={isAlone(points, index) ? 4 : 0}
+                                        fill={stroke}
+                                    />
+                                )}
                                 activeDot={{ r: 4 }}
                                 isAnimationActive={false}
                             />
                         </LineChart>
                     </div>
-                    <table className="sr-only">
-                        <caption>Average response time by time of day</caption>
-                        <thead>
-                            <tr>
-                                <th scope="col">Time</th>
-                                <th scope="col">Average response</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {points.map(point => (
-                                <tr key={point.at}>
-                                    <th scope="row">
-                                        {formatTime(new Date(point.at))}
-                                    </th>
-                                    <td>
-                                        {point.responseMs === null ? (
-                                            <Dash />
-                                        ) : (
-                                            msText(point.responseMs)
-                                        )}
-                                    </td>
+                    {/* On the table itself, sr-only would not limit its height. */}
+                    <div className="sr-only">
+                        <table>
+                            <caption>
+                                Average response time by time of day, threshold{" "}
+                                {msText(maxResponseMs)}
+                            </caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Time</th>
+                                    <th scope="col">Average response</th>
                                 </tr>
-                            ))}
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                {points.map(point => (
+                                    <tr key={point.at}>
+                                        <th scope="row">
+                                            {formatTime(new Date(point.at))}
+                                        </th>
+                                        <td>
+                                            {point.responseMs === null ? (
+                                                <Dash />
+                                            ) : (
+                                                msText(point.responseMs)
+                                            )}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
                 </>
             )}
         </HealthPanel>
@@ -314,14 +341,14 @@ export function ErrorRatePanel({
                                     value === 0 ? "0%" : percentText(value, 1),
                                 )}
                             />
-                            {/* The first and last bars sit at the ends of the scale. */}
+                            {/* Room at the ends for half a label, such as 12:10PM. */}
                             <XAxis
                                 dataKey="key"
                                 tickFormatter={key =>
                                     formatHour(new Date(Number(key)))
                                 }
                                 scale="point"
-                                padding={{ left: 16, right: 16 }}
+                                padding={{ left: 24, right: 24 }}
                                 interval={0}
                                 tickLine={false}
                                 axisLine={false}
@@ -372,32 +399,36 @@ export function ErrorRatePanel({
                             />
                         </BarChart>
                     </div>
-                    <table className="sr-only">
-                        <caption>
-                            Error rate by time of day, threshold{" "}
-                            {percentText(maxErrorRatePercent)}
-                        </caption>
-                        <thead>
-                            <tr>
-                                <th scope="col">Time</th>
-                                <th scope="col">Error rate</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {bars.map(bar => (
-                                <tr key={bar.key}>
-                                    <th scope="row">{bar.label}</th>
-                                    <td>
-                                        {bar.errorRatePercent === null ? (
-                                            <Dash />
-                                        ) : (
-                                            percentText(bar.errorRatePercent)
-                                        )}
-                                    </td>
+                    <div className="sr-only">
+                        <table>
+                            <caption>
+                                Error rate by time of day, threshold{" "}
+                                {percentText(maxErrorRatePercent)}
+                            </caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Time</th>
+                                    <th scope="col">Error rate</th>
                                 </tr>
-                            ))}
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                {bars.map(bar => (
+                                    <tr key={bar.key}>
+                                        <th scope="row">{bar.label}</th>
+                                        <td>
+                                            {bar.errorRatePercent === null ? (
+                                                <Dash />
+                                            ) : (
+                                                percentText(
+                                                    bar.errorRatePercent,
+                                                )
+                                            )}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
                 </>
             )}
         </HealthPanel>

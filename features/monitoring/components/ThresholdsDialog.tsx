@@ -2,33 +2,26 @@
 
 import * as React from "react";
 
-import { Form } from "@/components/form/form";
-import { SubmitButton } from "@/components/form/submit-button";
 import { TextField } from "@/components/form/text-field";
-import { DisabledReason } from "@/components/patterns/disabled-reason";
-import { Button } from "@/components/ui/button";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
+import { ClashDialog } from "@/components/patterns/dialogs";
+import { useSaveThresholds } from "@/features/monitoring/hooks/useSaveThresholds";
 import {
     useThresholdsController,
     type ThresholdsValues,
 } from "@/features/monitoring/hooks/useThresholdsController";
-import type {
-    MonitoringThresholds,
-    MonitoringThresholdsInput,
-} from "@/features/monitoring/types";
+import type { MonitoringThresholds } from "@/features/monitoring/types";
+import {
+    DialogForm,
+    FormDialog,
+    NO_CHANGES,
+} from "@/features/patients/components/FormDialog";
 
 const FIELDS: {
     name: keyof ThresholdsValues;
     label: string;
     placeholder: string;
     inputMode: "numeric" | "decimal";
+    hint?: string;
 }[] = [
     {
         name: "maxResponseMs",
@@ -38,7 +31,7 @@ const FIELDS: {
     },
     {
         name: "minUptimePercent",
-        label: "Min API Uptime (%)",
+        label: "Min API Success Rate (%)",
         placeholder: "e.g 99.9%",
         inputMode: "decimal",
     },
@@ -47,6 +40,7 @@ const FIELDS: {
         label: "Max Failed Jobs",
         placeholder: "e.g 10",
         inputMode: "numeric",
+        hint: "Saved, but job queues are not shown on this page yet.",
     },
     {
         name: "maxErrorRatePercent",
@@ -64,105 +58,85 @@ const FIELDS: {
 
 /**
  * Configure Thresholds, Figma nodes 4604:120824 (empty) and 4604:120846
- * (filled). Closes once `onSave` resolves.
+ * (filled). It stays open whatever the page behind it does (spec 0024 AC-14).
  */
 export function ThresholdsDialog({
     open,
     onOpenChange,
     thresholds,
-    onSave,
     returnFocusTo,
 }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    /** The saved limits, or null the first time. */
+    /** The saved limits, or null the first time. Read only as it opens. */
     thresholds: MonitoringThresholds | null;
-    onSave: (input: MonitoringThresholdsInput) => Promise<void>;
     /** Takes focus on close: saving can remove the button that opened this. */
     returnFocusTo: React.RefObject<HTMLElement | null>;
 }) {
-    const { formik, isLoading } = useThresholdsController({
-        thresholds,
+    return (
+        <FormDialog
+            open={open}
+            onOpenChange={onOpenChange}
+            title="Configure Thresholds"
+            description="Set the limits that platform health is judged by."
+            returnFocusTo={returnFocusTo}
+        >
+            <ThresholdsForm
+                thresholds={thresholds}
+                onDone={() => onOpenChange(false)}
+            />
+        </FormDialog>
+    );
+}
+
+function ThresholdsForm({
+    thresholds,
+    onDone,
+}: {
+    thresholds: MonitoringThresholds | null;
+    onDone: () => void;
+}) {
+    const { opened, save, clashDialog } = useSaveThresholds(thresholds);
+    const { formik, refused } = useThresholdsController({
+        opened,
         onSave: async input => {
-            await onSave(input);
-            onOpenChange(false);
+            const result = await save(input);
+            if (result === "saved") onDone();
+            return result;
         },
     });
 
-    const close = () => {
-        onOpenChange(false);
-        formik.resetForm();
-    };
-
-    const submit = (
-        <SubmitButton
-            formik={formik}
-            loading={isLoading}
-            size="lg"
-            className="font-semibold"
-        >
-            Configure Threshold
-        </SubmitButton>
-    );
-
     return (
-        <Dialog
-            open={open}
-            onOpenChange={next => {
-                if (isLoading) return;
-                if (next) onOpenChange(true);
-                else close();
-            }}
-        >
-            <DialogContent finalFocus={returnFocusTo} className="gap-6">
-                <DialogHeader className="gap-0.5 pr-0">
-                    <DialogTitle className="pr-10 leading-[normal] font-bold">
-                        Configure Thresholds
-                    </DialogTitle>
-                    <DialogDescription className="text-base leading-[normal]">
-                        Set performance limits for platform services and receive
-                        alerts when monitoring metrics exceed the configured
-                        thresholds.
-                    </DialogDescription>
-                </DialogHeader>
-                <Form formik={formik} className="flex flex-col gap-5">
-                    {FIELDS.map(({ name, ...field }) => (
-                        <TextField
-                            key={name}
-                            {...field}
-                            autoComplete="off"
-                            maxLength={16}
-                            className="gap-1 [&_input]:h-12 [&_input]:px-3 [&_label]:leading-4.5"
-                            field={formik.getFieldProps(name)}
-                            meta={formik.getFieldMeta(name)}
-                        />
-                    ))}
-                    <DialogFooter className="grid grid-cols-2 pt-9 sm:grid">
-                        <Button
-                            variant="secondary"
-                            size="lg"
-                            className="font-semibold"
-                            disabled={isLoading}
-                            onClick={close}
-                        >
-                            Cancel
-                        </Button>
-                        {formik.dirty ? (
-                            submit
-                        ) : (
-                            <DisabledReason
-                                reason={
-                                    thresholds
-                                        ? "No changes yet"
-                                        : "Enter all five limits"
-                                }
-                            >
-                                {submit}
-                            </DisabledReason>
-                        )}
-                    </DialogFooter>
-                </Form>
-            </DialogContent>
-        </Dialog>
+        <>
+            <DialogForm
+                formik={formik}
+                submitLabel="Configure Threshold"
+                blocked={
+                    formik.dirty
+                        ? null
+                        : opened
+                          ? NO_CHANGES
+                          : "Enter all five limits"
+                }
+            >
+                {FIELDS.map(({ name, ...field }) => (
+                    <TextField
+                        key={name}
+                        {...field}
+                        autoComplete="off"
+                        maxLength={16}
+                        className="gap-1 [&_input]:h-12 [&_input]:px-3 [&_label]:leading-4.5"
+                        field={formik.getFieldProps(name)}
+                        meta={formik.getFieldMeta(name)}
+                    />
+                ))}
+                {refused && (
+                    <p role="alert" className="text-danger text-sm">
+                        {refused}
+                    </p>
+                )}
+            </DialogForm>
+            <ClashDialog {...clashDialog} />
+        </>
     );
 }

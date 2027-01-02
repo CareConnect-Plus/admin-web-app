@@ -1,8 +1,9 @@
-import type { HealthPoint, JobQueue } from "@/features/monitoring/types";
+import type { HealthPoint } from "@/features/monitoring/types";
 import { formatHour, formatNumber } from "@/lib/format";
 
 /** The charts name five moments: both ends of the day and every quarter. */
 const CHART_MARKS = 5;
+const MINUTE_MS = 60_000;
 
 export type ResponsePoint = { at: number; responseMs: number | null };
 export type ErrorBar = {
@@ -20,12 +21,6 @@ export function percentText(value: number, minDigits = 0) {
 
 export const msText = (value: number) => `${formatNumber(Math.round(value))}ms`;
 
-/** "+0.01%", "−12ms" or "0%". */
-export function changeText(value: number, unit: "%" | "ms") {
-    const sign = value > 0 ? "+" : value < 0 ? "−" : "";
-    return `${sign}${formatNumber(Math.abs(value))}${unit}`;
-}
-
 /** `steps` even, round scale steps from 0 to at least `highest`. */
 export function chartMarks(highest: number, steps: number): number[] {
     const rough = Math.max(highest, 0.1) / steps;
@@ -37,14 +32,20 @@ export function chartMarks(highest: number, steps: number): number[] {
     );
 }
 
-/** The five evenly spaced moments under a chart, as times in ms. */
+/**
+ * The evenly spaced moments under a chart, as times in ms: five, or fewer soon
+ * after a restart. Never more than there are readings or minutes, so that no
+ * label repeats and every error bar has readings.
+ */
 export function timeMarks(series: readonly HealthPoint[]): number[] {
     if (series.length === 0) return [];
     const start = Date.parse(series[0].at);
     const end = Date.parse(series[series.length - 1].at);
-    if (start === end) return [start];
-    const step = (end - start) / (CHART_MARKS - 1);
-    return Array.from({ length: CHART_MARKS }, (_, i) => start + i * step);
+    const minutes = Math.floor((end - start) / MINUTE_MS);
+    const count = Math.min(CHART_MARKS, series.length, minutes + 1);
+    if (count < 2) return [start];
+    const step = (end - start) / (count - 1);
+    return Array.from({ length: count }, (_, i) => start + i * step);
 }
 
 export const responsePoints = (
@@ -55,15 +56,18 @@ export const responsePoints = (
         responseMs: point.averageResponseMs,
     }));
 
-/** The mean response over the series, weighted by requests. Null with no data. */
-export function meanOf(
-    series: readonly HealthPoint[],
-    field: "averageResponseMs" | "errorRatePercent",
-): number | null {
+/** A reading with a gap on both sides, which a line cannot show. */
+export const isAlone = (points: readonly ResponsePoint[], index: number) =>
+    points[index]?.responseMs != null &&
+    points[index - 1]?.responseMs == null &&
+    points[index + 1]?.responseMs == null;
+
+/** The mean error rate, weighted by requests. Null with no data. */
+export function meanErrorRate(series: readonly HealthPoint[]): number | null {
     let requests = 0;
     let total = 0;
     for (const point of series) {
-        const value = point[field];
+        const value = point.errorRatePercent;
         if (value === null) continue;
         requests += point.requests;
         total += value * point.requests;
@@ -78,15 +82,11 @@ export function errorBars(series: readonly HealthPoint[]): ErrorBar[] {
     const step = marks.length > 1 ? marks[1] - marks[0] : 1;
     for (const point of series) {
         const nearest = Math.round((Date.parse(point.at) - marks[0]) / step);
-        groups[nearest].push(point);
+        groups[Math.min(nearest, marks.length - 1)].push(point);
     }
     return marks.map((mark, i) => ({
         key: String(mark),
         label: formatHour(new Date(mark)),
-        errorRatePercent: meanOf(groups[i], "errorRatePercent"),
+        errorRatePercent: meanErrorRate(groups[i]),
     }));
 }
-
-/** ASSUMED: the failed jobs limit applies to each queue, not to their total. */
-export const isQueueCritical = (queue: JobQueue, maxFailedJobs: number) =>
-    queue.failed > maxFailedJobs;
