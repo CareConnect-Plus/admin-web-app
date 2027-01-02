@@ -1,5 +1,5 @@
 import type { Tenant, TenantUsage } from "@/features/tenants/types";
-import type { Domain, Schema } from "@/lib/api/types";
+import type { Domain, Input, Schema } from "@/lib/api/types";
 
 /**
  * ASSUMED: what the backend is asked to add to the organisation, under the names
@@ -37,3 +37,35 @@ export type Organization = Domain<
     | "renewalDate"
 > &
     Partial<ComingDetails>;
+
+/** Every platform wide parameter, as the wire names them (spec 0019). */
+export const SYSTEM_PARAMETER_NAMES = [
+    "superAdminTimeoutMinutes",
+    "tenantAdminTimeoutMinutes",
+    "superAdminInviteHours",
+    "tenantInviteDays",
+    "gracePeriodDays",
+    "bleInactivityHours",
+    "dashboardRefreshMinutes",
+    "l1EscalationHours",
+    "l2EscalationHours",
+    "l3EscalationHours",
+] as const satisfies readonly (keyof Schema<"Parameters">)[];
+
+export type SystemParameterName = (typeof SYSTEM_PARAMETER_NAMES)[number];
+
+/** Whole numbers of the unit in each name. Null when the API sends no value. */
+export type SystemParameters = Domain<
+    Schema<"Parameters">,
+    keyof Schema<"Parameters">
+>;
+
+/** A save must send all ten, though the contract marks each as optional. */
+export type SystemParametersInput = Required<Input<Schema<"Parameters">>>;
+
+/** The parameters, and how many admins are signed in right now. */
+export type SystemParametersView = Domain<
+    Schema<"ParametersView">,
+    never,
+    { values: SystemParameters }
+>;

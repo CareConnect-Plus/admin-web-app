@@ -18,7 +18,7 @@ const LIMIT_SOURCES: Record<string, [schemaName: string, fieldName: string]> = {
     "carePlan.approvedBy": ["PlanApproval", "approvedBy"],
 };
 
-type Property = { maxLength?: number };
+type Property = { maxLength?: number; description?: string };
 const schemas = openapi.components.schemas as unknown as Record<
     string,
     { properties?: Record<string, Property> }
@@ -63,6 +63,19 @@ describe("LIMITS", () => {
     it("keeps the documented session idle timeout range", () => {
         // The snapshot has no machine readable bound, only a description.
         expect(LIMITS.session.idleTimeoutMinutes).toEqual({ min: 5, max: 720 });
+    });
+
+    it("keeps the system parameter ranges the API describes", () => {
+        // From the field descriptions, such as "Optional. 1 to 720."
+        const described = Object.entries(
+            schemas.Parameters?.properties ?? {},
+        ).flatMap(([name, { description }]) => {
+            const range = /(\d+) to (\d+)/.exec(description ?? "");
+            return range
+                ? [[name, { min: Number(range[1]), max: Number(range[2]) }]]
+                : [];
+        });
+        expect(LIMITS.systemParameters).toEqual(Object.fromEntries(described));
     });
 
     it("keeps the documented role name and description lengths", () => {

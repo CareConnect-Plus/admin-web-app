@@ -154,6 +154,18 @@ describe("ROUTE_PERMISSIONS", () => {
         );
     });
 
+    // covers: spec 0019 AC-1
+    it("opens System Parameters to readers, on the platform portal only", () => {
+        const path = "/settings/system-parameters";
+        const others = ALL.filter(p => p !== "SYSTEM_CONFIGURATION.read");
+        expect(
+            resolveRouteAccess(path, ["SYSTEM_CONFIGURATION.read"], "PLATFORM"),
+        ).toBe("allow");
+        expect(resolveRouteAccess(path, others, "PLATFORM")).toBe("deny");
+        expect(resolveRouteAccess(path, ALL, "TENANT")).toBe("deny");
+        expect(signInPathForRoute(path)).toBe("/platform/sign-in");
+    });
+
     it("opens platform communications to System Configuration, platform only", () => {
         const reader: typeof ALL = ["SYSTEM_CONFIGURATION.read"];
         const writer: typeof ALL = [...reader, "SYSTEM_CONFIGURATION.write"];

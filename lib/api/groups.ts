@@ -44,6 +44,8 @@ export const API_GROUPS = {
         "/api/v1/admin/sys/announcements",
         "/api/v1/admin/sys/notification-templates",
     ],
+    // API group 24: System Parameters. Regulatory settings is still on stubs.
+    platformSettings: ["/api/v1/admin/sys/settings"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type ApiGroup = keyof typeof API_GROUPS;

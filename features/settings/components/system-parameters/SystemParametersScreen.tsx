@@ -1,95 +1,69 @@
 "use client";
 
 import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
 import type { FormikProps } from "formik";
 
 import { Form } from "@/components/form/form";
 import { SubmitButton } from "@/components/form/submit-button";
 import { TextField } from "@/components/form/text-field";
-import { ConfirmDialog } from "@/components/patterns/dialogs";
+import {
+    ClashDialog,
+    ConfirmDialog,
+    QuestionDialog,
+} from "@/components/patterns/dialogs";
 import { DisabledReason } from "@/components/patterns/disabled-reason";
 import {
     DetailGrid,
     PageHeader,
     SectionCard,
 } from "@/components/patterns/page";
+import { AccessDeniedState, Loaded } from "@/components/patterns/states";
 import { Button } from "@/components/ui/button";
+import { RefreshNotice } from "@/features/clinical/components/RefreshNotice";
 import { Can } from "@/features/permissions/components/Can";
 import { useDiscardGuard } from "@/features/roles/hooks/useDiscardGuard";
+import { systemParametersQueries } from "@/features/settings/api/systemParametersQueries";
+import { useSaveSystemParameters } from "@/features/settings/hooks/useSaveSystemParameters";
 import {
     useSystemParametersController,
-    type SystemParameterName,
     type SystemParametersValues,
 } from "@/features/settings/hooks/useSystemParametersController";
 import { LinkIcon, UserGroupSolidIcon } from "@/features/settings/icons";
 import {
-    ACTIVE_ADMIN_SESSIONS_STUB,
-    SYSTEM_PARAMETERS_STUB,
-    type SystemParameters,
-} from "@/features/settings/stubs/systemParameters";
-import { notify } from "@/lib/notify";
+    PARAMETER_DETAILS,
+    sameParameters,
+    withUnit,
+} from "@/features/settings/lib/systemParameters";
+import type {
+    SystemParameterName,
+    SystemParametersView,
+} from "@/features/settings/types";
+import { isAccessDenied } from "@/lib/api/errors";
 import { cn } from "@/lib/utils";
-
-type ParameterField = {
-    name: SystemParameterName;
-    label: string;
-    unit: "minute" | "hour" | "day";
-};
 
 type ParameterSection = {
     title: string;
     description: string;
-    fields: readonly ParameterField[];
-    note?: React.ReactNode;
+    fields: readonly SystemParameterName[];
+    note?: (view: SystemParametersView) => React.ReactNode;
     /** Spans both columns of cards. */
     wide?: boolean;
 };
-
-const { superAdmin, tenantAdmin } = ACTIVE_ADMIN_SESSIONS_STUB; // STUB: becomes the session counts query
 
 const SECTIONS: readonly ParameterSection[] = [
     {
         title: "Security & Session Governance",
         description: "Idle timeout windows before forced re-authentication",
-        fields: [
-            {
-                name: "superAdminSessionTimeout",
-                label: "Super Admin Session Timeout",
-                unit: "minute",
-            },
-            {
-                name: "tenantAdminSessionTimeout",
-                label: "Tenant Admin Session Timeout",
-                unit: "minute",
-            },
-        ],
-        note: (
-            <Note icon={<UserGroupSolidIcon />}>
-                <strong className="font-bold">
-                    {superAdmin + tenantAdmin} active admin sessions
-                </strong>{" "}
-                currently connected ({superAdmin} Super Admin, {tenantAdmin}{" "}
-                Tenant Admin).
-            </Note>
-        ),
+        fields: ["superAdminTimeoutMinutes", "tenantAdminTimeoutMinutes"],
+        note: view => <ActiveSessions view={view} />,
     },
     {
         title: "Onboarding & Invitation Expiry",
         description: "Lifespan of single-use account activation links",
-        fields: [
-            {
-                name: "superAdminInviteExpiry",
-                label: "Super Admin Invite Expiry",
-                unit: "hour",
-            },
-            {
-                name: "tenantInviteExpiry",
-                label: "Tenant Invite Expiry",
-                unit: "day",
-            },
-        ],
+        fields: ["superAdminInviteHours", "tenantInviteDays"],
         // The policy the platform ships with, not the values being edited.
-        note: (
+        note: () => (
             <Note icon={<LinkIcon />}>
                 Default policy: Super Admin links expire after 24 hours; Tenant
                 Admin links expire after 14 days.
@@ -99,51 +73,18 @@ const SECTIONS: readonly ParameterSection[] = [
     {
         title: "Subscriptions & Billing",
         description: "Post-expiry grace window before workspace suspension",
-        fields: [
-            {
-                name: "subscriptionGracePeriod",
-                label: "Subscription Expiry Grace Period",
-                unit: "day",
-            },
-        ],
+        fields: ["gracePeriodDays"],
     },
     {
         title: "Hardware & Telemetry",
         description: "IoT device monitoring and live dashboard polling rates",
-        fields: [
-            {
-                name: "bleInactivityThreshold",
-                label: "BLE Inactivity Alert Threshold",
-                unit: "hour",
-            },
-            {
-                name: "dashboardRefreshInterval",
-                label: "Dashboard Refresh Interval",
-                unit: "minute",
-            },
-        ],
+        fields: ["bleInactivityHours", "dashboardRefreshMinutes"],
     },
     {
         title: "Support Ticket Escalation SLAs",
         description:
             "Automated escalation timers across L1, L2, and L3 support tiers (must satisfy L1 < L2 < L3)",
-        fields: [
-            {
-                name: "l1EscalationThreshold",
-                label: "L1 Escalation Threshold",
-                unit: "hour",
-            },
-            {
-                name: "l2EscalationThreshold",
-                label: "L2 Escalation Threshold",
-                unit: "hour",
-            },
-            {
-                name: "l3EscalationThreshold",
-                label: "L3 Escalation Threshold",
-                unit: "hour",
-            },
-        ],
+        fields: ["l1EscalationHours", "l2EscalationHours", "l3EscalationHours"],
         wide: true,
     },
 ];
@@ -164,15 +105,13 @@ const FIELD_CLASS =
  */
 const keepFieldFocus = (event: React.MouseEvent) => event.preventDefault();
 
-const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-
 /**
  * System Parameter Configuration (spec 0019): the platform's timeouts, link
  * lifespans, grace period, polling rates and escalation timers. Admins who
- * may not change them see the values alone. UI only: saving resolves locally.
+ * may not change them see the values alone.
  */
 export function SystemParametersScreen() {
-    const parameters = SYSTEM_PARAMETERS_STUB; // STUB: becomes the system parameters query
+    const query = useQuery(systemParametersQueries.view());
 
     return (
         <div className="flex flex-col gap-8">
@@ -180,30 +119,43 @@ export function SystemParametersScreen() {
                 title="System Parameter Configuration"
                 description="Adjust global platform security, billing grace windows, SLA thresholds, and monitoring intervals without code deployments."
             />
-            <Can
-                permission="SYSTEM_CONFIGURATION.write"
-                fallback={<ParametersReadOnly parameters={parameters} />}
-            >
-                <ParametersForm parameters={parameters} />
-            </Can>
+            {/* Access can be removed while the page is open, so a refusal hides
+                the values already shown. */}
+            {isAccessDenied(query.error) ? (
+                <div className="border-border bg-card rounded-xl border">
+                    <AccessDeniedState />
+                </div>
+            ) : (
+                <>
+                    <RefreshNotice queries={[query]} retryLabel="Retry" />
+                    <Loaded query={query} label="the system parameters">
+                        {view => (
+                            <Can
+                                permission="SYSTEM_CONFIGURATION.write"
+                                fallback={<ParametersReadOnly view={view} />}
+                            >
+                                <ParametersForm view={view} />
+                            </Can>
+                        )}
+                    </Loaded>
+                </>
+            )}
         </div>
     );
 }
 
-function ParametersForm({ parameters }: { parameters: SystemParameters }) {
-    const { formik, dirty, isLoading } = useSystemParametersController({
-        parameters,
-        onSave: async () => {
-            await wait(600); // STUB: becomes the update system parameters mutation
-            notify.success(
-                "System parameters updated",
-                "The new values are saved.",
-            );
-        },
-    });
+function ParametersForm({ view }: { view: SystemParametersView }) {
+    const { opened, setOpened, save, clashDialog, questionDialog } =
+        useSaveSystemParameters(view.values);
+    const { formik, dirty, isLoading, refused } = useSystemParametersController(
+        { opened, onSave: save },
+    );
+    // A refresh shows at once, unless it would replace what is being typed.
+    if (!dirty && !isLoading && !sameParameters(opened, view.values))
+        setOpened(view.values);
     const guard = useDiscardGuard(dirty);
 
-    const save = (
+    const saveButton = (
         <SubmitButton
             formik={formik}
             loading={isLoading}
@@ -221,11 +173,16 @@ function ParametersForm({ parameters }: { parameters: SystemParameters }) {
                 aria-label="System parameters"
                 className="gap-8"
             >
-                <SectionGrid>
+                <SectionGrid view={view}>
                     {section => (
                         <SectionFields section={section} formik={formik} />
                     )}
                 </SectionGrid>
+                {refused && (
+                    <p role="alert" className="text-danger text-right text-sm">
+                        {refused}
+                    </p>
+                )}
                 <div className="flex justify-end gap-4">
                     <Button
                         variant="secondary"
@@ -237,10 +194,10 @@ function ParametersForm({ parameters }: { parameters: SystemParameters }) {
                         Cancel
                     </Button>
                     {dirty ? (
-                        save
+                        saveButton
                     ) : (
                         <DisabledReason reason="No changes yet">
-                            {save}
+                            {saveButton}
                         </DisabledReason>
                     )}
                 </div>
@@ -252,6 +209,8 @@ function ParametersForm({ parameters }: { parameters: SystemParameters }) {
                 description="Your changes to the system parameters will be lost."
                 confirmLabel="Discard"
             />
+            <ClashDialog {...clashDialog} />
+            <QuestionDialog {...questionDialog} />
         </>
     );
 }
@@ -271,15 +230,15 @@ function SectionFields({
                     COLUMN_CLASS[section.fields.length],
                 )}
             >
-                {section.fields.map(({ name, label, unit }) => (
+                {section.fields.map(name => (
                     <TextField
                         key={name}
-                        label={label}
+                        label={PARAMETER_DETAILS[name].label}
                         className={FIELD_CLASS}
                         inputMode="numeric"
                         autoComplete="off"
                         maxLength={5}
-                        suffix={`${unit}s`}
+                        suffix={`${PARAMETER_DETAILS[name].unit}s`}
                         field={formik.getFieldProps(name)}
                         meta={formik.getFieldMeta(name)}
                     />
@@ -290,15 +249,15 @@ function SectionFields({
 }
 
 /** What an admin without write access sees: the values, no controls. */
-function ParametersReadOnly({ parameters }: { parameters: SystemParameters }) {
+function ParametersReadOnly({ view }: { view: SystemParametersView }) {
     return (
-        <SectionGrid>
+        <SectionGrid view={view}>
             {section => (
                 <DetailGrid
                     columns={section.wide ? 3 : 2}
-                    items={section.fields.map(({ name, label, unit }) => ({
-                        label,
-                        value: `${parameters[name]} ${unit}${parameters[name] === 1 ? "" : "s"}`,
+                    items={section.fields.map(name => ({
+                        label: PARAMETER_DETAILS[name].label,
+                        value: withUnit(name, view.values[name]),
                     }))}
                 />
             )}
@@ -308,8 +267,10 @@ function ParametersReadOnly({ parameters }: { parameters: SystemParameters }) {
 
 /** The cards, two to a row, each holding what `children` renders for it. */
 function SectionGrid({
+    view,
     children,
 }: {
+    view: SystemParametersView;
     children: (section: ParameterSection) => React.ReactNode;
 }) {
     return (
@@ -322,10 +283,27 @@ function SectionGrid({
                     className={cn(section.wide && "xl:col-span-2")}
                 >
                     {children(section)}
-                    {section.note}
+                    {section.note?.(view)}
                 </SectionCard>
             ))}
         </div>
+    );
+}
+
+function ActiveSessions({
+    view: { activeSuperAdminSessions, activeTenantAdminSessions },
+}: {
+    view: SystemParametersView;
+}) {
+    const total = activeSuperAdminSessions + activeTenantAdminSessions;
+    return (
+        <Note icon={<UserGroupSolidIcon />}>
+            <strong className="font-bold">
+                {total} active admin {total === 1 ? "session" : "sessions"}
+            </strong>{" "}
+            currently connected ({activeSuperAdminSessions} Super Admin,{" "}
+            {activeTenantAdminSessions} Tenant Admin).
+        </Note>
     );
 }
 

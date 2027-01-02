@@ -7,6 +7,7 @@ import { PLANS_STUB } from "@/features/plans/stubs/plans";
 import type { Plan } from "@/features/plans/types";
 import type { AssignedUser, RoleDetail } from "@/features/roles/types";
 import type { SessionDetail } from "@/features/sessions/types";
+import type { SystemParametersView } from "@/features/settings/types";
 import type { Portal } from "@/lib/api/types";
 import { seedAdmins } from "@/mocks/fixtures/admins";
 import {
@@ -26,6 +27,7 @@ import { seedPatients, type MockPatient } from "@/mocks/fixtures/patients";
 import { seedRolesAndUsers } from "@/mocks/fixtures/roles";
 import { seedSupport, type MockSupport } from "@/mocks/fixtures/support";
 import { seedStaff, type MockStaff } from "@/mocks/fixtures/staff";
+import { seedSystemParameters } from "@/mocks/fixtures/systemParameters";
 import { seedTenants, type MockTenant } from "@/mocks/fixtures/tenants";
 import { seedVisits, type MockVisit } from "@/mocks/fixtures/visits";
 
@@ -84,6 +86,8 @@ export type MockStore = {
     announcements: Announcement[];
     /** The wording of the automated emails (spec 0026). */
     templates: NotificationTemplate[];
+    /** The platform wide parameters (spec 0019). */
+    systemParameters: SystemParametersView;
     /** When the live map was first asked for; its clock runs from there. */
     liveMapOpenedAt: number | null;
 };
@@ -108,6 +112,7 @@ function seed(): MockStore {
         admins: seedAdmins(),
         announcements: seedAnnouncements(),
         templates: seedTemplates(),
+        systemParameters: seedSystemParameters(),
         liveMapOpenedAt: null,
     };
 }

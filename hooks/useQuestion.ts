@@ -4,7 +4,8 @@ import * as React from "react";
 
 export type Question = {
     title: string;
-    text: string;
+    /** May hold a list. It is read out as the dialog's description. */
+    text: React.ReactNode;
     /** The button that goes on. */
     confirmLabel: string;
     /** The button that does not. "Cancel" unless given. */

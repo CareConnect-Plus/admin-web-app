@@ -3,23 +3,43 @@
 import { useFormik } from "formik";
 import * as Yup from "yup";
 
-import type { SystemParameters } from "@/features/settings/stubs/systemParameters";
-
-export type SystemParameterName = keyof SystemParameters;
+import {
+    SYSTEM_PARAMETER_NAMES,
+    type SystemParameterName,
+    type SystemParameters,
+    type SystemParametersInput,
+} from "@/features/settings/types";
+import { LIMITS } from "@/lib/limits";
+import type { SaveResult } from "@/lib/saving";
 
 /** The number boxes, as typed. */
 export type SystemParametersValues = Record<SystemParameterName, string>;
 
-const WHOLE_NUMBER = /^\d+$/;
-
-/** The number typed, or null while the text is not a whole number above 0. */
+/** The whole number typed, or null while the text is not one. */
 function toWhole(text: unknown): number | null {
     const value = typeof text === "string" ? text.trim() : "";
-    return WHOLE_NUMBER.test(value) && Number(value) > 0 ? Number(value) : null;
+    return /^\d+$/.test(value) ? Number(value) : null;
 }
 
-const whole = (message: string) =>
-    Yup.string().test("whole", message, value => toWhole(value) !== null);
+/** With no documented range, 1 or more, and the API has the last word. */
+function whole(
+    unit: "minutes" | "hours" | "days",
+    { min, max }: { min: number; max?: number } = { min: 1 },
+) {
+    const range = max === undefined ? `${min} or more` : `${min} to ${max}`;
+    return Yup.string().test(
+        "whole",
+        `Enter whole ${unit}, ${range}`,
+        value => {
+            const figure = toWhole(value);
+            return (
+                figure !== null &&
+                figure >= min &&
+                (max === undefined || figure <= max)
+            );
+        },
+    );
+}
 
 /** An escalation tier must wait longer than the tier below it. */
 const longerThan = (
@@ -38,71 +58,64 @@ const longerThan = (
         },
     );
 
-const MINUTES = "Enter whole minutes, 1 or more";
-const HOURS = "Enter whole hours, 1 or more";
-const DAYS = "Enter whole days, 1 or more";
+const RANGE = LIMITS.systemParameters;
 
-/**
- * Whole numbers above 0, and L1 < L2 < L3 (spec 0019). The upper limits are
- * not decided yet, so none are checked.
- */
+/** The ranges the API documents, and L1 < L2 < L3 (spec 0019). */
 export const systemParametersSchema = Yup.object({
-    superAdminSessionTimeout: whole(MINUTES),
-    tenantAdminSessionTimeout: whole(MINUTES),
-    superAdminInviteExpiry: whole(HOURS),
-    tenantInviteExpiry: whole(DAYS),
-    subscriptionGracePeriod: whole(DAYS),
-    bleInactivityThreshold: whole(HOURS),
-    dashboardRefreshInterval: whole(MINUTES),
-    l1EscalationThreshold: whole(HOURS),
-    l2EscalationThreshold: longerThan(
-        whole(HOURS),
-        "l1EscalationThreshold",
-        "L1",
-    ),
-    l3EscalationThreshold: longerThan(
-        whole(HOURS),
-        "l2EscalationThreshold",
-        "L2",
-    ),
+    superAdminTimeoutMinutes: whole("minutes", RANGE.superAdminTimeoutMinutes),
+    tenantAdminTimeoutMinutes: whole("minutes"),
+    superAdminInviteHours: whole("hours", RANGE.superAdminInviteHours),
+    tenantInviteDays: whole("days", RANGE.tenantInviteDays),
+    gracePeriodDays: whole("days", RANGE.gracePeriodDays),
+    bleInactivityHours: whole("hours", RANGE.bleInactivityHours),
+    dashboardRefreshMinutes: whole("minutes", RANGE.dashboardRefreshMinutes),
+    l1EscalationHours: whole("hours", RANGE.l1EscalationHours),
+    l2EscalationHours: longerThan(whole("hours"), "l1EscalationHours", "L1"),
+    l3EscalationHours: longerThan(whole("hours"), "l2EscalationHours", "L2"),
 });
 
-function mapParameters<From, To>(
-    source: Record<SystemParameterName, From>,
-    convert: (value: From) => To,
-) {
-    return Object.fromEntries(
-        Object.entries<From>(source).map(([name, value]) => [
-            name,
-            convert(value),
-        ]),
+const mapNames = <To>(convert: (name: SystemParameterName) => To) =>
+    Object.fromEntries(
+        SYSTEM_PARAMETER_NAMES.map(name => [name, convert(name)]),
     ) as Record<SystemParameterName, To>;
-}
 
+/** A parameter the API has no value for starts as an empty box. */
 const toValues = (parameters: SystemParameters): SystemParametersValues =>
-    mapParameters(parameters, String);
+    mapNames(name => String(parameters[name] ?? ""));
 
 /**
- * The System Parameters form. `onSave` runs the (stubbed) request with the
- * numbers; reject to keep the edits. What was saved becomes the new baseline,
- * so Save greys out again and Cancel returns to it.
+ * The System Parameters form. It starts again whenever `opened` changes, which
+ * is after a save or a reload, or a refresh while nothing is being edited.
  */
 export function useSystemParametersController({
-    parameters,
+    opened,
     onSave,
 }: {
-    parameters: SystemParameters;
-    onSave: (parameters: SystemParameters) => Promise<void>;
+    /** The values the form starts from. */
+    opened: SystemParameters;
+    onSave: (input: SystemParametersInput) => Promise<SaveResult>;
 }) {
     const formik = useFormik<SystemParametersValues>({
-        initialValues: toValues(parameters),
+        initialValues: toValues(opened),
+        enableReinitialize: true,
         validationSchema: systemParametersSchema,
-        onSubmit: async (values, helpers) => {
-            const next = mapParameters(values, text => Number(text.trim()));
-            await onSave(next);
-            helpers.resetForm({ values: toValues(next) });
+        onSubmit: async (values, { resetForm, setStatus }) => {
+            // Enter in a box submits too, even with nothing changed.
+            if (!formik.dirty) return;
+            setStatus(undefined);
+            // The schema has already refused anything that is not a number.
+            const input = mapNames(name => toWhole(values[name])!);
+            const result = await onSave(input);
+            if (result === "saved") resetForm({ values: toValues(input) });
+            else if (typeof result === "object") setStatus(result.refused);
         },
     });
 
-    return { formik, dirty: formik.dirty, isLoading: formik.isSubmitting };
+    return {
+        formik,
+        dirty: formik.dirty,
+        isLoading: formik.isSubmitting,
+        /** Why the server refused the values. It may not say which one. */
+        refused: formik.status as string | undefined,
+    };
 }

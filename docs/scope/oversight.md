@@ -168,19 +168,27 @@ API.
 
 ### 33. System configuration · in-progress
 
-Super Admin's single screen for every platform setting. Reuses the change
-history pattern from 16. **Done when:** every FRD setting shows its current
-value, last modified date, and admin; out of range values show a field specific
-error and do not save; each change shows the FRD confirmation wording first;
-each field has its own history; no other role can open it.
+The ten platform settings a Super Admin can change without a code release:
+session timeouts, invite lifespans, the grace period, device and dashboard
+timings, and support escalation. Regulatory settings are feature 48. **Done
+when:** the page shows the saved values; a value out of its known range shows an
+error on its field and does not save; every save first lists the old and new
+values and asks; a colleague's change is never replaced without asking; a link
+opens the Audit Log on these settings only; only platform admins with the right
+can open or change it; and it has been tried on the live API.
 
-- [ ] Design it (spec): `/architect system configuration`
-- Spec: [0019](../specs/0019-system-parameters-ui/index.md), assumed decision
-  (spec 0019), built to the Figma model, owes ratification.
+- [x] Design it (spec): `/architect system configuration`
+- Spec: [0019](../specs/0019-system-parameters-ui/index.md)
 - [ ] Build it: `/develop system configuration`
-    - [x] System Parameters screen (UI only, stubbed values)
-    - [ ] Last modified details, confirmation wording and field history
-    - [ ] Upper limits and the real endpoints
+    - [x] The page on the real endpoints, with ranges and safe saving, tried on
+          the mock API only (AC-1 to AC-6, AC-9 to AC-13)
+    - [x] The question before every save, with the changes, the warnings and a
+          last check (AC-7 to AC-9)
+    - [ ] Live API pass with a Super Admin login, needed before release (AC-15)
+    - [ ] The link to the Audit Log, once the live pass shows its filter, needed
+          before release (AC-14)
+- [ ] Verify it: `/check verify system configuration`
+- [ ] Test it: `/test system configuration`
 - Code in `features/settings/` and `app/(admin)/settings/system-parameters/`.
 
 ### 47. Platform communications · in-progress · from spec 0026
@@ -211,3 +219,23 @@ template counts as the newest; and it has been tried on the live API.
 - [x] Test it: `/test platform communications`
 - Code in `features/announcements/`, `features/notification-templates/`,
   `app/(admin)/announcements/` and `app/(admin)/notification-templates/`.
+
+### 48. Regulatory & Compliance settings · in-progress · from spec 0019
+
+The platform's defaults for data residency, consent withdrawal, how long records
+are kept, and audit export formats. The screen is built on sample data, and the
+real endpoints now exist. **Done when:** the values are read from and saved to
+the API; an invalid value shows an error on its field and does not save; only
+platform admins with the right can open or change it; and it has been tried on
+the live API.
+
+- [ ] Design it (spec): `/architect regulatory and compliance settings`
+- Spec: [0018](../specs/0018-regulatory-compliance-settings-ui/index.md),
+  assumed decision (spec 0018), owes ratification.
+- [ ] Build it: `/develop regulatory and compliance settings`
+    - [x] The screen (UI only, stubbed values)
+    - [ ] The real endpoints
+- [ ] Verify it: `/check verify regulatory and compliance settings`
+- [ ] Test it: `/test regulatory and compliance settings`
+- Code in `features/settings/` and
+  `app/(admin)/settings/regulatory-compliance/`.
