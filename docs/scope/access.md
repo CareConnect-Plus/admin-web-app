@@ -307,6 +307,29 @@ and the live API accepts every word the portal sends.
 - Spec: [0012](../specs/0012-staff-management-ui/index.md) · code in
   `features/staff/`, `app/(admin)/staff/`
 
+### 46. Organization profile · in-progress · from spec 0032
+
+A tenant admin sees their organisation's record, plan and limits on one page, at
+`/settings`. CareConnect corrects the details, so the page is read only apart
+from the photo. **Done when:** every value is real or a dash; a notice explains
+the dashes until the backend sends the rest; the page says who can change the
+details; losing access hides them at once; the contact and counts reach only the
+built in Tenant Admin; and a changed photo also shows in the sidebar.
+
+- [x] Design it (spec): `/architect organization profile`
+- [ ] Build it: `/develop organization profile`
+    - [x] The page on the API, in the Figma's layout (AC-1, AC-2, AC-7 to AC-10)
+    - [x] The notice, the contact line and failed refreshes (AC-8, AC-11 to
+          AC-13)
+    - [ ] Live API pass with a tenant login, needed before release (AC-16)
+    - [ ] Waits for the backend: the missing details and counts (AC-3, AC-14)
+    - [ ] Waits for the backend: the photo, on the page and in the sidebar (AC-4
+          to AC-6, AC-15)
+- [ ] Verify it: `/check verify organization profile`
+- [ ] Test it: `/test organization profile`
+- Spec: [0032](../specs/0032-organization-profile-ui/index.md) · code in
+  `features/settings/`, `app/(admin)/settings/`
+
 ### 34. Role editing extras · needs a decision · from spec 0007
 
 The parts of role management that the Figma and the API do not cover yet: clone
