@@ -143,7 +143,7 @@ describe("BillingRateDialog", () => {
             const found = document.querySelector(
                 '[data-slot="tooltip-content"]',
             );
-            expect(found).toHaveTextContent("No changes yet");
+            expect(found).toHaveTextContent("Change at least one price first");
             return found!;
         });
         expect(layerOf(tooltip)).toBeGreaterThanOrEqual(dialogLayer);

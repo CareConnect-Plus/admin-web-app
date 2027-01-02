@@ -281,23 +281,23 @@ strand at a time.
        answer
 6. [x] Checks before saving and lost answers (`useRateActions`, `rates.ts`),
        satisfies **AC-13**, and **AC-16** except keeping the chosen plan
-7. [ ] Ask before a rate that starts today: work out the changed figures in
+7. [x] Ask before a rate that starts today: work out the changed figures in
        `rates.ts`, open the question inside the dialog after the clash check,
        the way `PlanLossDialog` does for plans, then read the rate once more,
        satisfies **AC-10**
-8. [ ] Count only the four figures as a change, compared as numbers with the
+8. [x] Count only the four figures as a change, compared as numbers with the
        newest known rate, and refuse the same prices after the fresh read,
        satisfies **AC-6**, **AC-14**
-9. [ ] Check the date again just before sending, satisfies **AC-19**
-10. [ ] Make a repeated cancel count as cancelled, tell a rate that started
+9. [x] Check the date again just before sending, satisfies **AC-19**
+10. [x] Make a repeated cancel count as cancelled, tell a rate that started
         apart from one that was replaced, and read again after any refusal,
         satisfies **AC-15**
-11. [ ] Keep the chosen plan in the Configure list while the dialog is open,
+11. [x] Keep the chosen plan in the Configure list while the dialog is open,
         satisfies **AC-16**
-12. [ ] The annual fee hint, satisfies **AC-11**
-13. [ ] The Archived badge in the table and on the plan page, and "(Archived)"
+12. [x] The annual fee hint, satisfies **AC-11**
+13. [x] The Archived badge in the table and on the plan page, and "(Archived)"
         in the Configure list, satisfies **AC-12**
-14. [ ] Change the three texts that promise notices or billing, satisfies
+14. [x] Change the three texts that promise notices or billing, satisfies
         **AC-2**, **AC-18**
 15. [ ] Write `verify.md` for every criterion, and try the pages against the
         real API with a Super Admin login, satisfies **AC-1** to **AC-19**

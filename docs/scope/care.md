@@ -44,9 +44,9 @@ under Billings.
     - [ ] Confirmed feature keys, needed before release (AC-15)
     - [x] Billing rates: connect `/sys/billing-rates`, with safe saving (tried
           on the mock API only)
-    - [ ] Billing rates: ask before a price changes today, and safer saves and
+    - [x] Billing rates: ask before a price changes today, and safer saves and
           cancels (0025 AC-6, AC-10, AC-14 to AC-16, AC-19)
-    - [ ] Billing rates: annual fee hint, Archived marks and honest wording
+    - [x] Billing rates: annual fee hint, Archived marks and honest wording
           (0025 AC-2, AC-11, AC-12, AC-18)
     - [ ] Billing rates: live API pass with a Super Admin login, and the
           backend's answers on when organisations pay and whose "today" counts,

@@ -1,22 +1,16 @@
 "use client";
 
-import type * as React from "react";
+import * as React from "react";
 import { useFormik } from "formik";
 import * as Yup from "yup";
 
 import type { RateSaveResult } from "@/features/billing/hooks/useRateActions";
+import { FEES, overTwelveMonths, PAST_DATE } from "@/features/billing/rates";
 import type { PlanRate, RateInput } from "@/features/billing/types";
 import { formatPrice, toIsoDate } from "@/lib/format";
 import { notify } from "@/lib/notify";
 
-export const MONEY_FIELDS = [
-    "monthlyFee",
-    "annualFee",
-    "overagePerPatient",
-    "overagePerCarer",
-] as const;
-
-export type MoneyField = (typeof MONEY_FIELDS)[number];
+export type MoneyField = (typeof FEES)[number]["key"];
 
 export type BillingRateValues = Record<MoneyField, string> & {
     planId: string | null;
@@ -26,6 +20,9 @@ export type BillingRateValues = Record<MoneyField, string> & {
 /** Naira with an optional sign, thousands commas and kobo: 2500, ₦2,500.50. */
 const AMOUNT = /^₦?\s*(\d+|\d{1,3}(,\d{3})+)(\.\d{1,2})?$/;
 const toAmount = (text: string) => Number(text.replace(/[₦,\s]/g, ""));
+/** What was typed as a number, or null when it is empty or wrong. */
+const readAmount = (text: string) =>
+    AMOUNT.test(text.trim()) ? toAmount(text) : null;
 
 const amount = (message: string) =>
     Yup.string()
@@ -48,7 +45,7 @@ const schema = Yup.object({
         .required("Choose the effective date")
         .test(
             "today",
-            "Choose today or a later date",
+            PAST_DATE,
             value => !value || value >= toIsoDate(new Date()),
         ),
 });
@@ -81,8 +78,15 @@ export function useBillingRateController({
     /** The plan, when it is already known. */
     planId: string | null;
     current: PlanRate | null;
-    onSave: (planId: string, input: RateInput) => Promise<RateSaveResult>;
+    /** `onRead` takes the current rate of each fresh read. */
+    onSave: (
+        planId: string,
+        input: RateInput,
+        onRead: (current: PlanRate | null) => void,
+    ) => Promise<RateSaveResult>;
 }) {
+    // Someone else's newer rate, found while saving.
+    const [newest, setNewest] = React.useState<PlanRate | null>(null);
     const formik = useFormik<BillingRateValues>({
         initialValues: {
             planId,
@@ -96,15 +100,21 @@ export function useBillingRateController({
         validationSchema: schema,
         onSubmit: async (values, helpers) => {
             if (!values.planId || !values.effectiveDate) return;
-            const result = await onSave(values.planId, {
-                monthlyFee: toAmount(values.monthlyFee),
-                annualFee: toAmount(values.annualFee),
-                overagePerPatient: toAmount(values.overagePerPatient),
-                overagePerCarer: toAmount(values.overagePerCarer),
-                effectiveDate: values.effectiveDate,
-            });
-            if (result === "saved" || result === "reloaded")
+            const result = await onSave(
+                values.planId,
+                {
+                    monthlyFee: toAmount(values.monthlyFee),
+                    annualFee: toAmount(values.annualFee),
+                    overagePerPatient: toAmount(values.overagePerPatient),
+                    overagePerCarer: toAmount(values.overagePerCarer),
+                    effectiveDate: values.effectiveDate,
+                },
+                setNewest,
+            );
+            if (result === "saved" || result === "reloaded") {
                 helpers.resetForm();
+                setNewest(null);
+            }
             if (typeof result !== "object") return;
             const field = refusedField(result.refused);
             if (field) helpers.setFieldError(field, result.refused);
@@ -118,17 +128,49 @@ export function useBillingRateController({
         return {
             ...field,
             onBlur: (event: React.FocusEvent<HTMLInputElement>) => {
-                const text = event.target.value.trim();
-                if (AMOUNT.test(text)) {
-                    void formik.setFieldValue(
-                        name,
-                        formatPrice(toAmount(text)),
-                    );
+                const typed = readAmount(event.target.value);
+                if (typed !== null) {
+                    void formik.setFieldValue(name, formatPrice(typed));
                 }
                 field.onBlur(event);
             },
         };
     };
 
-    return { formik, moneyProps, isLoading: formik.isSubmitting };
+    const reset = () => {
+        formik.resetForm();
+        setNewest(null);
+    };
+
+    const { values } = formik;
+    const compareWith = newest ?? current;
+    // An update needs a new price: the date alone is no change. An empty or
+    // wrong box counts as one, so that its error can show.
+    const changed =
+        current && compareWith
+            ? FEES.some(({ key }) => {
+                  const typed = readAmount(values[key]);
+                  return typed === null || typed !== compareWith[key];
+              })
+            : formik.dirty;
+
+    const monthly = readAmount(values.monthlyFee);
+    const annual = readAmount(values.annualFee);
+    const year =
+        monthly !== null && annual !== null
+            ? overTwelveMonths(monthly, annual)
+            : null;
+    const annualHint =
+        year === null
+            ? undefined
+            : `This is more than 12 monthly fees (${formatPrice(year)}).`;
+
+    return {
+        formik,
+        moneyProps,
+        reset,
+        changed,
+        annualHint,
+        isLoading: formik.isSubmitting,
+    };
 }

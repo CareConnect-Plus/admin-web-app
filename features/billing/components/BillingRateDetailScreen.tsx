@@ -14,6 +14,7 @@ import { ClashDialog, ConfirmDialog } from "@/components/patterns/dialogs";
 import { PageHeader, type BreadcrumbItem } from "@/components/patterns/page";
 import { EmptyState, Loaded } from "@/components/patterns/states";
 import { Avatar } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { billingQueries } from "@/features/billing/api/billingQueries";
@@ -26,6 +27,7 @@ import {
     RATE_COLUMNS,
     RateBadge,
 } from "@/features/billing/components/rateColumns";
+import { StartTodayDialog } from "@/features/billing/components/StartTodayDialog";
 import { CashSolidIcon } from "@/features/billing/icons";
 import { useRateActions } from "@/features/billing/hooks/useRateActions";
 import { newestFirst, planHeading } from "@/features/billing/rates";
@@ -98,7 +100,14 @@ function BillingRateDetail({ detail }: { detail: RateDetail }) {
                 className="[&_h1]:text-[1.75rem] [&_h1]:leading-[normal] [&_h1]:font-bold [&>div]:items-center [&>div>div:first-child]:gap-1.75 [&>div>div:first-child>div]:gap-2.5"
                 breadcrumb={BREADCRUMB}
                 title={`${heading} — Billing Rate`}
-                titleAddon={status && <RateBadge status={status} />}
+                titleAddon={
+                    <>
+                        {status && <RateBadge status={status} />}
+                        {plan.status === "ARCHIVED" && (
+                            <Badge tone="neutral">Archived</Badge>
+                        )}
+                    </>
+                }
                 description={
                     <span className="block text-base leading-[normal]">
                         {`Manage active billing rates, scheduled changes, and full version history for the ${planTitle(plan.name)}.`}
@@ -193,7 +202,7 @@ function BillingRateDetail({ detail }: { detail: RateDetail }) {
                                 text={
                                     scheduled
                                         ? "This plan's first rate has not taken effect yet."
-                                        : "Configure a rate to start billing for this plan."
+                                        : "Configure a rate to set this plan's price."
                                 }
                             />
                         )}
@@ -250,12 +259,13 @@ function BillingRateDetail({ detail }: { detail: RateDetail }) {
                 onOpenChange={open => setUpdate(u => ({ ...u, open }))}
                 plans={plan}
                 current={update.from}
-                onSave={(_planId, input) =>
-                    actions.configure(plan, update.from, input)
+                onSave={(_planId, input, onRead) =>
+                    actions.configure(plan, update.from, input, onRead)
                 }
                 returnFocusTo={titleRef}
             >
                 <ClashDialog {...actions.clashDialog} />
+                <StartTodayDialog {...actions.startDialog} />
             </BillingRateDialog>
             <ConfirmDialog
                 open={cancel.open}

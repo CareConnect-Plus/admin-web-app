@@ -24,10 +24,12 @@ import {
     EmptyState,
     QueryErrorState,
 } from "@/components/patterns/states";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { billingQueries } from "@/features/billing/api/billingQueries";
 import { BillingRateDialog } from "@/features/billing/components/BillingRateDialog";
+import { StartTodayDialog } from "@/features/billing/components/StartTodayDialog";
 import { EffectiveDateFilter } from "@/features/billing/components/EffectiveDateFilter";
 import {
     CELL,
@@ -41,6 +43,7 @@ import { onePerPlan } from "@/features/billing/rates";
 import type { PlanRate, RateInput } from "@/features/billing/types";
 import { Can } from "@/features/permissions/components/Can";
 import { plansQueries } from "@/features/plans/api/plansQueries";
+import type { Plan } from "@/features/plans/types";
 import { isAccessDenied } from "@/lib/api/errors";
 
 const PAGE_SIZE = 10;
@@ -55,11 +58,26 @@ const CARD = {
 
 const FILTERS = { effective: tableFilter.isoDateRange() };
 
-const COLUMNS: DataTableColumn<PlanRate>[] = [
+/** `archived` holds the ids of the archived plans. */
+const columnsWith = (
+    archived: ReadonlySet<string | null>,
+): DataTableColumn<PlanRate>[] => [
     {
         id: "plan",
         header: "Plan",
-        cell: rate => <CellText>{rate.planName ?? missing}</CellText>,
+        cell: rate => (
+            <CellText>
+                <span className="flex items-center gap-2.5">
+                    {rate.planName ?? missing}
+                    {archived.has(rate.planId) && (
+                        <>
+                            {/* Keeps the words apart in the link's name. */}{" "}
+                            <Badge tone="neutral">Archived</Badge>
+                        </>
+                    )}
+                </span>
+            </CellText>
+        ),
         rowLink: true,
         className: `${CELL} min-w-40.25`,
     },
@@ -103,7 +121,7 @@ function RateFigures() {
                 label="Affected tenants"
                 value={query.data?.affectedTenants ?? null}
                 loading={query.isPending}
-                hint="Tenants to be notified of rate changes"
+                hint="On plans with a scheduled change"
                 {...CARD}
             />
         </MetricGroup>
@@ -124,7 +142,12 @@ export function BillingRatesScreen() {
         refetchOnMount: "always",
     });
     const actions = useRateActions();
-    const [open, setOpen] = React.useState(false);
+    // The plans offered stay as they were when the dialog opened, so a save
+    // with a lost answer cannot take the chosen plan out of the list.
+    const [dialog, setDialog] = React.useState<{
+        open: boolean;
+        plans: readonly Plan[];
+    }>({ open: false, plans: [] });
     const titleRef = React.useRef<HTMLHeadingElement>(null);
 
     const denied = query.isError && isAccessDenied(query.error);
@@ -133,6 +156,14 @@ export function BillingRatesScreen() {
     const unconfigured =
         rates &&
         plans?.filter(({ id }) => !rates.some(rate => rate.planId === id));
+
+    const openConfigure = () =>
+        setDialog({ open: true, plans: unconfigured ?? [] });
+    const columns = columnsWith(
+        new Set(
+            plans?.filter(p => p.status === "ARCHIVED").map(({ id }) => id),
+        ),
+    );
 
     /** Why no first rate can be configured now, or null. */
     const blocked = unconfigured
@@ -163,16 +194,20 @@ export function BillingRatesScreen() {
     }, [totalPages]);
     const start = (params.page - 1) * PAGE_SIZE;
 
-    const configure = async (planId: string, input: RateInput) => {
-        const plan = plans?.find(({ id }) => id === planId);
-        return plan ? actions.configure(plan, null, input) : "kept";
+    const configure = async (
+        planId: string,
+        input: RateInput,
+        onRead: (current: PlanRate | null) => void,
+    ) => {
+        const plan = dialog.plans.find(({ id }) => id === planId);
+        return plan ? actions.configure(plan, null, input, onRead) : "kept";
     };
 
     const configureButton = (
         <Button
             size="lg"
             className="gap-2 text-base font-semibold"
-            onClick={() => setOpen(true)}
+            onClick={openConfigure}
         >
             <PlusIcon
                 data-icon="inline-start"
@@ -227,7 +262,7 @@ export function BillingRatesScreen() {
                             {rates?.length === 0 ? (
                                 <NoRates
                                     blocked={blocked}
-                                    onConfigure={() => setOpen(true)}
+                                    onConfigure={openConfigure}
                                 />
                             ) : (
                                 <DataTable
@@ -235,7 +270,7 @@ export function BillingRatesScreen() {
                                     embedded
                                     className="-mx-5.75"
                                     label="Plan billing rates"
-                                    columns={COLUMNS}
+                                    columns={columns}
                                     data={
                                         visible?.slice(
                                             start,
@@ -263,13 +298,14 @@ export function BillingRatesScreen() {
             </div>
 
             <BillingRateDialog
-                open={open}
-                onOpenChange={setOpen}
-                plans={unconfigured ?? []}
+                open={dialog.open}
+                onOpenChange={open => setDialog(d => ({ ...d, open }))}
+                plans={dialog.plans}
                 onSave={configure}
                 returnFocusTo={titleRef}
             >
                 <ClashDialog {...actions.clashDialog} />
+                <StartTodayDialog {...actions.startDialog} />
             </BillingRateDialog>
         </div>
     );

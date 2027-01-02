@@ -38,7 +38,12 @@ type BillingRateDialogProps = {
     plans: readonly Plan[] | Plan;
     /** The rate being changed. Without one, this configures the first rate. */
     current?: PlanRate | null;
-    onSave: (planId: string, input: RateInput) => Promise<RateSaveResult>;
+    /** `onRead` takes the current rate of each fresh read. */
+    onSave: (
+        planId: string,
+        input: RateInput,
+        onRead: (current: PlanRate | null) => void,
+    ) => Promise<RateSaveResult>;
     /** Takes focus on close when the button that opened this is gone. */
     returnFocusTo: React.RefObject<HTMLElement | null>;
     /** A dialog that opens over this one. */
@@ -63,16 +68,17 @@ export function BillingRateDialog({
     const options = "id" in plans ? [] : plans;
     const action = current ? "Update Billing Rate" : "Configure Billing Rate";
 
-    const { formik, moneyProps, isLoading } = useBillingRateController({
-        planId: fixedPlan?.id ?? null,
-        current,
-        onSave: async (planId, input) => {
-            const result = await onSave(planId, input);
-            if (result === "saved" || result === "reloaded")
-                onOpenChange(false);
-            return result;
-        },
-    });
+    const { formik, moneyProps, reset, changed, annualHint, isLoading } =
+        useBillingRateController({
+            planId: fixedPlan?.id ?? null,
+            current,
+            onSave: async (planId, input, onRead) => {
+                const result = await onSave(planId, input, onRead);
+                if (result === "saved" || result === "reloaded")
+                    onOpenChange(false);
+                return result;
+            },
+        });
     const { finalFocus } = useDialogAction({
         open,
         onOpenChange,
@@ -82,16 +88,22 @@ export function BillingRateDialog({
     const change = (next: boolean) => {
         if (isLoading) return;
         onOpenChange(next);
-        if (!next) formik.resetForm();
+        if (!next) reset();
     };
 
-    const money = (name: MoneyField, label: string, placeholder: string) => (
+    const money = (
+        name: MoneyField,
+        label: string,
+        placeholder: string,
+        hint?: string,
+    ) => (
         <TextField
             label={label}
             placeholder={placeholder}
             inputMode="decimal"
             autoComplete="off"
             maxLength={16}
+            hint={hint}
             className={FIELD_CLASS}
             field={moneyProps(name)}
             meta={formik.getFieldMeta(name)}
@@ -121,7 +133,7 @@ export function BillingRateDialog({
                     </DialogTitle>
                     <DialogDescription className="text-base leading-[normal]">
                         {current
-                            ? "Changes apply from the effective date forward."
+                            ? "The new rate starts on the effective date."
                             : "Configure subscription fees and overage charges for the selected plan, and set when the new rates take effect."}
                     </DialogDescription>
                 </DialogHeader>
@@ -143,7 +155,10 @@ export function BillingRateDialog({
                             placeholder="Select plan"
                             options={options.map(plan => ({
                                 value: plan.id,
-                                label: plan.name,
+                                label:
+                                    plan.status === "ARCHIVED"
+                                        ? `${plan.name} (Archived)`
+                                        : plan.name,
                             }))}
                             className={FIELD_CLASS}
                             field={formik.getFieldProps("planId")}
@@ -160,6 +175,7 @@ export function BillingRateDialog({
                         "annualFee",
                         "Annual Fee",
                         "Enter subscription annual fee",
+                        annualHint,
                     )}
                     <div className="grid grid-cols-2 items-start gap-4">
                         {money(
@@ -192,13 +208,13 @@ export function BillingRateDialog({
                         >
                             Cancel
                         </Button>
-                        {formik.dirty ? (
+                        {changed ? (
                             submit
                         ) : (
                             <DisabledReason
                                 reason={
                                     current
-                                        ? "No changes yet"
+                                        ? "Change at least one price first"
                                         : "Enter the rate details first"
                                 }
                             >

@@ -52,13 +52,17 @@ describe("useBillingRateController", () => {
     it("sends plain numbers, whatever way the amounts were typed", async () => {
         const { onSave, submit } = setup();
         await submit();
-        expect(onSave).toHaveBeenCalledExactlyOnceWith("plan-1", {
-            monthlyFee: 75000,
-            annualFee: 810000,
-            overagePerPatient: 650.5,
-            overagePerCarer: 0,
-            effectiveDate: "2026-12-30",
-        });
+        expect(onSave).toHaveBeenCalledExactlyOnceWith(
+            "plan-1",
+            {
+                monthlyFee: 75000,
+                annualFee: 810000,
+                overagePerPatient: 650.5,
+                overagePerCarer: 0,
+                effectiveDate: "2026-12-30",
+            },
+            expect.any(Function),
+        );
     });
 
     it.each(["-5", "1.234", "1,00", "12,34,567", "5k", "₦", "1e5"])(
@@ -138,5 +142,52 @@ describe("useBillingRateController", () => {
         await submit();
         expect(error).toHaveBeenCalledWith("No.");
         error.mockRestore();
+    });
+
+    // covers: AC-6
+    it.each([
+        [
+            "the same amount typed another way",
+            { monthlyFee: "450000.00" },
+            false,
+        ],
+        ["a date alone", { effectiveDate: "2026-12-31" }, false],
+        ["another amount", { monthlyFee: "450001" }, true],
+        ["an empty box", { overagePerCarer: "" }, true],
+        ["a wrong amount", { annualFee: "abc" }, true],
+    ])("compares an update by its prices: %s", async (_, typed, changed) => {
+        const { result } = setup({ current: CURRENT });
+        expect(result.current.changed).toBe(false);
+        await act(async () => {
+            await result.current.formik.setValues(v => ({ ...v, ...typed }));
+        });
+        expect(result.current.changed).toBe(changed);
+    });
+
+    it("counts ₦0 as a change from a price that was never set", async () => {
+        const { result } = setup({
+            current: { ...CURRENT, overagePerCarer: null },
+        });
+        await act(async () => {
+            await result.current.formik.setFieldValue("overagePerCarer", "0");
+        });
+        expect(result.current.changed).toBe(true);
+    });
+
+    // covers: AC-11
+    it.each([
+        ["900000", undefined],
+        ["900000.01", "This is more than 12 monthly fees (₦900,000)."],
+        ["", undefined],
+        ["abc", undefined],
+    ])("hints at a high annual fee: %s", async (annualFee, hint) => {
+        const { result, onSave, submit } = setup();
+        await act(async () => {
+            await result.current.formik.setValues({ ...VALID, annualFee });
+        });
+        expect(result.current.annualHint).toBe(hint);
+        if (!hint) return;
+        await submit({ annualFee });
+        expect(onSave).toHaveBeenCalledTimes(1);
     });
 });

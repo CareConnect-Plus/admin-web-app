@@ -1,10 +1,14 @@
 import { screen, waitFor, within } from "@testing-library/react";
+import { format, parseISO } from "date-fns";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { resolveRouteAccess } from "@/features/permissions/routes";
 import type { Permission } from "@/features/permissions/types";
 import { renderTenants } from "@/features/tenants/components/tenants.test-utils";
+import type { RateInput } from "@/features/billing/types";
+import { toIsoDate } from "@/lib/format";
+import { seedBillingRates } from "@/mocks/fixtures/billingRates";
 import { stubAdminUser } from "@/mocks/fixtures/stubMe";
 import { server } from "@/mocks/node";
 import { getMockStore } from "@/mocks/store";
@@ -53,11 +57,14 @@ describe("BillingRatesScreen", () => {
         expect(figure("Configured plans")).toHaveTextContent(/^4$/);
         expect(figure("Scheduled changes")).toHaveTextContent(/^1$/);
         expect(figure("Affected tenants")).toHaveTextContent(/^2$/);
+        expect(
+            screen.getByText("On plans with a scheduled change"),
+        ).toBeVisible();
         expect(planNames()).toEqual([
             "Enterprise",
             "Professional",
             "Starter",
-            "Legacy Domiciliary",
+            "Legacy Domiciliary Archived",
         ]);
 
         const row = screen.getByRole("row", { name: /Professional/ });
@@ -176,7 +183,107 @@ describe("BillingRatesScreen", () => {
         await user.click(await screen.findByRole("combobox", { name: /Plan/ }));
         expect(
             (await screen.findAllByRole("option")).map(o => o.textContent),
-        ).toEqual(["Enterprise", "Professional", "Legacy Domiciliary"]);
+        ).toEqual([
+            "Enterprise",
+            "Professional",
+            "Legacy Domiciliary (Archived)",
+        ]);
+    });
+
+    // covers: AC-10, AC-16
+    it("lists all four prices of a first rate that starts today, and keeps the plan when the answer is lost", async () => {
+        noRates();
+        const user = await renderScreen();
+        const sent = vi.fn();
+        server.use(
+            http.post(`${RATES_URL}/:planId`, async ({ request }) => {
+                sent();
+                const input = (await request.json()) as RateInput;
+                getMockStore().billingRates = [
+                    {
+                        ...seedBillingRates()[0],
+                        ...input,
+                        id: "mine",
+                        planId: "stub-plan-starter",
+                    },
+                ];
+                return HttpResponse.json({}, { status: 500 });
+            }),
+        );
+        await user.click(configureButtons()[1]);
+        const dialog = within(
+            await screen.findByRole("dialog", {
+                name: "Configure Billing Rate",
+            }),
+        );
+        await user.click(dialog.getByRole("combobox", { name: /Plan/ }));
+        await user.click(
+            await screen.findByRole("option", { name: "Starter" }),
+        );
+        await user.type(dialog.getByLabelText("Monthly Fee"), "75000");
+        await user.type(dialog.getByLabelText("Annual Fee"), "810000");
+        await user.type(dialog.getByLabelText("Overage per Patient"), "650");
+        await user.type(dialog.getByLabelText("Overage per Carer"), "0");
+        await user.click(
+            dialog.getByRole("button", { name: /^Effective Date/ }),
+        );
+        const today = format(parseISO(toIsoDate(new Date())), "d MMMM yyyy");
+        await user.click(
+            await screen.findByRole("button", {
+                name: new RegExp(`\\b${today}`),
+            }),
+        );
+        const save = () =>
+            user.click(
+                dialog.getByRole("button", { name: "Configure Billing Rate" }),
+            );
+        await save();
+
+        const question = within(
+            await screen.findByRole("alertdialog", {
+                name: "Start this price today?",
+            }),
+        );
+        expect(
+            question.getByText(/^1 organisation is on this plan\./),
+        ).toBeVisible();
+        expect(
+            question.getAllByRole("listitem").map(item => item.textContent),
+        ).toEqual([
+            "Monthly fee: ₦75,000",
+            "Annual fee: ₦810,000",
+            "Overage per patient: ₦650",
+            "Overage per carer: ₦0",
+        ]);
+        await user.click(question.getByRole("button", { name: "Start today" }));
+
+        // Saved with its answer lost: the plan has a rate now, yet stays chosen.
+        await waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
+        await waitFor(() =>
+            expect(
+                dialog.getByRole("button", { name: "Cancel" }),
+            ).toBeEnabled(),
+        );
+        expect(
+            dialog.getByRole("combobox", { name: /Plan/ }),
+        ).toHaveTextContent("Starter");
+        await save();
+        await waitFor(() =>
+            expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+        );
+        expect(sent).toHaveBeenCalledTimes(1);
+    });
+
+    // covers: AC-12
+    it("shows the rates without Archived marks when the plans cannot be read", async () => {
+        server.use(
+            http.get("*/api/v1/admin/sys/plans", () =>
+                HttpResponse.json({}, { status: 403 }),
+            ),
+        );
+        await renderScreen();
+        expect(planNames()).toHaveLength(4);
+        expect(screen.queryByText("Archived")).not.toBeInTheDocument();
     });
 
     // covers: AC-2

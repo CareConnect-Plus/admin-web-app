@@ -48,12 +48,12 @@ export const refreshRates = (queryClient: QueryClient) => {
 };
 
 /**
- * Shows the rate the API answered with, also when the refetch then fails.
+ * Shows a rate the API just sent, also when the refetch then fails.
  * React Query tells the page about new data in a timer of its own. Waiting for
  * one more lets the page draw its new button before a dialog closes and gives
  * focus back, so focus never goes to a button that is about to disappear.
  */
-const showAnswer = async (
+export const showRate = async (
     queryClient: QueryClient,
     planId: string,
     answer: RateDetail,
@@ -79,13 +79,13 @@ export const billingMutations = {
             }) => billingApi.configure(planId, input),
             meta: { toast: false },
             onSuccess: (answer, { planId }) =>
-                showAnswer(queryClient, planId, answer),
+                showRate(queryClient, planId, answer),
         }),
     cancelScheduled: (queryClient: QueryClient) =>
         mutationOptions({
             mutationFn: (planId: string) => billingApi.cancelScheduled(planId),
             meta: { toast: false },
             onSuccess: (answer, planId) =>
-                showAnswer(queryClient, planId, answer),
+                showRate(queryClient, planId, answer),
         }),
 };

@@ -118,6 +118,17 @@ async function updateToday(user: ReturnType<typeof userEvent.setup>) {
     return { dialog, save };
 }
 
+const startQuestion = async (title = "Change this price today?") =>
+    within(await screen.findByRole("alertdialog", { name: title }));
+const startToday = async (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(
+        (await startQuestion()).getByRole("button", { name: "Start today" }),
+    );
+const linesOf = (question: ReturnType<typeof within>) =>
+    question
+        .getAllByRole("listitem")
+        .map((item: HTMLElement) => item.textContent);
+
 /** The page behind an open dialog is hidden from roles. */
 const dialogClosed = () =>
     waitFor(() =>
@@ -131,7 +142,10 @@ const confirmCancel = async (user: ReturnType<typeof userEvent.setup>) =>
         }),
     );
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+});
 
 describe("BillingRateDetailScreen", () => {
     it("shows the current rate, the waiting change and every version", async () => {
@@ -238,6 +252,7 @@ describe("BillingRateDetailScreen", () => {
         await user.click(
             dialog.getByRole("button", { name: "Update Billing Rate" }),
         );
+        await startToday(user);
 
         await waitFor(
             () =>
@@ -352,6 +367,13 @@ describe("BillingRateDetailScreen", () => {
         ).toBeInTheDocument();
         expect(sent).not.toHaveBeenCalled();
         await user.click(button("Save anyway"));
+        // The question starts from their price, not the one the form opened on.
+        const question = await startQuestion();
+        expect(linesOf(question)).toEqual([
+            "Monthly fee: from ₦470,000 to ₦500,000",
+        ]);
+        expect(sent).not.toHaveBeenCalled();
+        await startToday(user);
         await waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
         await waitFor(() =>
             expect(
@@ -419,6 +441,7 @@ describe("BillingRateDetailScreen", () => {
             }),
         );
         await save();
+        await startToday(user);
         await waitFor(() =>
             expect(error).toHaveBeenCalledWith(
                 "We could not confirm this was saved.",
@@ -462,22 +485,200 @@ describe("BillingRateDetailScreen", () => {
         );
     });
 
-    it("says so when the scheduled rate is no longer waiting", async () => {
-        const warning = vi.spyOn(notify, "warning");
+    // covers: AC-15
+    it("counts a change that is already gone as cancelled", async () => {
+        const success = vi.spyOn(notify, "success");
         const user = await renderScreen(PROFESSIONAL);
         const sent = countSends("delete");
         await user.click(button("Cancel Scheduled Rate"));
         elsewhere({ unschedule: true });
         await confirmCancel(user);
         await waitFor(() =>
-            expect(warning).toHaveBeenCalledWith(
-                "This rate is no longer waiting",
+            expect(success).toHaveBeenCalledWith(
+                "Scheduled rate change cancelled",
                 expect.any(String),
             ),
         );
         expect(sent).not.toHaveBeenCalled();
+        await dialogClosed();
         expect(
             await screen.findByText("No scheduled rate changes"),
         ).toBeVisible();
+    });
+
+    it("settles a cancel whose answer was lost on the next try", async () => {
+        const error = vi.spyOn(notify, "error");
+        const success = vi.spyOn(notify, "success");
+        const user = await renderScreen(PROFESSIONAL);
+        const sent = vi.fn();
+        server.use(
+            http.delete(`${RATE_URL}/scheduled`, () => {
+                sent();
+                elsewhere({ unschedule: true });
+                return HttpResponse.json({}, { status: 503 });
+            }),
+        );
+        await user.click(button("Cancel Scheduled Rate"));
+        await confirmCancel(user);
+        await waitFor(() =>
+            expect(error).toHaveBeenCalledWith(
+                "We could not confirm this was saved.",
+                expect.any(String),
+            ),
+        );
+        await waitFor(() => expect(button("Cancel Rate Change")).toBeEnabled());
+        await confirmCancel(user);
+        await waitFor(() => expect(success).toHaveBeenCalledTimes(1));
+        expect(sent).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(["before the cancel is sent", "while it is being sent"])(
+        "says the rate has started when that happens %s",
+        async when => {
+            const warning = vi.spyOn(notify, "warning");
+            const user = await renderScreen(PROFESSIONAL);
+            const start = () => {
+                const store = getMockStore();
+                store.billingRates = store.billingRates.map(rate => {
+                    if (rate.planId !== PROFESSIONAL) return rate;
+                    if (rate.status === "SCHEDULED")
+                        return { ...rate, status: "ACTIVE" as const };
+                    return { ...rate, status: "SUPERSEDED" as const };
+                });
+            };
+            const sent = vi.fn();
+            server.use(
+                http.delete(`${RATE_URL}/scheduled`, () => {
+                    sent();
+                    start();
+                    return HttpResponse.json(
+                        { code: "NOTHING_SCHEDULED", message: "Refused." },
+                        { status: 409 },
+                    );
+                }),
+            );
+            const early = when.startsWith("before");
+            await user.click(button("Cancel Scheduled Rate"));
+            if (early) start();
+            await confirmCancel(user);
+            await waitFor(() =>
+                expect(warning).toHaveBeenCalledWith(
+                    "This rate has already started",
+                    expect.any(String),
+                ),
+            );
+            expect(sent).toHaveBeenCalledTimes(early ? 0 : 1);
+            await dialogClosed();
+            expect(
+                value("Current billing rates", "Monthly fee"),
+            ).toHaveTextContent("₦190,000");
+        },
+    );
+
+    // covers: AC-10
+    it("asks before a price changes today, and Cancel keeps the form", async () => {
+        const user = await renderScreen(ENTERPRISE);
+        const sent = countSends("post");
+        const { dialog, save } = await updateToday(user);
+        await save();
+        const question = await startQuestion();
+        expect(
+            question.getByText(
+                "2 organisations are on this plan. The rate starts today and cannot be cancelled.",
+            ),
+        ).toBeVisible();
+        expect(linesOf(question)).toEqual([
+            "Monthly fee: from ₦450,000 to ₦500,000",
+        ]);
+        await user.click(question.getByRole("button", { name: "Cancel" }));
+        await dialogClosed();
+        expect(sent).not.toHaveBeenCalled();
+        expect(dialog.getByLabelText("Monthly Fee")).toHaveValue("₦500,000");
+        expect(
+            dialog.getByRole("button", { name: /^Effective Date/ }),
+        ).not.toHaveTextContent(/choose|select/i);
+    });
+
+    it("saves a price that starts today at once when nobody is on the plan", async () => {
+        const store = getMockStore();
+        store.plans = store.plans.map(plan =>
+            plan.id === ENTERPRISE ? { ...plan, assignedTenants: 0 } : plan,
+        );
+        const user = await renderScreen(ENTERPRISE);
+        const sent = countSends("post");
+        const { save } = await updateToday(user);
+        await save();
+        await waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
+        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
+
+    it("starts the checks again when the rate changed during the question", async () => {
+        const user = await renderScreen(ENTERPRISE);
+        const sent = countSends("post");
+        const { save } = await updateToday(user);
+        await save();
+        await startQuestion();
+        elsewhere({ fee: 470000 });
+        await startToday(user);
+
+        await screen.findByText("Someone else changed this record");
+        await user.click(button("Save anyway"));
+        expect(linesOf(await startQuestion())).toEqual([
+            "Monthly fee: from ₦470,000 to ₦500,000",
+        ]);
+        expect(sent).not.toHaveBeenCalled();
+        await startToday(user);
+        await waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
+    });
+
+    // covers: AC-19
+    it("sends nothing when the day ends during the question", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        // 23:59 in Lagos.
+        vi.setSystemTime(`${toIsoDate(new Date())}T22:59:00Z`);
+        const user = await renderScreen(ENTERPRISE);
+        const sent = countSends("post");
+        const { dialog, save } = await updateToday(user);
+        await save();
+        await startQuestion();
+        vi.setSystemTime(Date.now() + 2 * 60 * 1000);
+        await startToday(user);
+        expect(
+            await dialog.findByText("Choose today or a later date"),
+        ).toBeVisible();
+        expect(sent).not.toHaveBeenCalled();
+        expect(dialog.getByLabelText("Monthly Fee")).toHaveValue("₦500,000");
+    });
+
+    // covers: AC-14, AC-6
+    it("refuses prices the plan already has, then compares with those", async () => {
+        const error = vi.spyOn(notify, "error");
+        const user = await renderScreen(ENTERPRISE);
+        const sent = countSends("post");
+        const { dialog, save } = await updateToday(user);
+        elsewhere({ fee: 500000 });
+        await save();
+        await waitFor(() =>
+            expect(error).toHaveBeenCalledWith(
+                "This plan already has these prices",
+            ),
+        );
+        expect(sent).not.toHaveBeenCalled();
+        const submit = () =>
+            dialog.getByRole("button", { name: "Update Billing Rate" });
+        await waitFor(() =>
+            expect(submit()).toHaveAttribute("aria-disabled", "true"),
+        );
+        // The price this form opened with is a change again.
+        const fee = dialog.getByLabelText("Monthly Fee");
+        await user.clear(fee);
+        await user.type(fee, "450000");
+        expect(submit()).not.toHaveAttribute("aria-disabled", "true");
+    });
+
+    // covers: AC-12
+    it("marks an archived plan", async () => {
+        await renderScreen("stub-plan-legacy");
+        expect(screen.getByText("Archived")).toBeVisible();
     });
 });
