@@ -13,8 +13,10 @@ import { formatDateTime } from "@/lib/format";
  */
 export function RefreshNotice({
     queries,
+    retryLabel = "Try again",
 }: {
     queries: readonly UseQueryResult<unknown>[];
+    retryLabel?: string;
 }) {
     const failed = queries.filter(
         query =>
@@ -37,7 +39,7 @@ export function RefreshNotice({
                         failed.forEach(query => void query.refetch())
                     }
                 >
-                    Try again
+                    {retryLabel}
                 </Button>
             }
         >

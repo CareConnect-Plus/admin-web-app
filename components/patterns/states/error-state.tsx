@@ -7,6 +7,8 @@ import { StatePanel } from "./empty-state";
 type ErrorStateProps = {
     /** The query's refetch. */
     onRetry: () => void;
+    /** True while a new try runs, when the panel stays during it. */
+    retrying?: boolean;
     title?: string;
     text?: string;
     className?: string;
@@ -15,6 +17,7 @@ type ErrorStateProps = {
 /** Replaces a data region when its query fails. Retry calls the query's refetch. */
 function ErrorState({
     onRetry,
+    retrying = false,
     title = "We could not load this list",
     text = "Something went wrong while loading. Check your connection and try again.",
     className,
@@ -27,7 +30,12 @@ function ErrorState({
             text={text}
             className={className}
             action={
-                <Button variant="secondary" size="sm" onClick={onRetry}>
+                <Button
+                    variant="secondary"
+                    size="sm"
+                    loading={retrying}
+                    onClick={onRetry}
+                >
                     <RotateCwIcon data-icon="inline-start" aria-hidden="true" />
                     Retry
                 </Button>

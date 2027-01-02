@@ -8,7 +8,7 @@ import type { PlanAdoption } from "@/features/metrics/types";
 import { Dash } from "@/features/reports/components/ReportBits";
 import { formatPercent, humanizeEnum } from "@/lib/format";
 
-export const FEATURES = [
+const FEATURES = [
     { key: "emar", label: "eMAR (Electronic Medication)" },
     { key: "iot", label: "IoT / BLE Monitoring" },
     { key: "lms", label: "LMS / Training" },
@@ -17,11 +17,11 @@ export const FEATURES = [
 type FeatureKey = (typeof FEATURES)[number]["key"];
 
 /** "Starter Plan", or "No plan" for organizations without one. */
-export const planLabel = ({ planCode }: PlanAdoption) =>
+const planLabel = ({ planCode }: PlanAdoption) =>
     planCode ? `${humanizeEnum(planCode)} Plan` : "No plan";
 
 /** The share of a plan's organizations that used a feature, or null for none. */
-export const adoptionRate = (plan: PlanAdoption, feature: FeatureKey) =>
+const adoptionRate = (plan: PlanAdoption, feature: FeatureKey) =>
     plan.tenants > 0 ? plan[feature] / plan.tenants : null;
 
 function AdoptionMeter({ rate }: { rate: number | null }) {

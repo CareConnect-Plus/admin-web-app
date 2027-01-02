@@ -48,51 +48,31 @@ export function windowLabel(range: MetricsRange, window: DateWindow) {
     return `${formatDate(window.from)} to ${formatDate(window.to)}`;
 }
 
-/** The words that change with the range. Monthly is the Figma's wording. */
+/** What each change is compared with: the same number of days just before. */
+export function comparedWith(window: DateWindow) {
+    const days = lengthOf(window);
+    return days === 1 ? "vs previous day" : `vs previous ${days} days`;
+}
+
+/** The supporting lines that change with the range. */
 export const RANGE_COPY: Record<
     MetricsRange,
-    {
-        /** After the change: "+6.4% vs last month". */
-        versus: string;
-        visits: string;
-        newTenants: string;
-        activeUsers: { label: string; hint: string };
-    }
+    { visits: string; newTenants: string }
 > = {
     daily: {
-        versus: "vs yesterday",
         visits: "Daily completed care visits",
         newTenants: "Organizations onboarded today",
-        activeUsers: {
-            label: "Platform DAU",
-            hint: "Daily Active Users (all roles combined)",
-        },
     },
     weekly: {
-        versus: "vs last week",
         visits: "Weekly completed care visits",
         newTenants: "Organizations onboarded this week",
-        activeUsers: {
-            label: "Platform WAU",
-            hint: "Weekly Active Users (all roles combined)",
-        },
     },
     monthly: {
-        versus: "vs last month",
         visits: "Monthly completed care visits",
         newTenants: "Organizations onboarded this month",
-        activeUsers: {
-            label: "Platform MAU",
-            hint: "Monthly Active Users (all roles combined)",
-        },
     },
     custom: {
-        versus: "vs prior period",
         visits: "Completed care visits",
         newTenants: "Organizations onboarded in this period",
-        activeUsers: {
-            label: "Platform active users",
-            hint: "Active users in this period (all roles combined)",
-        },
     },
 };

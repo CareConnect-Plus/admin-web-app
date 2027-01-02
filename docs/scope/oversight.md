@@ -66,7 +66,7 @@ minute and never shows old figures (spec 0024).
     - [x] Platform Health on the API, with its page states and 1 minute refresh
           (0024 AC-1 to AC-6, AC-9, AC-11, AC-12, AC-15)
     - [x] Saving the thresholds safely (0024 AC-8, AC-10, AC-13, AC-14)
-    - [ ] Operational Metrics on the API, with its 5 minute refresh and the
+    - [x] Operational Metrics on the API, with its 5 minute refresh and the
           server's export (0023 AC-1 to AC-13)
     - [ ] Live API pass with a Super Admin login, needed before release (every
           AC)

@@ -5,7 +5,7 @@ import type { TenantMix } from "@/features/metrics/types";
 import { formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-export const MIX_ROWS = [
+const MIX_ROWS = [
     { key: "active", label: "Active", fill: "bg-meter-success" },
     { key: "newlyAdded", label: "Newly added", fill: "bg-brand-accent" },
     { key: "suspended", label: "Suspended", fill: "bg-meter-warning" },
