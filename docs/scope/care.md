@@ -33,8 +33,7 @@ under Billings.
 
 - [x] Design it (spec): `/architect subscription plan configuration`
 - Spec: [0022](../specs/0022-subscription-plans-ui/index.md). Billing rates:
-  [0025](../specs/0025-billing-rates-ui/index.md), assumed decision, owes
-  ratification.
+  [0025](../specs/0025-billing-rates-ui/index.md).
 - [ ] Build it: `/develop subscription plan configuration`
     - [x] The plans page on the real endpoints, with safe saving (AC-1 to AC-3,
           AC-6 to AC-8, AC-12 to AC-14)
@@ -45,8 +44,13 @@ under Billings.
     - [ ] Confirmed feature keys, needed before release (AC-15)
     - [x] Billing rates: connect `/sys/billing-rates`, with safe saving (tried
           on the mock API only)
-    - [ ] Billing rates: ratify spec 0025, and a live API pass with a Super
-          Admin login, needed before release
+    - [ ] Billing rates: ask before a price changes today, and safer saves and
+          cancels (0025 AC-6, AC-10, AC-14 to AC-16, AC-19)
+    - [ ] Billing rates: annual fee hint, Archived marks and honest wording
+          (0025 AC-2, AC-11, AC-12, AC-18)
+    - [ ] Billing rates: live API pass with a Super Admin login, and the
+          backend's answers on when organisations pay and whose "today" counts,
+          needed before release
 - [ ] Verify it: `/check verify subscription plan configuration`
 - [ ] Test it: `/test subscription plan configuration`
 - Code in `features/plans/`, `app/(admin)/plans/`, `features/billing/` and

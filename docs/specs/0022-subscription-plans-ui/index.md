@@ -289,10 +289,8 @@ strand at a time.
       plan and repeated names, and which error codes it sends. A 409 for a
       repeated name shows as a toast until its code is known.
 - [ ] Ask the backend team to confirm that `null` in an edit clears a limit.
-- [ ] Ratify billing rates: `/architect billing rates` (spec 0025), then connect
-      its endpoints. **Release this page together with it or after it**: until
-      then, a real plan does not appear under Billings, so its price cannot be
-      set.
+- [x] Ratify billing rates and connect its endpoints (spec 0025), done
+      2027-01-02. **Release this page together with it or after it.**
 - [ ] Tell product that drafts, publishing and version history from the FRD are
       dropped for plans. System configuration and the audit log were meant to
       reuse that version history pattern, so they need their own.
