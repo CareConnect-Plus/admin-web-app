@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
 import { PlusIcon } from "lucide-react";
 
 import { DateRangeField } from "@/components/form/date-range-field";
@@ -11,7 +12,10 @@ import {
     Pagination,
     SegmentTabs,
     tableFilter,
+    TableSearch,
+    toTableStatus,
     useTableParams,
+    useTableSearch,
     type DataTableColumn,
 } from "@/components/patterns/data-table";
 import {
@@ -19,10 +23,15 @@ import {
     MetricGroup,
     PageHeader,
 } from "@/components/patterns/page";
-import { EmptyState } from "@/components/patterns/states";
+import {
+    AccessDeniedState,
+    EmptyState,
+    QueryErrorState,
+} from "@/components/patterns/states";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { announcementsQueries } from "@/features/announcements/api/announcementsQueries";
 import {
     AnnouncementBadge,
     missing,
@@ -30,13 +39,13 @@ import {
 import { ComposeAnnouncementSheet } from "@/features/announcements/components/ComposeAnnouncementSheet";
 import { MegaphoneSolidIcon } from "@/features/announcements/icons";
 import { DELIVERY_LABELS, optionsOf } from "@/features/announcements/labels";
-import { useAnnouncementsStub } from "@/features/announcements/stubs/announcements";
 import type {
     Announcement,
     AnnouncementStatus,
 } from "@/features/announcements/types";
 import { Can } from "@/features/permissions/components/Can";
-import { formatDateTime, toIsoDate } from "@/lib/format";
+import { isAccessDenied } from "@/lib/api/errors";
+import { formatDateTime } from "@/lib/format";
 
 const PAGE_SIZE = 10;
 
@@ -134,13 +143,55 @@ const COLUMNS: DataTableColumn<Announcement>[] = [
     },
 ];
 
+const FIGURES = [
+    {
+        key: "total",
+        label: "Total announcement",
+        hint: "All logged broadcasts",
+    },
+    { key: "sent", label: "Sent", hint: "Delivered broadcasts" },
+    { key: "scheduled", label: "Scheduled", hint: "Queued for future send" },
+] as const;
+
+/** A failed refresh keeps the figures already shown, unless access was taken away. */
+function AnnouncementFigures() {
+    const query = useQuery(announcementsQueries.summary());
+    if (query.isError && (!query.data || isAccessDenied(query.error)))
+        return (
+            <section
+                aria-label="Announcement figures"
+                className="border-border bg-card rounded-xl border"
+            >
+                <QueryErrorState
+                    error={query.error}
+                    onRetry={() => void query.refetch()}
+                    title="Could not load the announcement figures"
+                    className="py-8"
+                />
+            </section>
+        );
+    return (
+        <MetricGroup className="lg:grid-cols-3">
+            {FIGURES.map(({ key, label, hint }) => (
+                <MetricCard
+                    key={key}
+                    label={label}
+                    hint={hint}
+                    loading={query.isPending}
+                    value={query.data?.[key] ?? null}
+                    {...CARD}
+                />
+            ))}
+        </MetricGroup>
+    );
+}
+
 /**
  * Platform Announcements (spec 0026, Figma nodes 4604:122092 filled and
- * 4604:122029 empty): the figures, each announcement, and composing one. UI
- * only. Reads the URL, so it sits inside Suspense.
+ * 4604:122029 empty): the figures, each announcement, and composing one. Reads
+ * the URL, so it sits inside Suspense.
  */
 export function AnnouncementsScreen() {
-    const announcements = useAnnouncementsStub(); // STUB: becomes the announcements and summary queries
     const [open, setOpen] = React.useState(false);
     const titleRef = React.useRef<HTMLHeadingElement>(null);
 
@@ -151,23 +202,39 @@ export function AnnouncementsScreen() {
     });
     const status = STATUS_BY_TAB[params.tab];
     const { delivery, written } = params.filters;
-    const visible = announcements.filter(a => {
-        const day = toIsoDate(a.createdAt);
-        return (
-            (!status || a.status === status) &&
-            (!delivery || a.delivery === delivery) &&
-            (!written || (day >= written.from && day <= written.to))
-        );
-    }); // STUB: the endpoint filters by `status`; it has no delivery or date filter yet
-    const totalPages = Math.ceil(visible.length / PAGE_SIZE);
+    const { draft, search, onChange, clear } = useTableSearch(params);
+    const query = useQuery(
+        announcementsQueries.list({
+            ...(status ? { status } : {}),
+            ...(search ? { search } : {}),
+            ...(delivery ? { delivery } : {}),
+            ...(written ? { written } : {}),
+            page: params.page - 1,
+            size: PAGE_SIZE,
+        }),
+    );
+    const totalPages = query.data?.totalPages;
     const clamp = React.useEffectEvent((total: number) =>
         params.clampPage(total),
     );
-    React.useEffect(() => clamp(totalPages), [totalPages]);
-    const start = (params.page - 1) * PAGE_SIZE;
+    React.useEffect(() => {
+        if (totalPages !== undefined) clamp(totalPages);
+    }, [totalPages]);
 
-    const count = (wanted: AnnouncementStatus) =>
-        announcements.filter(a => a.status === wanted).length;
+    // A failed refresh keeps the rows already shown, as the figures do. The
+    // busy bar marks a new page, not the silent refresh.
+    const tableStatus = toTableStatus({
+        ...query,
+        isError: query.isError && query.data === undefined,
+        isFetching:
+            query.isFetching &&
+            (query.isPlaceholderData || query.data === undefined),
+    });
+    const none =
+        query.data?.totalItems === 0 &&
+        !query.isPlaceholderData && // Those may be the last search's rows.
+        !params.hasActiveFilters &&
+        !search;
 
     return (
         <div className="flex flex-col gap-8">
@@ -199,26 +266,7 @@ export function AnnouncementsScreen() {
                 }
             />
             <div className="flex flex-col gap-6">
-                <MetricGroup className="lg:grid-cols-3">
-                    <MetricCard
-                        label="Total announcement"
-                        value={announcements.length}
-                        hint="All logged broadcasts"
-                        {...CARD}
-                    />
-                    <MetricCard
-                        label="Sent"
-                        value={count("SENT")}
-                        hint="Delivered broadcasts"
-                        {...CARD}
-                    />
-                    <MetricCard
-                        label="Scheduled"
-                        value={count("SCHEDULED")}
-                        hint="Queued for future send"
-                        {...CARD}
-                    />
-                </MetricGroup>
+                <AnnouncementFigures />
                 {/* 23px, because the Figma's padding includes the border. */}
                 <section
                     aria-label="Announcements"
@@ -230,47 +278,60 @@ export function AnnouncementsScreen() {
                         value={params.tab}
                         onValueChange={params.setTab}
                         actions={
-                            <FiltersPopover
-                                values={params.filters}
-                                defaults={params.defaultFilters}
-                                activeCount={params.activeFilterCount}
-                                onApply={params.setFilters}
-                                title="Filter announcements"
-                            >
-                                {formik => (
-                                    <>
-                                        <SelectField
-                                            label="Delivery"
-                                            placeholder="Any delivery method"
-                                            options={optionsOf(DELIVERY_LABELS)}
-                                            field={formik.getFieldProps(
-                                                "delivery",
-                                            )}
-                                            meta={formik.getFieldMeta(
-                                                "delivery",
-                                            )}
-                                            helpers={formik.getFieldHelpers(
-                                                "delivery",
-                                            )}
-                                        />
-                                        <DateRangeField
-                                            label="Date written"
-                                            field={formik.getFieldProps(
-                                                "written",
-                                            )}
-                                            meta={formik.getFieldMeta(
-                                                "written",
-                                            )}
-                                            helpers={formik.getFieldHelpers(
-                                                "written",
-                                            )}
-                                        />
-                                    </>
-                                )}
-                            </FiltersPopover>
+                            <>
+                                {/* ASSUMED: what the API's search looks at. */}
+                                <TableSearch
+                                    label="Search announcements"
+                                    placeholder="Search by title"
+                                    value={draft}
+                                    onChange={onChange}
+                                />
+                                <FiltersPopover
+                                    values={params.filters}
+                                    defaults={params.defaultFilters}
+                                    activeCount={params.activeFilterCount}
+                                    onApply={params.setFilters}
+                                    title="Filter announcements"
+                                >
+                                    {formik => (
+                                        <>
+                                            <SelectField
+                                                label="Delivery"
+                                                placeholder="Any delivery method"
+                                                options={optionsOf(
+                                                    DELIVERY_LABELS,
+                                                )}
+                                                field={formik.getFieldProps(
+                                                    "delivery",
+                                                )}
+                                                meta={formik.getFieldMeta(
+                                                    "delivery",
+                                                )}
+                                                helpers={formik.getFieldHelpers(
+                                                    "delivery",
+                                                )}
+                                            />
+                                            <DateRangeField
+                                                label="Date written"
+                                                field={formik.getFieldProps(
+                                                    "written",
+                                                )}
+                                                meta={formik.getFieldMeta(
+                                                    "written",
+                                                )}
+                                                helpers={formik.getFieldHelpers(
+                                                    "written",
+                                                )}
+                                            />
+                                        </>
+                                    )}
+                                </FiltersPopover>
+                            </>
                         }
                     >
-                        {announcements.length === 0 ? (
+                        {query.isError && isAccessDenied(query.error) ? (
+                            <AccessDeniedState />
+                        ) : none ? (
                             <NoAnnouncements onCompose={() => setOpen(true)} />
                         ) : (
                             <DataTable
@@ -279,18 +340,26 @@ export function AnnouncementsScreen() {
                                 className="-mx-5.75"
                                 label="Announcements"
                                 columns={COLUMNS}
-                                data={visible.slice(start, start + PAGE_SIZE)}
+                                data={query.data?.items ?? []}
                                 getRowId={a => a.id}
                                 getRowHref={a => `/announcements/${a.id}`}
-                                totalPages={totalPages}
+                                totalPages={totalPages ?? 0}
                                 pageSize={PAGE_SIZE}
                                 alwaysShowPagination
-                                status="success" // STUB: becomes toTableStatus(query)
-                                onRetry={() => {}} // STUB: becomes the query's refetch
+                                status={tableStatus}
+                                onRetry={() => void query.refetch()}
                                 empty={{
                                     icon: MegaphoneSolidIcon,
                                     title: "No announcements yet",
                                 }}
+                                hasActiveFilters={
+                                    params.hasActiveFilters || search !== ""
+                                }
+                                onClearFilters={() => {
+                                    clear();
+                                    void params.clearAll();
+                                }}
+                                viewKey={`${params.viewKey}|${search}`}
                             />
                         )}
                     </SegmentTabs>

@@ -1,10 +1,16 @@
+import type { Announcement } from "@/features/announcements/types";
 import type { PlanRate } from "@/features/billing/types";
 import type { HealthReport } from "@/features/monitoring/types";
+import type { NotificationTemplate } from "@/features/notification-templates/types";
 import { PLANS_STUB } from "@/features/plans/stubs/plans";
 import type { Plan } from "@/features/plans/types";
 import type { AssignedUser, RoleDetail } from "@/features/roles/types";
 import type { SessionDetail } from "@/features/sessions/types";
 import type { Portal } from "@/lib/api/types";
+import {
+    seedAnnouncements,
+    seedTemplates,
+} from "@/mocks/fixtures/announcements";
 import { seedBillingRates } from "@/mocks/fixtures/billingRates";
 import { seedClinical, type MockClinical } from "@/mocks/fixtures/clinical";
 import {
@@ -70,6 +76,10 @@ export type MockStore = {
     chats: MockChats;
     /** Every organisation on the platform, newest first (spec 0029). */
     tenants: MockTenant[];
+    /** Platform announcements, newest first (spec 0026). */
+    announcements: Announcement[];
+    /** The wording of the automated emails (spec 0026). */
+    templates: NotificationTemplate[];
     /** When the live map was first asked for; its clock runs from there. */
     liveMapOpenedAt: number | null;
 };
@@ -91,6 +101,8 @@ function seed(): MockStore {
         health: seedHealth(),
         chats: seedChats(),
         tenants: seedTenants(),
+        announcements: seedAnnouncements(),
+        templates: seedTemplates(),
         liveMapOpenedAt: null,
     };
 }

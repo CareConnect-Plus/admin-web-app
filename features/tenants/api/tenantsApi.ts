@@ -25,6 +25,8 @@ import type { Page } from "@/lib/api/types";
  * password has no screen, so no call either.
  */
 const TENANTS = "/api/v1/admin/sys/tenants";
+/** The page size for reading every tenant. */
+const READ_ALL_SIZE = 100;
 const path = (tenantId: string, ...rest: string[]) =>
     [TENANTS, encodeURIComponent(tenantId), ...rest].join("/");
 
@@ -55,6 +57,19 @@ async function put<T>(url: string, body: object) {
 export const tenantsApi = {
     list: (params: TenantListParams, signal?: AbortSignal) =>
         get<Page<Tenant>>(`${TENANTS}/directory`, signal, params),
+    /** Every organisation, for a picker. */
+    async everyone(signal?: AbortSignal): Promise<Tenant[]> {
+        const tenants: Tenant[] = [];
+        for (let page = 0, pages = 1; page < pages; page += 1) {
+            const data = await tenantsApi.list(
+                { page, size: READ_ALL_SIZE },
+                signal,
+            );
+            tenants.push(...data.items);
+            pages = data.totalPages;
+        }
+        return tenants;
+    },
     summary: (signal?: AbortSignal) =>
         get<TenantCounts>(`${TENANTS}/summary`, signal),
     detail: (id: string, signal?: AbortSignal) =>

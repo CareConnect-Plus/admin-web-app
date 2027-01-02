@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 
 import { Avatar } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { EyeIcon, PencilIcon } from "@/features/notification-templates/icons";
 import { TEMPLATE_TYPES } from "@/features/notification-templates/templateTypes";
@@ -15,9 +16,12 @@ import { cn } from "@/lib/utils";
 /** One template on the list (Figma node 4604:122373). */
 export function TemplateCard({
     template,
+    inUse,
     onPreview,
 }: {
     template: NotificationTemplate;
+    /** The email uses this one. */
+    inUse: boolean;
     onPreview: () => void;
 }) {
     const titleId = React.useId();
@@ -35,12 +39,24 @@ export function TemplateCard({
                         <Icon />
                     </span>
                     <div className="flex min-w-0 flex-col gap-0.75">
-                        <h2
-                            id={titleId}
-                            className="text-foreground text-lg leading-[normal] font-semibold break-words"
-                        >
-                            {name}
-                        </h2>
+                        {/* The badge goes under a name too long to share its line. */}
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <h2
+                                id={titleId}
+                                className="text-foreground text-lg leading-[normal] font-semibold break-words"
+                            >
+                                {name}
+                            </h2>
+                            {inUse && (
+                                <Badge
+                                    tone="success"
+                                    dot
+                                    className="font-semibold"
+                                >
+                                    In use
+                                </Badge>
+                            )}
+                        </div>
                         <p className="text-muted-foreground text-sm leading-[normal]">
                             {description}
                         </p>

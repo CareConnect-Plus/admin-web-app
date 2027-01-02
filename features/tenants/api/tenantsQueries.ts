@@ -26,6 +26,7 @@ export const tenantsKeys = {
     summary: () => [...tenantsKeys.all, "summary"] as const,
     list: (params: TenantListParams) =>
         [...tenantsKeys.all, "list", params] as const,
+    everyone: () => [...tenantsKeys.all, "everyone"] as const,
     detail: (id: string) => [...tenantsKeys.all, "detail", id] as const,
     subscription: (id: string) =>
         [...tenantsKeys.all, "subscription", id] as const,
@@ -43,6 +44,11 @@ export const tenantsQueries = {
             queryKey: tenantsKeys.list(params),
             queryFn: ({ signal }) => tenantsApi.list(params, signal),
             placeholderData: keepPreviousData,
+        }),
+    everyone: () =>
+        queryOptions({
+            queryKey: tenantsKeys.everyone(),
+            queryFn: ({ signal }) => tenantsApi.everyone(signal),
         }),
     detail: (id: string) =>
         queryOptions({

@@ -1,29 +1,29 @@
 "use client";
 
 import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
 import { notFound } from "next/navigation";
 import { XIcon } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/patterns/dialogs";
 import { PageHeader, type BreadcrumbItem } from "@/components/patterns/page";
+import { Loaded } from "@/components/patterns/states";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { announcementsQueries } from "@/features/announcements/api/announcementsQueries";
 import {
     AnnouncementBadge,
     missing,
 } from "@/features/announcements/components/AnnouncementBadge";
 import { ComposeAnnouncementSheet } from "@/features/announcements/components/ComposeAnnouncementSheet";
+import { useAnnouncementActions } from "@/features/announcements/hooks/useAnnouncementActions";
 import { DELIVERY_LABELS } from "@/features/announcements/labels";
-import {
-    cancelAnnouncementStub,
-    useAnnouncementsStub,
-} from "@/features/announcements/stubs/announcements";
+import { isEditable } from "@/features/announcements/safety";
 import type { Announcement } from "@/features/announcements/types";
 import { PencilIcon } from "@/features/notification-templates/icons";
 import { Can } from "@/features/permissions/components/Can";
 import { MessagesIcon } from "@/features/shell/icons";
-import { formatDateTime } from "@/lib/format";
-import { notify } from "@/lib/notify";
+import { formatDateTime, formatNumber } from "@/lib/format";
 
 const BREADCRUMB: BreadcrumbItem[] = [
     { label: "Communications", icon: MessagesIcon },
@@ -33,13 +33,23 @@ const BREADCRUMB: BreadcrumbItem[] = [
 
 /**
  * One announcement (spec 0026, Figma node 4604:121948): its message, who it
- * goes to and when. UI only.
+ * goes to and when.
  */
 export function AnnouncementDetailScreen({ id }: { id: string }) {
-    const announcement = useAnnouncementsStub().find(a => a.id === id); // STUB: becomes the announcement detail query
-    if (!announcement) notFound();
-    return <AnnouncementDetail announcement={announcement} />;
+    const query = useQuery(announcementsQueries.detail(id));
+    const status = query.error?.status;
+    // ASSUMED: an id that is not a UUID answers 400, an unknown one 404.
+    if (!query.data && (status === 404 || status === 400)) notFound();
+    return (
+        <Loaded query={query} label="this announcement">
+            {announcement => <AnnouncementDetail announcement={announcement} />}
+        </Loaded>
+    );
 }
+
+/** A figure the API left out is not known, which is not the same as 0. */
+const reached = (count: number | null | undefined) =>
+    count == null ? missing : formatNumber(count);
 
 /** The moment that matters for its status, and what to call it. */
 function sendMoment({ status, sentAt, scheduledFor }: Announcement) {
@@ -50,7 +60,18 @@ function sendMoment({ status, sentAt, scheduledFor }: Announcement) {
 
 function AnnouncementDetail({ announcement }: { announcement: Announcement }) {
     const { reference, status, createdAt, createdByName } = announcement;
+    const { cancel } = useAnnouncementActions();
     const [editOpen, setEditOpen] = React.useState(false);
+    // The form keeps the version it opens with. `turn` goes up each time it
+    // opens or reloads, and as a key makes it start from that version.
+    const [editing, setEditing] = React.useState({
+        turn: 0,
+        from: announcement,
+    });
+    const edit = (from: Announcement) => {
+        setEditing(({ turn }) => ({ turn: turn + 1, from }));
+        setEditOpen(true);
+    };
     const [cancelOpen, setCancelOpen] = React.useState(false);
     const titleRef = React.useRef<HTMLHeadingElement>(null);
     const moment = sendMoment(announcement);
@@ -77,7 +98,7 @@ function AnnouncementDetail({ announcement }: { announcement: Announcement }) {
                 }
                 actions={
                     // Sent and cancelled announcements can no longer change.
-                    (status === "SCHEDULED" || status === "DRAFT") && (
+                    isEditable(announcement) && (
                         <Can permission="SYSTEM_CONFIGURATION.write">
                             {status === "SCHEDULED" && (
                                 <Button
@@ -100,7 +121,7 @@ function AnnouncementDetail({ announcement }: { announcement: Announcement }) {
                             <Button
                                 size="lg"
                                 className="gap-2 text-base font-semibold"
-                                onClick={() => setEditOpen(true)}
+                                onClick={() => edit(announcement)}
                             >
                                 <PencilIcon
                                     data-icon="inline-start"
@@ -150,6 +171,18 @@ function AnnouncementDetail({ announcement }: { announcement: Announcement }) {
                                     ? DELIVERY_LABELS[announcement.delivery]
                                     : missing}
                             </Field>
+                            {status === "SENT" && (
+                                <>
+                                    <Field label="Organisations reached">
+                                        {reached(
+                                            announcement.organisationsReached,
+                                        )}
+                                    </Field>
+                                    <Field label="Admins reached">
+                                        {reached(announcement.adminsReached)}
+                                    </Field>
+                                </>
+                            )}
                         </dl>
                     </DetailCard>
                     <DetailCard title="Message details">
@@ -177,9 +210,13 @@ function AnnouncementDetail({ announcement }: { announcement: Announcement }) {
             </div>
 
             <ComposeAnnouncementSheet
+                key={editing.turn}
                 open={editOpen}
                 onOpenChange={setEditOpen}
-                announcement={announcement}
+                announcement={editing.from}
+                onReload={now =>
+                    isEditable(now) ? edit(now) : setEditOpen(false)
+                }
                 returnFocusTo={titleRef}
             />
             <ConfirmDialog
@@ -190,13 +227,7 @@ function AnnouncementDetail({ announcement }: { announcement: Announcement }) {
                 description="It will not be sent, and it can no longer be edited. It stays in the log."
                 confirmLabel="Cancel Announcement"
                 returnFocusTo={titleRef}
-                onConfirm={async () => {
-                    await cancelAnnouncementStub(announcement.id); // STUB: becomes the cancel announcement mutation
-                    notify.success(
-                        "Announcement cancelled",
-                        "It will not be sent.",
-                    );
-                }}
+                onConfirm={() => cancel(announcement.id)}
             />
         </div>
     );

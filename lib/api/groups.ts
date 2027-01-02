@@ -39,6 +39,11 @@ export const API_GROUPS = {
     ],
     reports: ["/api/v1/admin/tenant/reports"],
     organization: ["/api/v1/admin/tenant/organization"],
+    // API group 25: platform announcements and the templates of automated emails.
+    announcements: [
+        "/api/v1/admin/sys/announcements",
+        "/api/v1/admin/sys/notification-templates",
+    ],
 } as const satisfies Record<string, readonly string[]>;
 
 export type ApiGroup = keyof typeof API_GROUPS;

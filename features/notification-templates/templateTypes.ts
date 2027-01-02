@@ -51,3 +51,7 @@ export const TEMPLATE_TYPES: Record<TemplateType, TemplateTypeInfo> = {
 };
 
 export const TEMPLATE_TYPE_KEYS = Object.keys(TEMPLATE_TYPES) as TemplateType[];
+
+/** The type in `?type=`, or null when it is missing or unknown. */
+export const toTemplateType = (value: unknown) =>
+    TEMPLATE_TYPE_KEYS.find(type => type === value) ?? null;

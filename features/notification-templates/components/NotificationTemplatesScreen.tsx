@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { PlusIcon } from "lucide-react";
 
@@ -13,20 +14,30 @@ import {
     useTableParams,
 } from "@/components/patterns/data-table";
 import { PageHeader } from "@/components/patterns/page";
-import { EmptyState, NoResults } from "@/components/patterns/states";
+import {
+    EmptyState,
+    NoResults,
+    QueryErrorState,
+} from "@/components/patterns/states";
+import { Alert } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { templatesQueries } from "@/features/notification-templates/api/templatesQueries";
 import { TemplateCard } from "@/features/notification-templates/components/TemplateCard";
-import { TemplatePreviewSheet } from "@/features/notification-templates/components/TemplatePreviewSheet";
+import { SavedTemplatePreviewSheet } from "@/features/notification-templates/components/TemplatePreviewSheet";
 import { BellSolidIcon } from "@/features/notification-templates/icons";
-import { useTemplatesStub } from "@/features/notification-templates/stubs/notificationTemplates";
+import { isInUse, missingTypes } from "@/features/notification-templates/inUse";
 import {
     TEMPLATE_TYPE_KEYS,
     TEMPLATE_TYPES,
 } from "@/features/notification-templates/templateTypes";
-import type { NotificationTemplate } from "@/features/notification-templates/types";
+import type {
+    NotificationTemplate,
+    TemplateType,
+} from "@/features/notification-templates/types";
 import { Can } from "@/features/permissions/components/Can";
-import { toIsoDate } from "@/lib/format";
+import { isAccessDenied } from "@/lib/api/errors";
+import { LOCALE, toIsoDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 10;
@@ -67,13 +78,39 @@ function CreateTemplateLink({ variant }: { variant: "header" | "empty" }) {
     );
 }
 
+/** Names the emails nobody receives, and lets a writer fix each one. */
+function MissingTypesNotice({ types }: { types: TemplateType[] }) {
+    const labels = types.map(type => TEMPLATE_TYPES[type].label);
+    return (
+        <Alert tone="warning">
+            {`No email is sent for ${new Intl.ListFormat(LOCALE).format(labels)}, because there is no template.`}
+            <Can permission="SYSTEM_CONFIGURATION.write">
+                <span className="mt-1.5 flex flex-wrap gap-x-5 gap-y-1.5">
+                    {types.map(type => (
+                        <Link
+                            key={type}
+                            href={`/notification-templates/new?type=${type}`}
+                            className={buttonVariants({
+                                variant: "link",
+                            })}
+                        >
+                            {`Create ${TEMPLATE_TYPES[type].label} template`}
+                        </Link>
+                    ))}
+                </span>
+            </Can>
+        </Alert>
+    );
+}
+
 /**
  * Notification Templates (spec 0026, Figma nodes 4604:122373 filled and
- * 4604:122338 empty): the wording of each automated email, by type. UI only.
- * Reads the URL, so it sits inside Suspense.
+ * 4604:122338 empty): the wording of each automated email, by type. Reads the
+ * URL, so it sits inside Suspense.
  */
 export function NotificationTemplatesScreen() {
-    const templates = useTemplatesStub(); // STUB: becomes the templates query
+    const query = useQuery(templatesQueries.list());
+    const templates = query.data ?? [];
     // The last template stays in place while the sheet slides out.
     const [previewed, setPreviewed] =
         React.useState<NotificationTemplate | null>(null);
@@ -91,12 +128,17 @@ export function NotificationTemplatesScreen() {
             (params.tab === "ALL" || type === params.tab) &&
             (!updated || (day && day >= updated.from && day <= updated.to))
         );
-    }); // STUB: the endpoint filters by `type`; it has no date filter yet
+    });
     const totalPages = Math.ceil(visible.length / PAGE_SIZE);
     const clamp = React.useEffectEvent((total: number) =>
         params.clampPage(total),
     );
-    React.useEffect(() => clamp(totalPages), [totalPages]);
+    const loaded = query.data !== undefined;
+    React.useEffect(() => {
+        if (loaded) clamp(totalPages);
+    }, [loaded, totalPages]);
+    const denied = query.isError && isAccessDenied(query.error);
+    const missing = loaded && !denied ? missingTypes(templates) : [];
     const start = (params.page - 1) * PAGE_SIZE;
 
     return (
@@ -112,6 +154,7 @@ export function NotificationTemplatesScreen() {
                 }
                 actions={<CreateTemplateLink variant="header" />}
             />
+            {missing.length > 0 && <MissingTypesNotice types={missing} />}
             {/* 23px and 15px, because the Figma's padding includes the border. */}
             <section
                 aria-label="Notification templates"
@@ -143,7 +186,21 @@ export function NotificationTemplatesScreen() {
                         </FiltersPopover>
                     }
                 >
-                    {templates.length === 0 ? (
+                    {query.isError && (!loaded || denied) ? (
+                        <QueryErrorState
+                            error={query.error}
+                            onRetry={() => void query.refetch()}
+                            title="Could not load the templates"
+                            className="min-h-101"
+                        />
+                    ) : !loaded ? (
+                        <div aria-busy="true">
+                            <span role="status" className="sr-only">
+                                Loading notification templates
+                            </span>
+                            <Skeleton className="h-101 w-full" />
+                        </div>
+                    ) : templates.length === 0 ? (
                         <EmptyState
                             size="panel"
                             icon={BellSolidIcon}
@@ -165,6 +222,7 @@ export function NotificationTemplatesScreen() {
                                     <TemplateCard
                                         key={template.id}
                                         template={template}
+                                        inUse={isInUse(templates, template)}
                                         onPreview={() => {
                                             setPreviewed(template);
                                             setPreviewOpen(true);
@@ -185,10 +243,10 @@ export function NotificationTemplatesScreen() {
             </section>
 
             {previewed && (
-                <TemplatePreviewSheet
+                <SavedTemplatePreviewSheet
                     open={previewOpen}
                     onOpenChange={setPreviewOpen}
-                    email={previewed}
+                    template={previewed}
                 />
             )}
         </div>

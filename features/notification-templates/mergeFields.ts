@@ -33,7 +33,10 @@ export function hasUnknownMergeField(text: string) {
     );
 }
 
-/** STUB: becomes `GET /sys/notification-templates/{id}/preview` for a saved template. */
+/**
+ * Example values in text that is not saved yet, which the API cannot preview. A
+ * saved template uses `templatesQueries.preview`.
+ */
 export function fillSampleData(text: string) {
     return MERGE_FIELDS.reduce(
         (filled, { token, sample }) => filled.replaceAll(token, sample),

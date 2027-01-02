@@ -182,3 +182,32 @@ each field has its own history; no other role can open it.
     - [ ] Last modified details, confirmation wording and field history
     - [ ] Upper limits and the real endpoints
 - Code in `features/settings/` and `app/(admin)/settings/system-parameters/`.
+
+### 47. Platform communications · in-progress · from spec 0026
+
+Where Super Admins write to organisations: announcements sent now or later, and
+the wording of the emails the platform sends by itself. An organisation's own
+Communication pages are a separate thing (spec 0015). **Done when:** an
+announcement can be drafted, scheduled, sent and cancelled; Send Now always asks
+first and names who it reaches; a lost answer never leads to a second send
+without a question; a sent announcement shows how many organisations and admins
+it reached; email types with no template are named on the page; a save that
+replaces or stops a live email asks first; the backend has confirmed which
+template counts as the newest; and it has been tried on the live API.
+
+- [x] Design it (spec): `/architect platform communications`
+- Spec: [0026](../specs/0026-platform-communications-ui/index.md)
+- [ ] Build it: `/develop platform communications`
+    - [x] Announcements and templates on the API, tried on the mock API only
+          (AC-1 to AC-3, AC-5, AC-9, AC-14 to AC-18)
+    - [x] Safe sending: ask before Send Now, and look for a repeat after a lost
+          answer (AC-6, AC-7)
+    - [x] The live template: badge behind a switch, missing types notice, form
+          notes and the replace question (AC-10 to AC-13)
+    - [x] Reach figures, and the plan and tenant pickers (AC-4, AC-8)
+    - [ ] Backend answers and a live API pass with a Super Admin login, needed
+          before release (every AC)
+- [ ] Verify it: `/check verify platform communications`
+- [x] Test it: `/test platform communications`
+- Code in `features/announcements/`, `features/notification-templates/`,
+  `app/(admin)/announcements/` and `app/(admin)/notification-templates/`.

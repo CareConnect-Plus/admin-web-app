@@ -9,9 +9,15 @@ import { SelectField } from "@/components/form/select-field";
 import { SubmitButton } from "@/components/form/submit-button";
 import { TextField } from "@/components/form/text-field";
 import { TextareaField } from "@/components/form/textarea-field";
+import { ClashDialog, QuestionDialog } from "@/components/patterns/dialogs";
 import { DisabledReason } from "@/components/patterns/disabled-reason";
 import { SideSheet } from "@/components/patterns/side-sheet";
 import { Button } from "@/components/ui/button";
+import {
+    PlansField,
+    TenantsField,
+} from "@/features/announcements/components/AudienceFields";
+import { useAnnouncementActions } from "@/features/announcements/hooks/useAnnouncementActions";
 import {
     BODY_MAX,
     SEND_TIMES,
@@ -23,20 +29,9 @@ import {
     DELIVERY_LABELS,
     optionsOf,
 } from "@/features/announcements/labels";
-import {
-    PLAN_OPTIONS_STUB,
-    saveAnnouncementStub,
-    TENANT_OPTIONS_STUB,
-} from "@/features/announcements/stubs/announcements";
-import type {
-    Announcement,
-    AnnouncementInput,
-} from "@/features/announcements/types";
-import { selectUser } from "@/features/auth/reducer/authSlice";
-import { formatDateTime, toIsoDate } from "@/lib/format";
-import { notify } from "@/lib/notify";
+import type { Announcement } from "@/features/announcements/types";
+import { toIsoDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { useAppSelector } from "@/redux/hook";
 
 const TIMINGS = [
     { value: "NOW", label: "Send Immediately" },
@@ -58,47 +53,42 @@ const AUDIENCE_CLASS = cn(
     "**:data-[slot=radio]:mt-0 **:data-[slot=radio]:size-4.5 [&_[role=radiogroup]_label_span]:leading-4.5",
 );
 
-const savedMessage = ({ action, scheduledFor }: AnnouncementInput) => {
-    if (action === "SEND") {
-        return ["Announcement sent", "It is on its way to the chosen tenants."];
-    }
-    if (action === "SCHEDULE" && scheduledFor) {
-        return [
-            "Announcement scheduled",
-            `It will be sent on ${formatDateTime(scheduledFor)}.`,
-        ];
-    }
-    return ["Draft saved", "It will not be sent until you choose to send it."];
+const CLASH_TEXT = {
+    reloadText:
+        "This announcement was sent or cancelled after you opened it, so it can no longer change. Reload to see it as it is now. This clears what you typed.",
 };
 
 /**
  * Compose Announcement, or Edit when `announcement` is given (spec 0026, Figma
  * nodes 4604:122200, 4604:122237 and 4604:122274). Closes itself once saved.
+ * It keeps the announcement it was mounted with, so give it a new `key` each
+ * time it opens on one.
  */
 export function ComposeAnnouncementSheet({
     open,
     onOpenChange,
     announcement = null,
+    onReload = () => {},
     returnFocusTo,
 }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     announcement?: Announcement | null;
+    /** Starts again from the newest version, after someone else changed it. */
+    onReload?: (now: Announcement) => void;
     returnFocusTo: React.RefObject<HTMLElement | null>;
 }) {
     const formId = React.useId();
-    const user = useAppSelector(selectUser);
+    const [opened] = React.useState(announcement);
+    const { save, clashDialog, questionDialog } = useAnnouncementActions();
     const { formik, saveDraft, savingDraft, isLoading } =
         useAnnouncementController({
-            announcement,
+            announcement: opened,
             onSave: async input => {
-                await saveAnnouncementStub(announcement?.id ?? null, input, {
-                    name: user?.fullName ?? null,
-                    role: user?.role.name ?? null,
-                }); // STUB: becomes the create or edit announcement mutation
-                const [title, text] = savedMessage(input);
-                notify.success(title, text);
-                onOpenChange(false);
+                const result = await save(opened, input, onReload);
+                if (result === "saved" || result === "closed")
+                    onOpenChange(false);
+                return result;
             },
         });
     const { timing, audience } = formik.values;
@@ -132,7 +122,8 @@ export function ComposeAnnouncementSheet({
             open={open}
             onOpenChange={change}
             returnFocusTo={returnFocusTo}
-            title={announcement ? "Edit Announcement" : "Compose Announcement"}
+            className="data-nested-dialog-open:brightness-50"
+            title={opened ? "Edit Announcement" : "Compose Announcement"}
             titleClassName="leading-[normal] font-bold"
             description={
                 <span className="-mt-0.5 mb-1 block text-base leading-[normal]">
@@ -157,7 +148,7 @@ export function ComposeAnnouncementSheet({
                     ) : (
                         <DisabledReason
                             reason={
-                                announcement
+                                opened
                                     ? "No changes yet"
                                     : "Write the announcement first"
                             }
@@ -242,11 +233,7 @@ export function ComposeAnnouncementSheet({
                     helpers={formik.getFieldHelpers("audience")}
                 />
                 {audience === "PLANS" && (
-                    <SelectField
-                        multiple
-                        label="Plans"
-                        placeholder="Select plans"
-                        options={PLAN_OPTIONS_STUB} // STUB: becomes the plan list query
+                    <PlansField
                         className={SELECT_CLASS}
                         field={formik.getFieldProps("planCodes")}
                         meta={formik.getFieldMeta("planCodes")}
@@ -254,11 +241,7 @@ export function ComposeAnnouncementSheet({
                     />
                 )}
                 {audience === "TENANTS" && (
-                    <SelectField
-                        multiple
-                        label="Tenants"
-                        placeholder="Select tenants"
-                        options={TENANT_OPTIONS_STUB} // STUB: becomes the tenant list query
+                    <TenantsField
                         className={SELECT_CLASS}
                         field={formik.getFieldProps("tenantIds")}
                         meta={formik.getFieldMeta("tenantIds")}
@@ -266,6 +249,8 @@ export function ComposeAnnouncementSheet({
                     />
                 )}
             </Form>
+            <ClashDialog {...clashDialog} {...CLASH_TEXT} />
+            <QuestionDialog {...questionDialog} />
         </SideSheet>
     );
 }

@@ -12,6 +12,8 @@ import type {
     TemplateInput,
     TemplateType,
 } from "@/features/notification-templates/types";
+import { notify } from "@/lib/notify";
+import type { SaveResult } from "@/lib/saving";
 
 export const NAME_MAX = 100; // ASSUMED: the contract gives no limit
 export const SUBJECT_MAX = 150; // ASSUMED: the contract gives no limit
@@ -43,19 +45,22 @@ const schema = Yup.object({
 });
 
 /**
- * Create Notification Template, or Edit when `template` is given. `onSave`
- * runs the (stubbed) request; reject to stay on the page.
+ * Create Notification Template, or Edit when `template` is given. `type` is
+ * chosen already on a new one. What was
+ * typed stays, whatever `onSave` answers; the page leaves once it is saved.
  */
 export function useTemplateController({
     template,
+    type = null,
     onSave,
 }: {
     template: NotificationTemplate | null;
-    onSave: (input: TemplateInput) => Promise<void>;
+    type?: TemplateType | null;
+    onSave: (input: TemplateInput) => Promise<SaveResult>;
 }) {
     const formik = useFormik<TemplateValues>({
         initialValues: {
-            type: template?.type ?? null,
+            type: template?.type ?? type,
             name: template?.name ?? "",
             subject: template?.subject ?? "",
             body: template?.body ?? "",
@@ -63,12 +68,13 @@ export function useTemplateController({
         validationSchema: schema,
         onSubmit: async ({ type, name, subject, body }) => {
             if (!type) return;
-            await onSave({
+            const result = await onSave({
                 type,
                 name: name.trim(),
                 subject: subject.trim(),
                 body: body.trim(),
             });
+            if (typeof result === "object") notify.error(result.refused);
         },
     });
 

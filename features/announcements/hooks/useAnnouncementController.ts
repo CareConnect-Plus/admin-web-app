@@ -4,6 +4,7 @@ import * as React from "react";
 import { useFormik } from "formik";
 import * as Yup from "yup";
 
+import type { AnnouncementResult } from "@/features/announcements/hooks/useAnnouncementActions";
 import type {
     Announcement,
     AnnouncementInput,
@@ -11,6 +12,7 @@ import type {
     Delivery,
 } from "@/features/announcements/types";
 import { formatTime, toIsoDate } from "@/lib/format";
+import { notify } from "@/lib/notify";
 
 export const TITLE_MAX = 150; // ASSUMED: the contract gives no limit
 export const BODY_MAX = 5000; // ASSUMED: the contract gives no limit
@@ -135,29 +137,36 @@ function toInput(
 /**
  * Compose Announcement, or Edit when `announcement` is given. Submitting sends
  * or schedules it and needs every field; `saveDraft` needs only the title.
- * `onSave` runs the (stubbed) request; reject to keep the sheet open.
+ * What was typed stays unless `onSave` answers "saved" or "closed". The form keeps the
+ * announcement it opened with, whatever refreshes behind it.
  */
 export function useAnnouncementController({
     announcement,
     onSave,
 }: {
     announcement: Announcement | null;
-    onSave: (input: AnnouncementInput) => Promise<void>;
+    onSave: (input: AnnouncementInput) => Promise<AnnouncementResult>;
 }) {
     const [savingDraft, setSavingDraft] = React.useState(false);
 
+    /** True when the form is done with. A refusal is told here; the rest was told already. */
+    const send = async (input: AnnouncementInput) => {
+        const result = await onSave(input);
+        if (typeof result === "object") notify.error(result.refused);
+        return result === "saved" || result === "closed";
+    };
+
     const formik = useFormik<AnnouncementValues>({
         initialValues: initialValues(announcement),
-        enableReinitialize: true,
         validationSchema: schema,
         onSubmit: async (values, helpers) => {
-            await onSave(
+            const done = await send(
                 toInput(
                     values,
                     values.timing === "LATER" ? "SCHEDULE" : "SEND",
                 ),
             );
-            helpers.resetForm();
+            if (done) helpers.resetForm();
         },
     });
 
@@ -168,12 +177,9 @@ export function useAnnouncementController({
             return false;
         }
         setSavingDraft(true);
-        const saved = await onSave(toInput(formik.values, "DRAFT")).then(
-            () => true,
-            () => false, // The caller has already shown the error.
-        );
+        const done = await send(toInput(formik.values, "DRAFT"));
         setSavingDraft(false);
-        if (saved) formik.resetForm();
+        if (done) formik.resetForm();
         return true;
     };
 

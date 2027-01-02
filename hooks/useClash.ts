@@ -8,11 +8,12 @@ import { notify } from "@/lib/notify";
 /**
  * Reads the record again just before a save. Null when that fails: the admin
  * has been told, and nothing may be saved. `onGone` answers a 404 instead, for
- * a record that can be deleted.
+ * a record that can be deleted. `why` says what could not be checked.
  */
 export async function readFresh<Data>(
     read: () => Promise<Data>,
     onGone?: () => void,
+    why = "We could not check if someone else changed this record.",
 ): Promise<Data | null> {
     try {
         return await read();
@@ -20,10 +21,7 @@ export async function readFresh<Data>(
         const { code, status } = toApiClientError(thrown);
         if (status === 404 && onGone) onGone();
         else if (code !== "SESSION_ENDED")
-            notify.error(
-                "Nothing was saved",
-                "We could not check if someone else changed this record. Try again.",
-            );
+            notify.error("Nothing was saved", `${why} Try again.`);
         return null;
     }
 }

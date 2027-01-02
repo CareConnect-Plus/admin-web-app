@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { notFound, useRouter } from "next/navigation";
 import { PlusIcon } from "lucide-react";
@@ -9,12 +10,16 @@ import { Form } from "@/components/form/form";
 import { SelectField } from "@/components/form/select-field";
 import { SubmitButton } from "@/components/form/submit-button";
 import { TextField } from "@/components/form/text-field";
+import { ClashDialog, QuestionDialog } from "@/components/patterns/dialogs";
 import { DisabledReason } from "@/components/patterns/disabled-reason";
 import { PageHeader } from "@/components/patterns/page";
+import { Loaded } from "@/components/patterns/states";
+import { Alert } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { selectUser } from "@/features/auth/reducer/authSlice";
+import { templatesQueries } from "@/features/notification-templates/api/templatesQueries";
 import { MergeBodyField } from "@/features/notification-templates/components/MergeBodyField";
 import { TemplatePreviewSheet } from "@/features/notification-templates/components/TemplatePreviewSheet";
+import { useSaveTemplate } from "@/features/notification-templates/hooks/useSaveTemplate";
 import {
     NAME_MAX,
     SUBJECT_MAX,
@@ -22,20 +27,21 @@ import {
     useTemplateController,
 } from "@/features/notification-templates/hooks/useTemplateController";
 import { InfoCircleIcon } from "@/features/notification-templates/icons";
-import { MERGE_FIELDS } from "@/features/notification-templates/mergeFields";
 import {
-    saveTemplateStub,
-    useTemplatesStub,
-} from "@/features/notification-templates/stubs/notificationTemplates";
+    isInUse,
+    templateInUse,
+} from "@/features/notification-templates/inUse";
+import { MERGE_FIELDS } from "@/features/notification-templates/mergeFields";
 import {
     TEMPLATE_TYPE_KEYS,
     TEMPLATE_TYPES,
 } from "@/features/notification-templates/templateTypes";
-import type { NotificationTemplate } from "@/features/notification-templates/types";
+import type {
+    NotificationTemplate,
+    TemplateType,
+} from "@/features/notification-templates/types";
 import { MessagesIcon } from "@/features/shell/icons";
-import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
-import { useAppSelector } from "@/redux/hook";
 
 const LIST = "/notification-templates";
 
@@ -53,23 +59,52 @@ type EmailBox = HTMLInputElement | HTMLTextAreaElement;
 
 /** Edit Template (Figma node 4604:122662). */
 export function EditTemplateScreen({ id }: { id: string }) {
-    const template = useTemplatesStub().find(t => t.id === id); // STUB: becomes the template detail query
-    if (!template) notFound();
-    return <TemplateFormScreen template={template} />;
+    const [turn, setTurn] = React.useState(0);
+    const query = useQuery({
+        ...templatesQueries.detail(id),
+        // The form keeps the version it opens with, so never an old one.
+        refetchOnMount: "always",
+    });
+    const status = query.error?.status;
+    // ASSUMED: an id that is not a UUID answers 400, an unknown one 404.
+    if (!query.data && (status === 404 || status === 400)) notFound();
+    return (
+        <Loaded
+            query={query}
+            label="this template"
+            waiting={!query.isFetchedAfterMount}
+        >
+            {template => (
+                <TemplateFormScreen
+                    key={turn}
+                    template={template}
+                    onReload={() => setTurn(turn + 1)}
+                />
+            )}
+        </Loaded>
+    );
 }
 
 /**
  * Create Notification Template, or Edit when `template` is given (spec 0026,
- * Figma nodes 4604:122526, 4604:122594 and 4604:122662). UI only. Goes back to
- * the list once saved.
+ * Figma nodes 4604:122526, 4604:122594 and 4604:122662). Goes back to the list
+ * once saved.
  */
 export function TemplateFormScreen({
-    template = null,
+    template: latest = null,
+    type = null,
+    onReload = () => {},
 }: {
     template?: NotificationTemplate | null;
+    /** The type a new one starts with. */
+    type?: TemplateType | null;
+    /** Starts the form again from the newest version. */
+    onReload?: () => void;
 }) {
+    // As it was when the form opened, whatever refreshes behind it.
+    const [template] = React.useState(latest);
     const router = useRouter();
-    const user = useAppSelector(selectUser);
+    const { save, clashDialog, questionDialog } = useSaveTemplate();
     const [previewOpen, setPreviewOpen] = React.useState(false);
     // The subject or body, whichever was used last: merge fields go there.
     const lastBox = React.useRef<EmailBox | null>(null);
@@ -78,17 +113,11 @@ export function TemplateFormScreen({
 
     const { formik, isLoading } = useTemplateController({
         template,
+        type,
         onSave: async input => {
-            await saveTemplateStub(
-                template?.id ?? null,
-                input,
-                user?.fullName ?? null,
-            ); // STUB: becomes the create or edit template mutation
-            notify.success(
-                template ? "Template updated" : "Template created",
-                `${input.name} is ready to use.`,
-            );
-            router.push(LIST);
+            const result = await save(template, input, onReload);
+            if (result === "saved") router.push(LIST);
+            return result;
         },
     });
     const { values, dirty } = formik;
@@ -186,6 +215,7 @@ export function TemplateFormScreen({
                                 meta={formik.getFieldMeta("type")}
                                 helpers={formik.getFieldHelpers("type")}
                             />
+                            <InUseNote template={template} type={values.type} />
                             <TextField
                                 label="Template Name"
                                 placeholder="Enter a template name"
@@ -257,7 +287,42 @@ export function TemplateFormScreen({
                 onOpenChange={setPreviewOpen}
                 email={values}
             />
+            <ClashDialog {...clashDialog} />
+            <QuestionDialog {...questionDialog} />
         </div>
+    );
+}
+
+/**
+ * What saving does to the emails being sent now. Says nothing until the
+ * templates load; the save reads them again and asks.
+ */
+function InUseNote({
+    template,
+    type,
+}: {
+    template: NotificationTemplate | null;
+    /** The type chosen in the form. */
+    type: TemplateType | null;
+}) {
+    const { data: templates = [] } = useQuery(templatesQueries.list());
+    if (template)
+        return (
+            isInUse(templates, template) && (
+                <Alert tone="info">
+                    This template is in use. Your changes apply to the next
+                    email.
+                </Alert>
+            )
+        );
+    if (!type || !templates.some(other => other.type === type)) return null;
+    const inUse = templateInUse(templates, type);
+    return (
+        <Alert tone="warning">
+            {inUse
+                ? `${inUse.name} is in use for this type. Creating this template replaces it.`
+                : "This type already has a template. The new one will be used in its place."}
+        </Alert>
     );
 }
 

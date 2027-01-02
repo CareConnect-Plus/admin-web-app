@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { ApiConfig } from "@/lib/api/config";
 import { API_GROUP_NAMES } from "@/lib/api/groups";
 import { adminsHandlers } from "@/mocks/handlers/admins";
+import { announcementsHandlers } from "@/mocks/handlers/announcements";
 import { authHandlers } from "@/mocks/handlers/auth";
 import { handlersByGroup, mockedHandlers } from "@/mocks/handlers";
 import { billingRatesHandlers } from "@/mocks/handlers/billingRates";
@@ -66,6 +67,7 @@ describe("mockedHandlers", () => {
             ...monitoringHandlers,
             ...reportsHandlers,
             ...organizationHandlers,
+            ...announcementsHandlers,
         ]);
     });
 
@@ -92,6 +94,7 @@ describe("mockedHandlers", () => {
             ...monitoringHandlers,
             ...reportsHandlers,
             ...organizationHandlers,
+            ...announcementsHandlers,
         ]);
     });
 

@@ -20,6 +20,9 @@ export type Announcement = Domain<
     | "createdByRole"
 >;
 
+/** The figures above the table. */
+export type AnnouncementCounts = Domain<Schema<"AnnouncementCards">>;
+
 export type AnnouncementStatus = Announcement["status"];
 export type Delivery = NonNullable<Announcement["delivery"]>;
 export type Audience = NonNullable<Announcement["audience"]>;

@@ -754,6 +754,7 @@ own `open` and `onOpenChange`, and you open it from your own button.
 | `TypeToConfirmDialog` | The riskiest, irreversible actions (deactivate a tenant, disburse payroll). | `AlertDialog` | The phrase input | 480px |
 | `ReasonDialog`        | The action needs a written reason (reject KYC, suspend, override).          | `Dialog`      | The textarea     | 480px |
 | `BlockingDialog`      | The action cannot happen, and the reason needs a paragraph or a next step.  | `AlertDialog` | Close            | 400px |
+| `QuestionDialog`      | A check in the middle of a save found something to ask about.               | `AlertDialog` | Cancel           | 400px |
 
 They share the Figma modal: the tone icon in a tinted square, title, body, then
 two equal width buttons (Cancel left, the action right). `tone` is `danger`

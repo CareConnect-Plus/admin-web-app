@@ -7,6 +7,7 @@ import {
     type OnUrlUpdateFunction,
 } from "nuqs/adapters/testing";
 
+import lostAnnouncementReducer from "@/features/announcements/reducer/lostAnnouncementSlice";
 import { authApi } from "@/features/auth/api/authApi";
 import authReducer, { login } from "@/features/auth/reducer/authSlice";
 import { Thrown } from "@/features/patients/components/patients.test-utils";
@@ -42,7 +43,11 @@ export async function renderTenants(
     );
     const admin = stubAdminUser(PLATFORM_ADMIN);
     const store = configureStore({
-        reducer: { auth: authReducer, payments: paymentsReducer },
+        reducer: {
+            auth: authReducer,
+            lostAnnouncement: lostAnnouncementReducer,
+            payments: paymentsReducer,
+        },
     });
     store.dispatch(login(permissions ? { ...admin, permissions } : admin));
     render(
