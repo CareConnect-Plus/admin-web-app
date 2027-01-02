@@ -21,26 +21,32 @@ message shows when the API returns it.
 
 ### 16. Subscription plan configuration · in-progress
 
-Super Admin edits Basic, Standard, and Premium as drafts, then publishes. Sets
-the version history pattern that system configuration and the audit log reuse.
-**Done when:** each plan editor has every FRD field with its range (price 0 to
-1,000,000 NGN, visits at least 1); Save as Draft and Publish (with confirmation)
-are separate; a price increase warns about the next billing cycle; archiving the
-last Active plan is blocked; version history shows what changed between
-versions.
+Super Admins define the plans that care organisations can be put on: a name,
+limits and features, with edits that apply at once. Prices are set under billing
+rates. Drafts, publishing and version history were dropped (spec 0022), because
+neither the Figma nor the API has them. **Done when:** an admin who may write
+can create, edit, archive and restore plans, and a reader sees no controls; a
+blank limit means no limit; an edit that takes something away from organisations
+asks first; repeated names are refused; the last active plan cannot be archived;
+every feature key is confirmed by the backend; and a plan's price can be set
+under Billings.
 
-- [ ] Design it (spec): `/architect subscription plan configuration`
-- Spec: [0022](../specs/0022-subscription-plans-ui/index.md), assumed decision
-  (spec 0022), built to the Figma model, owes ratification.
+- [x] Design it (spec): `/architect subscription plan configuration`
+- Spec: [0022](../specs/0022-subscription-plans-ui/index.md). Billing rates:
+  [0025](../specs/0025-billing-rates-ui/index.md), assumed decision, owes
+  ratification.
 - [ ] Build it: `/develop subscription plan configuration`
-    - [x] Plan list, create, edit, archive and empty state screens (UI only,
-          stubbed plans)
-    - [x] Billing rate screens: price changes with an effective date, and their
-          history (UI only, stubbed rates). Spec:
-          [0025](../specs/0025-billing-rates-ui/index.md), assumed decision,
-          owes ratification.
-    - [ ] Drafts, publishing and version history for the plan itself
-    - [ ] The real endpoints
+    - [x] The plans page on the real endpoints, with safe saving (AC-1 to AC-3,
+          AC-6 to AC-8, AC-12 to AC-14)
+    - [ ] Blank limits, repeated names and the price link (AC-4, AC-5, AC-10,
+          AC-11)
+    - [ ] The warning before organisations lose something (AC-9, and the rest of
+          AC-12)
+    - [ ] Confirmed feature keys, needed before release (AC-15)
+    - [ ] Billing rates: ratify spec 0025, then connect `/sys/billing-rates`
+          (the screens are built on stubbed rates)
+- [ ] Verify it: `/check verify subscription plan configuration`
+- [ ] Test it: `/test subscription plan configuration`
 - Code in `features/plans/`, `app/(admin)/plans/`, `features/billing/` and
   `app/(admin)/billing/`.
 

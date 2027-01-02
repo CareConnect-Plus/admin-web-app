@@ -8,6 +8,8 @@ import {
     PLAN_TAG_ORDER,
     type FeatureTone,
 } from "@/features/plans/features";
+import { planTitle } from "@/features/plans/planTitle";
+import { LAST_ACTIVE } from "@/features/plans/safety";
 import type { Plan } from "@/features/plans/types";
 import { Can } from "@/features/permissions/components/Can";
 import { formatNumber, formatPrice, humanizeEnum } from "@/lib/format";
@@ -20,13 +22,9 @@ const TAG_CLASS: Record<FeatureTone, string> = {
     teal: "border-info-border bg-info-tint text-info",
 };
 
-/** "Enterprise" reads as "Enterprise plan" on its card. */
-export function planTitle(name: string) {
-    return /\bplan$/i.test(name) ? name : `${name} plan`;
-}
-
-const limitText = (value: number | null) =>
-    value === null ? "No limit" : formatNumber(value);
+// The API may send an empty value as null, or leave it out.
+const limitText = (value: number | null | undefined) =>
+    value == null ? "No limit" : formatNumber(value);
 
 /** The tags to show, known features first in the Figma's order. */
 function tagsOf(features: readonly string[]) {
@@ -111,7 +109,7 @@ export function PlanCard({
                             {limitText(plan.maxCarers)}
                         </Limit>
                         <Limit label="Visit duration cap">
-                            {plan.visitHoursCap === null
+                            {plan.visitHoursCap == null
                                 ? "No limit"
                                 : `${formatNumber(plan.visitHoursCap)} ${plan.visitHoursCap === 1 ? "hr" : "hrs"} / visit`}
                         </Limit>
@@ -153,7 +151,7 @@ export function PlanCard({
                         Edit Plan
                     </Button>
                     {lastActive ? (
-                        <DisabledReason reason="At least one plan must stay active">
+                        <DisabledReason reason={LAST_ACTIVE}>
                             {toggle}
                         </DisabledReason>
                     ) : (
@@ -176,7 +174,7 @@ function PlanPrice({
     return (
         <>
             <p className="text-display text-foreground leading-13 font-bold break-words">
-                {monthly === null ? (
+                {monthly == null ? (
                     "No price yet"
                 ) : (
                     <>
@@ -187,9 +185,9 @@ function PlanPrice({
                 )}
             </p>
             <p className="text-muted-foreground text-base leading-5.25">
-                {monthly === null
+                {monthly == null
                     ? "Set under billing rates"
-                    : annual === null
+                    : annual == null
                       ? "No annual price"
                       : `${formatPrice(annual)} billed annually`}
             </p>

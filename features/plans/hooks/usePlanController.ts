@@ -4,6 +4,8 @@ import { useFormik } from "formik";
 import * as Yup from "yup";
 
 import type { Plan, PlanInput } from "@/features/plans/types";
+import { notify } from "@/lib/notify";
+import type { SaveResult } from "@/lib/saving";
 
 export type PlanValues = {
     name: string;
@@ -48,29 +50,44 @@ const toValues = (plan: Plan | null): PlanValues => ({
 });
 
 /**
+ * The box a refusal is about, from its words: the contract lists no codes for
+ * plans. Null when it is about none of them.
+ */
+function refusedField(message: string): keyof PlanValues | null {
+    if (/carer/i.test(message)) return "maxCarers";
+    if (/patient/i.test(message)) return "maxPatients";
+    if (/visit|hour/i.test(message)) return "visitHoursCap";
+    return /name/i.test(message) ? "name" : null;
+}
+
+/**
  * Create Subscription Plan, or Edit when `plan` is given: name, limits and
- * features. `onSave` runs the (stubbed) request; reject to keep the edits.
+ * features. What was typed stays unless `onSave` answers "saved".
  */
 export function usePlanController({
     plan,
     onSave,
 }: {
     plan: Plan | null;
-    onSave: (input: PlanInput) => Promise<void>;
+    onSave: (input: PlanInput) => Promise<SaveResult>;
 }) {
     const formik = useFormik<PlanValues>({
         initialValues: toValues(plan),
         enableReinitialize: true,
         validationSchema: schema,
         onSubmit: async (values, helpers) => {
-            await onSave({
+            const result = await onSave({
                 name: values.name.trim(),
                 visitHoursCap: Number(values.visitHoursCap.trim()),
                 maxCarers: Number(values.maxCarers.trim()),
                 maxPatients: Number(values.maxPatients.trim()),
                 features: values.features,
             });
-            helpers.resetForm();
+            if (result === "saved") helpers.resetForm();
+            if (typeof result !== "object") return;
+            const field = refusedField(result.refused);
+            if (field) helpers.setFieldError(field, result.refused);
+            else notify.error(result.refused);
         },
     });
 

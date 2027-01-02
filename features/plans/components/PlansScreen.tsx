@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
 import { PlusIcon } from "lucide-react";
 
 import {
@@ -8,23 +9,30 @@ import {
     SegmentTabs,
     useTableParams,
 } from "@/components/patterns/data-table";
-import { ConfirmDialog } from "@/components/patterns/dialogs";
+import { ClashDialog, ConfirmDialog } from "@/components/patterns/dialogs";
 import {
     MetricCard,
     MetricGroup,
     PageHeader,
 } from "@/components/patterns/page";
-import { EmptyState } from "@/components/patterns/states";
+import {
+    AccessDeniedState,
+    EmptyState,
+    QueryErrorState,
+} from "@/components/patterns/states";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UserGroupSolidIcon } from "@/features/dashboard/icons";
 import { Can } from "@/features/permissions/components/Can";
-import { PlanCard, planTitle } from "@/features/plans/components/PlanCard";
+import { plansQueries } from "@/features/plans/api/plansQueries";
+import { PlanCard } from "@/features/plans/components/PlanCard";
 import { PlanSheet } from "@/features/plans/components/PlanSheet";
-import { MONTHLY_REVENUE_STUB, PLANS_STUB } from "@/features/plans/stubs/plans";
+import { usePlanActions } from "@/features/plans/hooks/usePlanActions";
+import { planTitle } from "@/features/plans/planTitle";
+import { isLastActive } from "@/features/plans/safety";
 import type { Plan, PlanInput } from "@/features/plans/types";
+import { isAccessDenied } from "@/lib/api/errors";
 import { formatNumber } from "@/lib/format";
-import { notify } from "@/lib/notify";
 
 /** Two rows of two, as in the Figma. */
 const PAGE_SIZE = 4;
@@ -49,8 +57,6 @@ const CARD = {
 const FIGMA_TABS =
     "[&_[data-slot=tabs-list]]:h-9! [&_[data-slot=tabs-list]]:p-0 [&_[data-slot=tabs-trigger]]:-my-px [&_[data-slot=tabs-trigger]]:h-9 [&_[data-slot=tabs-trigger]]:px-2.75 [&_[data-slot=tabs-trigger]]:font-semibold";
 
-const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-
 /** The dialog's words before archiving or restoring a plan. */
 function statusCopy(plan: Plan) {
     const title = planTitle(plan.name);
@@ -73,22 +79,68 @@ function statusCopy(plan: Plan) {
     };
 }
 
-type PlansScreenProps = {
-    initialPlans?: readonly Plan[];
-    monthlyRevenue?: number | null;
-};
+/** A failed refresh keeps the figures already shown, unless access was taken away. */
+function PlanFigures() {
+    const query = useQuery(plansQueries.summary());
+    if (query.isError && (!query.data || isAccessDenied(query.error)))
+        return (
+            <section
+                aria-label="Plan figures"
+                className="border-border bg-card rounded-xl border"
+            >
+                <QueryErrorState
+                    error={query.error}
+                    onRetry={() => void query.refetch()}
+                    title="Could not load the plan figures"
+                    className="py-8"
+                />
+            </section>
+        );
+    return (
+        <MetricGroup className="lg:grid-cols-2 xl:grid-cols-3">
+            <MetricCard
+                label="Total plans"
+                value={query.data?.total ?? null}
+                loading={query.isPending}
+                hint="All created plans"
+                {...CARD}
+            />
+            <MetricCard
+                label="Active plans"
+                value={query.data?.active ?? null}
+                loading={query.isPending}
+                hint="Available for tenant assignment"
+                {...CARD}
+            />
+            <MetricCard
+                label="Monthly recurring revenue"
+                value={query.data?.monthlyRecurringRevenue ?? null}
+                loading={query.isPending}
+                format="price"
+                hint="Computed from assigned plans"
+                {...CARD}
+            />
+        </MetricGroup>
+    );
+}
+
+/** The contract gives no order, so the newest plan is put first here. */
+const newestFirst = (plans: readonly Plan[]) =>
+    plans.toSorted((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 
 /**
  * Subscription Plans (spec 0022, Figma nodes 4604:117517 filled and
  * 4604:117707 empty): the figures, the plan cards by status, and creating,
- * editing, archiving and restoring a plan. UI only: changes stay on this page
- * until the endpoints can be used. Reads the URL, so it sits inside Suspense.
+ * editing, archiving and restoring a plan. The API sends every plan at once, so
+ * the tabs and pages are made here. Reads the URL, so it sits inside Suspense.
  */
-export function PlansScreen({
-    initialPlans = PLANS_STUB, // STUB: becomes the plans query
-    monthlyRevenue = MONTHLY_REVENUE_STUB, // STUB: becomes the plan summary query
-}: PlansScreenProps) {
-    const [plans, setPlans] = React.useState<readonly Plan[]>(initialPlans); // STUB: changes are kept locally
+export function PlansScreen() {
+    // Tenants are assigned elsewhere, so each visit counts them again.
+    const query = useQuery({
+        ...plansQueries.list(),
+        refetchOnMount: "always",
+    });
+    const actions = usePlanActions();
     // Each keeps its plan while it closes, so the text does not change on the way out.
     const [sheet, setSheet] = React.useState<{
         open: boolean;
@@ -105,56 +157,33 @@ export function PlansScreen({
         sortableFields: [],
     });
 
-    const activeCount = plans.filter(p => p.status === "ACTIVE").length;
-    const visible = plans.filter(
+    const denied = query.isError && isAccessDenied(query.error);
+    const plans = query.data && newestFirst(query.data);
+    const visible = plans?.filter(
         plan =>
             params.tab === "all" ||
             plan.status === (params.tab === "active" ? "ACTIVE" : "ARCHIVED"),
     );
-    const totalPages = Math.ceil(visible.length / PAGE_SIZE);
+    const totalPages = visible && Math.ceil(visible.length / PAGE_SIZE);
     const clamp = React.useEffectEvent((total: number) =>
         params.clampPage(total),
     );
-    React.useEffect(() => clamp(totalPages), [totalPages]);
+    React.useEffect(() => {
+        if (totalPages !== undefined) clamp(totalPages);
+    }, [totalPages]);
     const start = (params.page - 1) * PAGE_SIZE;
 
     const openCreate = () => setSheet({ open: true, plan: null });
 
     const savePlan = async (input: PlanInput) => {
-        await wait(600); // STUB: becomes the create or edit plan mutation
-        const now = new Date().toISOString(); // STUB:
-        const editing = sheet.plan;
-        if (editing) {
-            // prettier-ignore
-            setPlans(current => current.map(p => p.id === editing.id ? { ...p, ...input, updatedAt: now } : p)); // STUB:
-            notify.success(
-                "Plan updated",
-                `${planTitle(input.name)} is up to date.`,
+        if (sheet.plan)
+            return actions.update(sheet.plan, input, plan =>
+                setSheet(s => ({ ...s, plan })),
             );
-            return;
-        }
-        // prettier-ignore
-        const created: Plan = { visitHoursCap: null, maxCarers: null, maxPatients: null, ...input, id: `stub-plan-${now}`, code: null, status: "ACTIVE", monthlyFee: null, annualFee: null, assignedTenants: 0, createdAt: now, updatedAt: null }; // STUB:
-        setPlans(current => [created, ...current]); // STUB:
+        const result = await actions.create(input);
         // The new plan is first under All, whatever tab was open.
-        params.setTab("all");
-        notify.success(
-            "Plan created",
-            `${planTitle(input.name)} can now be assigned to organisations.`,
-        );
-    };
-
-    const toggleStatus = async () => {
-        const plan = status.plan;
-        if (!plan) return;
-        const archiving = plan.status === "ACTIVE";
-        await wait(600); // STUB: becomes the archive or restore plan mutation
-        // prettier-ignore
-        setPlans(current => current.map(p => p.id === plan.id ? { ...p, status: archiving ? "ARCHIVED" : "ACTIVE" } : p)); // STUB:
-        notify.success(
-            archiving ? "Plan archived" : "Plan restored",
-            `${planTitle(plan.name)} is now ${archiving ? "archived" : "active"}.`,
-        );
+        if (result === "saved") void params.setTab("all");
+        return result;
     };
 
     return (
@@ -187,81 +216,84 @@ export function PlansScreen({
                 }
             />
             <div className="flex flex-col gap-6">
-                <MetricGroup className="lg:grid-cols-2 xl:grid-cols-3">
-                    <MetricCard
-                        label="Total plans"
-                        value={plans.length}
-                        hint="All created plans"
-                        {...CARD}
-                    />
-                    <MetricCard
-                        label="Active plans"
-                        value={activeCount}
-                        hint="Available for tenant assignment"
-                        {...CARD}
-                    />
-                    <MetricCard
-                        label="Monthly recurring revenue"
-                        value={monthlyRevenue}
-                        format="price"
-                        hint="Computed from assigned plans"
-                        {...CARD}
-                    />
-                </MetricGroup>
+                <PlanFigures />
                 <section
                     aria-label="Subscription plans"
                     className="border-border bg-card @container rounded-xl border p-5.75 pb-3.75"
                 >
-                    <SegmentTabs
-                        label="Plan status"
-                        tabs={TABS}
-                        value={params.tab}
-                        onValueChange={params.setTab}
-                        className={FIGMA_TABS}
-                    >
-                        {visible.length > 0 ? (
-                            <ul className="grid gap-6 @4xl:grid-cols-2">
-                                {visible
-                                    .slice(start, start + PAGE_SIZE)
-                                    .map(plan => (
-                                        <li key={plan.id}>
-                                            <PlanCard
-                                                plan={plan}
-                                                lastActive={
-                                                    plan.status === "ACTIVE" &&
-                                                    activeCount === 1
-                                                }
-                                                onEdit={() =>
-                                                    setSheet({
-                                                        open: true,
-                                                        plan,
-                                                    })
-                                                }
-                                                onToggleStatus={() =>
-                                                    setStatus({
-                                                        open: true,
-                                                        plan,
-                                                    })
-                                                }
-                                            />
-                                        </li>
-                                    ))}
-                            </ul>
-                        ) : (
-                            <NoPlans
-                                tab={plans.length === 0 ? "all" : params.tab}
-                                onCreate={openCreate}
-                            />
-                        )}
-                        <Pagination
-                            page={params.page}
-                            totalPages={totalPages}
-                            onPageChange={params.setPage}
-                            label="Subscription plans pages"
-                            alwaysShow
-                            className={visible.length > 0 ? "pt-9" : "pt-3"}
-                        />
-                    </SegmentTabs>
+                    {denied ? (
+                        <AccessDeniedState />
+                    ) : (
+                        <SegmentTabs
+                            label="Plan status"
+                            tabs={TABS}
+                            value={params.tab}
+                            onValueChange={params.setTab}
+                            className={FIGMA_TABS}
+                        >
+                            {plans && visible ? (
+                                <>
+                                    {visible.length > 0 ? (
+                                        <ul className="grid gap-6 @4xl:grid-cols-2">
+                                            {visible
+                                                .slice(start, start + PAGE_SIZE)
+                                                .map(plan => (
+                                                    <li key={plan.id}>
+                                                        <PlanCard
+                                                            plan={plan}
+                                                            lastActive={isLastActive(
+                                                                plan,
+                                                                plans,
+                                                            )}
+                                                            onEdit={() =>
+                                                                setSheet({
+                                                                    open: true,
+                                                                    plan,
+                                                                })
+                                                            }
+                                                            onToggleStatus={() =>
+                                                                setStatus({
+                                                                    open: true,
+                                                                    plan,
+                                                                })
+                                                            }
+                                                        />
+                                                    </li>
+                                                ))}
+                                        </ul>
+                                    ) : (
+                                        <NoPlans
+                                            tab={
+                                                plans.length === 0
+                                                    ? "all"
+                                                    : params.tab
+                                            }
+                                            onCreate={openCreate}
+                                        />
+                                    )}
+                                    <Pagination
+                                        page={params.page}
+                                        totalPages={totalPages ?? 0}
+                                        onPageChange={params.setPage}
+                                        label="Subscription plans pages"
+                                        alwaysShow
+                                        className={
+                                            visible.length > 0 ? "pt-9" : "pt-3"
+                                        }
+                                    />
+                                </>
+                            ) : query.isError ? (
+                                <QueryErrorState
+                                    error={query.error}
+                                    onRetry={() => void query.refetch()}
+                                    title="Could not load the subscription plans"
+                                    className="min-h-101"
+                                />
+                            ) : (
+                                <CardsLoading />
+                            )}
+                        </SegmentTabs>
+                    )}
                 </section>
             </div>
 
@@ -270,17 +302,34 @@ export function PlansScreen({
                 onOpenChange={open => setSheet(s => ({ ...s, open }))}
                 plan={sheet.plan}
                 onSave={savePlan}
-            />
+            >
+                <ClashDialog {...actions.clashDialog} />
+            </PlanSheet>
             {status.plan && (
                 <ConfirmDialog
                     open={status.open}
                     onOpenChange={open => setStatus(s => ({ ...s, open }))}
                     tone={status.plan.status === "ACTIVE" ? "warning" : "info"}
                     {...statusCopy(status.plan)}
-                    onConfirm={toggleStatus}
+                    onConfirm={async () => {
+                        if (status.plan)
+                            await actions.toggleStatus(status.plan);
+                    }}
                     returnFocusTo={titleRef}
                 />
             )}
+        </div>
+    );
+}
+
+function CardsLoading() {
+    return (
+        <div aria-busy="true" className="grid gap-6 pb-2 @4xl:grid-cols-2">
+            <span role="status" className="sr-only">
+                Loading subscription plans
+            </span>
+            <Skeleton className="h-125 w-full rounded-2xl" />
+            <Skeleton className="h-125 w-full rounded-2xl" />
         </div>
     );
 }

@@ -181,7 +181,7 @@ export function tenantCounts(): TenantCounts {
 
 const provision: Answer = async ({ request, caller }) => {
     const input = await readJson<ProvisionTenantInput>(request);
-    const plan = planOf(input.subscriptionTier ?? null);
+    const plan = planOf(input.subscriptionTier ?? null, getMockStore().plans);
     if (!input.organizationName || !input.organizationSlug || !input.adminEmail)
         return invalid("Fill in the organisation and its admin.");
     if (!plan) return invalid("Unknown plan.");
@@ -239,7 +239,7 @@ const provision: Answer = async ({ request, caller }) => {
             visitHoursCap: plan.visitHoursCap,
             maxPatients: plan.maxPatients,
             maxCarers: plan.maxCarers,
-            features: featuresOf(plan.code),
+            features: featuresOf(plan.code, [], getMockStore().plans),
             gracePeriodDays: 7,
             updatedBy: null,
             updatedAt: null,
@@ -279,7 +279,7 @@ const configure: Answer = async ({ request, caller, id }) => {
     const record = find(id);
     if (!record) return notFound();
     const input = await readJson<SubscriptionInput>(request);
-    const plan = planOf(input.planCode ?? null);
+    const plan = planOf(input.planCode ?? null, getMockStore().plans);
     if (!plan || !input.startDate || !input.renewalDate)
         return invalid("Send the plan, the start date and the renewal date.");
     const maxPatients = input.maxPatients ?? plan.maxPatients;
@@ -300,7 +300,11 @@ const configure: Answer = async ({ request, caller, id }) => {
         visitHoursCap: input.visitHoursCap ?? plan.visitHoursCap,
         maxPatients,
         maxCarers,
-        features: featuresOf(plan.code, input.disabledFeatures),
+        features: featuresOf(
+            plan.code,
+            input.disabledFeatures,
+            getMockStore().plans,
+        ),
         updatedBy: caller.fullName,
         updatedAt: new Date().toISOString(),
     };

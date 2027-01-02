@@ -1,6 +1,7 @@
 import { TENANT_OVERVIEW_STUB } from "@/mocks/fixtures/platformDashboard";
 import { PLAN_FEATURES } from "@/features/plans/features";
 import { PLANS_STUB } from "@/features/plans/stubs/plans";
+import type { Plan } from "@/features/plans/types";
 import type {
     Subscription,
     SubscriptionEvent,
@@ -21,8 +22,10 @@ export type MockTenant = TenantDetail & {
 
 const OPERATOR = "John Akinola"; // STUB:
 
-export const planOf = (code: string | null) =>
-    PLANS_STUB.find(plan => plan.code === code);
+export const planOf = (
+    code: string | null,
+    plans: readonly Plan[] = PLANS_STUB,
+) => plans.find(plan => plan.code === code);
 
 /** ASSUMED: every plan includes these, though the plan cards do not list them. */
 const CORE_FEATURES = ["PATIENT_MANAGEMENT", "VISIT_MANAGEMENT", "SUPPORT"];
@@ -31,8 +34,12 @@ const CORE_FEATURES = ["PATIENT_MANAGEMENT", "VISIT_MANAGEMENT", "SUPPORT"];
 export function featuresOf(
     planCode: string | null,
     off: readonly string[] = [],
+    plans: readonly Plan[] = PLANS_STUB,
 ) {
-    const included = [...CORE_FEATURES, ...(planOf(planCode)?.features ?? [])];
+    const included = [
+        ...CORE_FEATURES,
+        ...(planOf(planCode, plans)?.features ?? []),
+    ];
     return PLAN_FEATURES.map(({ key }) => {
         const planIncludes = included.includes(key);
         const tenantEnabled = planIncludes && !off.includes(key);

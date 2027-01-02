@@ -1,3 +1,5 @@
+import { PLANS_STUB } from "@/features/plans/stubs/plans";
+import type { Plan } from "@/features/plans/types";
 import type { AssignedUser, RoleDetail } from "@/features/roles/types";
 import type { SessionDetail } from "@/features/sessions/types";
 import type { Portal } from "@/lib/api/types";
@@ -41,6 +43,8 @@ export type MockStore = {
     clinical: MockClinical;
     /** Earnings, payouts, mandates, invoices, rates and deductions (spec 0010). */
     finance: MockFinance;
+    /** Subscription plans, newest first (spec 0022). */
+    plans: Plan[];
     /** Every organisation on the platform, newest first (spec 0029). */
     tenants: MockTenant[];
     /** When the live map was first asked for; its clock runs from there. */
@@ -56,6 +60,7 @@ function seed(): MockStore {
         visits: seedVisits(),
         clinical: seedClinical(),
         finance: seedFinance(),
+        plans: [...PLANS_STUB],
         tenants: seedTenants(),
         liveMapOpenedAt: null,
     };

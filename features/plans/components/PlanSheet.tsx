@@ -15,6 +15,7 @@ import {
     usePlanController,
 } from "@/features/plans/hooks/usePlanController";
 import type { Plan, PlanInput } from "@/features/plans/types";
+import type { SaveResult } from "@/lib/saving";
 
 /** This Figma frame draws 48px inputs with a 6px radius, 4px under the label. */
 const FIELD_CLASS =
@@ -23,26 +24,30 @@ const FIELD_CLASS =
 /**
  * Create Subscription Plan, or Edit when `plan` is given (spec 0022, Figma
  * nodes 4604:117765, 4604:117814 and 4604:117863). Closes itself once `onSave`
- * resolves.
+ * answers "saved".
  */
 export function PlanSheet({
     open,
     onOpenChange,
     plan,
     onSave,
+    children,
 }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     plan: Plan | null;
-    onSave: (input: PlanInput) => Promise<void>;
+    onSave: (input: PlanInput) => Promise<SaveResult>;
+    /** A dialog that opens over the sheet. */
+    children?: React.ReactNode;
 }) {
     const formId = React.useId();
     const editing = plan !== null;
     const { formik, setFeature, dirty, isLoading } = usePlanController({
         plan,
         onSave: async input => {
-            await onSave(input);
-            onOpenChange(false);
+            const result = await onSave(input);
+            if (result === "saved") onOpenChange(false);
+            return result;
         },
     });
 
@@ -68,6 +73,7 @@ export function PlanSheet({
         <SideSheet
             open={open}
             onOpenChange={change}
+            className="data-nested-dialog-open:brightness-50"
             title={
                 editing ? "Edit Subscription Plan" : "Create Subscription Plan"
             }
@@ -154,6 +160,7 @@ export function PlanSheet({
                     onChange={setFeature}
                 />
             </Form>
+            {children}
         </SideSheet>
     );
 }

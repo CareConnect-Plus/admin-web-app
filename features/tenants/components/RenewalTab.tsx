@@ -8,7 +8,7 @@ import {
 } from "@/components/patterns/data-table";
 import { Badge } from "@/components/ui/badge";
 import { CellText, missing } from "@/features/billing/components/rateColumns";
-import { planTitle } from "@/features/plans/components/PlanCard";
+import { planTitle } from "@/features/plans/planTitle";
 import {
     PAYMENT_STATUS,
     RENEWAL_METHOD_LABEL,

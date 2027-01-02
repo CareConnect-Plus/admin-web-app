@@ -10,7 +10,7 @@ import { visibleError, type HelperFieldProps } from "@/components/form/types";
 import { Badge } from "@/components/ui/badge";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { missing } from "@/features/billing/components/rateColumns";
-import { planTitle } from "@/features/plans/components/PlanCard";
+import { planTitle } from "@/features/plans/planTitle";
 import { usePlans } from "@/features/plans/hooks/usePlans";
 import type { Plan } from "@/features/plans/types";
 import {

@@ -22,3 +22,8 @@ export type Plan = Domain<
 
 /** What the create and edit form sends. The price is not part of it. */
 export type PlanInput = Input<Schema<"PlanInput">>;
+
+export type PlanStatus = Plan["status"];
+
+/** The figures above the plan cards. Null revenue means it is not known. */
+export type PlanCounts = Domain<Schema<"PlanCards">, "monthlyRecurringRevenue">;

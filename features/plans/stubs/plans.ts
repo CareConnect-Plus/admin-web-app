@@ -1,15 +1,13 @@
 import type { Plan } from "@/features/plans/types";
 
 /*
- * STUB: subscription plans until `GET /sys/plans` and `GET /sys/plans/summary`
- * can be used. Shapes follow the wire schemas, and figures and cards follow
- * the Figma (node 4604:117517). Replace this module with the two queries.
- *
- * To see the empty screen (node 4604:117707), point the two STUB exports at
- * the bottom at their EMPTY versions.
+ * STUB: the plans the mock `plans` group starts with (spec 0022). Figures and
+ * cards follow the Figma (node 4604:117517). The Subscription Plans page reads
+ * the API. Billing rates and announcements still read this module, until their
+ * own endpoints are connected.
  */
 
-const FIGMA_PLANS: Plan[] = [
+export const PLANS_STUB: Plan[] = [
     // STUB:
     {
         id: "stub-plan-enterprise",
@@ -78,8 +76,4 @@ const FIGMA_PLANS: Plan[] = [
     },
 ];
 
-export const EMPTY_PLANS: Plan[] = []; // STUB:
-export const EMPTY_MONTHLY_REVENUE = 0; // STUB:
-
-export const PLANS_STUB = FIGMA_PLANS; // STUB: or EMPTY_PLANS
-export const MONTHLY_REVENUE_STUB = 2350000; // STUB: or EMPTY_MONTHLY_REVENUE
+export const MONTHLY_REVENUE_STUB = 2350000; // STUB:

@@ -1,11 +1,12 @@
 import { configureStore } from "@reduxjs/toolkit";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import authReducer from "@/features/auth/reducer/authSlice";
 import { PLANS_STUB } from "@/features/plans/stubs/plans";
 import type { Plan, PlanInput } from "@/features/plans/types";
+import type { SaveResult } from "@/lib/saving";
 import { TestProviders } from "@/lib/test/TestProviders";
 
 import { PlanSheet } from "./PlanSheet";
@@ -15,7 +16,7 @@ import { PlanSheet } from "./PlanSheet";
 const STARTER = PLANS_STUB[2];
 
 function renderSheet(
-    onSave: (input: PlanInput) => Promise<void>,
+    onSave: (input: PlanInput) => Promise<SaveResult>,
     plan: Plan | null = STARTER,
 ) {
     const onOpenChange = vi.fn();
@@ -38,10 +39,8 @@ const name = () => screen.getByLabelText("Plan Name");
 const save = () => screen.getByRole("button", { name: "Save Changes" });
 
 describe("PlanSheet", () => {
-    afterEach(() => vi.restoreAllMocks());
-
     it("sends trimmed text, numbers and the feature keys, then closes", async () => {
-        const onSave = vi.fn(async () => {});
+        const onSave = vi.fn(async () => "saved" as const);
         const { user, onOpenChange } = renderSheet(onSave);
 
         await user.clear(name());
@@ -62,12 +61,10 @@ describe("PlanSheet", () => {
     });
 
     it("stays open with the edits when the save fails, and can retry", async () => {
-        // Formik logs the rejection it catches.
-        vi.spyOn(console, "warn").mockImplementation(() => {});
         const onSave = vi
-            .fn<(input: PlanInput) => Promise<void>>()
-            .mockRejectedValueOnce(new Error("offline"))
-            .mockResolvedValueOnce();
+            .fn<(input: PlanInput) => Promise<SaveResult>>()
+            .mockResolvedValueOnce("kept")
+            .mockResolvedValueOnce("saved");
         const { user, onOpenChange } = renderSheet(onSave);
 
         await user.type(name(), " Two");
@@ -83,9 +80,9 @@ describe("PlanSheet", () => {
     });
 
     it("cannot be closed or sent twice while it saves", async () => {
-        let finish = () => {};
+        let finish: (result: SaveResult) => void = () => {};
         const onSave = vi.fn(
-            () => new Promise<void>(resolve => (finish = resolve)),
+            () => new Promise<SaveResult>(resolve => (finish = resolve)),
         );
         const { user, onOpenChange } = renderSheet(onSave);
 
@@ -99,12 +96,12 @@ describe("PlanSheet", () => {
         expect(onOpenChange).not.toHaveBeenCalled();
         expect(onSave).toHaveBeenCalledTimes(1);
 
-        finish();
+        finish("saved");
         await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
     });
 
     it("asks for a limit the plan does not have before it saves", async () => {
-        const onSave = vi.fn(async () => {});
+        const onSave = vi.fn(async () => "saved" as const);
         const { user } = renderSheet(onSave, { ...STARTER, maxCarers: null });
         await user.type(name(), " Two");
         await user.click(save());
