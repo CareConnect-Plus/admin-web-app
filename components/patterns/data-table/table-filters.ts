@@ -117,6 +117,14 @@ export const tableFilter = {
     id() {
         return make<string | null>(recordId, null, value => value !== null);
     },
+    /** Any number of record ids, such as roles. Counts once. */
+    ids() {
+        return make<string[]>(
+            parseAsArrayOf(recordId).withDefault([]),
+            [],
+            value => value.length > 0,
+        );
+    },
     /** One record date (created, updated, due). Never a date about a person. */
     isoDate() {
         return make<string | null>(isoDay, null, value => value !== null);

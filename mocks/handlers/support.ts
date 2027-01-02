@@ -17,11 +17,7 @@ import { apiUrl } from "@/lib/api/url";
 import type { Page } from "@/lib/api/types";
 import { mockCaller, requirePermission, type Caller } from "@/mocks/caller";
 import { stubAdminUser } from "@/mocks/fixtures/stubMe";
-import {
-    MOCK_AGENTS,
-    MOCK_PLATFORM_ADMINS,
-    ticketEvent,
-} from "@/mocks/fixtures/support";
+import { MOCK_AGENTS, ticketEvent } from "@/mocks/fixtures/support";
 import { chatPage } from "@/mocks/handlers/messages";
 import { apiError, mockLatency, readJson } from "@/mocks/respond";
 import { getMockStore } from "@/mocks/store";
@@ -318,9 +314,12 @@ const platformHandlers = [
         const me = taker(caller);
         const engineer = [
             me,
-            ...MOCK_PLATFORM_ADMINS.filter(a => a.status === "ACTIVE").map(
-                a => ({ id: a.id, name: a.fullName ?? "" }),
-            ),
+            ...getMockStore()
+                .admins.filter(({ admin }) => admin.status === "ACTIVE")
+                .map(({ admin }) => ({
+                    id: admin.id,
+                    name: admin.fullName ?? "",
+                })),
         ].find(option => option.id === engineerId);
         if (!engineer) return invalid("Choose an active platform admin.");
         detail.ticket.engineerId = engineer.id;

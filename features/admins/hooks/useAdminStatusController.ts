@@ -1,7 +1,12 @@
 "use client";
 
+import * as React from "react";
 import { useFormik } from "formik";
 import * as Yup from "yup";
+
+import { ADMIN_STATUS_DETAILS_MAX } from "@/features/admins/rules";
+import type { AdminStatusReason } from "@/features/admins/types";
+import type { SaveResult } from "@/lib/saving";
 
 export type AdminStatusValues = {
     reason: string | null;
@@ -9,14 +14,6 @@ export type AdminStatusValues = {
     effectiveDate: string | null;
     notify: boolean;
 };
-
-export type AdminStatusInput = AdminStatusValues & {
-    reason: string;
-    effectiveDate: string;
-};
-
-/** ASSUMED: the same limit as a staff suspension (spec 0012). */
-export const ADMIN_STATUS_DETAILS_MAX = 500;
 
 const EMPTY: AdminStatusValues = {
     reason: null,
@@ -41,27 +38,32 @@ const schema = Yup.object({
 
 /**
  * Suspend or deactivate an admin (spec 0028): a reason, optional details, the
- * effective date and whether to tell them. `onSave` runs the (stubbed)
- * request; reject to keep the dialog open.
+ * effective date and whether to email them. What the API refuses shows in
+ * `refused`, and the form stays as it was typed.
  */
 export function useAdminStatusController({
     onSave,
 }: {
-    onSave: (input: AdminStatusInput) => Promise<void>;
+    onSave: (input: AdminStatusReason) => Promise<SaveResult>;
 }) {
+    const [refused, setRefused] = React.useState<string | null>(null);
     const formik = useFormik<AdminStatusValues>({
         initialValues: EMPTY,
         validationSchema: schema,
-        onSubmit: ({ reason, details, effectiveDate, notify }) => {
+        onReset: () => setRefused(null),
+        onSubmit: async ({ reason, effectiveDate, ...values }) => {
             if (!reason || !effectiveDate) return;
-            return onSave({
+            setRefused(null);
+            const details = values.details.trim();
+            const result = await onSave({
                 reason,
-                details: details.trim(),
+                ...(details ? { details } : {}),
                 effectiveDate,
-                notify,
+                notifyAdmin: values.notify,
             });
+            if (typeof result === "object") setRefused(result.refused);
         },
     });
 
-    return { formik, isLoading: formik.isSubmitting };
+    return { formik, refused, isLoading: formik.isSubmitting };
 }

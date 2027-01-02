@@ -71,15 +71,41 @@ export type PlatformAdminStatus = PlatformAdmin["status"];
 
 export type AdminStatusChange = Exclude<PlatformAdminStatus, "INVITED">;
 
+/** The three figures over the table (`GET /sys/admins/summary`). */
+export type AdminCards = Domain<Schema<"AdminCards">>;
+
+export type InvitedBy = Domain<Schema<"InvitedBy">, "email" | "avatarUrl">;
+export type AdminInvitation = Domain<
+    Schema<"AdminInvitation">,
+    "sentAt" | "expiresAt"
+>;
+/** A suspension or deactivation waiting for its effective date. */
+export type ScheduledStatus = Domain<
+    Schema<"ScheduledStatus">,
+    "reason" | "details" | "effectiveDate" | "createdByName"
+>;
+
 /**
- * What the Figma shows about an admin beyond the table row. The contract has
- * no admin detail endpoint, so every field here is ASSUMED (spec 0028).
+ * One admin (`GET /sys/admins/{id}`). ASSUMED: a tenant's admin has the same;
+ * the tenant contract has no detail endpoint yet.
  */
-export type PlatformAdminDetail = {
-    admin: PlatformAdmin;
-    /** "ADM-00124". */
-    reference: string;
-    mfaEnabled: boolean;
-    activeSessions: number;
-    invitedBy: { name: string; avatarUrl: string | null } | null;
-};
+export type PlatformAdminDetail = Domain<
+    Schema<"PlatformAdminDetail">,
+    never,
+    {
+        admin: PlatformAdmin;
+        /** Null for the first admin, who was not invited. */
+        invitedBy: InvitedBy | null;
+        /** Only while they are invited. */
+        invitation: AdminInvitation | null;
+        scheduledStatus: ScheduledStatus | null;
+    }
+>;
+
+export type AdminEditInput = Input<Schema<"AdminEditInput">>;
+export type AdminStatusInput = Input<Schema<"AdminStatusInput">>;
+/** What the Suspend and Deactivate forms collect. */
+export type AdminStatusReason = Omit<AdminStatusInput, "status">;
+
+/** Whether the invitation email went out. Never holds the link itself. */
+export type InvitationSent = { emailSent: boolean };

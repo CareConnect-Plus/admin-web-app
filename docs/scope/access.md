@@ -224,7 +224,10 @@ belongs here.
     - [x] Admin Management UI screens with stub data (list, filters, add,
           detail, change role, suspend, deactivate, invitations)
     - [x] The same screens for tenant admins, with their own roles and data
-    - [ ] Connect the `/sys/admins` and `/tenant/admins` endpoints
+    - [x] Platform portal connected to `/sys/admins`: list, figures, filters,
+          detail, invite, edit, status now or later, invitations
+    - [ ] Tenant portal connected to `/tenant/admins` (waits for its detail,
+          summary, status and cancel invitation endpoints)
 - Spec: [0028](../specs/0028-admin-management-ui/index.md), assumed decision,
   owes ratification · code in `features/admins/`
 

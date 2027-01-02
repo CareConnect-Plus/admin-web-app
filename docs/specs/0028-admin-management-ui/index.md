@@ -57,6 +57,30 @@ spec settles the rules below.
 - Sizes and spacing follow the Figma. Colours, badge tones and date format
   follow `docs/design.md`.
 
+### Since 2027-01-02: the platform portal uses the API
+
+API group 27 now covers what the platform screens show. Where the points above
+differ, these hold for the platform portal. The tenant portal is still on stubs,
+because its contract has no detail, summary, status or cancel invitation
+endpoint.
+
+- Calls go to `/sys/admins`: `directory`, `summary`, `{id}`, `{id}/status`,
+  `{id}/scheduled-status`, `{id}/invitation`, `{id}/invitation/resend` and
+  `invites`. Roles come from `/sys/roles`: the form offers active ones, the
+  filter offers all.
+- Edit changes the name and the role. The email stays locked.
+- An effective date after today schedules the change, and the server applies it
+  at the start of that day in Lagos. The page shows the planned change with
+  Cancel change, which the Figma does not draw. A new one replaces it.
+- A pending admin's page says when the invitation expires, or that it has.
+- Additional details take 2,000 characters, the API's limit.
+- Each action reads the admin again first. If someone else changed them, Edit
+  asks, and every other action sends nothing and shows the newest record. The
+  API does not say who made the change, so the page says "someone else".
+- A save whose answer is lost is never sent again on its own.
+- The API can search by name, email, role and admin ID. The Figma draws no
+  search box, so there is none.
+
 ## Code area
 
 - `features/admins/**`, `app/(admin)/admins/**`

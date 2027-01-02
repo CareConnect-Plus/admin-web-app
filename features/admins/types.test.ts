@@ -5,11 +5,16 @@ import type { Schema } from "@/lib/api/types";
 import {
     ACCOUNT_STATUSES,
     INVITE_STATUSES,
+    type AdminCards,
+    type AdminInvitation,
     type AdminRow,
     type AssignedUser,
     type InviteCreated,
+    type InvitedBy,
     type PendingInvite,
     type PlatformAdmin,
+    type PlatformAdminDetail,
+    type ScheduledStatus,
 } from "./types";
 
 // covers: spec 0005 AC-4 (status unions), AC-6 (wire keys)
@@ -30,6 +35,21 @@ describe("admins domain types", () => {
         >();
         expectTypeOf<keyof PlatformAdmin>().toEqualTypeOf<
             keyof Schema<"PlatformAdminRow">
+        >();
+        expectTypeOf<keyof PlatformAdminDetail>().toEqualTypeOf<
+            keyof Schema<"PlatformAdminDetail">
+        >();
+        expectTypeOf<keyof AdminCards>().toEqualTypeOf<
+            keyof Schema<"AdminCards">
+        >();
+        expectTypeOf<keyof InvitedBy>().toEqualTypeOf<
+            keyof Schema<"InvitedBy">
+        >();
+        expectTypeOf<keyof AdminInvitation>().toEqualTypeOf<
+            keyof Schema<"AdminInvitation">
+        >();
+        expectTypeOf<keyof ScheduledStatus>().toEqualTypeOf<
+            keyof Schema<"ScheduledStatus">
         >();
         expect(true).toBe(true);
     });

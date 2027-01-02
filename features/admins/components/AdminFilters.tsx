@@ -15,8 +15,7 @@ import {
     PopoverTitle,
     PopoverTrigger,
 } from "@/components/ui/popover";
-import { ADMIN_ROLES_STUB } from "@/features/admins/stubs/admins";
-import type { Portal } from "@/lib/api/types";
+import type { RoleChoices } from "@/features/admins/hooks/useAdminRoles";
 
 export type AdminFilterValues = {
     /** ISO days, both ends included. Either can stand alone. */
@@ -37,12 +36,12 @@ const DATE_CLASS =
  * every filter off at once.
  */
 export function AdminFilters({
-    portal,
+    roles,
     values,
     onApply,
 }: {
-    /** Whose roles to offer. */
-    portal: Portal;
+    /** The roles to filter by. */
+    roles: RoleChoices;
     values: AdminFilterValues;
     onApply: (values: AdminFilterValues) => void;
 }) {
@@ -95,7 +94,7 @@ export function AdminFilters({
                     </Button>
                 </div>
                 <FiltersForm
-                    portal={portal}
+                    roles={roles}
                     values={values}
                     onApply={next => {
                         onApply(next);
@@ -109,11 +108,11 @@ export function AdminFilters({
 
 /** Mounted on each open, so it always starts from the URL values. */
 function FiltersForm({
-    portal,
+    roles,
     values,
     onApply,
 }: {
-    portal: Portal;
+    roles: RoleChoices;
     values: AdminFilterValues;
     onApply: (values: AdminFilterValues) => void;
 }) {
@@ -164,10 +163,11 @@ function FiltersForm({
                 <CheckboxGroupField
                     label="Roles"
                     columns={2}
-                    options={ADMIN_ROLES_STUB[portal].map(({ id, name }) => ({
+                    hint={roles.hint}
+                    options={roles.all.map(({ id, name }) => ({
                         value: id,
                         label: name,
-                    }))} // STUB: becomes the portal's roles
+                    }))}
                     className="gap-1.75 [&_[role=checkbox]]:size-4.5 [&_[role=group]]:gap-x-3 [&_[role=group]]:gap-y-1.75 [&_[role=group]]:pt-0 [&_[role=group]>label]:h-6 [&_[role=group]>label]:gap-3 [&>label]:leading-4.5 [&>label]:font-semibold"
                     field={formik.getFieldProps("roles")}
                     meta={formik.getFieldMeta("roles")}

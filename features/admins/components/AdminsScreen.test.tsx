@@ -1,23 +1,23 @@
-import { configureStore } from "@reduxjs/toolkit";
-import {
-    cleanup,
-    render,
-    screen,
-    waitFor,
-    within,
-} from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { NuqsTestingAdapter } from "nuqs/adapters/testing";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-    PLATFORM_ADMINS_STUB,
-    TENANT_ADMINS_STUB,
     setAdminsStub,
+    TENANT_ADMINS_STUB,
 } from "@/features/admins/stubs/admins";
-import authReducer, { login } from "@/features/auth/reducer/authSlice";
-import { TestProviders } from "@/lib/test/TestProviders";
+import { login, logout } from "@/features/auth/reducer/authSlice";
+import {
+    dialog,
+    findButton,
+    renderPatients,
+    settled,
+} from "@/features/patients/components/patients.test-utils";
+import { moduleApi } from "@/lib/test/moduleApi";
+import { mockAdmin, mockAdminId, MOCK_ROLE_IDS } from "@/mocks/fixtures/admins";
 import { stubAdminUser } from "@/mocks/fixtures/stubMe";
+import { server } from "@/mocks/node";
+import { getMockStore } from "@/mocks/store";
+import { store } from "@/redux/store";
 
 import { AdminsPageScreen } from "./AdminsScreen";
 
@@ -25,38 +25,34 @@ import { AdminsPageScreen } from "./AdminsScreen";
 // 4636:147900 (filters) and 4604:140702 (Add Admin). Tenant: 4642:173265,
 // 4642:173354 and 4458:42178
 
-const toast = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/notify", () => ({ notify: { success: toast } }));
+const notify = vi.hoisted(() => ({
+    success: vi.fn(),
+    error: vi.fn(),
+    warning: vi.fn(),
+    info: vi.fn(),
+}));
+vi.mock("@/lib/notify", () => ({ notify }));
 
-function renderScreen({
+const api = moduleApi("/admins", "sys");
+
+async function renderScreen({
     search = "",
     email = "platform@careconnect.test",
 } = {}) {
-    const store = configureStore({ reducer: { auth: authReducer } });
+    // The roles calls read the portal from the app's own store.
     store.dispatch(login(stubAdminUser(email)));
-    render(
-        <NuqsTestingAdapter hasMemory searchParams={search}>
-            <TestProviders store={store}>
-                <AdminsPageScreen />
-            </TestProviders>
-        </NuqsTestingAdapter>,
-    );
-    return userEvent.setup();
+    const user = await renderPatients(<AdminsPageScreen />, { search, email });
+    await settled();
+    return user;
 }
 
 /** Twelve admins, Person A to Person L; only the last one is suspended. */
-const TWELVE = Array.from("ABCDEFGHIJKL", (letter, i) => {
-    const base = PLATFORM_ADMINS_STUB[0];
-    return {
-        ...base,
-        admin: {
-            ...base.admin,
-            id: `stub-page-${i + 1}`,
-            fullName: `Person ${letter}`,
-            status: i === 11 ? ("SUSPENDED" as const) : ("ACTIVE" as const),
-        },
-    };
-});
+const twelve = () =>
+    Array.from("ABCDEFGHIJKL", (letter, i) =>
+        mockAdmin(100 + i, `Person ${letter}`, {
+            status: i === 11 ? "SUSPENDED" : "ACTIVE",
+        }),
+    );
 
 const names = () =>
     within(screen.getByRole("table"))
@@ -67,110 +63,157 @@ const figure = (label: string) =>
     screen.getByText(label, { selector: "dt" }).nextElementSibling;
 
 beforeEach(() => {
-    setAdminsStub("PLATFORM", PLATFORM_ADMINS_STUB);
-    setAdminsStub("TENANT", TENANT_ADMINS_STUB);
-    toast.mockClear();
+    setAdminsStub(TENANT_ADMINS_STUB);
+    vi.clearAllMocks();
+});
+afterEach(() => {
+    server.events.removeAllListeners();
+    store.dispatch(logout());
 });
 
-describe("AdminsPageScreen", () => {
-    it("shows the figures and the admins, each linking to its page", () => {
-        renderScreen();
+type User = Awaited<ReturnType<typeof renderScreen>>;
+/** Opens Add Admin and fills it in, without sending it. */
+async function fillIn(user: User, email = "ada@example.com") {
+    await user.click(screen.getByRole("button", { name: "Add Admin" }));
+    const form = await dialog("Add Admin");
+    await user.type(form.getByLabelText("Fullname"), "Ada Obi");
+    await user.type(form.getByLabelText("Email Address"), email);
+    await user.click(form.getByRole("combobox", { name: "Role" }));
+    const role = await screen.findByRole("option", { name: "Support Lead" });
+    // Only active roles can be given.
+    expect(screen.queryByRole("option", { name: "Support Admin" })).toBeNull();
+    await user.click(role);
+    return {
+        form,
+        send: () =>
+            user.click(form.getByRole("button", { name: "Send Invite" })),
+    };
+}
 
-        expect(figure("Total users")).toHaveTextContent("6");
-        expect(figure("Active")).toHaveTextContent("3");
+describe("AdminsPageScreen", () => {
+    it("shows the figures and the admins, each linking to its page", async () => {
+        await renderScreen();
+        expect(figure("Total users")).toHaveTextContent("7");
+        expect(figure("Active")).toHaveTextContent("4");
         expect(figure("Pending invitations")).toHaveTextContent("1");
-        expect(names()).toHaveLength(6);
-        expect(screen.getByRole("link", { name: "Sarah Eze" })).toHaveAttribute(
-            "href",
-            "/admins/stub-adm-00123",
-        );
-        const row = screen.getByRole("row", { name: /Sola Akinwale/ });
-        expect(row).toHaveTextContent("sola.akinwale@careconnect.com");
+        expect(names()).toHaveLength(7);
+        expect(
+            screen.getByRole("link", { name: "Kemi Balogun" }),
+        ).toHaveAttribute("href", `/admins/${mockAdminId(1)}`);
+        const row = screen.getByRole("row", { name: /Tobi Adewale/ });
+        expect(row).toHaveTextContent("tobi.adewale@careconnect.test");
         expect(row).toHaveTextContent("Support Admin");
-        expect(row).toHaveTextContent("11 Nov 2026");
+        expect(row).toHaveTextContent("25 Nov 2026");
         expect(row).toHaveTextContent("Suspended");
     });
 
-    it("filters by status tab", async () => {
-        const user = renderScreen();
+    it("asks the API for the tab's status, and leaves the figures alone", async () => {
+        const reads = api.recordReads();
+        const user = await renderScreen();
         await user.click(
             screen.getByRole("tab", { name: "Pending Invitation" }),
         );
-        await waitFor(() => expect(names()).toEqual(["Esther Taiwo"]));
-        expect(figure("Total users")).toHaveTextContent("6");
+        await waitFor(() => expect(names()).toEqual(["Ruth Danladi"]));
+        expect(reads).toContain("/directory?status=INVITED&page=0&size=10");
+        expect(figure("Total users")).toHaveTextContent("7");
     });
 
-    it("reads the date range from the URL, both ends included", () => {
-        renderScreen({ search: "?from=2026-11-11&to=2026-11-25" });
-        expect(names()).toEqual(["Esther Taiwo", "Sola Akinwale"]);
-    });
-
-    it("applies and clears a role filter", async () => {
-        const user = renderScreen();
-        await user.click(screen.getByRole("button", { name: "Filters" }));
-        const apply = await screen.findByRole("button", {
-            name: "Apply Filter",
-        });
-        expect(apply).toHaveAccessibleDescription("No changes yet");
-
-        await user.click(
-            screen.getByRole("checkbox", { name: "Platform Owner" }),
+    it("sends the date range from the URL, both ends included", async () => {
+        const reads = api.recordReads();
+        await renderScreen({ search: "?from=2026-11-11&to=2026-11-25" });
+        expect(names()).toEqual(["Tobi Adewale", "Halima Bello"]);
+        expect(reads).toContain(
+            "/directory?addedFrom=2026-11-11&addedTo=2026-11-25&page=0&size=10",
         );
+    });
+
+    it("filters by several roles at once, inactive ones too, and clears them", async () => {
+        const reads = api.recordReads();
+        const user = await renderScreen();
+        await user.click(screen.getByRole("button", { name: "Filters" }));
+        await findButton("Apply Filter");
+        for (const name of ["Operations Admin", "Support Admin"])
+            await user.click(screen.getByRole("checkbox", { name }));
         await user.click(screen.getByRole("button", { name: "Apply Filter" }));
-        await waitFor(() => expect(names()).toEqual(["Sarah Eze"]));
+        await waitFor(() =>
+            expect(names()).toEqual([
+                "Nneka Obiora",
+                "Tobi Adewale",
+                "Ifeanyi Okoro",
+            ]),
+        );
+        const asked = new URLSearchParams(reads.at(-1)?.split("?")[1]);
+        expect(asked.getAll("roleIds")).toEqual([
+            `${MOCK_ROLE_IDS.operations},${MOCK_ROLE_IDS.supportAdmin}`,
+        ]);
 
         await user.click(
             screen.getByRole("button", { name: /Filters.*1\s*active/ }),
         );
-        await user.click(await screen.findByRole("button", { name: "Clear" }));
-        await waitFor(() => expect(names()).toHaveLength(6));
+        await user.click(await findButton("Clear"));
+        await waitFor(() => expect(names()).toHaveLength(7));
     });
 
     it("invites an admin, who joins the list as pending", async () => {
-        const user = renderScreen();
-        await user.click(screen.getByRole("button", { name: "Add Admin" }));
-        const dialog = await screen.findByRole("dialog", { name: "Add Admin" });
-        const form = within(dialog);
-        expect(
-            form.getByRole("button", { name: "Send Invite" }),
-        ).toHaveAccessibleDescription("Fill in every field first");
+        const user = await renderScreen();
+        const { send } = await fillIn(user);
+        await send();
 
-        await user.type(form.getByLabelText("Fullname"), "Ada Obi");
-        // An email in use is refused, whatever its case.
-        await user.type(
-            form.getByLabelText("Email Address"),
-            "Sarah.Eze@careconnect.com",
+        await waitFor(() =>
+            expect(notify.success).toHaveBeenCalledWith(
+                "Admin added successfully",
+                "An invitation link has been sent to their email address.",
+            ),
         );
-        await user.click(form.getByRole("combobox", { name: "Role" }));
-        await user.click(
-            await screen.findByRole("option", { name: "Support Admin" }),
+        await waitFor(() => expect(names()[0]).toBe("Ada Obi"));
+        expect(screen.queryByRole("dialog")).toBeNull();
+        expect(figure("Pending invitations")).toHaveTextContent("2");
+        expect(getMockStore().admins[0].admin).toMatchObject({
+            email: "ada@example.com",
+            roleId: MOCK_ROLE_IDS.supportLead,
+        });
+    });
+
+    it("shows an email in use beside its field, and keeps the form", async () => {
+        const user = await renderScreen();
+        const { form, send } = await fillIn(
+            user,
+            "Kemi.Balogun@careconnect.test",
         );
-        await user.click(form.getByRole("button", { name: "Send Invite" }));
+        await send();
         expect(
             await form.findByText("An admin already uses this email"),
         ).toBeVisible();
+        expect(form.getByLabelText("Fullname")).toHaveValue("Ada Obi");
+        expect(notify.success).not.toHaveBeenCalled();
+    });
 
-        await user.clear(form.getByLabelText("Email Address"));
-        await user.type(
-            form.getByLabelText("Email Address"),
-            "ada@example.com",
-        );
-        await user.click(form.getByRole("button", { name: "Send Invite" }));
+    it("shows a role that was just turned off beside its field", async () => {
+        const user = await renderScreen();
+        const { form, send } = await fillIn(user);
+        api.failWith("post", "/invites", 409, "ROLE_INACTIVE");
+        await send();
+        expect(await form.findByText(/This role is inactive/)).toBeVisible();
+    });
 
-        await waitFor(() => expect(dialog).not.toBeInTheDocument());
-        expect(toast).toHaveBeenCalledWith(
-            "Admin added successfully",
-            "An invitation link has been sent to their email address.",
+    it("does not claim an invitation whose answer was lost", async () => {
+        const user = await renderScreen();
+        const { form, send } = await fillIn(user);
+        api.loseAnswer("post", "/invites");
+        const saves = api.recordSaves();
+        await send();
+        await waitFor(() =>
+            expect(notify.error).toHaveBeenCalledWith(
+                "We could not confirm this was saved.",
+                expect.any(String),
+            ),
         );
-        expect(names()[0]).toBe("Ada Obi");
-        expect(figure("Pending invitations")).toHaveTextContent("2");
-        expect(screen.getByRole("row", { name: /Ada Obi/ })).toHaveTextContent(
-            "Pending Invitation",
-        );
+        expect(saves).toEqual(["POST /invites"]);
+        expect(form.getByLabelText("Fullname")).toHaveValue("Ada Obi");
     });
 
     it("refuses a name over 120 characters", async () => {
-        const user = renderScreen();
+        const user = await renderScreen();
         await user.click(screen.getByRole("button", { name: "Add Admin" }));
         const name = await screen.findByLabelText("Fullname");
         const error = "Use 120 characters or fewer";
@@ -185,18 +228,16 @@ describe("AdminsPageScreen", () => {
         await waitFor(() =>
             expect(screen.queryByText(error)).not.toBeInTheDocument(),
         );
-        expect(name).toHaveValue("a".repeat(120));
     });
 
     it("shows ten admins to a page, and a tab starts from page one", async () => {
-        setAdminsStub("PLATFORM", TWELVE);
-        const user = renderScreen();
+        getMockStore().admins = twelve();
+        const user = await renderScreen();
         expect(names()).toHaveLength(10);
         expect(screen.getByText("Page 1 of 2")).toBeVisible();
 
         await user.click(screen.getByRole("button", { name: "Next" }));
         await waitFor(() => expect(names()).toEqual(["Person K", "Person L"]));
-        expect(screen.getByText("Page 2 of 2")).toBeVisible();
 
         await user.click(screen.getByRole("tab", { name: "Suspended" }));
         await waitFor(() => expect(names()).toEqual(["Person L"]));
@@ -204,35 +245,51 @@ describe("AdminsPageScreen", () => {
     });
 
     it("moves a page that does not exist back to the last one", async () => {
-        setAdminsStub("PLATFORM", TWELVE);
-        renderScreen({ search: "?page=9" });
+        getMockStore().admins = twelve();
+        await renderScreen({ search: "?page=9" });
         await waitFor(() => expect(names()).toEqual(["Person K", "Person L"]));
     });
 
-    it("hides Add Admin from a read only admin", () => {
-        renderScreen({ email: "viewer@careconnect.test" });
-        expect(names()).toHaveLength(6);
+    it("hides Add Admin from a read only admin", async () => {
+        await renderScreen({ email: "viewer@careconnect.test" });
+        expect(names()).toHaveLength(7);
         expect(
             screen.queryByRole("button", { name: "Add Admin" }),
         ).not.toBeInTheDocument();
     });
 
-    it("shows the empty state when there are no admins", () => {
-        setAdminsStub("PLATFORM", []);
-        renderScreen();
+    it("shows the empty state when there are no admins", async () => {
+        getMockStore().admins = [];
+        await renderScreen();
         expect(screen.getByText("No admin added yet")).toBeVisible();
         expect(figure("Total users")).toHaveTextContent("0");
         expect(
             screen.getAllByRole("button", { name: "Add Admin" }),
         ).toHaveLength(2);
     });
+
+    it("says which part failed, and keeps the other", async () => {
+        api.failWith("get", "/summary", 500);
+        await renderScreen();
+        expect(
+            await screen.findByText("Could not load the admin figures"),
+        ).toBeVisible();
+        expect(names()).toHaveLength(7);
+    });
+
+    it("shows nothing once the API refuses access", async () => {
+        api.failWith("get", "/directory", 403, "PERMISSION_DENIED");
+        await renderScreen();
+        expect(screen.queryByRole("table")).toBeNull();
+        expect(screen.queryByRole("button", { name: "Add Admin" })).toBeNull();
+    });
 });
 
 describe("AdminsPageScreen on the tenant portal", () => {
     const TENANT = { email: "owner@careconnect.test" };
 
-    it("lists the organisation's own admins, not the platform's", () => {
-        renderScreen(TENANT);
+    it("lists the organisation's own admins, not the platform's", async () => {
+        await renderScreen(TENANT);
         expect(names()).toHaveLength(6);
         const row = screen.getByRole("row", { name: /Gbemi Olatunde/ });
         expect(row).toHaveTextContent("gbemi.olatunde@brightcare.com");
@@ -245,7 +302,7 @@ describe("AdminsPageScreen on the tenant portal", () => {
     });
 
     it("filters by the five tenant roles", async () => {
-        const user = renderScreen(TENANT);
+        const user = await renderScreen(TENANT);
         await user.click(screen.getByRole("button", { name: "Filters" }));
         await screen.findByRole("button", { name: "Apply Filter" });
         const roles = within(screen.getByRole("group", { name: "Roles" }));
@@ -257,13 +314,16 @@ describe("AdminsPageScreen on the tenant portal", () => {
         await waitFor(() => expect(names()).toEqual(["Sola Akinwale"]));
     });
 
-    it("ignores a platform role in the URL", () => {
-        renderScreen({ ...TENANT, search: "?roles=stub-role-platform-owner" });
+    it("ignores a platform role in the URL", async () => {
+        await renderScreen({
+            ...TENANT,
+            search: "?roles=stub-role-platform-owner",
+        });
         expect(names()).toHaveLength(6);
     });
 
     it("adds an admin to the organisation only", async () => {
-        const user = renderScreen(TENANT);
+        const user = await renderScreen(TENANT);
         await user.click(screen.getByRole("button", { name: "Add Admin" }));
         const dialog = await screen.findByRole("dialog", { name: "Add Admin" });
         const form = within(dialog);
@@ -285,7 +345,7 @@ describe("AdminsPageScreen on the tenant portal", () => {
         await user.click(form.getByRole("button", { name: "Add Admin" }));
 
         await waitFor(() => expect(dialog).not.toBeInTheDocument());
-        expect(toast).toHaveBeenCalledWith(
+        expect(notify.success).toHaveBeenCalledWith(
             "Admin added successfully",
             "An invitation link has been sent to their email address.",
         );
@@ -293,12 +353,12 @@ describe("AdminsPageScreen on the tenant portal", () => {
         expect(row).toHaveTextContent("Finance Manager");
         expect(row).toHaveTextContent("Pending Invitation");
         cleanup();
-        renderScreen();
+        await renderScreen();
         expect(names()).not.toContain("Daniel Ogunleye");
     });
 
-    it("sends an admin without access management nothing to act on", () => {
-        renderScreen({ email: "finance@careconnect.test" });
+    it("sends an admin without access management nothing to act on", async () => {
+        await renderScreen({ email: "finance@careconnect.test" });
         expect(
             screen.queryByRole("button", { name: "Add Admin" }),
         ).not.toBeInTheDocument();

@@ -46,3 +46,23 @@ describe("adminsApi.active", () => {
         expect(asked).toHaveLength(1);
     });
 });
+
+describe("adminsApi.invite", () => {
+    it("never passes on the dev invitation link", async () => {
+        server.use(
+            http.post("*/sys/admins/invites", () =>
+                HttpResponse.json({
+                    emailSent: true,
+                    devInviteLink: "https://example.com/secret",
+                }),
+            ),
+        );
+        expect(
+            await adminsApi.invite({
+                fullName: "Ada Obi",
+                email: "ada@example.com",
+                roleId: "role",
+            }),
+        ).toEqual({ emailSent: true });
+    });
+});

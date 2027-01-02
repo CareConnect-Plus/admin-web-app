@@ -1,3 +1,4 @@
+import type { PlatformAdminDetail } from "@/features/admins/types";
 import type { Announcement } from "@/features/announcements/types";
 import type { PlanRate } from "@/features/billing/types";
 import type { HealthReport } from "@/features/monitoring/types";
@@ -7,6 +8,7 @@ import type { Plan } from "@/features/plans/types";
 import type { AssignedUser, RoleDetail } from "@/features/roles/types";
 import type { SessionDetail } from "@/features/sessions/types";
 import type { Portal } from "@/lib/api/types";
+import { seedAdmins } from "@/mocks/fixtures/admins";
 import {
     seedAnnouncements,
     seedTemplates,
@@ -76,6 +78,8 @@ export type MockStore = {
     chats: MockChats;
     /** Every organisation on the platform, newest first (spec 0029). */
     tenants: MockTenant[];
+    /** The platform's own admins, newest first (spec 0028). */
+    admins: PlatformAdminDetail[];
     /** Platform announcements, newest first (spec 0026). */
     announcements: Announcement[];
     /** The wording of the automated emails (spec 0026). */
@@ -101,6 +105,7 @@ function seed(): MockStore {
         health: seedHealth(),
         chats: seedChats(),
         tenants: seedTenants(),
+        admins: seedAdmins(),
         announcements: seedAnnouncements(),
         templates: seedTemplates(),
         liveMapOpenedAt: null,

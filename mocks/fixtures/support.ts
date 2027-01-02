@@ -1,4 +1,3 @@
-import type { PlatformAdmin } from "@/features/admins/types";
 import type {
     EscalatedTicket,
     EscalatedTicketDetail,
@@ -9,6 +8,7 @@ import type {
     SupportTicket,
     SupportTicketDetail,
 } from "@/features/support/types";
+import { mockAdminId } from "@/mocks/fixtures/admins";
 
 /*
  * STUB: made up tickets for the mock `support` group: an organisation's own
@@ -58,6 +58,7 @@ export const ticketEvent = (
     at: fromNow(minutes),
 });
 
+/** The same four people are active platform admins in `fixtures/admins.ts`. */
 const NAMES = ["Chidinma Eze", "Kemi Balogun", "Ifeanyi Okoro", "Halima Bello"];
 
 /** The organisation's active admins. */
@@ -66,29 +67,6 @@ export const MOCK_AGENTS: PickerOption[] = NAMES.map((name, i) => ({
     name,
     detail: null,
 }));
-
-const admin = (
-    n: number,
-    fullName: string,
-    status: PlatformAdmin["status"] = "ACTIVE",
-): PlatformAdmin => ({
-    id: uuid(8, 30_000 + n),
-    adminId: `ADM-${String(n + 1).padStart(5, "0")}`,
-    fullName,
-    email: `${fullName.toLowerCase().replace(" ", ".")}@careconnect.test`,
-    avatarUrl: null,
-    roleId: null,
-    roleName: "Support Lead",
-    status,
-    lastLoginAt: null,
-    createdAt: "2026-10-01T09:00:00Z",
-});
-/** Platform admins. Only the active ones can take a ticket. */
-export const MOCK_PLATFORM_ADMINS: PlatformAdmin[] = [
-    ...NAMES.map((name, i) => admin(i, name)),
-    admin(4, "Tobi Adewale", "SUSPENDED"),
-    admin(5, "Ruth Danladi", "INVITED"),
-];
 
 // --- The organisation's queue ---
 
@@ -295,7 +273,7 @@ type EscalatedSeed = {
     summary: string;
     type: NonNullable<EscalatedTicket["escalationType"]>;
     status: EscalatedTicket["status"];
-    /** Which of `MOCK_PLATFORM_ADMINS` holds it. */
+    /** Which of `NAMES` holds it, as a platform admin. */
     engineer?: number;
     sla: NonNullable<EscalatedTicket["slaStatus"]>;
     /** Minutes from now; negative is in the past. */
@@ -308,8 +286,8 @@ function escalatedTicket(seed: EscalatedSeed): EscalatedTicketDetail {
     const engineer =
         seed.engineer === undefined
             ? null
-            : MOCK_PLATFORM_ADMINS[seed.engineer];
-    const who = engineer?.fullName ?? "Platform team";
+            : { id: mockAdminId(seed.engineer), name: NAMES[seed.engineer] };
+    const who = engineer?.name ?? "Platform team";
     const started = seed.status === "OPEN" ? null : seed.escalated + 40;
     const resolved = seed.resolution ? seed.due - HOUR : null;
     return {
@@ -321,7 +299,7 @@ function escalatedTicket(seed: EscalatedSeed): EscalatedTicketDetail {
             subject: seed.subject,
             escalationType: seed.type,
             engineerId: engineer?.id ?? null,
-            engineerName: engineer?.fullName ?? null,
+            engineerName: engineer?.name ?? null,
             status: seed.status,
             slaDueAt: fromNow(seed.due),
             slaStatus: seed.sla,

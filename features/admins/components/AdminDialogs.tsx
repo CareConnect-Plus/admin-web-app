@@ -12,6 +12,7 @@ import { TextField } from "@/components/form/text-field";
 import { TextareaField } from "@/components/form/textarea-field";
 import { useDialogAction } from "@/components/patterns/dialogs/action-dialog";
 import { DisabledReason } from "@/components/patterns/disabled-reason";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
     Dialog,
@@ -27,18 +28,21 @@ import {
     type AdminFormInput,
     type AdminFormValues,
 } from "@/features/admins/hooks/useAdminFormController";
+import type { RoleChoices } from "@/features/admins/hooks/useAdminRoles";
+import { useAdminStatusController } from "@/features/admins/hooks/useAdminStatusController";
 import {
     ADMIN_STATUS_DETAILS_MAX,
-    useAdminStatusController,
-    type AdminStatusInput,
-} from "@/features/admins/hooks/useAdminStatusController";
-import {
-    ADMIN_ROLES_STUB,
     DEACTIVATION_REASONS,
+    scheduledWord,
     SUSPENSION_REASONS,
-} from "@/features/admins/stubs/admins";
+} from "@/features/admins/rules";
+import type {
+    AdminStatusReason,
+    ScheduledStatus,
+} from "@/features/admins/types";
 import type { Portal } from "@/lib/api/types";
-import { toIsoDate } from "@/lib/format";
+import { formatDate, toIsoDate } from "@/lib/format";
+import type { SaveResult } from "@/lib/saving";
 import { cn } from "@/lib/utils";
 
 /** This Figma draws 48px controls with a 6px radius, 4px under the label. */
@@ -69,7 +73,9 @@ function AdminDialog<Values extends object>({
     actionLabel,
     destructive = false,
     blockedReason,
+    error,
     children,
+    after,
 }: AdminDialogProps & {
     /** 614px with 48px buttons (Add Admin), instead of 400px with 44px ones. */
     wide?: boolean;
@@ -80,7 +86,11 @@ function AdminDialog<Values extends object>({
     actionLabel: string;
     destructive?: boolean;
     blockedReason: string | null;
+    /** Why the save was refused, when no single field owns it. */
+    error: string | null;
     children: React.ReactNode;
+    /** A dialog that opens over this one. */
+    after?: React.ReactNode;
 }) {
     const { finalFocus } = useDialogAction({
         open,
@@ -128,6 +138,7 @@ function AdminDialog<Values extends object>({
                     </DialogDescription>
                 </DialogHeader>
                 <Form formik={formik} className={wide ? "gap-6" : "gap-4"}>
+                    {error && <Alert tone="danger">{error}</Alert>}
                     {children}
                     <DialogFooter
                         className={cn(
@@ -153,6 +164,7 @@ function AdminDialog<Values extends object>({
                         )}
                     </DialogFooter>
                 </Form>
+                {after}
             </DialogContent>
         </Dialog>
     );
@@ -166,6 +178,9 @@ const ADD_COPY: Record<
         namePlaceholder: string;
         rolePlaceholder: string;
         action: string;
+        editDescription: string;
+        /** Why Save Changes waits while nothing has changed. */
+        unchanged: string;
     }
 > = {
     PLATFORM: {
@@ -174,6 +189,9 @@ const ADD_COPY: Record<
         namePlaceholder: "Enter staff full name",
         rolePlaceholder: "Select staff role",
         action: "Send Invite",
+        editDescription:
+            "Change this admin’s name, or the role that decides what they can access on the CareConnect platform.",
+        unchanged: "Change the name or the role first",
     },
     TENANT: {
         description:
@@ -181,68 +199,94 @@ const ADD_COPY: Record<
         namePlaceholder: "Enter full name",
         rolePlaceholder: "Select role",
         action: "Add Admin",
+        editDescription:
+            "Change the role that decides what this admin can access on the CareConnect platform.",
+        unchanged: "Choose a different role first",
     },
 };
 
 /**
  * Add Admin (platform Figma nodes 4604:140702 and 4604:140729, tenant
- * 4458:42178 and 4458:42205). With `admin` it is
- * Edit Admin, which the Figma does not draw: the contract only lets a role
- * change, so the name and email are locked. Closes once `onSave` resolves.
+ * 4458:42178 and 4458:42205). With `admin` it is Edit Admin, which the Figma
+ * does not draw. The email never changes, and the tenant contract lets only the
+ * role change. Closes once `onSave` has saved.
  */
 export function AdminFormDialog({
     portal,
+    roles,
     admin,
     takenEmails = [],
     onSave,
+    after,
     ...dialog
 }: AdminDialogProps & {
     portal: Portal;
-    admin?: AdminFormValues;
+    roles: RoleChoices;
+    /** The admin as they were when the form opened. */
+    admin?: AdminFormValues & { roleName: string | null };
     takenEmails?: readonly string[];
-    onSave: (input: AdminFormInput) => Promise<void>;
+    onSave: (input: AdminFormInput) => Promise<SaveResult>;
+    after?: React.ReactNode;
 }) {
     const copy = ADD_COPY[portal];
-    const { formik, isLoading } = useAdminFormController({
-        initialValues: admin ?? EMPTY_ADMIN_FORM,
+    const saved = admin && {
+        fullName: admin.fullName,
+        email: admin.email,
+        roleId: admin.roleId,
+    };
+    const { formik, formError, isLoading } = useAdminFormController({
+        initialValues: saved ?? EMPTY_ADMIN_FORM,
         takenEmails,
         onSave: async input => {
-            await onSave(input);
-            dialog.onOpenChange(false);
-            formik.resetForm();
+            const result = await onSave(input);
+            if (result === "saved") {
+                dialog.onOpenChange(false);
+                formik.resetForm();
+            }
+            return result;
         },
     });
     const { fullName, email, roleId } = formik.values;
     const filled = Boolean(fullName.trim() && email.trim() && roleId);
+    const unchanged =
+        roleId === admin?.roleId && fullName.trim() === admin?.fullName.trim();
+    const options = roles.active.map(({ id, name }) => ({
+        value: id,
+        label: name,
+    }));
+    // The role they hold stays on offer, even when it is no longer active.
+    if (admin?.roleId && !options.some(({ value }) => value === admin.roleId))
+        options.push({
+            value: admin.roleId,
+            label: admin.roleName ?? "Current role",
+        });
 
     return (
         <AdminDialog
             {...dialog}
             wide
             title={admin ? "Edit Admin" : "Add Admin"}
-            description={
-                admin
-                    ? "Change the role that decides what this admin can access on the CareConnect platform."
-                    : copy.description
-            }
+            description={admin ? copy.editDescription : copy.description}
             formik={formik}
             isLoading={isLoading}
             actionLabel={admin ? "Save Changes" : copy.action}
             blockedReason={
                 admin
-                    ? roleId === admin.roleId
-                        ? "Choose a different role first"
+                    ? unchanged
+                        ? copy.unchanged
                         : null
                     : filled
                       ? null
                       : "Fill in every field first"
             }
+            error={formError}
+            after={after}
         >
             <TextField
                 label="Fullname"
                 placeholder={copy.namePlaceholder}
                 autoComplete="off"
-                disabled={Boolean(admin)}
+                disabled={Boolean(admin) && portal === "TENANT"}
                 className={FIELD_CLASS}
                 field={formik.getFieldProps("fullName")}
                 meta={formik.getFieldMeta("fullName")}
@@ -260,10 +304,8 @@ export function AdminFormDialog({
             <SelectField
                 label="Role"
                 placeholder={copy.rolePlaceholder}
-                options={ADMIN_ROLES_STUB[portal].map(({ id, name }) => ({
-                    value: id,
-                    label: name,
-                }))} // STUB: becomes the portal's active roles
+                hint={roles.hint}
+                options={options}
                 className={FIELD_CLASS}
                 field={formik.getFieldProps("roleId")}
                 meta={formik.getFieldMeta("roleId")}
@@ -295,22 +337,28 @@ const STATUS_COPY = {
 /**
  * Suspend Admin (Figma nodes 4604:140427 and 4604:140479) and Deactivate
  * Admin (4604:140453 and 4604:140505), the same on the tenant portal
- * (4642:173621 to 4642:173699). Closes once `onSave` resolves.
+ * (4642:173621 to 4642:173699). Closes once `onSave` has saved.
  */
 export function AdminStatusDialog({
     action,
+    scheduled,
     onSave,
     ...dialog
 }: AdminDialogProps & {
     action: keyof typeof STATUS_COPY;
-    onSave: (input: AdminStatusInput) => Promise<void>;
+    /** A change already waiting, which a new one replaces. */
+    scheduled: ScheduledStatus | null;
+    onSave: (input: AdminStatusReason) => Promise<SaveResult>;
 }) {
     const copy = STATUS_COPY[action];
-    const { formik, isLoading } = useAdminStatusController({
+    const { formik, refused, isLoading } = useAdminStatusController({
         onSave: async input => {
-            await onSave(input);
-            dialog.onOpenChange(false);
-            formik.resetForm();
+            const result = await onSave(input);
+            if (result === "saved") {
+                dialog.onOpenChange(false);
+                formik.resetForm();
+            }
+            return result;
         },
     });
     const { reason, effectiveDate } = formik.values;
@@ -329,7 +377,13 @@ export function AdminStatusDialog({
                     ? null
                     : "Choose a reason and an effective date first"
             }
+            error={refused}
         >
+            {scheduled && (
+                <Alert tone="warning">
+                    {`Scheduling this replaces the ${scheduledWord(scheduled.status).toLowerCase()} planned${scheduled.effectiveDate ? ` for ${formatDate(scheduled.effectiveDate)}` : ""}.`}
+                </Alert>
+            )}
             <SelectField
                 label={copy.reasonLabel}
                 placeholder="Select reason"
