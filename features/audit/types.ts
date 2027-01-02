@@ -24,3 +24,6 @@ export type AuditRecord = Domain<
     "sessionId" | "userAgent" | "note",
     { event: AuditEvent; changes: AuditChange[] }
 >;
+
+/** The values the event and entity filters offer. */
+export type AuditFilters = Domain<Schema<"Filters">>;

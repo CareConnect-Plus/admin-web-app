@@ -1,64 +1,41 @@
 "use client";
 
+import { TableSearch } from "@/components/patterns/data-table";
 import { DisabledReason } from "@/components/patterns/disabled-reason";
 import { Button } from "@/components/ui/button";
-import {
-    tableFilter,
-    type FilterValues,
-} from "@/components/patterns/data-table";
 import { entityTypeLabel } from "@/features/audit/components/auditText";
+import type { ActorChoice } from "@/features/audit/hooks/useActorChoices";
 import { ResetIcon } from "@/features/audit/icons";
 import {
-    AUDIT_ACTORS_STUB,
-    AUDIT_ENTITY_TYPES,
-    AUDIT_EVENT_TYPES,
-} from "@/features/audit/stubs/auditLog";
+    auditWindow,
+    type AuditFilterValues,
+} from "@/features/audit/lib/filters";
+import type { AuditFilters } from "@/features/audit/types";
 import { FilterSelect } from "@/features/reports/components/ReportBits";
 import { CustomRangePicker } from "@/features/reports/components/satisfaction/CustomRangePicker";
-import { lastDays, type DateWindow } from "@/features/reports/lib/period";
+import { lastDays } from "@/features/reports/lib/period";
 import { humanizeEnum } from "@/lib/format";
 
-/** ASSUMED: the Figma shows only the closed control, on "All time" (spec 0020). */
-const PERIOD_DAYS = { "7d": 7, "30d": 30, "90d": 90 } as const;
+/**
+ * Stands for "no filter" in a select, whose value cannot be null. The leading
+ * space keeps it apart from any value a link or the API can hold.
+ */
+const ALL = " all";
 
-export const AUDIT_FILTERS = {
-    event: tableFilter.oneOf(AUDIT_EVENT_TYPES),
-    actor: tableFilter.id(),
-    entity: tableFilter.oneOf(AUDIT_ENTITY_TYPES),
-    period: tableFilter.oneOf(["7d", "30d", "90d", "custom"]),
-    range: tableFilter.isoDateRange(),
-};
-
-export type AuditFilterValues = FilterValues<typeof AUDIT_FILTERS>;
-
-/** The days the date filter covers, or null for all time. */
-export function auditWindow({
-    period,
-    range,
-}: Pick<AuditFilterValues, "period" | "range">): DateWindow | null {
-    if (period === null) return null;
-    if (period === "custom") return range ?? lastDays(30);
-    return lastDays(PERIOD_DAYS[period]);
-}
-
-/** Stands for "no filter" in a select, whose value cannot be null. */
-const ALL = "all";
-
-const EVENT_OPTIONS = [
-    { value: ALL as typeof ALL, label: "All event types" },
-    ...AUDIT_EVENT_TYPES.map(value => ({ value, label: humanizeEnum(value) })),
-];
-const ACTOR_OPTIONS = [
-    { value: ALL, label: "All actors" },
-    ...AUDIT_ACTORS_STUB.map(({ id, name }) => ({ value: id, label: name })),
-];
-const ENTITY_OPTIONS = [
-    { value: ALL as typeof ALL, label: "All entity types" },
-    ...AUDIT_ENTITY_TYPES.map(value => ({
+/** The API's values, and the chosen one even when the API does not list it. */
+const optionsOf = (
+    all: string,
+    values: readonly string[],
+    chosen: string,
+    label: (value: string) => string,
+) => [
+    { value: ALL, label: all },
+    ...[...new Set(chosen ? [...values, chosen] : values)].map(value => ({
         value,
-        label: entityTypeLabel(value),
+        label: label(value),
     })),
 ];
+
 const PERIOD_OPTIONS = [
     { value: ALL, label: "All time" },
     { value: "7d", label: "Last 7 days" },
@@ -73,15 +50,27 @@ const SELECT_CLASS =
 
 const orNull = <V extends string>(value: V | typeof ALL) =>
     value === ALL ? null : (value as V);
+const orBlank = (value: string) => (value === ALL ? "" : value);
 
-/** The four filters above the log, and Reset. */
+/** The search box and the four filters above the log, and Reset. */
 export function AuditFilterBar({
+    search,
+    onSearch,
     values,
+    choices,
+    actors,
     onChange,
     onReset,
     logIsEmpty,
 }: {
+    /** The text in the search box. */
+    search: string;
+    onSearch: (search: string) => void;
     values: AuditFilterValues;
+    /** What the API lists. Missing until it has been read. */
+    choices: AuditFilters | undefined;
+    /** Null hides the actor filter. */
+    actors: readonly ActorChoice[] | null;
     onChange: (values: Partial<AuditFilterValues>) => void;
     onReset: () => void;
     /** No event was ever recorded, so there is nothing to filter. */
@@ -107,25 +96,46 @@ export function AuditFilterBar({
             aria-label="Filters"
             className="border-border bg-card flex flex-wrap items-end gap-4 rounded-md border px-5.75 py-3.75"
         >
+            {/* Not in the Figma, so it takes a row of its own. */}
+            <div className="w-full">
+                <TableSearch
+                    label="Search audit log"
+                    placeholder="Search audit log"
+                    value={search}
+                    onChange={onSearch}
+                />
+            </div>
             <FilterSelect
                 label="Event Types"
-                value={values.event ?? ALL}
-                options={EVENT_OPTIONS}
-                onChange={value => onChange({ event: orNull(value) })}
+                value={values.event || ALL}
+                options={optionsOf(
+                    "All event types",
+                    choices?.events ?? [],
+                    values.event,
+                    humanizeEnum,
+                )}
+                onChange={value => onChange({ event: orBlank(value) })}
                 className={SELECT_CLASS}
             />
-            <FilterSelect
-                label="Actors"
-                value={values.actor ?? ALL}
-                options={ACTOR_OPTIONS}
-                onChange={value => onChange({ actor: orNull(value) })}
-                className={SELECT_CLASS}
-            />
+            {actors && (
+                <FilterSelect
+                    label="Actors"
+                    value={values.actor ?? ALL}
+                    options={[{ value: ALL, label: "All actors" }, ...actors]}
+                    onChange={value => onChange({ actor: orNull(value) })}
+                    className={SELECT_CLASS}
+                />
+            )}
             <FilterSelect
                 label="Affected Entity"
-                value={values.entity ?? ALL}
-                options={ENTITY_OPTIONS}
-                onChange={value => onChange({ entity: orNull(value) })}
+                value={values.entity || ALL}
+                options={optionsOf(
+                    "All entity types",
+                    choices?.entities ?? [],
+                    values.entity,
+                    entityTypeLabel,
+                )}
+                onChange={value => onChange({ entity: orBlank(value) })}
                 className={SELECT_CLASS}
             />
             <FilterSelect

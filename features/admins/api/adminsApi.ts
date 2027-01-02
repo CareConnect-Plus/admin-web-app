@@ -23,8 +23,8 @@ const path = (...parts: string[]) =>
 const PAGE_SIZE = 100;
 
 export type AdminListParams = {
-    /** Every status when left out. */
-    status?: PlatformAdminStatus;
+    /** Every status when left out, as with "ALL". */
+    status?: PlatformAdminStatus | "ALL";
     roleIds?: readonly string[];
     /** The days they were added, both included. */
     addedFrom?: IsoDate;
@@ -58,12 +58,18 @@ export const adminsApi = {
         return data;
     },
 
-    /** Every active platform admin. The endpoint pages, so this reads on. */
-    async active(signal?: AbortSignal): Promise<PlatformAdmin[]> {
+    /**
+     * Every platform admin with this status. The endpoint pages, so this reads
+     * on.
+     */
+    async everyone(
+        status: PlatformAdminStatus | "ALL",
+        signal?: AbortSignal,
+    ): Promise<PlatformAdmin[]> {
         const admins: PlatformAdmin[] = [];
         for (let page = 0, pages = 1; page < pages; page += 1) {
             const data = await adminsApi.list(
-                { status: "ACTIVE", page, size: PAGE_SIZE },
+                { status, page, size: PAGE_SIZE },
                 signal,
             );
             admins.push(...data.items);

@@ -1,78 +1,47 @@
 import type { AuditChange, AuditRecord } from "@/features/audit/types";
+import { mockAdminId } from "@/mocks/fixtures/admins";
 
 /*
- * STUB: the platform audit log until its endpoints are connected (spec 0020).
- * The first six records are the Figma's; the rest repeat them further back so
- * the paging can be used. Replace this module with the audit log queries.
+ * STUB: a made up platform audit log for the mock `monitoring` group (spec
+ * 0020), newest first. The actors are the mock platform admins, so the actor
+ * filter finds their events. Fixture data only, never real people.
  */
-
-// STUB: becomes the filter values endpoint.
-// ASSUMED: the wire codes. The contract types them as plain strings.
-export const AUDIT_EVENT_TYPES = [
-    "THRESHOLD_CHANGE",
-    "TENANT_SUSPENDED",
-    "ADMIN_DEACTIVATED",
-    "RENEWAL_EXTENDED",
-    "PLAN_UPDATED",
-    "TENANT_PROVISIONED",
-] as const;
-
-// STUB: becomes the filter values endpoint.
-export const AUDIT_ENTITY_TYPES = [
-    "PLATFORM_CONFIG",
-    "TENANT",
-    "ADMIN",
-    "PLAN",
-] as const;
 
 type Actor = { id: string; name: string; role: string };
 
-const AMINA: Actor = {
-    id: "a0000000-0000-4000-8000-000000000001",
-    name: "Amina Okafor",
-    role: "Platform owner",
+const CHIDINMA: Actor = {
+    id: mockAdminId(0),
+    name: "Chidinma Eze",
+    role: "Support Lead",
 };
-const CHINEDU: Actor = {
-    id: "a0000000-0000-4000-8000-000000000002",
-    name: "Chinedu Eze",
-    role: "Operations admin",
+const IFEANYI: Actor = {
+    id: mockAdminId(2),
+    name: "Ifeanyi Okoro",
+    role: "Operations Admin",
 };
-const ESTHER: Actor = {
-    id: "a0000000-0000-4000-8000-000000000003",
-    name: "Esther Taiwo",
-    role: "Operations admin",
+const HALIMA: Actor = {
+    id: mockAdminId(3),
+    name: "Halima Bello",
+    role: "Support Lead",
 };
-const ZAINAB: Actor = {
-    id: "a0000000-0000-4000-8000-000000000004",
-    name: "Dr. Zainab Musa",
-    role: "Operations admin",
-};
-
-// STUB: becomes the filter values endpoint.
-export const AUDIT_ACTORS_STUB: readonly Actor[] = [
-    AMINA,
-    CHINEDU,
-    ESTHER,
-    ZAINAB,
-];
-
-// STUB: the contract sends no photo, so real rows fall back to initials.
-export const AUDIT_ACTOR_PHOTOS_STUB: Readonly<Record<string, string>> = {
-    [AMINA.id]: "/stub/avatars/carer-1.jpg",
-    [CHINEDU.id]: "/stub/avatars/carer-3.jpg",
-    [ESTHER.id]: "/stub/avatars/carer-2.jpg",
+/** Deactivated since. */
+const NNEKA: Actor = {
+    id: mockAdminId(6),
+    name: "Nneka Obiora",
+    role: "Operations Admin",
 };
 
 type Seed = {
     at: string;
-    event: (typeof AUDIT_EVENT_TYPES)[number];
-    entity: (typeof AUDIT_ENTITY_TYPES)[number];
+    event: string;
+    entity: string;
     entityName: string;
     entityId: string | null;
     actor: Actor;
     ipAddress: string;
     sessionId: string;
     userAgent: string;
+    note?: string;
     changes: AuditChange[];
 };
 
@@ -89,7 +58,7 @@ const FIGMA_EVENTS: readonly Seed[] = [
         entity: "PLATFORM_CONFIG",
         entityName: "API Latency & Error Alert Rules",
         entityId: null,
-        actor: AMINA,
+        actor: CHIDINMA,
         ipAddress: "102.89.34.118",
         sessionId: "sess_88a41f92c0",
         userAgent: "Chrome 131 / macOS 15.2",
@@ -104,7 +73,7 @@ const FIGMA_EVENTS: readonly Seed[] = [
         entity: "TENANT",
         entityName: "Apex Domiciliary Care",
         entityId: "TEN-1011",
-        actor: CHINEDU,
+        actor: IFEANYI,
         ipAddress: "197.210.70.44",
         sessionId: "sess_41c7be0d35",
         userAgent: "Edge 131 / Windows 11",
@@ -118,11 +87,12 @@ const FIGMA_EVENTS: readonly Seed[] = [
         event: "ADMIN_DEACTIVATED",
         entity: "ADMIN",
         entityName: "Tunde Bakare",
-        entityId: null,
-        actor: ESTHER,
+        entityId: "a0000000-0000-4000-8000-000000000009",
+        actor: HALIMA,
         ipAddress: "102.89.34.118",
         sessionId: "sess_c2905ea71b",
         userAgent: "Chrome 131 / Windows 11",
+        note: "Left the company.",
         changes: [change("status", "ACTIVE", "DEACTIVATED")],
     },
     {
@@ -131,7 +101,7 @@ const FIGMA_EVENTS: readonly Seed[] = [
         entity: "TENANT",
         entityName: "Bright Care Health Services",
         entityId: "TEN-1002",
-        actor: AMINA,
+        actor: CHIDINMA,
         ipAddress: "105.112.48.209",
         sessionId: "sess_7d13f6a8e2",
         userAgent: "Safari 18 / macOS 15.2",
@@ -143,7 +113,7 @@ const FIGMA_EVENTS: readonly Seed[] = [
         entity: "PLAN",
         entityName: "Enterprise Plan",
         entityId: null,
-        actor: ZAINAB,
+        actor: NNEKA,
         ipAddress: "41.58.122.91",
         sessionId: "sess_e09b52c4d6",
         userAgent: "Firefox 133 / Ubuntu 24.04",
@@ -155,7 +125,7 @@ const FIGMA_EVENTS: readonly Seed[] = [
         entity: "TENANT",
         entityName: "Abuja Nursing Group",
         entityId: "TEN-1004",
-        actor: CHINEDU,
+        actor: IFEANYI,
         ipAddress: "197.210.70.44",
         sessionId: "sess_16fa83d79c",
         userAgent: "Edge 131 / Windows 11",
@@ -172,8 +142,9 @@ const ROUNDS = 10;
 const ROUND_DAYS = 10;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// STUB: newest first, as the endpoint returns them.
-export const AUDIT_LOG_STUB: readonly AuditRecord[] = Array.from(
+// Newest first, as the endpoint returns them.
+// ASSUMED: the event and entity codes. The contract types them as plain strings.
+export const MOCK_AUDIT_LOG: readonly AuditRecord[] = Array.from(
     { length: ROUNDS },
     (_, round) =>
         FIGMA_EVENTS.map((seed, index): AuditRecord => {
@@ -195,7 +166,7 @@ export const AUDIT_LOG_STUB: readonly AuditRecord[] = Array.from(
                 },
                 sessionId: seed.sessionId,
                 userAgent: seed.userAgent,
-                note: null,
+                note: seed.note ?? null,
                 changes: seed.changes,
             };
         }),

@@ -22,6 +22,7 @@ import { sessionsKeys } from "@/features/sessions/api/sessionsQueries";
 export const adminsKeys = {
     all: ["admins"] as const,
     active: () => [...adminsKeys.all, "active"] as const,
+    everyone: () => [...adminsKeys.all, "everyone"] as const,
     summary: () => [...adminsKeys.all, "summary"] as const,
     list: (params: AdminListParams) =>
         [...adminsKeys.all, "list", params] as const,
@@ -35,7 +36,15 @@ export const adminsQueries = {
     active: () =>
         queryOptions({
             queryKey: adminsKeys.active(),
-            queryFn: ({ signal }) => adminsApi.active(signal),
+            queryFn: ({ signal }) => adminsApi.everyone("ACTIVE", signal),
+        }),
+    /** Whatever their status, for the audit log's actors (spec 0020). */
+    everyone: () =>
+        queryOptions({
+            queryKey: adminsKeys.everyone(),
+            queryFn: ({ signal }) => adminsApi.everyone("ALL", signal),
+            networkMode: "always",
+            ...LIVE,
         }),
     summary: () =>
         queryOptions({

@@ -20,15 +20,15 @@ wording; and it has been tried on the live API. PDF export waits for the backend
 - Spec: [0020](../specs/0020-audit-log-ui/index.md)
 - [ ] Build it: `/develop audit log viewer`
     - [x] Audit log, record and empty state screens (UI only, stubbed rows)
-    - [ ] The log and the record on the API (AC-1, AC-2, AC-4, AC-5, AC-7, AC-10
+    - [x] The log and the record on the API (AC-1, AC-2, AC-4, AC-5, AC-7, AC-10
           to AC-12)
-    - [ ] Filters, actors from the admin directory, and search (AC-3, AC-8,
+    - [x] Filters, actors from the admin directory, and search (AC-3, AC-8,
           AC-9)
-    - [ ] Export the server's file (AC-6)
+    - [x] Export the server's file (AC-6)
     - [ ] Live API pass with a Super Admin login, needed before release (every
           AC)
 - [ ] Verify it: `/check verify audit log viewer`
-- [ ] Test it: `/test audit log viewer`
+- [x] Test it: `/test audit log viewer`
 - Code in `features/audit/` and `app/(admin)/audit/`.
 
 ### 30. Compliance reports

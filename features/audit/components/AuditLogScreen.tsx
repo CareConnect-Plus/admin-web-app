@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { parseAsString, useQueryState } from "nuqs";
 
@@ -8,38 +9,36 @@ import {
     DataTable,
     Pagination,
     useTableParams,
+    useTableSearch,
     type DataTableColumn,
 } from "@/components/patterns/data-table";
 import { PageHeader } from "@/components/patterns/page";
-import { EmptyState } from "@/components/patterns/states";
+import { AccessDeniedState, EmptyState } from "@/components/patterns/states";
 import { Avatar } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-    AUDIT_FILTERS,
-    AuditFilterBar,
-    auditWindow,
-} from "@/features/audit/components/AuditFilterBar";
+    auditMutations,
+    auditQueries,
+} from "@/features/audit/api/auditQueries";
+import { AuditFilterBar } from "@/features/audit/components/AuditFilterBar";
 import { AuditRecordSheet } from "@/features/audit/components/AuditRecordSheet";
-import {
-    entityLabel,
-    entityTypeLabel,
-} from "@/features/audit/components/auditText";
+import { entityLabel } from "@/features/audit/components/auditText";
+import { useActorChoices } from "@/features/audit/hooks/useActorChoices";
 import { FileSolidIcon } from "@/features/audit/icons";
 import {
-    AUDIT_ACTOR_PHOTOS_STUB,
-    AUDIT_LOG_STUB,
-} from "@/features/audit/stubs/auditLog";
-import type { AuditEvent, AuditRecord } from "@/features/audit/types";
+    AUDIT_FILTERS,
+    auditFileName,
+    isUuid,
+} from "@/features/audit/lib/filters";
+import type { AuditEvent } from "@/features/audit/types";
+import { listStatus } from "@/features/clinical/components/ClinicalList";
+import { RefreshNotice } from "@/features/clinical/components/RefreshNotice";
 import { ExportButton } from "@/features/finance/components/FinanceBits";
 import { Dash } from "@/features/reports/components/ReportBits";
-import { inWindow } from "@/features/reports/lib/period";
-import { downloadCsv, type CsvColumn } from "@/lib/csv";
-import {
-    formatDateTime,
-    formatDateTimeUtc,
-    humanizeEnum,
-    toIsoDate,
-} from "@/lib/format";
+import { isAccessDenied } from "@/lib/api/errors";
+import { downloadBlob } from "@/lib/csv";
+import { formatDateTime, humanizeEnum } from "@/lib/format";
+import { notify } from "@/lib/notify";
 
 /** Six rows per page, as in the Figma. */
 const PAGE_SIZE = 6;
@@ -50,16 +49,12 @@ function CellText({ children }: { children: React.ReactNode }) {
 }
 
 function ActorCell({ event }: { event: AuditEvent }) {
-    const { actorId, actorName, actorRole } = event;
+    const { actorName, actorRole } = event;
     if (!actorName) return <Dash label="Actor not recorded" />;
     return (
         <span className="flex items-center gap-3">
-            <Avatar
-                name={actorName}
-                src={actorId && AUDIT_ACTOR_PHOTOS_STUB[actorId]} // STUB:
-                size="md"
-                decorative
-            />
+            {/* The API sends no photo, so this shows initials. */}
+            <Avatar name={actorName} size="md" decorative />
             <span className="flex min-w-0 flex-col leading-[normal]">
                 <span className="text-base leading-[normal] font-medium">
                     {actorName}
@@ -129,36 +124,17 @@ const COLUMNS: DataTableColumn<AuditEvent>[] = [
     },
 ];
 
-const CSV_COLUMNS: CsvColumn<AuditEvent>[] = [
-    { header: "Reference", value: e => e.reference },
-    { header: "Timestamp (UTC)", value: e => formatDateTimeUtc(e.at) },
-    { header: "Timestamp (WAT)", value: e => formatDateTime(e.at) },
-    { header: "Event Type", value: e => humanizeEnum(e.event) },
-    { header: "Actor", value: e => e.actorName },
-    { header: "Actor Role", value: e => e.actorRole },
-    { header: "Affected Entity", value: e => entityLabel(e) },
-    {
-        header: "Entity Type",
-        value: e => e.entity && entityTypeLabel(e.entity),
-    },
-    { header: "IP Address", value: e => e.ipAddress },
-];
-
 /**
  * Platform Audit Log (spec 0020): every Super Admin action, newest first.
  * Read only: no control edits or removes a record. Figma nodes 4604:120011
  * (filled) and 4604:120092 (empty).
  */
-export function AuditLogScreen({
-    records = AUDIT_LOG_STUB, // STUB: becomes the audit log query
-}: {
-    records?: readonly AuditRecord[];
-}) {
+export function AuditLogScreen() {
     return (
         <div className="flex flex-col gap-8">
             {/* The filters, page and open record live in the URL. */}
             <React.Suspense fallback={<ScreenFallback />}>
-                <AuditLogContent records={records} />
+                <AuditLogContent />
             </React.Suspense>
         </div>
     );
@@ -180,37 +156,89 @@ function AuditHeader({ actions }: { actions?: React.ReactNode }) {
     );
 }
 
-/**
- * STUB: rows are filtered and paged here; the endpoint takes `event`,
- * `actorId`, `entity`, `from`, `to`, `page` and `size` instead.
- */
-function AuditLogContent({ records }: { records: readonly AuditRecord[] }) {
+/** The API filters, searches and pages. The URL holds all but the search. */
+function AuditLogContent() {
     const params = useTableParams({
         prefix: "audit",
         sortableFields: [],
         filters: AUDIT_FILTERS,
     });
+    const { filters } = params;
+    const searchBox = useTableSearch(params);
     const searchParams = useSearchParams();
     const [recordId, setRecordId] = useQueryState("record", parseAsString);
+    // Stays on the last record while the drawer slides out.
+    const [shownId, setShownId] = React.useState(recordId ?? "");
+    if (recordId !== null && recordId !== shownId) setShownId(recordId);
+    /** Once access is refused nothing is asked again, until the page is reopened. */
+    const [refused, setRefused] = React.useState(false);
 
-    const { event, actor, entity } = params.filters;
-    const window = auditWindow(params.filters);
-    const visible = records
-        .map(record => record.event)
-        .filter(
-            row =>
-                (!event || row.event === event) &&
-                (!actor || row.actorId === actor) &&
-                (!entity || row.entity === entity) &&
-                (!window || inWindow(toIsoDate(row.at), window)),
-        );
+    const list = useQuery({
+        ...auditQueries.list({
+            filters,
+            search: searchBox.search,
+            page: params.page - 1,
+            size: PAGE_SIZE,
+        }),
+        enabled: !refused,
+    });
+    const record = useQuery({
+        ...auditQueries.record(shownId),
+        enabled: !refused && recordId !== null && isUuid(shownId),
+    });
+    // The log works without these, so their failure shows nowhere.
+    const choices = useQuery({ ...auditQueries.filters(), enabled: !refused });
+    const actors = useActorChoices(filters.actor, !refused);
+    const exporting = useMutation(auditMutations.exportLog(useQueryClient()));
 
-    const totalPages = Math.ceil(visible.length / PAGE_SIZE);
+    if (
+        !refused &&
+        (isAccessDenied(list.error) || isAccessDenied(record.error))
+    )
+        setRefused(true);
+
+    const totalPages = list.data?.totalPages;
     const clamp = React.useEffectEvent((total: number) =>
         params.clampPage(total),
     );
-    React.useEffect(() => clamp(totalPages), [totalPages]);
-    const start = (params.page - 1) * PAGE_SIZE;
+    React.useEffect(() => {
+        if (totalPages !== undefined) clamp(totalPages);
+    }, [totalPages]);
+
+    if (refused)
+        return (
+            <>
+                <AuditHeader />
+                <div className="border-border bg-card rounded-xl border">
+                    <AccessDeniedState />
+                </div>
+            </>
+        );
+
+    const narrowed = params.hasActiveFilters || searchBox.search !== "";
+    /** No event was ever recorded, not only none that match. */
+    const logIsEmpty =
+        list.data?.totalItems === 0 && !list.isPlaceholderData && !narrowed;
+
+    const reset = () => {
+        searchBox.clear();
+        void params.resetFilters();
+    };
+
+    const exportFile = () =>
+        exporting.mutate(
+            // What the box says, even when the list is still catching up.
+            { filters, search: searchBox.draft.trim() },
+            {
+                onSuccess: file => {
+                    downloadBlob(auditFileName(filters), file);
+                    notify.success(
+                        "Audit log exported",
+                        "Check your downloads folder for the CSV file.",
+                    );
+                },
+            },
+        );
 
     /** The list URL as it stands, plus the record to open. */
     const recordHref = (row: AuditEvent) => {
@@ -224,30 +252,30 @@ function AuditLogContent({ records }: { records: readonly AuditRecord[] }) {
             <AuditHeader
                 actions={
                     <ExportButton
-                        onExport={() =>
-                            // STUB: becomes the export endpoint.
-                            downloadCsv(
-                                "platform-audit-log.csv",
-                                CSV_COLUMNS,
-                                visible,
-                            )
-                        }
+                        loading={exporting.isPending}
+                        onExport={exportFile}
                     />
                 }
             />
 
             <AuditFilterBar
-                values={params.filters}
+                search={searchBox.draft}
+                onSearch={searchBox.onChange}
+                values={filters}
+                choices={choices.data}
+                actors={actors}
                 onChange={params.setFilters}
-                onReset={params.resetFilters}
-                logIsEmpty={records.length === 0}
+                onReset={reset}
+                logIsEmpty={logIsEmpty}
             />
+
+            <RefreshNotice queries={[list]} retryLabel="Retry" />
 
             <section
                 aria-label="Audit events"
                 className="border-border bg-card overflow-hidden rounded-xl border pb-4"
             >
-                {records.length === 0 ? (
+                {logIsEmpty ? (
                     <NoEvents />
                 ) : (
                     <DataTable
@@ -256,16 +284,18 @@ function AuditLogContent({ records }: { records: readonly AuditRecord[] }) {
                         className="[&_td]:h-18 [&_td]:py-0 [&>div]:border-t-0"
                         label="Audit events"
                         columns={COLUMNS}
-                        data={visible.slice(start, start + PAGE_SIZE)}
+                        data={list.data?.items ?? []}
                         getRowId={row => row.id}
                         getRowHref={recordHref}
                         getRowLabel={row => row.reference}
                         {...params.tableProps}
-                        totalPages={totalPages}
+                        hasActiveFilters={narrowed}
+                        onClearFilters={reset}
+                        totalPages={totalPages ?? 0}
                         pageSize={PAGE_SIZE}
                         alwaysShowPagination
-                        status="success" // STUB: becomes toTableStatus(query)
-                        onRetry={() => {}} // STUB: becomes the query's refetch
+                        status={listStatus(list)}
+                        onRetry={() => void list.refetch()}
                         empty={{
                             icon: FileSolidIcon,
                             title: "No audit events yet",
@@ -275,8 +305,9 @@ function AuditLogContent({ records }: { records: readonly AuditRecord[] }) {
             </section>
 
             <AuditRecordSheet
-                // STUB: becomes the record query, by id.
-                record={records.find(r => r.event.id === recordId) ?? null}
+                open={recordId !== null}
+                exists={isUuid(shownId)}
+                query={record}
                 onClose={() => void setRecordId(null)}
             />
         </>

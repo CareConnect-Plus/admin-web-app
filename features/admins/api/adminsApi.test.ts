@@ -26,10 +26,10 @@ function serve(totalPages: number) {
     return asked;
 }
 
-describe("adminsApi.active", () => {
+describe("adminsApi.everyone", () => {
     it("reads every page, active admins only", async () => {
         const asked = serve(3);
-        const admins = await adminsApi.active();
+        const admins = await adminsApi.everyone("ACTIVE");
         expect(admins.map(({ id }) => id)).toEqual([
             "admin-0",
             "admin-1",
@@ -40,9 +40,15 @@ describe("adminsApi.active", () => {
         );
     });
 
+    it("asks for every status by name (spec 0020 AC-8)", async () => {
+        const asked = serve(1);
+        await adminsApi.everyone("ALL");
+        expect(asked).toEqual(["?status=ALL&page=0&size=100"]);
+    });
+
     it("asks once when there is nobody", async () => {
         const asked = serve(0);
-        expect(await adminsApi.active()).toEqual([]);
+        expect(await adminsApi.everyone("ACTIVE")).toEqual([]);
         expect(asked).toHaveLength(1);
     });
 });
