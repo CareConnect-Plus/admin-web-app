@@ -157,13 +157,10 @@ describe("PlansScreen", () => {
         expect(
             await sheet.findByText("Enter a whole number, 1 or more"),
         ).toBeVisible();
-        expect(
-            sheet.getByText("Enter the maximum active carers"),
-        ).toBeVisible();
+        expect(sent).toEqual([]);
 
         await user.clear(sheet.getByLabelText("Visit Duration Cap"));
         await user.type(sheet.getByLabelText("Visit Duration Cap"), "1");
-        await user.type(sheet.getByLabelText("Maximum Active Carers"), "50");
         await user.type(
             sheet.getByLabelText("Maximum Active Patients"),
             "1500",
@@ -177,6 +174,7 @@ describe("PlansScreen", () => {
         const created = card("Growth plan");
         expect(created).toHaveTextContent("No price yet");
         expect(created).toHaveTextContent("Max active patients: 1,500");
+        expect(created).toHaveTextContent("Max active carers: No limit");
         expect(created).toHaveTextContent("Visit duration cap: 1 hr / visit");
         expect(within(created).getByText("eMAR")).toBeInTheDocument();
         expect(figure("Total plans")).toHaveTextContent(/^5$/);
@@ -365,7 +363,12 @@ describe("PlansScreen", () => {
         // The name already ends in "plan", so the word is not repeated.
         const custom = card("Custom plan");
         expect(custom).toHaveTextContent("No price yet");
-        expect(custom).toHaveTextContent("Set under billing rates");
+        expect(
+            within(custom).getByRole("link", {
+                name: "Set under billing rates",
+            }),
+        ).toHaveAttribute("href", "/billing");
+        expect(within(open).queryByRole("link")).toBeNull();
         expect(
             within(custom)
                 .getAllByRole("listitem")
@@ -534,6 +537,17 @@ describe("PlansScreen: someone else's change", () => {
         await user.click(button("Save Changes"));
         await clash();
         await user.click(button("Save anyway"));
+        // Worked out from their version, not from what the form opened with.
+        const loss = await screen.findByRole("alertdialog", {
+            name: "Take this away from organisations?",
+        });
+        expect(loss).toHaveTextContent(
+            "Maximum active carers: from 150 to 100",
+        );
+        expect(sent).toEqual([]);
+        await user.click(
+            within(loss).getByRole("button", { name: "Save changes" }),
+        );
         await waitFor(() =>
             expect(starter()).toMatchObject({
                 name: "Starter Two",
@@ -541,6 +555,30 @@ describe("PlansScreen: someone else's change", () => {
             }),
         );
         expect(sent).toEqual([`PUT /${STARTER.id}`]);
+    });
+
+    it("keeps a feature key the app does not know, also one added meanwhile", async () => {
+        const user = await openStarter();
+        changeStarter({ features: ["EMAR", "NEW_THING"] });
+        await user.click(button("Save Changes"));
+        await clash();
+        await user.click(button("Save anyway"));
+        await waitFor(() =>
+            expect(starter()).toMatchObject({
+                name: "Starter Two",
+                features: ["EMAR", "NEW_THING"],
+            }),
+        );
+    });
+
+    it("sends nothing when an earlier save already went through", async () => {
+        const user = await openStarter();
+        changeStarter({ name: "Starter Two" });
+        await user.click(button("Save Changes"));
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+        expect(sent).toEqual([]);
+        await waitFor(() => expect(cardNames()).toContain("Starter Two plan"));
     });
 
     it("saves nothing when the plan cannot be read again", async () => {
@@ -609,6 +647,202 @@ describe("PlansScreen: someone else's change", () => {
     });
 });
 
+describe("PlansScreen: taking something away", () => {
+    const edit = async (plan: Plan, changes: Record<string, string>) => {
+        const user = await renderScreen({ plans: [plan, planOf("Other")] });
+        await user.click(button("Edit Plan, Big plan"));
+        await screen.findByRole("dialog");
+        for (const [label, value] of Object.entries(changes)) {
+            await user.clear(screen.getByLabelText(label));
+            if (value) await user.type(screen.getByLabelText(label), value);
+        }
+        return user;
+    };
+    const BIG = planOf("Big", { assignedTenants: 3, visitHoursCap: null });
+
+    it("lists the losses, and Cancel keeps the edits", async () => {
+        const user = await edit(BIG, {
+            "Visit Duration Cap": "6",
+            "Maximum Active Patients": "200",
+        });
+        await user.click(screen.getByRole("switch", { name: "eMAR" }));
+        await user.click(button("Save Changes"));
+        const dialog = await screen.findByRole("alertdialog", {
+            name: "Take this away from organisations?",
+        });
+        expect(dialog).toHaveTextContent(
+            "3 organisations are on this plan. Saving applies to them at once.",
+        );
+        expect(
+            within(dialog)
+                .getAllByRole("listitem")
+                .map(line => line.textContent),
+        ).toEqual([
+            "Visit duration cap: from no limit to 6 hrs",
+            "Maximum active patients: from 250 to 200",
+            "eMAR is switched off",
+        ]);
+
+        await user.click(
+            within(dialog).getByRole("button", { name: "Cancel" }),
+        );
+        await waitFor(() =>
+            expect(screen.queryByRole("alertdialog")).toBeNull(),
+        );
+        expect(sent).toEqual([]);
+        expect(screen.getByLabelText("Maximum Active Patients")).toHaveValue(
+            "200",
+        );
+
+        await user.click(button("Save Changes"));
+        await user.click(
+            within(await screen.findByRole("alertdialog")).getByRole("button", {
+                name: "Save changes",
+            }),
+        );
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        expect(sent).toEqual(["PUT /Big"]);
+    });
+
+    it.each([
+        ["nothing is lost", BIG, "", "300"],
+        ["nobody is on the plan", { ...BIG, assignedTenants: 0 }, "5", "200"],
+    ])("saves at once when %s", async (_, plan, carers, patients) => {
+        const user = await edit(plan, {
+            "Maximum Active Carers": carers,
+            "Maximum Active Patients": patients,
+        });
+        await user.click(button("Save Changes"));
+        await waitFor(() => expect(sent).toEqual(["PUT /Big"]));
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+});
+
+describe("PlansScreen: the loss question (AC-9)", () => {
+    const LOSS = { name: "Take this away from organisations?" };
+    /** Opens a plan with one organisation, and lowers its patient limit. */
+    const lowerPatients = async () => {
+        const user = await renderScreen({
+            plans: [planOf("Solo", { assignedTenants: 1 }), planOf("Other")],
+        });
+        await user.click(button("Edit Plan, Solo plan"));
+        const patients = await screen.findByLabelText(
+            "Maximum Active Patients",
+        );
+        await user.clear(patients);
+        await user.type(patients, "200");
+        return user;
+    };
+    const assign = (assignedTenants: number) => {
+        const store = getMockStore();
+        store.plans = store.plans.map(plan => ({ ...plan, assignedTenants }));
+    };
+
+    it("words it for one organisation, and starts on Cancel", async () => {
+        const user = await lowerPatients();
+        await user.click(button("Save Changes"));
+        const dialog = await screen.findByRole("alertdialog", LOSS);
+        expect(dialog).toHaveTextContent(
+            "1 organisation is on this plan. Saving applies to it at once.",
+        );
+        await waitFor(() =>
+            expect(
+                within(dialog).getByRole("button", { name: "Cancel" }),
+            ).toHaveFocus(),
+        );
+    });
+
+    it("counts the organisations on the plan now, not when the form opened", async () => {
+        const user = await lowerPatients();
+        assign(4);
+        await user.click(button("Save Changes"));
+        expect(await screen.findByRole("alertdialog", LOSS)).toHaveTextContent(
+            "4 organisations are on this plan.",
+        );
+    });
+
+    it("asks nothing when the last organisation left meanwhile", async () => {
+        const user = await lowerPatients();
+        assign(0);
+        await user.click(button("Save Changes"));
+        await waitFor(() => expect(sent).toEqual(["PUT /Solo"]));
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+
+    it("keeps the edits and sends nothing on Escape, with focus back on Save", async () => {
+        const user = await lowerPatients();
+        await user.click(button("Save Changes"));
+        await screen.findByRole("alertdialog", LOSS);
+        await user.keyboard("{Escape}");
+        await waitFor(() =>
+            expect(screen.queryByRole("alertdialog")).toBeNull(),
+        );
+        expect(sent).toEqual([]);
+        expect(screen.getByLabelText("Maximum Active Patients")).toHaveValue(
+            "200",
+        );
+        await waitFor(() => expect(button("Save Changes")).toHaveFocus());
+    });
+});
+
+describe("PlansScreen: a repeated name", () => {
+    const TAKEN = "Another plan already has this name";
+    const submitNew = async (name: string) => {
+        const user = await renderScreen();
+        await user.click(button("Create Plan"));
+        const sheet = within(await screen.findByRole("dialog"));
+        await user.type(sheet.getByLabelText("Plan Name"), name);
+        return () =>
+            user.click(sheet.getByRole("button", { name: "Create Plan" }));
+    };
+
+    it("is refused beside its box, whatever its capitals and spaces", async () => {
+        const submit = await submitNew(" legacy   DOMICILIARY ");
+        await submit();
+        expect(await screen.findByText(TAKEN)).toBeVisible();
+        expect(screen.getByLabelText("Plan Name")).toHaveAccessibleDescription(
+            TAKEN,
+        );
+        expect(sent).toEqual([]);
+    });
+
+    it("sends nothing when the plans cannot be read", async () => {
+        const error = vi.spyOn(notify, "error");
+        const submit = await submitNew("Growth");
+        server.use(http.get(PLANS_URL, () => HttpResponse.error()));
+        await submit();
+        await waitFor(() =>
+            expect(error).toHaveBeenCalledWith(
+                "Nothing was saved",
+                expect.any(String),
+            ),
+        );
+        expect(sent).toEqual([]);
+    });
+
+    it("only matters when the name changes", async () => {
+        const user = await renderScreen({
+            plans: [planOf("Twin"), planOf("twin", { name: "twin" })],
+        });
+        await user.click(button("Edit Plan, Twin plan"));
+        const carers = await screen.findByLabelText("Maximum Active Carers");
+        await user.type(carers, "0");
+        await user.click(button("Save Changes"));
+        await waitFor(() => expect(sent).toEqual(["PUT /Twin"]));
+    });
+
+    it("is refused when renaming a plan to another's name", async () => {
+        const user = await renderScreen();
+        await user.click(button("Edit Plan, Starter plan"));
+        const name = await screen.findByLabelText("Plan Name");
+        await user.clear(name);
+        await user.type(name, "enterprise");
+        await user.click(button("Save Changes"));
+        expect(await screen.findByText(TAKEN)).toBeVisible();
+        expect(sent).toEqual([]);
+    });
+});
+
 describe("PlansScreen: a save that fails", () => {
     const fillNewPlan = async () => {
         const user = await renderScreen();
@@ -646,6 +880,48 @@ describe("PlansScreen: a save that fails", () => {
         await waitFor(() =>
             expect(figure("Total plans")).toHaveTextContent(/^5$/),
         );
+
+        // Trying again finds the first one, so there is never a second copy.
+        await user.click(submit());
+        expect(
+            await screen.findByText("Another plan already has this name"),
+        ).toBeVisible();
+        expect(sent).toEqual(["POST "]);
+    });
+
+    it("counts a lost edit as saved when it did go through (AC-12, AC-13)", async () => {
+        const error = vi.spyOn(notify, "error");
+        const user = await renderScreen();
+        await user.click(button("Edit Plan, Starter plan"));
+        await user.type(await screen.findByLabelText("Plan Name"), " Two");
+        server.use(
+            http.put(`${PLANS_URL}/:id`, () => {
+                // It was saved, but the answer never arrives.
+                const store = getMockStore();
+                store.plans = store.plans.map(plan =>
+                    plan.id === STARTER.id
+                        ? { ...plan, name: "Starter Two" }
+                        : plan,
+                );
+                return HttpResponse.error();
+            }),
+        );
+        await user.click(button("Save Changes"));
+        await waitFor(() =>
+            expect(error).toHaveBeenCalledWith(
+                "We could not confirm this was saved.",
+                expect.any(String),
+            ),
+        );
+        expect(screen.getByLabelText("Plan Name")).toHaveValue("Starter Two");
+
+        await user.click(button("Save Changes"));
+        await waitFor(() =>
+            expect(screen.queryByLabelText("Plan Name")).toBeNull(),
+        );
+        // One request, and nobody else is blamed for the change.
+        expect(sent).toEqual([`PUT /${STARTER.id}`]);
+        expect(screen.queryByRole("alertdialog")).toBeNull();
     });
 
     it("shows a refused value beside its box", async () => {

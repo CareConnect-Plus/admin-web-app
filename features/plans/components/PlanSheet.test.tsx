@@ -100,14 +100,78 @@ describe("PlanSheet", () => {
         await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
     });
 
-    it("asks for a limit the plan does not have before it saves", async () => {
+    it("sends null for every blank limit, without adding any", async () => {
         const onSave = vi.fn(async () => "saved" as const);
-        const { user } = renderSheet(onSave, { ...STARTER, maxCarers: null });
+        const { user } = renderSheet(onSave, {
+            ...STARTER,
+            visitHoursCap: null,
+            maxCarers: null,
+            maxPatients: null,
+        });
+        for (const label of [
+            "Visit Duration Cap",
+            "Maximum Active Carers",
+            "Maximum Active Patients",
+        ]) {
+            expect(screen.getByLabelText(label)).toHaveValue("");
+            expect(screen.getByLabelText(label)).toHaveAccessibleDescription(
+                "Leave blank for no limit.",
+            );
+        }
         await user.type(name(), " Two");
         await user.click(save());
-        expect(
-            await screen.findByText("Enter the maximum active carers"),
-        ).toBeVisible();
+        await waitFor(() =>
+            expect(onSave).toHaveBeenCalledExactlyOnceWith({
+                name: "Starter Two",
+                visitHoursCap: null,
+                maxCarers: null,
+                maxPatients: null,
+                features: ["EMAR"],
+            }),
+        );
+    });
+
+    it("clears a limit the plan had by sending null (AC-5)", async () => {
+        const onSave = vi.fn(async () => "saved" as const);
+        const { user } = renderSheet(onSave);
+        await user.clear(screen.getByLabelText("Maximum Active Carers"));
+        await user.click(save());
+        await waitFor(() =>
+            expect(onSave).toHaveBeenCalledExactlyOnceWith(
+                expect.objectContaining({ maxCarers: null, maxPatients: 250 }),
+            ),
+        );
+    });
+
+    it.each(["0", "1.5", "-3", "ten"])(
+        "refuses %s as a limit, beside its box (AC-4)",
+        async value => {
+            const onSave = vi.fn(async () => "saved" as const);
+            const { user } = renderSheet(onSave);
+            const carers = screen.getByLabelText("Maximum Active Carers");
+            await user.clear(carers);
+            await user.type(carers, value);
+            await user.click(save());
+            await waitFor(() =>
+                expect(carers).toHaveAccessibleDescription(
+                    /Enter a whole number, 1 or more/,
+                ),
+            );
+            expect(onSave).not.toHaveBeenCalled();
+        },
+    );
+
+    it("needs a name that is more than spaces, and stops it at 60 characters (AC-4)", async () => {
+        const onSave = vi.fn(async () => "saved" as const);
+        const { user } = renderSheet(onSave, null);
+        await user.type(name(), "   ");
+        const create = screen.getByRole("button", { name: "Create Plan" });
+        await user.click(create);
+        expect(await screen.findByText("Enter a plan name")).toBeVisible();
         expect(onSave).not.toHaveBeenCalled();
+
+        await user.clear(name());
+        await user.type(name(), "x".repeat(61));
+        expect(name()).toHaveValue("x".repeat(60));
     });
 });

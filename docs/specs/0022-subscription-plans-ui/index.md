@@ -234,20 +234,20 @@ strand at a time.
 4. [x] Archive and Restore, satisfies **AC-6**
 5. [x] Checks before saving and lost answers (`usePlanActions`, `safety.ts`),
        satisfies **AC-12**, **AC-13**
-6. [ ] Make the limits optional: schema, hints, and `null` for a blank one.
+6. [x] Make the limits optional: schema, hints, and `null` for a blank one.
        `PlanInput` needs an override that allows null. Update the two sheet
        descriptions, satisfies **AC-4**, **AC-5**
-7. [ ] Refuse a repeated name in `usePlanActions`, from a fresh read of the
+7. [x] Refuse a repeated name in `usePlanActions`, from a fresh read of the
        list, and show it beside the box, satisfies **AC-10**
-8. [ ] Work out the losses in `safety.ts` and ask in a confirmation inside the
+8. [x] Work out the losses in `safety.ts` and ask in a confirmation inside the
        sheet, after the clash check. Keep unknown keys from the newest plan, and
        treat a plan that already matches as saved, satisfies **AC-9**,
        **AC-12**, **AC-15**
-9. [ ] Turn "Set under billing rates" into a link on `PlanCard`, satisfies
+9. [x] Turn "Set under billing rates" into a link on `PlanCard`, satisfies
        **AC-11**
 10. [ ] Put the confirmed keys in `PLAN_FEATURES` and remove the `ASSUMED` notes
         there, satisfies **AC-15**. Waits for the backend team
-11. [ ] Update `verify.md` for AC-9 to AC-15, satisfies **AC-9** to **AC-15**
+11. [x] Update `verify.md` for AC-9 to AC-15, satisfies **AC-9** to **AC-15**
 
 ## Consequences
 

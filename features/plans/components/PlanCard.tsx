@@ -1,4 +1,5 @@
 import type * as React from "react";
+import Link from "next/link";
 
 import { DisabledReason } from "@/components/patterns/disabled-reason";
 import { Badge } from "@/components/ui/badge";
@@ -185,11 +186,19 @@ function PlanPrice({
                 )}
             </p>
             <p className="text-muted-foreground text-base leading-5.25">
-                {monthly == null
-                    ? "Set under billing rates"
-                    : annual == null
-                      ? "No annual price"
-                      : `${formatPrice(annual)} billed annually`}
+                {monthly == null ? (
+                    // Not the plan's own rate page, which is empty without a rate.
+                    <Link
+                        href="/billing"
+                        className="text-primary focus-ring rounded-sm underline underline-offset-4"
+                    >
+                        Set under billing rates
+                    </Link>
+                ) : annual == null ? (
+                    "No annual price"
+                ) : (
+                    `${formatPrice(annual)} billed annually`
+                )}
             </p>
         </>
     );

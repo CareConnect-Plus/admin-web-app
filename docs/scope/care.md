@@ -38,9 +38,9 @@ under Billings.
 - [ ] Build it: `/develop subscription plan configuration`
     - [x] The plans page on the real endpoints, with safe saving (AC-1 to AC-3,
           AC-6 to AC-8, AC-12 to AC-14)
-    - [ ] Blank limits, repeated names and the price link (AC-4, AC-5, AC-10,
+    - [x] Blank limits, repeated names and the price link (AC-4, AC-5, AC-10,
           AC-11)
-    - [ ] The warning before organisations lose something (AC-9, and the rest of
+    - [x] The warning before organisations lose something (AC-9, and the rest of
           AC-12)
     - [ ] Confirmed feature keys, needed before release (AC-15)
     - [ ] Billing rates: ratify spec 0025, then connect `/sys/billing-rates`

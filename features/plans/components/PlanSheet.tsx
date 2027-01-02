@@ -21,6 +21,8 @@ import type { SaveResult } from "@/lib/saving";
 const FIELD_CLASS =
     "gap-1 [&>label]:leading-4.5 **:data-[slot=input]:h-12 **:data-[slot=input]:rounded-sm **:data-[slot=input]:px-3";
 
+const LIMIT_HINT = "Leave blank for no limit.";
+
 /**
  * Create Subscription Plan, or Edit when `plan` is given (spec 0022, Figma
  * nodes 4604:117765, 4604:117814 and 4604:117863). Closes itself once `onSave`
@@ -81,8 +83,8 @@ export function PlanSheet({
             description={
                 <span className="-mt-0.5 mb-1 block text-base leading-[normal]">
                     {editing
-                        ? "Update the subscription plan by defining its pricing, usage limits and included features."
-                        : "Set up a subscription plan by defining its pricing, usage limits and included features."}
+                        ? "Update the plan's usage limits and included features. Changes apply at once to every organisation on it."
+                        : "Set up a subscription plan by defining its usage limits and included features. You set its price under billing rates."}
                 </span>
             }
             footerClassName="grid grid-cols-2 border-t-0 pt-5.75 pb-6"
@@ -131,6 +133,7 @@ export function PlanSheet({
                         autoComplete="off"
                         maxLength={3}
                         className={FIELD_CLASS}
+                        hint={LIMIT_HINT}
                         field={formik.getFieldProps("visitHoursCap")}
                         meta={formik.getFieldMeta("visitHoursCap")}
                     />
@@ -141,6 +144,7 @@ export function PlanSheet({
                         autoComplete="off"
                         maxLength={7}
                         className={FIELD_CLASS}
+                        hint={LIMIT_HINT}
                         field={formik.getFieldProps("maxCarers")}
                         meta={formik.getFieldMeta("maxCarers")}
                     />
@@ -151,6 +155,7 @@ export function PlanSheet({
                         autoComplete="off"
                         maxLength={7}
                         className={FIELD_CLASS}
+                        hint={LIMIT_HINT}
                         field={formik.getFieldProps("maxPatients")}
                         meta={formik.getFieldMeta("maxPatients")}
                     />

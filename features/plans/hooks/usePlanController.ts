@@ -19,27 +19,28 @@ export const PLAN_NAME_MAX = 60; // ASSUMED: the contract gives no limit
 
 const WHOLE_NUMBER = /^\d+$/;
 
-const limit = (message: string) =>
-    Yup.string()
-        .trim()
-        .required(message)
-        .test("whole", "Enter a whole number, 1 or more", value =>
-            value ? WHOLE_NUMBER.test(value) && Number(value) > 0 : true,
-        );
+/** Blank means no limit. */
+const limit = Yup.string()
+    .trim()
+    .test("whole", "Enter a whole number, 1 or more", value =>
+        value ? WHOLE_NUMBER.test(value) && Number(value) > 0 : true,
+    );
 
 const schema = Yup.object({
     name: Yup.string()
         .trim()
         .required("Enter a plan name")
         .max(PLAN_NAME_MAX, `Use ${PLAN_NAME_MAX} characters or fewer`),
-    visitHoursCap: limit("Enter the visit duration cap in hours"),
-    maxCarers: limit("Enter the maximum active carers"),
-    maxPatients: limit("Enter the maximum active patients"),
+    visitHoursCap: limit,
+    maxCarers: limit,
+    maxPatients: limit,
     features: Yup.array().of(Yup.string().defined()),
 });
 
 const toText = (value: number | null | undefined) =>
     value == null ? "" : String(value);
+
+const toLimit = (text: string) => (text.trim() ? Number(text) : null);
 
 const toValues = (plan: Plan | null): PlanValues => ({
     name: plan?.name ?? "",
@@ -78,9 +79,9 @@ export function usePlanController({
         onSubmit: async (values, helpers) => {
             const result = await onSave({
                 name: values.name.trim(),
-                visitHoursCap: Number(values.visitHoursCap.trim()),
-                maxCarers: Number(values.maxCarers.trim()),
-                maxPatients: Number(values.maxPatients.trim()),
+                visitHoursCap: toLimit(values.visitHoursCap),
+                maxCarers: toLimit(values.maxCarers),
+                maxPatients: toLimit(values.maxPatients),
                 features: values.features,
             });
             if (result === "saved") helpers.resetForm();

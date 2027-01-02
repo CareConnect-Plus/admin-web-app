@@ -6,29 +6,58 @@ import { plansApi } from "@/features/plans/api/plansApi";
 import {
     plansMutations,
     plansQueries,
+    refreshEditedPlan,
     refreshPlans,
 } from "@/features/plans/api/plansQueries";
 import { planTitle } from "@/features/plans/planTitle";
-import { samePlan, statusBlock } from "@/features/plans/safety";
+import { useLossCheck } from "@/features/plans/components/PlanLossDialog";
+import {
+    lossLines,
+    NAME_TAKEN,
+    nameTaken,
+    sameName,
+    samePlan,
+    statusBlock,
+    withUnknownKeys,
+} from "@/features/plans/safety";
 import type { Plan, PlanInput } from "@/features/plans/types";
-import { useClash } from "@/hooks/useClash";
+import { readFresh, useClash } from "@/hooks/useClash";
 import { notify } from "@/lib/notify";
 import { checkClash, decide, sendOnce, type SaveResult } from "@/lib/saving";
 
 /**
  * Creating, editing, archiving and restoring a plan (spec 0022). Every change
  * to a saved plan reads it again first, and none is sent twice after a lost
- * answer. Render `ClashDialog` with `clashDialog`.
+ * answer. Render `ClashDialog` with `clashDialog`, and `PlanLossDialog` with
+ * `lossDialog`.
  */
 export function usePlanActions() {
     const queryClient = useQueryClient();
     const clash = useClash();
+    const loss = useLossCheck();
     const creating = useMutation(plansMutations.create(queryClient));
     const updating = useMutation(plansMutations.update(queryClient));
     const moving = useMutation(plansMutations.setStatus(queryClient));
     const recheck = () => void refreshPlans(queryClient);
 
+    /**
+     * Reads the plans again and looks for the name. Null when it is free. A
+     * failed read has been told about already.
+     */
+    const checkName = async (
+        name: string,
+        ownId?: string,
+    ): Promise<Exclude<SaveResult, "saved"> | null> => {
+        const plans = await readFresh(() => plansApi.list());
+        if (!plans) return "kept";
+        if (!nameTaken(name, plans, ownId)) return null;
+        recheck(); // The other plan may not be on the page yet.
+        return { refused: NAME_TAKEN };
+    };
+
     const create = async (input: PlanInput): Promise<SaveResult> => {
+        const stopped = await checkName(input.name);
+        if (stopped) return stopped;
         const result = await sendOnce(
             () => creating.mutateAsync(input),
             recheck,
@@ -47,9 +76,23 @@ export function usePlanActions() {
         input: PlanInput,
         onReload: (now: Plan) => void,
     ): Promise<SaveResult> => {
+        if (!sameName(input.name, opened.name)) {
+            const stopped = await checkName(input.name, opened.id);
+            if (stopped) return stopped;
+        }
+
+        const updated = () =>
+            notify.success(
+                "Plan updated",
+                `${planTitle(input.name)} is up to date.`,
+            );
+        /** An earlier save went through, though its answer was lost. */
+        const alreadySaved = (now: Plan) =>
+            samePlan(now, withUnknownKeys(input, now));
         const newest = await checkClash({
             read: () => plansApi.detail(opened.id),
-            found: now => (samePlan(now, opened) ? "none" : "ask"),
+            found: now =>
+                alreadySaved(now) || samePlan(now, opened) ? "none" : "ask",
             ask: clash.ask,
             reload: now => {
                 recheck();
@@ -57,15 +100,27 @@ export function usePlanActions() {
             },
         });
         if (!newest) return "kept";
+        if (alreadySaved(newest)) {
+            await refreshEditedPlan(queryClient);
+            updated();
+            return "saved";
+        }
+
+        const complete = withUnknownKeys(input, newest);
+        const lines = lossLines(newest, complete);
+        const tenants = newest.assignedTenants;
+        if (
+            tenants > 0 &&
+            lines.length > 0 &&
+            !(await loss.ask({ tenants, lines }))
+        )
+            return "kept";
+
         const result = await sendOnce(
-            () => updating.mutateAsync({ id: opened.id, input }),
+            () => updating.mutateAsync({ id: opened.id, input: complete }),
             recheck,
         );
-        if (result === "saved")
-            notify.success(
-                "Plan updated",
-                `${planTitle(input.name)} is up to date.`,
-            );
+        if (result === "saved") updated();
         return result;
     };
 
@@ -100,5 +155,11 @@ export function usePlanActions() {
         );
     };
 
-    return { create, update, toggleStatus, clashDialog: clash.dialog };
+    return {
+        create,
+        update,
+        toggleStatus,
+        clashDialog: clash.dialog,
+        lossDialog: loss.dialog,
+    };
 }

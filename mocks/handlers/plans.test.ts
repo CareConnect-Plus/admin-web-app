@@ -63,6 +63,18 @@ describe("the mock plans group", () => {
         expect(maxPatients).toBe(90);
     });
 
+    it("clears a limit that is sent as null", async () => {
+        await signIn("platform@careconnect.test");
+        await plansApi.update("stub-plan-starter", {
+            ...INPUT,
+            maxCarers: null,
+        });
+        expect(await plansApi.detail("stub-plan-starter")).toMatchObject({
+            maxCarers: null,
+            maxPatients: 90,
+        });
+    });
+
     it("never archives the last active plan, and answers 404 for no plan", async () => {
         await signIn("platform@careconnect.test");
         await plansApi.archive("stub-plan-enterprise");

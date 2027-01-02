@@ -26,6 +26,7 @@ import { UserGroupSolidIcon } from "@/features/dashboard/icons";
 import { Can } from "@/features/permissions/components/Can";
 import { plansQueries } from "@/features/plans/api/plansQueries";
 import { PlanCard } from "@/features/plans/components/PlanCard";
+import { PlanLossDialog } from "@/features/plans/components/PlanLossDialog";
 import { PlanSheet } from "@/features/plans/components/PlanSheet";
 import { usePlanActions } from "@/features/plans/hooks/usePlanActions";
 import { planTitle } from "@/features/plans/planTitle";
@@ -304,6 +305,7 @@ export function PlansScreen() {
                 onSave={savePlan}
             >
                 <ClashDialog {...actions.clashDialog} />
+                <PlanLossDialog {...actions.lossDialog} />
             </PlanSheet>
             {status.plan && (
                 <ConfirmDialog

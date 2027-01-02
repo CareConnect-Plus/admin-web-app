@@ -34,6 +34,12 @@ export const plansQueries = {
 export const refreshPlans = (queryClient: QueryClient) =>
     queryClient.invalidateQueries({ queryKey: plansKeys.all });
 
+/** After an edit. Tenant pages show the plan's name and limits too. */
+export const refreshEditedPlan = (queryClient: QueryClient) => {
+    void queryClient.invalidateQueries({ queryKey: tenantsKeys.all });
+    return refreshPlans(queryClient);
+};
+
 /*
  * One mutation for each action. Each success returns its refetch, so a dialog
  * closes on fresh data. None toasts by itself: they are sent through
@@ -51,13 +57,7 @@ export const plansMutations = {
             mutationFn: ({ id, input }: { id: string; input: PlanInput }) =>
                 plansApi.update(id, input),
             meta: { toast: false },
-            onSuccess: () => {
-                // Tenant pages show the plan's name and limits.
-                void queryClient.invalidateQueries({
-                    queryKey: tenantsKeys.all,
-                });
-                return refreshPlans(queryClient);
-            },
+            onSuccess: () => refreshEditedPlan(queryClient),
         }),
     setStatus: (queryClient: QueryClient) =>
         mutationOptions({

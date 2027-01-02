@@ -20,8 +20,19 @@ export type Plan = Domain<
     | "updatedAt"
 >;
 
-/** What the create and edit form sends. The price is not part of it. */
-export type PlanInput = Input<Schema<"PlanInput">>;
+/**
+ * What the create and edit form sends. The price is not part of it. A null
+ * limit means no limit, and is always sent: the wire type only lets it be left
+ * out, though the contract describes null.
+ */
+export type PlanInput = Input<
+    Schema<"PlanInput">,
+    {
+        visitHoursCap: number | null;
+        maxCarers: number | null;
+        maxPatients: number | null;
+    }
+>;
 
 export type PlanStatus = Plan["status"];
 
