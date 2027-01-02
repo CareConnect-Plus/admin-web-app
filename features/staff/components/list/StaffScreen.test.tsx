@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -144,6 +144,46 @@ describe("Add Staff", () => {
         await fill(user, box, { type: "Junior Carer" });
         expect(
             await box.findByText(/has no pay band that can be used/),
+        ).toBeVisible();
+        const calls = recordListCalls();
+        await user.click(box.getByRole("button", { name: "Add Staff" }));
+        expect(await box.findByText("Choose a pay band")).toBeVisible();
+        expect(calls).toEqual([]);
+    });
+
+    it("keeps the chosen band when a background refresh fails (AC-3)", async () => {
+        const { user, box } = await openAdd();
+        await fill(user, box);
+        const band = box.getByLabelText(/Pay Band/);
+        expect(band).toHaveTextContent("Senior Carer Band");
+        let failed = 0;
+        server.use(
+            http.get("*/api/v1/admin/tenant/staff/types/:id", () => {
+                failed += 1;
+                return HttpResponse.json({ error: "OOPS" }, { status: 500 });
+            }),
+            http.get("*/api/v1/admin/tenant/options/*", () =>
+                HttpResponse.json({ error: "OOPS" }, { status: 500 }),
+            ),
+        );
+        await act(async () => {
+            window.dispatchEvent(new Event("visibilitychange"));
+        });
+        await waitFor(() => expect(failed).toBeGreaterThan(0));
+        await act(() => new Promise(resolve => setTimeout(resolve, 100)));
+        expect(band).toHaveTextContent("Senior Carer Band");
+        expect(box.queryByText(/We could not load/)).toBeNull();
+        await user.click(box.getByRole("button", { name: "Add Staff" }));
+        await waitFor(() => expect(notify.success).toHaveBeenCalled());
+        expect(personNamed("Bisi Alade")).toBeDefined();
+    });
+
+    it("says so when the bands cannot be loaded at all", async () => {
+        staffCalls.failWith("get", "/types/:id", 500);
+        const { user, box } = await openAdd();
+        await fill(user, box);
+        expect(
+            await box.findByText(/We could not load the pay bands/),
         ).toBeVisible();
         const calls = recordListCalls();
         await user.click(box.getByRole("button", { name: "Add Staff" }));

@@ -133,10 +133,12 @@ export function useStaffFormController({
     });
 
     const typeKept = staffTypeId !== null && staffTypeId === saved?.staffTypeId;
-    const bandsFailed = type.isError || activeBands.isError;
+    // Only a first load can fail here. A failed refresh keeps its data (AC-3).
+    const bandsFailed = type.isLoadingError || activeBands.isLoadingError;
     const bandsReady =
         staffTypeId !== null &&
-        ((type.isSuccess && activeBands.isSuccess) || bandsFailed);
+        ((type.data !== undefined && activeBands.data !== undefined) ||
+            bandsFailed);
     const bandOptions = bandsReady
         ? withSaved(
               bandsFailed
@@ -187,7 +189,7 @@ export function useStaffFormController({
                 saved?.staffTypeId,
                 saved?.staffTypeName,
             ),
-            hint: types.isError
+            hint: types.isLoadingError
                 ? "We could not load the staff types. Close this window and try again."
                 : types.data?.length === 0
                   ? "There are no active staff types yet. Add one first."
@@ -204,7 +206,7 @@ export function useStaffFormController({
                     opened?.supervisorName,
                 ),
             ],
-            hint: supervisors.isError
+            hint: supervisors.isLoadingError
                 ? "We could not load the supervisors. You can assign one later."
                 : formik.values.supervisorId === NO_SUPERVISOR
                   ? "You can assign a supervisor later."

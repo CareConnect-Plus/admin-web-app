@@ -121,7 +121,7 @@ export function useStaffTypeController({
             options: bandOptions,
             hint: activeBands.isPending
                 ? "Loading pay bands…"
-                : activeBands.isError
+                : activeBands.isLoadingError
                   ? "We could not load the other pay bands. Close this window and try again."
                   : bandOptions.length === 0
                     ? "There are no active pay bands yet. Add one in Finance first."
