@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import type { ApiConfig } from "@/lib/api/config";
 import { API_GROUP_NAMES } from "@/lib/api/groups";
+import { adminsHandlers } from "@/mocks/handlers/admins";
 import { authHandlers } from "@/mocks/handlers/auth";
 import { handlersByGroup, mockedHandlers } from "@/mocks/handlers";
 import { billingRatesHandlers } from "@/mocks/handlers/billingRates";
 import { clinicalHandlers } from "@/mocks/handlers/clinical";
+import { messagesHandlers } from "@/mocks/handlers/messages";
 import { patientsHandlers } from "@/mocks/handlers/patients";
 import { pickersHandlers } from "@/mocks/handlers/pickers";
 import { financeHandlers } from "@/mocks/handlers/finance";
@@ -16,6 +18,7 @@ import { renewalsHandlers } from "@/mocks/handlers/renewals";
 import { rolesHandlers } from "@/mocks/handlers/roles";
 import { sessionsHandlers } from "@/mocks/handlers/sessions";
 import { staffHandlers } from "@/mocks/handlers/staff";
+import { supportHandlers } from "@/mocks/handlers/support";
 import { tenantsHandlers } from "@/mocks/handlers/tenants";
 import { visitsHandlers } from "@/mocks/handlers/visits";
 
@@ -51,6 +54,9 @@ describe("mockedHandlers", () => {
             ...financeHandlers,
             ...staffHandlers,
             ...platformDashboardHandlers,
+            ...supportHandlers,
+            ...messagesHandlers,
+            ...adminsHandlers,
             ...profileHandlers,
         ]);
     });
@@ -70,6 +76,9 @@ describe("mockedHandlers", () => {
             ...financeHandlers,
             ...staffHandlers,
             ...platformDashboardHandlers,
+            ...supportHandlers,
+            ...messagesHandlers,
+            ...adminsHandlers,
             ...profileHandlers,
         ]);
     });

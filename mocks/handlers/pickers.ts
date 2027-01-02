@@ -7,6 +7,7 @@ import {
 } from "@/features/pickers/types";
 import { apiUrl } from "@/lib/api/url";
 import { mockCaller } from "@/mocks/caller";
+import { MOCK_AGENTS } from "@/mocks/fixtures/support";
 import { apiError, mockLatency } from "@/mocks/respond";
 import { getMockStore } from "@/mocks/store";
 
@@ -28,6 +29,7 @@ const options = (kind: PickerKind): PickerOption[] => {
             name: detail.fullName ?? "",
             detail: detail.patientCode,
         }));
+    if (kind === "admins") return MOCK_AGENTS;
     if (kind === "staff-types")
         return getMockStore()
             .staff.types.filter(({ type }) => type.status === "ACTIVE")

@@ -3,11 +3,13 @@
 import { useFormik } from "formik";
 import * as Yup from "yup";
 
+import type { SaveResult } from "@/lib/saving";
+
 export type AssignTicketValues = { agentId: string | null; note: string };
 
 export type AssignTicketInput = { agentId: string; note: string | null };
 
-/** ASSUMED: the assignment note limit (spec 0016). */
+/** ASSUMED: the contract sets no limit (spec 0016). */
 export const ASSIGN_NOTE_MAX = 500;
 
 const schema = Yup.object({
@@ -19,8 +21,8 @@ const schema = Yup.object({
 });
 
 /**
- * Assign or Reassign Ticket: an agent and an optional note. `onSave` runs the
- * (stubbed) request; reject to keep the dialog open.
+ * Assign or Reassign Ticket: an agent and an optional note. What the server
+ * refused shows beside the agent.
  */
 export function useAssignTicketController({
     currentAgentId,
@@ -28,18 +30,19 @@ export function useAssignTicketController({
 }: {
     /** Reassign opens with the current agent chosen. */
     currentAgentId: string | null;
-    onSave: (input: AssignTicketInput) => Promise<void>;
+    onSave: (input: AssignTicketInput) => Promise<SaveResult>;
 }) {
     const formik = useFormik<AssignTicketValues>({
         initialValues: { agentId: currentAgentId, note: "" },
-        enableReinitialize: true,
         validationSchema: schema,
-        onSubmit: values => {
+        onSubmit: async (values, helpers) => {
             if (!values.agentId) return;
-            return onSave({
+            const result = await onSave({
                 agentId: values.agentId,
                 note: values.note.trim() || null,
             });
+            if (typeof result === "object")
+                helpers.setFieldError("agentId", result.refused);
         },
     });
 

@@ -41,6 +41,9 @@ export type EscalatedTicketDetail = Domain<
     }
 >;
 
+/** The figures above the queue. */
+export type EscalationSummary = Domain<Schema<"PlatformSupportCards">>;
+
 export type AssignEngineerInput = Input<Schema<"PlatformSupportAssignInput">>;
 
 /** An active platform admin a ticket can be assigned to. */

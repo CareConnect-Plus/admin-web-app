@@ -1,9 +1,11 @@
+import * as React from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { TableSearch, useTableSearch } from "./table-search";
+import { TableSearch, useTableSearch, useUrlSearch } from "./table-search";
 
-// covers: spec 0017 AC-12 and spec 0031 AC-17, the search box both lists share
+// covers: spec 0017 AC-12 and spec 0031 AC-17, the search box both lists share,
+// and spec 0016 AC-3 and spec 0027 AC-2, a search kept in the URL
 
 const setPage = vi.fn();
 /** Every search a list would have sent, in order. */
@@ -90,6 +92,91 @@ describe("useTableSearch", () => {
         empty();
         expect(sent.at(-1)).toBe("");
         expect(box()).toHaveValue("");
+    });
+});
+
+/** Stands in for the URL: `url` is what it holds. */
+function UrlList({ start = "" }: { start?: string }) {
+    const [url, setUrl] = React.useState(start);
+    const { draft, onChange, clear } = useUrlSearch(url, next => {
+        sent = [...sent, next];
+        setUrl(next);
+    });
+    return (
+        <>
+            <TableSearch
+                label="Search visits"
+                placeholder="Search"
+                value={draft}
+                onChange={onChange}
+            />
+            <button onClick={() => setUrl("from a link")}>Link</button>
+            <button onClick={clear}>Clear</button>
+        </>
+    );
+}
+
+describe("useUrlSearch", () => {
+    it("starts with the search the URL holds", () => {
+        render(<UrlList start="payout" />);
+        expect(box()).toHaveValue("payout");
+        wait(1000);
+        expect(sent).toEqual([]);
+    });
+
+    it("writes once typing settles, and keeps what you type meanwhile", () => {
+        render(<UrlList />);
+        type("pay ");
+        wait(299);
+        expect(sent).toEqual([]);
+        wait(1);
+        expect(sent).toEqual(["pay"]);
+        expect(box()).toHaveValue("pay ");
+        type("pay out");
+        wait(300);
+        expect(sent).toEqual(["pay", "pay out"]);
+    });
+
+    it("writes an emptied box at once", () => {
+        render(<UrlList start="payout" />);
+        type("");
+        expect(sent).toEqual([""]);
+    });
+
+    it("follows a URL that something else changed", () => {
+        render(<UrlList start="payout" />);
+        fireEvent.click(screen.getByText("Link"));
+        expect(box()).toHaveValue("from a link");
+    });
+
+    it("drops a search still waiting when it is cleared", () => {
+        render(<UrlList />);
+        type("pay");
+        fireEvent.click(screen.getByText("Clear"));
+        wait(1000);
+        expect(box()).toHaveValue("");
+        expect(sent).toEqual([]);
+    });
+
+    it("keeps a letter typed just as the last search is written", () => {
+        render(<UrlList />);
+        type("pay");
+        act(() => {
+            vi.advanceTimersByTime(300);
+            type("payo");
+        });
+        expect(box()).toHaveValue("payo");
+        wait(300);
+        expect(sent).toEqual(["pay", "payo"]);
+    });
+
+    it("drops a search still waiting when the URL changes", () => {
+        render(<UrlList />);
+        type("pay");
+        fireEvent.click(screen.getByText("Link"));
+        wait(1000);
+        expect(box()).toHaveValue("from a link");
+        expect(sent).toEqual([]);
     });
 });
 

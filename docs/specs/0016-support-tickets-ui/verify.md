@@ -1,81 +1,85 @@
-# Verify: Support tickets · spec 0016 · updated 2026-12-26
+# Verify: Support tickets · spec 0016 · updated 2027-01-02
 
 _Steps derived from spec 0016 acceptance criteria. `/check verify` runs these;
 `/test` locks the durable ones._
 
 Run in all mock mode (`NEXT_PUBLIC_API_REAL=` empty) and sign in as
-`admin@careconnect.test` unless a step says otherwise. Every action is a stub,
-so a page reload puts the tickets back.
+`admin@careconnect.test` unless a step says otherwise. A page reload puts the
+mock tickets back. Steps marked **Live** need the real API and a test
+organisation.
 
 ## UI / manual
 
-- [ ] Sign in as `admin@careconnect.test` → the header shows a headset button;
-      click it → `/support` opens, the button is tinted, and the header reads
-      "Support" with the headset icon → AC-1
-- [ ] Sign in as `support@careconnect.test` → the headset shows and opens
-      `/support` → AC-1
-- [ ] Sign in as `finance@careconnect.test` → no headset button; open `/support`
-      directly → you are sent away (access denied) → AC-1
-- [ ] On `/support` → title "Support Ticket Management", four cards reading 2 (1
-      unassigned awaiting agent claim), 2 (1 breached • 1 due within 30m), 1 (1
-      platform resolved) and 68% (17 of 25 deflected via Help Docs) → AC-2
-- [ ] The table shows Ticket ID, Issue Type, Raised By, Escalation Level,
-      Assigned Agents, Status and SLA Deadline; TCK-1044's SLA "Breached by 1h
-      20m" is red; ten rows and "Page 1 of 2"; Next shows the last two rows →
-      AC-2
-- [ ] Pick the Escalated tab → only TCK-1041 shows; reload → the tab stays (URL
-      state) → AC-3
-- [ ] Pick "L1: Self-service" in the level select on All Tickets → only L1
-      tickets; pick Open with L1 → the "no results" state offers Clear filters →
-      AC-3
-- [ ] Click TCK-1044 → breadcrumb (book icon, Support tickets, Ticket detail),
-      "TCK-1044" with an Open badge, the subject, Ticket details (Raised by
-      Daniel Obi (Carer), App access & PIN, L2: Operations, Breached by 1h 20m,
-      17 Dec 2026, 13:18, Unassigned), the issue description, Message requester
-      and a four entry Audit Log → AC-4
-- [ ] On TCK-1044 (Open) the actions are Escalate to L3, Assign Agent, Start
-      Progress; on TCK-1043 (In progress) they are Escalate to L3, Reassign
-      Agent, Resolve Ticket; on TCK-1042 (Resolved) there are none, no message
-      box, and a Resolution card → AC-5
-- [ ] Sign in as `readonly@careconnect.test` → ticket pages open, but no action
-      buttons and no message box show → AC-5
-- [ ] TCK-1044 → Start Progress → badge In progress, agent Chidinma Eze, a
-      "Progress started" audit entry and a toast → AC-5
-- [ ] TCK-1044 → Assign Agent → Assign Ticket with no agent → "Choose a support
-      agent"; pick Kemi Balogun → the dialog closes, the agent shows, an
-      "Assigned to Kemi Balogun" audit entry and a toast → AC-6
-- [ ] TCK-1043 → Reassign Agent → the dialog title is "Reassign Ticket" with
-      Chidinma Eze already chosen → AC-6
-- [ ] TCK-1043 → Escalate to L3 → Escalate Ticket empty → "Choose a reason for
-      escalation" and "Enter a summary for the platform team"; a 5 character
-      summary → "Enter at least 10 characters" → AC-7
-- [ ] Pick Confirmed bug and a valid summary → Escalated badge, L3: Platform,
-      SLA "Paused (Awaiting L3)", an audit entry and a toast; Escalate to L3 is
-      now blocked and says "Already escalated to L3" on hover and focus → AC-7
-- [ ] TCK-1041 → Resolve Ticket → the box reads "TCK-1041 · <subject>"; note
-      "Fixed." → "Enter at least 10 characters"; a valid note → Resolved badge,
-      SLA "Fix ready, close ticket", the Resolution card with the note, and no
-      actions → AC-8
-- [ ] TCK-1044 → Send Message empty → "Enter a message"; type a message and send
-      → the box clears, a "Message sent to requester" audit entry, a toast, and
-      the ticket moves to In progress → AC-9
-- [ ] Open `/support/TCK-9999` → "Page not found" → AC-10
-- [ ] Every dialog: Escape and Cancel close it and clear the form; while saving
-      Cancel is disabled and Escape does nothing → AC-6, AC-7, AC-8
+- [ ] Sign in → the header shows a headset button; click it → `/support` opens
+      and the button is tinted → AC-1
+- [ ] Sign in as `finance@careconnect.test` → no headset button, and `/support`
+      is refused → AC-1
+- [ ] Open `/support` → four figures (2, 2, 1, 9 with their hints), five tabs, a
+      search box, an agent filter, a level select and ten rows → AC-2
+- [ ] Change the filters → the four figures do not change → AC-2
+- [ ] Go to page 2, then search "payout" → page 1, two tickets, and the search
+      is in the URL → AC-3
+- [ ] Set a tab, level, agent and search, then reload → all four are kept → AC-3
+- [ ] Pick filters that match nothing → "No results match these filters"; Clear
+      filters empties the search box too → AC-2
+- [ ] Open `/support?tickets_agent=gone` → the filter reads "Unknown agent";
+      "All agents" clears it → AC-3
+- [ ] Open `/support` at 390px wide → the page does not scroll sideways → AC-2
+- [ ] Open TCK-1044, TCK-1043 and TCK-1042 → the actions match each status, and
+      the resolved one has none → AC-4, AC-5
+- [ ] Sign in as `readonly@careconnect.test` and open TCK-1043 → messages show,
+      with no actions and no message box → AC-5
+- [ ] On TCK-1044, Assign Agent → the agent shows and the status stays Open;
+      Start Progress on an unassigned ticket → you hold it → AC-6
+- [ ] On TCK-1043, Escalate to L3 → Escalated, SLA paused, and the button says
+      "Already escalated to L3" → AC-7
+- [ ] Resolve with a 5 character note → refused; with a valid note → Resolved,
+      with the note and the time → AC-8
+- [ ] Open TCK-1043 → the newest 20 messages, oldest at the top, scrolled to the
+      newest. Tunde Adebayo is on the left, Chidinma Eze on the right → AC-11
+- [ ] Scroll up a little, then Show older messages → 25 messages, and the one
+      you were reading has not moved → AC-11
+- [ ] TCK-1044 shows "Voice message. You cannot play it here." → AC-11
+- [ ] Send a message → it shows as "You", the box empties and the list goes to
+      it → AC-9
+- [ ] TCK-1041 says "No messages yet"; send one → it appears → AC-9, AC-11
+- [ ] Open `/support/TCK-9999` → the not found page → AC-10
+- [ ] On TCK-1041, Resolve Ticket → the platform team warning shows before you
+      send → AC-15
+- [ ] **Live**: the requester replies while you type → it appears within 30
+      seconds, and your text stays → AC-12
+- [ ] **Live**: hide the tab, let replies arrive, come back → all of them show →
+      AC-12
+- [ ] **Live**: an admin with `SUPPORT.read` only opens a ticket → the messages
+      show, or the refused text does and the rest works → AC-13
+- [ ] **Live**: the platform team resolves the ticket while it is open → the
+      actions and the box go within 30 seconds → AC-14
+- [ ] **Live**: escalate in a second window while the Resolve form is open → the
+      first click only shows the warning and keeps the note → AC-15
+- [ ] **Live**: a colleague assigns the ticket while your Assign form is open →
+      you are asked first → AC-16
+
+## Value sources
+
+- [ ] **Live**: a colleague's message shows their name, not "You" (checks what
+      `mine` means) → AC-11
+- [ ] **Live**: an unresolved ticket past its deadline reads "Breached by", and
+      the state matches `slaStatus` → AC-2
+- [ ] **Live**: reply on an Open ticket → the page shows whatever status the API
+      returns → AC-9
+- [ ] **Live**: search by reference, subject and name → note what the server
+      matches → AC-3
+- [ ] **Live**: a message sent just before midnight shows the right day and time
+      → AC-11
 
 ## Commands
 
+- [ ] `npx vitest run features/support features/communication` → all pass → AC-2
+      to AC-16
 - [ ] `npx tsc --noEmit -p .` → no errors → all
-- [ ] `yarn lint` → no errors → all
-- [ ] `npx vitest run --exclude '.claude/**' features/shell features/permissions`
-      → the SupportButton tests and "opens every support page to Support read"
-      pass → AC-1
 
 ## Acceptance-criteria coverage
 
-- AC-1 header link and access: steps 1 to 3, the vitest command · AC-2 list
-  frame: steps 4 and 5 · AC-3 tabs and level filter: steps 6 and 7 · AC-4 detail
-  frame: step 8 · AC-5 actions by status and permission: steps 9 to 11 · AC-6
-  assign and reassign: steps 12, 13 and 19 · AC-7 escalate: steps 14, 15 and 19
-  · AC-8 resolve: steps 16 and 19 · AC-9 message: step 17 · AC-10 not found:
-  step 18
+- Every criterion, AC-1 to AC-16, has at least one step above. AC-12, AC-14 and
+  AC-16 have live steps only, and the vitest command covers them on the mock
+  API.

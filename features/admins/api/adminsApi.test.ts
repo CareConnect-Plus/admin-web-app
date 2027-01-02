@@ -1,0 +1,48 @@
+import { http, HttpResponse } from "msw";
+import { describe, expect, it } from "vitest";
+
+import { adminsApi } from "@/features/admins/api/adminsApi";
+import { server } from "@/mocks/node";
+
+// covers: spec 0027 AC-11 (every page of active admins)
+
+/** Answers with one admin a page, and records what was asked. */
+function serve(totalPages: number) {
+    const asked: string[] = [];
+    server.use(
+        http.get("*/sys/admins/directory", ({ request }) => {
+            const { search, searchParams } = new URL(request.url);
+            asked.push(search);
+            const page = Number(searchParams.get("page"));
+            return HttpResponse.json({
+                items: totalPages ? [{ id: `admin-${page}` }] : [],
+                page,
+                size: 100,
+                totalItems: totalPages,
+                totalPages,
+            });
+        }),
+    );
+    return asked;
+}
+
+describe("adminsApi.active", () => {
+    it("reads every page, active admins only", async () => {
+        const asked = serve(3);
+        const admins = await adminsApi.active();
+        expect(admins.map(({ id }) => id)).toEqual([
+            "admin-0",
+            "admin-1",
+            "admin-2",
+        ]);
+        expect(asked).toEqual(
+            [0, 1, 2].map(page => `?status=ACTIVE&page=${page}&size=100`),
+        );
+    });
+
+    it("asks once when there is nobody", async () => {
+        const asked = serve(0);
+        expect(await adminsApi.active()).toEqual([]);
+        expect(asked).toHaveLength(1);
+    });
+});

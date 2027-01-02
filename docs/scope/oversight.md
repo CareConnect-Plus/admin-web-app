@@ -65,21 +65,33 @@ successful refresh.
 
 ### 32. Support tickets · in-progress
 
-The Support Agent's queue and conversation view for user tickets. **Done when:**
-the queue sorts oldest first with status, account type, priority, and agent
-filters; tickets with no response for 48 hours show amber; the detail shows the
-conversation; you can set priority and assignee; sending a reply moves the
-ticket to In Progress; closing needs 10 char resolution notes; reopened tickets
-show a Reopened label.
+Two linked queues: an organisation's own support tickets (L2) and the ones it
+escalates to the platform team (L3). **Done when:** each queue shows its
+figures, filters by status and person, searches, and shows how close each
+ticket's SLA deadline is; an organisation's ticket shows the conversation with
+the requester and lets you reply; you can start, assign and resolve on both
+sides, and escalate a confirmed bug or approved enhancement to L3; resolving
+needs a note of at least 10 characters and is final; resolving an L3 ticket from
+the organisation's side warns first; both portals have been tried on the live
+API.
 
-- [ ] Design it (spec): `/architect support tickets`
-- Spec: [0016](../specs/0016-support-tickets-ui/index.md), assumed decision
-  (spec 0016), built to the Figma model, owes ratification.
-- Spec: [0027](../specs/0027-escalated-support-ui/index.md), assumed decision,
-  the platform team's queue of escalated (L3) tickets, owes ratification.
-- [x] Build it: `/develop support tickets`
-    - [x] Tenant support tickets (UI only, stubbed values)
-    - [x] Platform escalated tickets, Super Admin only (UI only, stubbed values)
+- [x] Design it (spec): `/architect support tickets`
+- Spec: [0016](../specs/0016-support-tickets-ui/index.md), the organisation's
+  tickets.
+- Spec: [0027](../specs/0027-escalated-support-ui/index.md), the platform team's
+  queue of escalated (L3) tickets.
+- [ ] Build it: `/develop support tickets`
+    - [x] Both queues and every action on the API, tried on the mock API only
+          (0016 AC-1, AC-4 to AC-8, AC-10, AC-16; 0027 AC-1, AC-3 to AC-12)
+    - [x] The conversation on the ticket: read, reply, older messages, 30 second
+          check, refused and failed states (0016 AC-9, AC-11 to AC-14)
+    - [x] The warning before resolving an L3 ticket (0016 AC-15)
+    - [x] Search on both lists, and the agent filter (0016 AC-2, AC-3; 0027
+          AC-2)
+    - [ ] Live API pass with a tenant login and a Super Admin login, needed
+          before release (every AC)
+- [ ] Verify it: `/check verify support tickets`
+- [x] Test it: `/test support tickets`
 - Code in `features/support/`, `app/(admin)/support/`, `features/escalations/`
   and `app/(admin)/escalations/`.
 

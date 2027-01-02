@@ -32,6 +32,55 @@ export function useTableSearch(params: {
     };
 }
 
+/**
+ * The text in a search box whose search lives in the URL, as a
+ * `tableFilter.text()`. It is written once typing settles; clearing the box acts
+ * at once. The box follows the URL when something else changes it.
+ */
+export function useUrlSearch(
+    search: string,
+    setSearch: (search: string) => unknown,
+) {
+    const [draft, setDraft] = React.useState(search);
+    /** The last search this box wrote or took from the URL. */
+    const [known, setKnown] = React.useState(search);
+    /** Typed, but not written yet. */
+    const [waiting, setWaiting] = React.useState<string | null>(null);
+
+    if (search !== known) {
+        setKnown(search);
+        setDraft(search);
+        setWaiting(null);
+    }
+
+    const write = (next: string) => {
+        setKnown(next);
+        setWaiting(null);
+        void setSearch(next);
+    };
+    const writeSettled = React.useEffectEvent(write);
+    React.useEffect(() => {
+        if (waiting === null) return;
+        const timer = setTimeout(() => writeSettled(waiting), SEARCH_DELAY_MS);
+        return () => clearTimeout(timer);
+    }, [waiting]);
+
+    return {
+        draft,
+        onChange: (next: string) => {
+            setDraft(next);
+            const text = next.trim();
+            if (text) setWaiting(text);
+            else write("");
+        },
+        /** Empties the box and drops a search still waiting to be written. */
+        clear: () => {
+            setWaiting(null);
+            setDraft("");
+        },
+    };
+}
+
 /** The search box for a table's `actions` slot. */
 export function TableSearch({
     label,
@@ -46,7 +95,7 @@ export function TableSearch({
     onChange: (value: string) => void;
 }) {
     return (
-        <div className="relative w-full sm:w-80">
+        <div data-slot="table-search" className="relative w-full sm:w-80">
             <SearchIcon
                 aria-hidden="true"
                 className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"

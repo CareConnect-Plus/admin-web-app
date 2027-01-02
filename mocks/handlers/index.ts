@@ -2,10 +2,12 @@ import type { RequestHandler } from "msw";
 
 import { isGroupMocked, type ApiConfig, apiConfig } from "@/lib/api/config";
 import type { ApiGroup } from "@/lib/api/groups";
+import { adminsHandlers } from "@/mocks/handlers/admins";
 import { authHandlers } from "@/mocks/handlers/auth";
 import { billingRatesHandlers } from "@/mocks/handlers/billingRates";
 import { clinicalHandlers } from "@/mocks/handlers/clinical";
 import { financeHandlers } from "@/mocks/handlers/finance";
+import { messagesHandlers } from "@/mocks/handlers/messages";
 import { patientsHandlers } from "@/mocks/handlers/patients";
 import { pickersHandlers } from "@/mocks/handlers/pickers";
 import { platformDashboardHandlers } from "@/mocks/handlers/platformDashboard";
@@ -14,6 +16,7 @@ import { profileHandlers } from "@/mocks/handlers/profile";
 import { renewalsHandlers } from "@/mocks/handlers/renewals";
 import { rolesHandlers } from "@/mocks/handlers/roles";
 import { sessionsHandlers } from "@/mocks/handlers/sessions";
+import { supportHandlers } from "@/mocks/handlers/support";
 import { staffHandlers } from "@/mocks/handlers/staff";
 import { tenantsHandlers } from "@/mocks/handlers/tenants";
 import { visitsHandlers } from "@/mocks/handlers/visits";
@@ -34,6 +37,9 @@ export const handlersByGroup: Record<ApiGroup, RequestHandler[]> = {
     finance: financeHandlers,
     staff: staffHandlers,
     platformDashboard: platformDashboardHandlers,
+    support: supportHandlers,
+    messages: messagesHandlers,
+    admins: adminsHandlers,
     profile: profileHandlers,
 };
 

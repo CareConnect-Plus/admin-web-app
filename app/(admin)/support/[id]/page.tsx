@@ -8,8 +8,8 @@ export const metadata: Metadata = {
 
 /** One support ticket and its actions (spec 0016). */
 export default async function TicketDetailPage(
-    props: PageProps<"/support/[ref]">,
+    props: PageProps<"/support/[id]">,
 ) {
-    const { ref } = await props.params;
-    return <TicketDetailScreen ticketRef={decodeURIComponent(ref)} />;
+    const { id } = await props.params;
+    return <TicketDetailScreen id={decodeURIComponent(id)} />;
 }

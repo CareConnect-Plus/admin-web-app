@@ -196,7 +196,7 @@ export function StateBadge<Key extends string>({
 }
 
 /** An event the API names in capitals gets readable words. */
-const eventTitle = (event: string) =>
+export const eventTitle = (event: string) =>
     /^[A-Z0-9_ ]+$/.test(event) ? humanizeEnum(event) : event;
 
 /** A record's history, newest first: what happened, who and when, the note. */

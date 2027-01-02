@@ -1,12 +1,15 @@
 "use client";
 
 import * as React from "react";
-import { notFound } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 
+import { ClashDialog } from "@/components/patterns/dialogs";
 import { PageHeader, type BreadcrumbItem } from "@/components/patterns/page";
 import { Button } from "@/components/ui/button";
-import { selectUser } from "@/features/auth/reducer/authSlice";
 import { missing } from "@/features/billing/components/rateColumns";
+import { eventTitle } from "@/features/clinical/components/ClinicalBits";
+import { RecordPage } from "@/features/clinical/components/RecordPage";
+import { escalationsQueries } from "@/features/escalations/api/escalationsQueries";
 import {
     AssignTicketDialog,
     ResolveTicketDialog,
@@ -14,6 +17,7 @@ import {
 import {
     EngineerName,
     EscalationTypeChip,
+    SlaStatus,
     TicketStatusBadge,
 } from "@/features/escalations/components/EscalationBits";
 import {
@@ -22,23 +26,14 @@ import {
     PlayIcon,
     ResolveIcon,
 } from "@/features/escalations/icons";
-import {
-    assignTicketStub,
-    ENGINEERS_STUB,
-    resolveTicketStub,
-    startTicketStub,
-    useEscalatedTicketsStub,
-} from "@/features/escalations/stubs/escalatedTickets";
-import { slaStatusLabel } from "@/features/escalations/ticketLabels";
+import { useEscalatedTicketActions } from "@/features/escalations/hooks/useEscalatedTicketActions";
 import type {
-    Engineer,
     EscalatedTicketDetail,
     TicketActivity,
 } from "@/features/escalations/types";
 import { Can } from "@/features/permissions/components/Can";
 import { formatDateTime } from "@/lib/format";
-import { notify } from "@/lib/notify";
-import { useAppSelector } from "@/redux/hook";
+import { newestFirst, type SaveResult } from "@/lib/saving";
 
 const BREADCRUMB: BreadcrumbItem[] = [
     { label: "Support", href: "/escalations", icon: BookOpenIcon },
@@ -49,27 +44,24 @@ const BREADCRUMB: BreadcrumbItem[] = [
 /**
  * One escalated ticket (spec 0027, Figma nodes 4604:121583 open, 4604:121668
  * in progress and 4604:121755 resolved): its details, audit log and the
- * actions its status allows. UI only.
+ * actions its status allows.
  */
 export function EscalatedTicketDetailScreen({
     ticketId,
 }: {
     ticketId: string;
 }) {
-    const detail = useEscalatedTicketsStub().find(
-        d => d.ticket.id === ticketId,
-    ); // STUB: becomes the L3 ticket detail query
-    if (!detail) notFound();
-    return <TicketDetail detail={detail} />;
+    const query = useQuery(escalationsQueries.ticket(ticketId));
+    return (
+        <RecordPage query={query} label="this ticket">
+            {detail => <TicketDetail detail={detail} />}
+        </RecordPage>
+    );
 }
 
 function TicketDetail({ detail }: { detail: EscalatedTicketDetail }) {
     const { ticket } = detail;
-    const user = useAppSelector(selectUser);
-    const me: Engineer = {
-        id: user?.id ?? "",
-        name: user?.fullName ?? "Platform admin",
-    };
+    const actions = useEscalatedTicketActions(ticket);
     const [dialog, setDialog] = React.useState<"assign" | "resolve" | null>(
         null,
     );
@@ -78,31 +70,23 @@ function TicketDetail({ detail }: { detail: EscalatedTicketDetail }) {
 
     const start = async () => {
         setStarting(true);
-        await startTicketStub(ticket.id, me); // STUB: becomes the start progress mutation
+        const result = await actions.start();
         setStarting(false);
         // Resolve Ticket takes this button's place, so keep focus on the page.
-        titleRef.current?.focus();
-        notify.success(
-            "Ticket in progress",
-            `${ticket.reference} is now in progress.`,
-        );
+        if (result === "saved") titleRef.current?.focus();
     };
-
-    const assign = async (engineer: Engineer, note: string | null) => {
-        await assignTicketStub(ticket.id, me, engineer, note); // STUB: becomes the assign mutation
-        notify.success(
-            ticket.engineerId ? "Ticket reassigned" : "Ticket assigned",
-            `${ticket.reference} is now with ${engineer.name}.`,
-        );
+    const close = () => setDialog(null);
+    const closeWhenSaved = async (saving: Promise<SaveResult>) => {
+        const result = await saving;
+        if (result === "saved") close();
+        return result;
     };
-
-    const resolve = async (note: string) => {
-        await resolveTicketStub(ticket.id, me, note); // STUB: becomes the resolve mutation
-        notify.success(
-            "Ticket resolved",
-            `${ticket.reference} has been resolved.`,
-        );
-    };
+    /** A dialog also closes once someone else has resolved the ticket. */
+    const dialogProps = (name: "assign" | "resolve") => ({
+        open: dialog === name && ticket.status !== "RESOLVED",
+        onOpenChange: (open: boolean) => setDialog(open ? name : null),
+        ticket,
+    });
 
     return (
         <div className="flex flex-col gap-8">
@@ -144,7 +128,7 @@ function TicketDetail({ detail }: { detail: EscalatedTicketDetail }) {
                                         size="lg"
                                         className="gap-2 px-4 text-base font-semibold"
                                         loading={starting}
-                                        onClick={start}
+                                        onClick={() => void start()}
                                     >
                                         <PlayIcon
                                             data-icon="inline-start"
@@ -184,19 +168,20 @@ function TicketDetail({ detail }: { detail: EscalatedTicketDetail }) {
 
             <Can permission="SUPPORT_ESCALATION.write">
                 <AssignTicketDialog
-                    open={dialog === "assign"}
-                    onOpenChange={open => setDialog(open ? "assign" : null)}
-                    ticket={ticket}
-                    engineers={ENGINEERS_STUB} // STUB: becomes the active platform admins
-                    onSave={assign}
                     returnFocusTo={titleRef}
-                />
+                    {...dialogProps("assign")}
+                    onSave={(engineer, note, from) =>
+                        closeWhenSaved(
+                            actions.assign(engineer, note, from, close),
+                        )
+                    }
+                >
+                    <ClashDialog {...actions.clashDialog} />
+                </AssignTicketDialog>
                 <ResolveTicketDialog
-                    open={dialog === "resolve"}
-                    onOpenChange={open => setDialog(open ? "resolve" : null)}
-                    ticket={ticket}
-                    onSave={resolve}
                     returnFocusTo={titleRef}
+                    {...dialogProps("resolve")}
+                    onSave={note => closeWhenSaved(actions.resolve(note))}
                 />
             </Can>
         </div>
@@ -223,7 +208,9 @@ function TicketDetails({ detail }: { detail: EscalatedTicketDetail }) {
                         <EscalationTypeChip type={ticket.escalationType} />
                     )}
                 </Field>
-                <Field label="SLA status">{slaStatusLabel(ticket)}</Field>
+                <Field label="SLA status">
+                    <SlaStatus ticket={ticket} />
+                </Field>
                 <Field label="SLA deadline">
                     {dateTimeText(ticket.slaDueAt)}
                 </Field>
@@ -258,10 +245,10 @@ function Resolution({ detail }: { detail: EscalatedTicketDetail }) {
 function AuditLog({ entries }: { entries: readonly TicketActivity[] }) {
     return (
         <ol className="flex flex-col gap-5">
-            {entries.map(entry => (
+            {newestFirst(entries).map(entry => (
                 <li key={entry.id} className="flex flex-col gap-1">
                     <span className="text-foreground text-base leading-5.25 font-medium">
-                        {entry.event}
+                        {eventTitle(entry.event)}
                     </span>
                     {entry.note && (
                         <span className="text-foreground text-sm leading-4.5 break-words">

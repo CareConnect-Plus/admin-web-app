@@ -7,8 +7,10 @@ import type { Portal } from "@/lib/api/types";
 import { seedBillingRates } from "@/mocks/fixtures/billingRates";
 import { seedClinical, type MockClinical } from "@/mocks/fixtures/clinical";
 import { seedFinance, type MockFinance } from "@/mocks/fixtures/finance";
+import { seedChats, type MockChats } from "@/mocks/fixtures/messages";
 import { seedPatients, type MockPatient } from "@/mocks/fixtures/patients";
 import { seedRolesAndUsers } from "@/mocks/fixtures/roles";
+import { seedSupport, type MockSupport } from "@/mocks/fixtures/support";
 import { seedStaff, type MockStaff } from "@/mocks/fixtures/staff";
 import { seedTenants, type MockTenant } from "@/mocks/fixtures/tenants";
 import { seedVisits, type MockVisit } from "@/mocks/fixtures/visits";
@@ -52,6 +54,10 @@ export type MockStore = {
     plans: Plan[];
     /** Every version of every plan's rate (spec 0025). */
     billingRates: PlanRate[];
+    /** Both portals' support tickets (specs 0016 and 0027). */
+    support: MockSupport;
+    /** Conversations with their messages, keyed by conversation id. */
+    chats: MockChats;
     /** Every organisation on the platform, newest first (spec 0029). */
     tenants: MockTenant[];
     /** When the live map was first asked for; its clock runs from there. */
@@ -70,6 +76,8 @@ function seed(): MockStore {
         staff: seedStaff(),
         plans: [...PLANS_STUB],
         billingRates: seedBillingRates(),
+        support: seedSupport(),
+        chats: seedChats(),
         tenants: seedTenants(),
         liveMapOpenedAt: null,
     };

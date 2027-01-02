@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { notFound } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import {
     ArrowUpRightIcon,
     CircleCheckIcon,
@@ -9,9 +9,7 @@ import {
     UserPlusIcon,
 } from "lucide-react";
 
-import { Form } from "@/components/form/form";
-import { SubmitButton } from "@/components/form/submit-button";
-import { TextareaField } from "@/components/form/textarea-field";
+import { ClashDialog } from "@/components/patterns/dialogs";
 import { DisabledReason } from "@/components/patterns/disabled-reason";
 import {
     DetailGrid,
@@ -20,169 +18,99 @@ import {
 } from "@/components/patterns/page";
 import { Button } from "@/components/ui/button";
 import {
+    HistoryCard,
     LabelledBlock,
+    NOT_RECORDED,
     NoteBlock,
-    nowIso,
-    wait,
+    StateBadge,
+    when,
 } from "@/features/clinical/components/ClinicalBits";
-import {
-    AuditList,
-    StatusBadge,
-} from "@/features/finance/components/FinanceBits";
+import { RecordPage } from "@/features/clinical/components/RecordPage";
 import { Can } from "@/features/permissions/components/Can";
+import { supportQueries } from "@/features/support/api/supportQueries";
 import {
     AgentCell,
     LevelChip,
+    SlaText,
     TICKET_BREADCRUMB,
-    TICKET_STATUS,
-    requesterLabel,
-    slaLabel,
 } from "@/features/support/components/SupportBits";
+import { ConversationCard } from "@/features/support/components/detail/ConversationCard";
 import {
     AssignTicketDialog,
     EscalateTicketDialog,
     ResolveTicketDialog,
 } from "@/features/support/components/detail/TicketDialogs";
-import type { AssignTicketInput } from "@/features/support/hooks/useAssignTicketController";
-import type { EscalateTicketInput } from "@/features/support/hooks/useEscalateTicketController";
-import { useTicketNoteController } from "@/features/support/hooks/useTicketNoteController";
+import { useSupportTicketActions } from "@/features/support/hooks/useSupportTicketActions";
 import {
-    CURRENT_AGENT,
     ESCALATION_REASONS,
-    ISSUE_TYPES,
-    SUPPORT_AGENTS_STUB,
-    findTicket,
-    type SupportTicket,
-    type TicketAuditEntry,
-} from "@/features/support/stubs/tickets";
-import { formatDateTime } from "@/lib/format";
-import { notify } from "@/lib/notify";
-
-/** ASSUMED: the message limit (spec 0016). */
-const MESSAGE_MAX = 2000;
+    plainWords,
+    requesterLabel,
+    TICKET_STATUS,
+} from "@/features/support/ticketLabels";
+import type {
+    EscalationReason,
+    SupportTicket,
+    SupportTicketDetail,
+} from "@/features/support/types";
+import type { SaveResult } from "@/lib/saving";
 
 type TicketDialog = "assign" | "escalate" | "resolve" | null;
 
 /**
- * One support ticket (spec 0016): its details, audit log and the message
- * box, with the actions its status allows. UI only.
+ * One support ticket (spec 0016): its details, audit log and conversation, with
+ * the actions its status allows.
  */
-export function TicketDetailScreen({ ticketRef }: { ticketRef: string }) {
-    const initial = findTicket(ticketRef); // STUB: becomes the ticket query
-    if (!initial) notFound();
-    return <TicketDetail initial={initial} />;
+export function TicketDetailScreen({ id }: { id: string }) {
+    const query = useQuery(supportQueries.ticket(id));
+    return (
+        <RecordPage query={query} label="this ticket">
+            {detail => <TicketDetail detail={detail} />}
+        </RecordPage>
+    );
 }
 
-function TicketDetail({ initial }: { initial: SupportTicket }) {
-    // STUB: the server's record after each action, kept locally.
-    const [ticket, setTicket] = React.useState(initial);
+/** The platform team's reasons by name, and any other as the API wrote it. */
+const reasonLabel = (reason: string | null) =>
+    reason && reason in ESCALATION_REASONS
+        ? ESCALATION_REASONS[reason as EscalationReason]
+        : plainWords(reason);
+
+function TicketDetail({ detail }: { detail: SupportTicketDetail }) {
+    const { ticket } = detail;
+    const actions = useSupportTicketActions(detail);
     const [dialog, setDialog] = React.useState<TicketDialog>(null);
     const [starting, setStarting] = React.useState(false);
+    const titleRef = React.useRef<HTMLHeadingElement>(null);
     const resolved = ticket.status === "RESOLVED";
 
-    /** Applies a change and puts its entry at the top of the audit log. */
-    const update = (
-        title: string,
-        change: (current: SupportTicket) => Partial<SupportTicket>,
-    ) => {
-        const entry: TicketAuditEntry = {
-            title,
-            actor: CURRENT_AGENT.name,
-            at: nowIso(),
-        };
-        setTicket(current => ({
-            ...current,
-            ...change(current),
-            audit: [entry, ...current.audit],
-        }));
-    };
-
-    /** An Open ticket goes to In progress, claimed by you if nobody holds it. */
-    const startWork = (current: SupportTicket): Partial<SupportTicket> =>
-        current.status === "OPEN"
-            ? {
-                  status: "IN_PROGRESS",
-                  agent: current.agent ?? CURRENT_AGENT,
-              }
-            : {};
-
-    const startProgress = async () => {
+    const start = async () => {
         setStarting(true);
-        try {
-            await wait(400); // STUB: becomes the start progress mutation
-            update(`Progress started by ${CURRENT_AGENT.name}`, startWork);
-            notify.success(
-                "Ticket in progress",
-                `${ticket.ref} is now in progress.`,
-            );
-        } finally {
-            setStarting(false);
-        }
+        const result = await actions.start();
+        setStarting(false);
+        // Resolve Ticket takes this button's place, so keep focus on the page.
+        if (result === "saved") titleRef.current?.focus();
     };
-
-    const assign = async ({ agentId }: AssignTicketInput) => {
-        await wait(500); // STUB: becomes the assign mutation (with the note)
-        const agent = SUPPORT_AGENTS_STUB.find(a => a.id === agentId);
-        if (!agent) return;
-        const verb = ticket.agent ? "Reassigned" : "Assigned";
-        update(`${verb} to ${agent.name}`, () => ({ agent }));
-        notify.success(
-            `Ticket ${verb.toLowerCase()}`,
-            `${ticket.ref} is now with ${agent.name}.`,
-        );
+    const close = () => setDialog(null);
+    const closeWhenSaved = async (saving: Promise<SaveResult>) => {
+        const result = await saving;
+        if (result === "saved") close();
+        return result;
     };
-
-    const escalate = async ({ reason }: EscalateTicketInput) => {
-        await wait(500); // STUB: becomes the escalate mutation (with the summary)
-        update(
-            `Escalated to L3 Platform (${ESCALATION_REASONS[reason]})`,
-            () => ({
-                status: "ESCALATED",
-                level: "L3",
-                sla: { state: "PAUSED" },
-            }),
-        );
-        notify.success(
-            "Ticket escalated to L3",
-            `${ticket.ref} has been forwarded to the platform team.`,
-        );
-    };
-
-    const resolve = async (note: string) => {
-        await wait(500); // STUB: becomes the resolve mutation
-        const at = nowIso();
-        update(`Resolved by ${CURRENT_AGENT.name}`, current => ({
-            status: "RESOLVED",
-            // A paused L3 ticket closes on the platform fix (spec 0016).
-            sla:
-                current.sla.state === "PAUSED"
-                    ? { state: "FIX_READY" }
-                    : current.sla,
-            resolution: { note, by: CURRENT_AGENT.name, at },
-        }));
-        notify.success("Ticket resolved", `${ticket.ref} has been resolved.`);
-    };
-
-    const sendMessage = async () => {
-        await wait(400); // STUB: becomes the message mutation
-        update("Message sent to requester", startWork);
-        notify.success(
-            "Message sent",
-            `${ticket.raisedBy.name} will see your reply in the app.`,
-        );
-    };
+    /** A dialog also closes once the ticket is resolved. */
+    const dialogProps = (name: TicketDialog) => ({
+        open: dialog === name && !resolved,
+        onOpenChange: (open: boolean) => setDialog(open ? name : null),
+    });
 
     return (
         <div className="flex flex-col gap-8">
             <PageHeader
-                title={ticket.ref}
+                titleRef={titleRef}
+                title={ticket.reference}
                 titleAddon={
-                    <StatusBadge
-                        status={ticket.status}
-                        styles={TICKET_STATUS}
-                    />
+                    <StateBadge styles={TICKET_STATUS} value={ticket.status} />
                 }
-                description={ticket.subject}
+                description={ticket.subject ?? undefined}
                 breadcrumb={TICKET_BREADCRUMB}
                 actions={
                     resolved ? null : (
@@ -190,7 +118,7 @@ function TicketDetail({ initial }: { initial: SupportTicket }) {
                             <TicketActions
                                 ticket={ticket}
                                 starting={starting}
-                                onStartProgress={startProgress}
+                                onStartProgress={() => void start()}
                                 onOpen={setDialog}
                             />
                         </Can>
@@ -206,11 +134,14 @@ function TicketDetail({ initial }: { initial: SupportTicket }) {
                             items={[
                                 {
                                     label: "Raised by",
-                                    value: requesterLabel(ticket),
+                                    value:
+                                        requesterLabel(ticket) || NOT_RECORDED,
                                 },
                                 {
                                     label: "Issue type",
-                                    value: ISSUE_TYPES[ticket.issueType],
+                                    value:
+                                        plainWords(ticket.issueType) ||
+                                        NOT_RECORDED,
                                 },
                                 {
                                     label: "Escalation level",
@@ -218,94 +149,113 @@ function TicketDetail({ initial }: { initial: SupportTicket }) {
                                 },
                                 {
                                     label: "SLA status",
-                                    value: slaLabel(ticket.sla),
+                                    value: <SlaText ticket={ticket} />,
                                 },
                                 {
                                     label: "SLA deadline",
-                                    value: (
-                                        <time dateTime={ticket.slaDeadline}>
-                                            {formatDateTime(ticket.slaDeadline)}
-                                        </time>
-                                    ),
+                                    value: when(ticket.slaDueAt),
                                 },
                                 {
                                     label: "Assigned agent",
                                     value: (
-                                        <AgentCell ticket={ticket} size="xs" />
+                                        <AgentCell
+                                            name={ticket.agentName}
+                                            size="xs"
+                                        />
                                     ),
                                 },
                             ]}
                         />
                         <LabelledBlock label="Issue description">
                             <NoteBlock className="min-h-0 px-4 py-4">
-                                {ticket.description}
+                                {detail.description || NOT_RECORDED}
                             </NoteBlock>
                         </LabelledBlock>
                     </SectionCard>
 
-                    {ticket.resolution ? (
+                    {detail.escalatedAt && (
+                        <SectionCard title="Escalation">
+                            <DetailGrid
+                                columns={2}
+                                items={[
+                                    {
+                                        label: "Reason for escalation",
+                                        value:
+                                            reasonLabel(
+                                                detail.escalationReason,
+                                            ) || NOT_RECORDED,
+                                    },
+                                    {
+                                        label: "Escalated at",
+                                        value: when(detail.escalatedAt),
+                                    },
+                                ]}
+                            />
+                            <LabelledBlock label="Summary for platform team">
+                                <NoteBlock>
+                                    {detail.escalationSummary || NOT_RECORDED}
+                                </NoteBlock>
+                            </LabelledBlock>
+                        </SectionCard>
+                    )}
+
+                    {resolved && (
                         <SectionCard title="Resolution">
                             <LabelledBlock label="Resolution note">
-                                <NoteBlock>{ticket.resolution.note}</NoteBlock>
+                                <NoteBlock>
+                                    {detail.resolution || NOT_RECORDED}
+                                </NoteBlock>
                             </LabelledBlock>
                             <DetailGrid
                                 columns={2}
                                 items={[
                                     {
-                                        label: "Resolved by",
-                                        value: ticket.resolution.by,
-                                    },
-                                    {
                                         label: "Resolved at",
-                                        value: formatDateTime(
-                                            ticket.resolution.at,
-                                        ),
+                                        value: when(ticket.resolvedAt),
                                     },
                                 ]}
                             />
                         </SectionCard>
-                    ) : (
-                        <Can permission="SUPPORT.write">
-                            <MessageCard onSend={sendMessage} />
-                        </Can>
                     )}
+
+                    <ConversationCard
+                        detail={detail}
+                        onSend={actions.message}
+                    />
                 </div>
 
-                <SectionCard title="Audit Log">
-                    <AuditList
-                        items={ticket.audit.map(entry => ({
-                            title: entry.title,
-                            at: `${entry.actor} • ${formatDateTime(entry.at)}`,
-                        }))}
-                    />
-                </SectionCard>
+                <HistoryCard title="Audit Log" history={detail.history} />
             </div>
 
-            {!resolved && (
-                <Can permission="SUPPORT.write">
-                    <AssignTicketDialog
-                        open={dialog === "assign"}
-                        onOpenChange={open => setDialog(open ? "assign" : null)}
-                        currentAgent={ticket.agent}
-                        onSave={assign}
-                    />
-                    <EscalateTicketDialog
-                        open={dialog === "escalate"}
-                        onOpenChange={open =>
-                            setDialog(open ? "escalate" : null)
-                        }
-                        onSave={escalate}
-                    />
-                    <ResolveTicketDialog
-                        open={dialog === "resolve"}
-                        onOpenChange={open =>
-                            setDialog(open ? "resolve" : null)
-                        }
-                        ticket={ticket}
-                        onSave={resolve}
-                    />
-                </Can>
-            )}
+            <Can permission="SUPPORT.write">
+                <AssignTicketDialog
+                    returnFocusTo={titleRef}
+                    {...dialogProps("assign")}
+                    holder={ticket}
+                    onSave={(input, agentName, from) =>
+                        closeWhenSaved(
+                            actions.assign(input, agentName, from, close),
+                        )
+                    }
+                >
+                    <ClashDialog {...actions.clashDialog} />
+                </AssignTicketDialog>
+                <EscalateTicketDialog
+                    returnFocusTo={titleRef}
+                    {...dialogProps("escalate")}
+                    onSave={input =>
+                        closeWhenSaved(actions.escalate(input, close))
+                    }
+                />
+                <ResolveTicketDialog
+                    returnFocusTo={titleRef}
+                    {...dialogProps("resolve")}
+                    ticket={ticket}
+                    onSave={(note, warned) =>
+                        closeWhenSaved(actions.resolve(note, warned))
+                    }
+                />
+            </Can>
         </div>
     );
 }
@@ -353,7 +303,7 @@ function TicketActions({
                 onClick={() => onOpen("assign")}
             >
                 <UserPlusIcon data-icon="inline-start" aria-hidden="true" />
-                {ticket.agent ? "Reassign Agent" : "Assign Agent"}
+                {ticket.agentId ? "Reassign Agent" : "Assign Agent"}
             </Button>
             {open ? (
                 <Button size="lg" loading={starting} onClick={onStartProgress}>
@@ -373,34 +323,5 @@ function TicketActions({
                 </Button>
             )}
         </>
-    );
-}
-
-/** Message requester: a reply that reaches the requester in the app. */
-function MessageCard({ onSend }: { onSend: () => Promise<void> }) {
-    const { formik, isLoading } = useTicketNoteController({
-        max: MESSAGE_MAX,
-        requiredMessage: "Enter a message",
-        onSave: () => onSend(),
-    });
-
-    return (
-        <SectionCard title="Message requester">
-            <Form formik={formik} className="flex flex-col gap-5">
-                <TextareaField
-                    label="Message"
-                    placeholder="Write a message to the requester…"
-                    required
-                    maxLength={MESSAGE_MAX}
-                    field={formik.getFieldProps("note")}
-                    meta={formik.getFieldMeta("note")}
-                />
-                <div className="flex justify-end">
-                    <SubmitButton formik={formik} loading={isLoading} size="lg">
-                        Send Message
-                    </SubmitButton>
-                </div>
-            </Form>
-        </SectionCard>
     );
 }

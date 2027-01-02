@@ -1,23 +1,18 @@
 "use client";
 
 import * as React from "react";
-import type { FormikProps } from "formik";
+import { useQuery } from "@tanstack/react-query";
 
-import { Form } from "@/components/form/form";
 import { RadioCardField } from "@/components/form/radio-card-field";
 import { SelectField } from "@/components/form/select-field";
-import { SubmitButton } from "@/components/form/submit-button";
 import { TextareaField } from "@/components/form/textarea-field";
+import { Alert } from "@/components/ui/alert";
 import { Avatar } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
 import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
+    DialogForm,
+    FormDialog,
+} from "@/features/patients/components/FormDialog";
+import { pickersQueries } from "@/features/pickers/api/pickersQueries";
 import {
     ASSIGN_NOTE_MAX,
     useAssignTicketController,
@@ -26,26 +21,19 @@ import {
 import {
     SUMMARY_MAX,
     useEscalateTicketController,
-    type EscalateTicketInput,
 } from "@/features/support/hooks/useEscalateTicketController";
 import { useTicketNoteController } from "@/features/support/hooks/useTicketNoteController";
-import {
-    ESCALATION_REASONS,
-    SUPPORT_AGENTS_STUB,
-    type EscalationReason,
-    type SupportAgent,
-    type SupportTicket,
-} from "@/features/support/stubs/tickets";
+import { ESCALATION_REASONS } from "@/features/support/ticketLabels";
+import type {
+    EscalateInput,
+    EscalationReason,
+    SupportTicket,
+} from "@/features/support/types";
+import type { SaveResult } from "@/lib/saving";
 
-/** ASSUMED: the resolution note limits (spec 0016; 10 from scope feature 32). */
-export const RESOLUTION_MIN = 10;
-export const RESOLUTION_MAX = 1000;
-
-const AGENT_OPTIONS = SUPPORT_AGENTS_STUB.map(agent => ({
-    value: agent.id,
-    label: agent.name,
-    icon: <Avatar name={agent.name} src={null} size="xs" decorative />,
-}));
+/** ASSUMED: the contract sets no limits (spec 0016; 10 from scope feature 32). */
+const RESOLUTION_MIN = 10;
+const RESOLUTION_MAX = 1000;
 
 const REASON_OPTIONS = (
     Object.keys(ESCALATION_REASONS) as EscalationReason[]
@@ -54,109 +42,84 @@ const REASON_OPTIONS = (
 type DialogProps = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
+    /** Takes focus on close when the button that opened this is gone. */
+    returnFocusTo: React.RefObject<HTMLElement | null>;
 };
 
-/**
- * The Figma ticket modal: 400px, title and supporting line, the form, then
- * Cancel and the action as two equal buttons. Closing resets the form, and
- * nothing closes it while the action runs.
- */
-function TicketFormDialog<Values extends object>({
-    open,
-    onOpenChange,
-    title,
-    description,
-    formik,
-    isLoading,
-    actionLabel,
-    children,
-}: DialogProps & {
-    title: string;
-    description: string;
-    formik: FormikProps<Values>;
-    isLoading: boolean;
-    actionLabel: string;
-    children: React.ReactNode;
-}) {
-    const close = () => {
-        onOpenChange(false);
-        formik.resetForm();
-    };
-
-    return (
-        <Dialog
-            open={open}
-            onOpenChange={next => {
-                if (isLoading) return;
-                if (next) onOpenChange(true);
-                else close();
-            }}
-        >
-            <DialogContent>
-                <DialogHeader className="pr-8">
-                    <DialogTitle>{title}</DialogTitle>
-                    <DialogDescription>{description}</DialogDescription>
-                </DialogHeader>
-                <Form formik={formik} className="flex flex-col gap-4">
-                    {children}
-                    <DialogFooter className="grid grid-cols-2 pt-4 sm:grid">
-                        <Button
-                            variant="secondary"
-                            size="lg"
-                            disabled={isLoading}
-                            onClick={close}
-                        >
-                            Cancel
-                        </Button>
-                        <SubmitButton
-                            formik={formik}
-                            loading={isLoading}
-                            size="lg"
-                        >
-                            {actionLabel}
-                        </SubmitButton>
-                    </DialogFooter>
-                </Form>
-            </DialogContent>
-        </Dialog>
-    );
-}
+type Holder = Pick<SupportTicket, "agentId" | "agentName">;
+type OnAssign = (
+    input: AssignTicketInput,
+    agentName: string,
+    /** Who held the ticket when the form opened. */
+    from: string | null,
+) => Promise<SaveResult>;
 
 /** Assign Ticket, or Reassign Ticket once an agent holds it. */
 export function AssignTicketDialog({
-    open,
-    onOpenChange,
-    currentAgent,
+    holder,
     onSave,
+    children,
+    ...dialog
 }: DialogProps & {
-    currentAgent: SupportAgent | null;
-    onSave: (input: AssignTicketInput) => Promise<void>;
+    holder: Holder;
+    onSave: OnAssign;
+    /** The dialog that opens above this one, when someone else changed it. */
+    children: React.ReactNode;
 }) {
-    const reassign = currentAgent !== null;
-    const { formik, isLoading } = useAssignTicketController({
-        currentAgentId: currentAgent?.id ?? null,
+    const reassign = Boolean(holder.agentId);
+    return (
+        <FormDialog
+            {...dialog}
+            title={reassign ? "Reassign Ticket" : "Assign Ticket"}
+            description={`${reassign ? "Reassign" : "Assign"} this support ticket to an agent who will be responsible for handling and resolving the request.`}
+        >
+            <AssignForm holder={holder} onSave={onSave} />
+            {children}
+        </FormDialog>
+    );
+}
+
+function AssignForm({ holder, onSave }: { holder: Holder; onSave: OnAssign }) {
+    // Who held it when the form opened: the page reads the ticket again meanwhile.
+    const [{ agentId, agentName }] = React.useState(holder);
+    const admins = useQuery(pickersQueries.options("admins"));
+    const active = admins.data ?? [];
+    // Whoever holds the ticket is always in the list, so their name shows.
+    const agents =
+        agentId && agentName && !active.some(({ id }) => id === agentId)
+            ? [{ id: agentId, name: agentName }, ...active]
+            : active;
+    const { formik } = useAssignTicketController({
+        currentAgentId: agentId ?? null,
         onSave: async input => {
-            await onSave(input);
-            onOpenChange(false);
-            formik.resetForm();
+            const agent = agents.find(({ id }) => id === input.agentId);
+            if (!agent) return "kept";
+            return onSave(input, agent.name, formik.initialValues.agentId);
         },
     });
 
     return (
-        <TicketFormDialog
-            open={open}
-            onOpenChange={onOpenChange}
-            title={reassign ? "Reassign Ticket" : "Assign Ticket"}
-            description={`${reassign ? "Reassign" : "Assign"} this support ticket to an agent who will be responsible for handling and resolving the request.`}
+        <DialogForm
             formik={formik}
-            isLoading={isLoading}
-            actionLabel="Assign Ticket"
+            submitLabel="Assign Ticket"
+            blocked={admins.isPending ? "Loading the agents" : null}
         >
             <SelectField
                 label="Assign to"
                 placeholder="Select a support agent"
                 required
-                options={AGENT_OPTIONS}
+                hint={
+                    admins.isError && !admins.data
+                        ? "We could not load the agents. Close this and try again."
+                        : undefined
+                }
+                options={agents.map(({ id, name }) => ({
+                    value: id,
+                    label: name,
+                    icon: (
+                        <Avatar name={name} src={null} size="xs" decorative />
+                    ),
+                }))}
                 field={formik.getFieldProps("agentId")}
                 meta={formik.getFieldMeta("agentId")}
                 helpers={formik.getFieldHelpers("agentId")}
@@ -169,35 +132,37 @@ export function AssignTicketDialog({
                 field={formik.getFieldProps("note")}
                 meta={formik.getFieldMeta("note")}
             />
-        </TicketFormDialog>
+        </DialogForm>
     );
 }
 
 /** Escalate to L3: forwards the ticket to the Super Admin platform team. */
 export function EscalateTicketDialog({
-    open,
-    onOpenChange,
     onSave,
-}: DialogProps & {
-    onSave: (input: EscalateTicketInput) => Promise<void>;
-}) {
-    const { formik, isLoading } = useEscalateTicketController({
-        onSave: async input => {
-            await onSave(input);
-            onOpenChange(false);
-            formik.resetForm();
-        },
-    });
-
+    ...dialog
+}: DialogProps & { onSave: (input: EscalateInput) => Promise<SaveResult> }) {
     return (
-        <TicketFormDialog
-            open={open}
-            onOpenChange={onOpenChange}
+        <FormDialog
+            {...dialog}
             title="Escalate to L3"
             description="This ticket will be forwarded to the Super Admin team for investigation."
+        >
+            <EscalateForm onSave={onSave} />
+        </FormDialog>
+    );
+}
+
+function EscalateForm({
+    onSave,
+}: {
+    onSave: (input: EscalateInput) => Promise<SaveResult>;
+}) {
+    const { formik } = useEscalateTicketController({ onSave });
+    return (
+        <DialogForm
             formik={formik}
-            isLoading={isLoading}
-            actionLabel="Escalate Ticket"
+            submitLabel="Escalate Ticket"
+            blocked={null}
         >
             <RadioCardField
                 label="Reason for escalation"
@@ -217,52 +182,69 @@ export function EscalateTicketDialog({
                 field={formik.getFieldProps("summary")}
                 meta={formik.getFieldMeta("summary")}
             />
-        </TicketFormDialog>
+        </DialogForm>
     );
 }
 
+/** `warned`: the form showed that the platform team may still be working. */
+type OnResolve = (note: string, warned: boolean) => Promise<SaveResult>;
+
 /** Resolve Ticket: the resolution note closes the ticket. */
 export function ResolveTicketDialog({
-    open,
-    onOpenChange,
     ticket,
     onSave,
+    ...dialog
 }: DialogProps & {
     ticket: SupportTicket;
-    onSave: (note: string) => Promise<void>;
+    onSave: OnResolve;
 }) {
-    const { formik, isLoading } = useTicketNoteController({
+    return (
+        <FormDialog
+            {...dialog}
+            title="Resolve Ticket"
+            description="Confirm that the reported issue has been addressed before resolving this ticket."
+        >
+            <ResolveForm ticket={ticket} onSave={onSave} />
+        </FormDialog>
+    );
+}
+
+function ResolveForm({
+    ticket,
+    onSave,
+}: {
+    ticket: SupportTicket;
+    onSave: OnResolve;
+}) {
+    /** The page may learn that it went to L3 while the form is open. */
+    const withPlatform = ticket.level === "L3";
+    const { formik } = useTicketNoteController({
         min: RESOLUTION_MIN,
         max: RESOLUTION_MAX,
         requiredMessage: "Enter a resolution note",
-        onSave: async note => {
-            await onSave(note);
-            onOpenChange(false);
-        },
+        onSave: note => onSave(note, withPlatform),
     });
-
     return (
-        <TicketFormDialog
-            open={open}
-            onOpenChange={onOpenChange}
-            title="Resolve Ticket"
-            description="Confirm that the reported issue has been addressed before resolving this ticket."
-            formik={formik}
-            isLoading={isLoading}
-            actionLabel="Resolve Ticket"
-        >
+        <DialogForm formik={formik} submitLabel="Resolve Ticket" blocked={null}>
             <p className="bg-muted border-border text-foreground rounded-lg border px-4 py-3 text-base font-semibold text-pretty">
-                {`${ticket.ref} · ${ticket.subject}`}
+                {[ticket.reference, ticket.subject].filter(Boolean).join(" · ")}
             </p>
+            {withPlatform && (
+                <Alert tone="warning">
+                    The platform team may still be working on this ticket.
+                    Resolving it here may not stop their work.
+                </Alert>
+            )}
             <TextareaField
                 label="Resolution note"
                 placeholder="Describe how the issue was resolved…"
+                hint="This note goes to the person who raised the ticket."
                 required
                 rows={5}
                 maxLength={RESOLUTION_MAX}
                 field={formik.getFieldProps("note")}
                 meta={formik.getFieldMeta("note")}
             />
-        </TicketFormDialog>
+        </DialogForm>
     );
 }

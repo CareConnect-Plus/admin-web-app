@@ -22,9 +22,12 @@ type Context = {
 type Answer = Response | object;
 type Module = Permission extends `${infer Name}.${string}` ? Name : never;
 
-/** Makes the `on` that answers one endpoint for an admin with this module. */
+/**
+ * Makes the `on` that answers one endpoint for an admin with this module, or
+ * with any one of several.
+ */
 export const tenantGroup =
-    (base: string, module: Module) =>
+    (base: string, module: Module | readonly Module[]) =>
     (
         method: "get" | "post" | "put" | "patch" | "delete",
         path: string,
@@ -37,9 +40,15 @@ export const tenantGroup =
             await mockLatency();
             const auth = mockCaller(request, "TENANT");
             if (auth.error) return auth.error;
-            const permission = `${module}.${action}` as Permission;
-            const denied = requirePermission(auth.caller, permission);
-            if (denied) return denied;
+            const refusals = [module]
+                .flat()
+                .map(name =>
+                    requirePermission(
+                        auth.caller,
+                        `${name}.${action}` as Permission,
+                    ),
+                );
+            if (refusals[0] && !refusals.includes(null)) return refusals[0];
             const body = await answer({
                 request,
                 query: new URL(request.url).searchParams,

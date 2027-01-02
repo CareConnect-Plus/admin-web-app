@@ -3,19 +3,13 @@
 import { useFormik } from "formik";
 import * as Yup from "yup";
 
-import {
-    ESCALATION_REASONS,
-    type EscalationReason,
-} from "@/features/support/stubs/tickets";
+import { ESCALATION_REASONS } from "@/features/support/ticketLabels";
+import type { EscalateInput, EscalationReason } from "@/features/support/types";
+import type { SaveResult } from "@/lib/saving";
 
 export type EscalateTicketValues = { reason: string | null; summary: string };
 
-export type EscalateTicketInput = {
-    reason: EscalationReason;
-    summary: string;
-};
-
-/** ASSUMED: the summary limits (spec 0016). */
+/** ASSUMED: the contract sets no limits (spec 0016). */
 export const SUMMARY_MIN = 10;
 export const SUMMARY_MAX = 1000;
 
@@ -32,23 +26,25 @@ const schema = Yup.object({
 });
 
 /**
- * Escalate to L3: a reason and a summary for the platform team. `onSave`
- * runs the (stubbed) request; reject to keep the dialog open.
+ * Escalate to L3: a reason and a summary for the platform team. What the server
+ * refused shows beside the summary.
  */
 export function useEscalateTicketController({
     onSave,
 }: {
-    onSave: (input: EscalateTicketInput) => Promise<void>;
+    onSave: (input: EscalateInput) => Promise<SaveResult>;
 }) {
     const formik = useFormik<EscalateTicketValues>({
         initialValues: { reason: null, summary: "" },
         validationSchema: schema,
-        onSubmit: values => {
+        onSubmit: async (values, helpers) => {
             if (!isReason(values.reason)) return;
-            return onSave({
+            const result = await onSave({
                 reason: values.reason,
                 summary: values.summary.trim(),
             });
+            if (typeof result === "object")
+                helpers.setFieldError("summary", result.refused);
         },
     });
 

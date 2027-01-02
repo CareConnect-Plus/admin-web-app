@@ -5,6 +5,7 @@ import type { Schema } from "@/lib/api/types";
 import type {
     EscalatedTicket,
     EscalatedTicketDetail,
+    EscalationSummary,
     TicketActivity,
 } from "./types";
 
@@ -17,6 +18,9 @@ describe("escalated ticket domain types", () => {
         >();
         expectTypeOf<keyof EscalatedTicketDetail>().toEqualTypeOf<
             keyof Schema<"PlatformSupportTicketDetail">
+        >();
+        expectTypeOf<keyof EscalationSummary>().toEqualTypeOf<
+            keyof Schema<"PlatformSupportCards">
         >();
         expectTypeOf<keyof TicketActivity>().toEqualTypeOf<
             keyof Schema<"Activity">

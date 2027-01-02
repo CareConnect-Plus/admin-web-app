@@ -12,6 +12,7 @@ import {
  * in history, logs and shared links. A free text search stays in component
  * state, unless the records it searches hold no personal data (role names and
  * descriptions, spec 0007): then `tableFilter.text()` may keep it in the URL.
+ * Support tickets keep theirs in the URL too, as specs 0016 and 0027 decided.
  *
  * Each builder returns a TableFilter, so `useTableParams` cannot be handed an
  * arbitrary nuqs parser by accident.

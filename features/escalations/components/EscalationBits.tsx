@@ -1,13 +1,20 @@
+"use client";
+
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { missing } from "@/features/billing/components/rateColumns";
 import {
     ESCALATION_TYPE,
+    slaDeadlineLabel,
+    slaStatusLabel,
     TICKET_STATUS,
 } from "@/features/escalations/ticketLabels";
 import type {
+    EscalatedTicket,
     EscalatedTicketStatus,
     EscalationType,
 } from "@/features/escalations/types";
+import { useNow } from "@/hooks/useNow";
 import { cn } from "@/lib/utils";
 
 export function TicketStatusBadge({
@@ -64,4 +71,22 @@ export function EngineerName({
             <span className="min-w-0">{name}</span>
         </span>
     );
+}
+
+type Sla = { ticket: Pick<EscalatedTicket, "slaStatus" | "slaDueAt"> };
+
+/** The table's SLA wording, a breach in danger text. Counts on by itself. */
+export function SlaDeadline({ ticket }: Sla) {
+    const now = useNow();
+    return (
+        <span className={cn(ticket.slaStatus === "BREACHED" && "text-danger")}>
+            {slaDeadlineLabel(ticket, new Date(now)) ?? missing}
+        </span>
+    );
+}
+
+/** The ticket page's SLA wording. Counts on by itself. */
+export function SlaStatus({ ticket }: Sla) {
+    const now = useNow();
+    return slaStatusLabel(ticket, new Date(now)) ?? missing;
 }
