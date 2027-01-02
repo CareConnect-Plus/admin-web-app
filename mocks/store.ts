@@ -6,6 +6,10 @@ import type { SessionDetail } from "@/features/sessions/types";
 import type { Portal } from "@/lib/api/types";
 import { seedBillingRates } from "@/mocks/fixtures/billingRates";
 import { seedClinical, type MockClinical } from "@/mocks/fixtures/clinical";
+import {
+    seedCompliance,
+    type MockCompliance,
+} from "@/mocks/fixtures/compliance";
 import { seedFinance, type MockFinance } from "@/mocks/fixtures/finance";
 import { seedChats, type MockChats } from "@/mocks/fixtures/messages";
 import { seedPatients, type MockPatient } from "@/mocks/fixtures/patients";
@@ -56,6 +60,8 @@ export type MockStore = {
     billingRates: PlanRate[];
     /** Both portals' support tickets (specs 0016 and 0027). */
     support: MockSupport;
+    /** Consent events and NDPR reports (spec 0013). */
+    compliance: MockCompliance;
     /** Conversations with their messages, keyed by conversation id. */
     chats: MockChats;
     /** Every organisation on the platform, newest first (spec 0029). */
@@ -77,6 +83,7 @@ function seed(): MockStore {
         plans: [...PLANS_STUB],
         billingRates: seedBillingRates(),
         support: seedSupport(),
+        compliance: seedCompliance(),
         chats: seedChats(),
         tenants: seedTenants(),
         liveMapOpenedAt: null,

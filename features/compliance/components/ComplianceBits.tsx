@@ -1,59 +1,53 @@
+"use client";
+
+import { Badge } from "@/components/ui/badge";
+import { clinicalStyle } from "@/features/clinical/components/ClinicalBits";
+import { REPORT_SCOPES } from "@/features/compliance/complianceLabels";
+import type { ReportScope } from "@/features/compliance/types";
 import type { StatusStyle } from "@/features/finance/components/FinanceBits";
-import type {
-    ConsentEventStatus,
-    PatientCareStatus,
-} from "@/features/compliance/stubs/consent";
-import type {
-    ReportFormat,
-    ReportScope,
-} from "@/features/compliance/stubs/reports";
-import { REPORT_SCOPES } from "@/features/compliance/stubs/reports";
+import { humanizeEnum } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-/*
- * Status words and tones (spec 0013). Tones follow docs/design.md: a
- * withdrawn consent is revoked, so danger; a discharged patient is inactive,
- * so neutral.
- */
+/** A status in the drawer, drawn without its dot as in the Figma. */
+export function PlainBadge<Key extends string>({
+    styles,
+    value,
+}: {
+    styles: Record<Key, StatusStyle>;
+    value: string | null;
+}) {
+    const { label, tone } = clinicalStyle(styles, value);
+    return (
+        <Badge tone={tone} size="sm" dot={false}>
+            {label}
+        </Badge>
+    );
+}
 
-export const CONSENT_EVENT_STATUS: Record<ConsentEventStatus, StatusStyle> = {
-    GRANTED: { label: "Granted", tone: "success" },
-    WITHDRAWN: { label: "Withdrawn", tone: "danger" },
-};
-
-/** The drawer's "Consent status": the Figma shows Active for a grant. */
-export const CONSENT_STATUS: Record<ConsentEventStatus, StatusStyle> = {
-    GRANTED: { label: "Active", tone: "success" },
-    WITHDRAWN: { label: "Withdrawn", tone: "danger" },
-};
-
-export const PATIENT_CARE_STATUS: Record<PatientCareStatus, StatusStyle> = {
-    ACTIVE: { label: "Active", tone: "success" },
-    DISCHARGED: { label: "Discharged", tone: "neutral" },
-};
-
-/** Categories, not statuses: they copy the Figma colours (spec 0013). */
-export const REPORT_FORMAT_STYLE: Record<ReportFormat, StatusStyle> = {
-    PDF: { label: "PDF", tone: "danger" },
-    CSV: { label: "CSV", tone: "warning" },
-};
-
+const NEUTRAL_CHIP = "bg-neutral-tint text-neutral";
 const SCOPE_CHIP_CLASS: Record<ReportScope, string> = {
-    CONSENT_EVENTS: "bg-neutral-tint text-neutral",
-    DATA_ACCESS: "bg-info-tint text-info",
+    CONSENT_EVENTS: NEUTRAL_CHIP,
+    DATA_ACCESS_LOG: "bg-info-tint text-info",
     INCIDENT_LOG: "bg-brand-tint text-primary",
 };
 
-/** A report scope as the Figma log draws it: a borderless tinted pill. */
-export function ScopeChip({ scope }: { scope: ReportScope }) {
+const isKnownScope = (scope: string): scope is ReportScope =>
+    Object.hasOwn(REPORT_SCOPES, scope);
+
+/**
+ * A report scope as the Figma log draws it: a borderless tinted pill. One this
+ * app does not know still reads well, in a neutral pill.
+ */
+export function ScopeChip({ scope }: { scope: string }) {
+    const known = isKnownScope(scope);
     return (
         <span
             className={cn(
                 "inline-flex h-5.5 shrink-0 items-center rounded-full px-2 text-xs font-semibold whitespace-nowrap",
-                SCOPE_CHIP_CLASS[scope],
+                known ? SCOPE_CHIP_CLASS[scope] : NEUTRAL_CHIP,
             )}
         >
-            {REPORT_SCOPES[scope].chip}
+            {known ? REPORT_SCOPES[scope].chip : humanizeEnum(scope)}
         </span>
     );
 }

@@ -7,6 +7,7 @@ import { authHandlers } from "@/mocks/handlers/auth";
 import { handlersByGroup, mockedHandlers } from "@/mocks/handlers";
 import { billingRatesHandlers } from "@/mocks/handlers/billingRates";
 import { clinicalHandlers } from "@/mocks/handlers/clinical";
+import { complianceHandlers } from "@/mocks/handlers/compliance";
 import { messagesHandlers } from "@/mocks/handlers/messages";
 import { patientsHandlers } from "@/mocks/handlers/patients";
 import { pickersHandlers } from "@/mocks/handlers/pickers";
@@ -58,6 +59,7 @@ describe("mockedHandlers", () => {
             ...messagesHandlers,
             ...adminsHandlers,
             ...profileHandlers,
+            ...complianceHandlers,
         ]);
     });
 
@@ -80,6 +82,7 @@ describe("mockedHandlers", () => {
             ...messagesHandlers,
             ...adminsHandlers,
             ...profileHandlers,
+            ...complianceHandlers,
         ]);
     });
 

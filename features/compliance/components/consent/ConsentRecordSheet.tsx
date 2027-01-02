@@ -1,141 +1,183 @@
 "use client";
 
-import * as React from "react";
-import { addYears, parseISO } from "date-fns";
+import type * as React from "react";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { FileQuestionIcon } from "lucide-react";
 
 import { DetailGrid } from "@/components/patterns/page";
 import { SideSheet } from "@/components/patterns/side-sheet";
 import {
-    CONSENT_STATUS,
-    PATIENT_CARE_STATUS,
-} from "@/features/compliance/components/ComplianceBits";
+    AccessDeniedState,
+    EmptyState,
+    Loaded,
+} from "@/components/patterns/states";
 import {
-    CONSENT_METHODS,
-    CONSENT_SOURCES,
-    CONSENT_TYPES,
-    RETENTION_YEARS,
-    type ConsentEvent,
-} from "@/features/compliance/stubs/consent";
-import { StatusBadge } from "@/features/finance/components/FinanceBits";
-import { formatDate, formatDateTime } from "@/lib/format";
+    NOT_RECORDED,
+    plural,
+} from "@/features/clinical/components/ClinicalBits";
+import { RefreshNotice } from "@/features/clinical/components/RefreshNotice";
+import { complianceQueries } from "@/features/compliance/api/complianceQueries";
+import {
+    CONSENT_EVENT,
+    CONSENT_STATUS,
+    consentMethod,
+    consentType,
+    PATIENT_CARE_STATUS,
+} from "@/features/compliance/complianceLabels";
+import { PlainBadge } from "@/features/compliance/components/ComplianceBits";
+import type { ConsentRecord } from "@/features/compliance/types";
+import { isAccessDenied } from "@/lib/api/errors";
+import { formatDateTime } from "@/lib/format";
 
 /**
  * The NDPR Consent Record drawer (spec 0013): one consent event in full,
  * read only. The log is append only, so there is no action here.
  */
 export function ConsentRecordSheet({
-    event,
-    onOpenChange,
+    id,
+    onClose,
 }: {
     /** null closes the drawer. */
-    event: ConsentEvent | null;
-    onOpenChange: (open: boolean) => void;
+    id: string | null;
+    onClose: () => void;
 }) {
+    const query = useQuery({
+        ...complianceQueries.consent(id ?? ""),
+        enabled: id !== null,
+    });
+    const refused = isAccessDenied(query.error);
+
     return (
         <SideSheet
-            open={event !== null}
-            onOpenChange={onOpenChange}
+            open={id !== null}
+            onOpenChange={open => {
+                if (!open) onClose();
+            }}
             title="NDPR Consent Record"
             description={
-                event
-                    ? `Reference: ${event.reference} • Source: ${CONSENT_SOURCES[event.source]}`
+                query.data && !refused
+                    ? `Reference: ${query.data.event.reference}`
                     : undefined
             }
             className="w-[640px]"
         >
-            {event && (
+            {id !== null && (
                 <div className="border-border -mx-6 flex flex-col gap-6 border-t px-6 pt-8">
-                    <DetailGrid
-                        columns={2}
-                        className="gap-y-6"
-                        items={[
-                            {
-                                label: "Consent status",
-                                value: (
-                                    <StatusBadge
-                                        status={event.status}
-                                        styles={CONSENT_STATUS}
-                                        dot={false}
-                                    />
-                                ),
-                            },
-                            {
-                                label: "Consent category",
-                                value: CONSENT_TYPES[event.type],
-                            },
-                            {
-                                label: "Timestamp",
-                                value: formatDateTime(event.recordedAt),
-                            },
-                            { label: "Patient", value: event.patient.name },
-                            { label: "Patient ID", value: event.patient.code },
-                            {
-                                label: "Patient care status",
-                                value: (
-                                    <StatusBadge
-                                        status={event.patient.careStatus}
-                                        styles={PATIENT_CARE_STATUS}
-                                        dot={false}
-                                    />
-                                ),
-                            },
-                            {
-                                label: "Granted/Withdrawn by",
-                                value: `${event.actor.name} (${event.actor.relationship})`,
-                            },
-                            {
-                                label: "Method",
-                                value: CONSENT_METHODS[event.method],
-                            },
-                        ]}
-                    />
-
-                    <InfoBlock label="Verification & Capture proof">
-                        <p className="text-foreground text-sm font-medium">
-                            {event.proof}
-                        </p>
-                    </InfoBlock>
-
-                    <InfoBlock
-                        label="NDPR statutory retention policy"
-                        className="pt-4"
-                    >
-                        <p className="text-foreground text-sm font-medium">
-                            Retention Expiration: {retentionLabel(event)}
-                        </p>
-                        <p className="text-muted-foreground mt-2 text-sm">
-                            Consent audit logs are retained for{" "}
-                            {RETENTION_YEARS} years post-discharge in accordance
-                            with Nigerian medical records and NDPR
-                            accountability requirements.
-                        </p>
-                    </InfoBlock>
+                    <RecordState query={query} />
                 </div>
             )}
         </SideSheet>
     );
 }
 
-/** ASSUMED (spec 0013): the backend will send the expiry once it exists. */
-function retentionLabel(event: ConsentEvent) {
-    const { dischargedAt } = event.patient;
-    if (!dischargedAt) {
-        return `Active Caseload (+${RETENTION_YEARS} Yrs Post-Discharge)`;
-    }
-    return formatDate(addYears(parseISO(dischargedAt), RETENTION_YEARS));
+/** The record, or why it is not here. Losing access takes it off the screen. */
+function RecordState({ query }: { query: UseQueryResult<ConsentRecord> }) {
+    const status = query.error?.status;
+    if (isAccessDenied(query.error)) return <AccessDeniedState />;
+    // ASSUMED: an id that is not a UUID answers 400. An unknown one is 404.
+    if (status === 404 || status === 400)
+        return (
+            <div role="status">
+                <EmptyState
+                    icon={FileQuestionIcon}
+                    title="This consent record could not be found."
+                />
+            </div>
+        );
+    return (
+        <>
+            <RefreshNotice queries={[query]} />
+            <Loaded query={query} label="this consent record">
+                {record => <RecordDetails record={record} />}
+            </Loaded>
+        </>
+    );
+}
+
+function RecordDetails({ record }: { record: ConsentRecord }) {
+    const { event, retentionYearsAfterDischarge } = record;
+    const by = event.by || NOT_RECORDED;
+    return (
+        <>
+            <DetailGrid
+                columns={2}
+                className="gap-y-6"
+                items={[
+                    {
+                        label: "Event",
+                        value: (
+                            <PlainBadge
+                                styles={CONSENT_EVENT}
+                                value={event.event}
+                            />
+                        ),
+                    },
+                    {
+                        label: "Consent status now",
+                        value: (
+                            <PlainBadge
+                                styles={CONSENT_STATUS}
+                                value={event.status}
+                            />
+                        ),
+                    },
+                    { label: "Consent category", value: consentType(event) },
+                    { label: "Timestamp", value: formatDateTime(event.at) },
+                    {
+                        label: "Patient",
+                        value: event.patientName || NOT_RECORDED,
+                    },
+                    {
+                        label: "Patient ID",
+                        value: event.patientCode || NOT_RECORDED,
+                    },
+                    {
+                        label: "Patient care status",
+                        value: (
+                            <PlainBadge
+                                styles={PATIENT_CARE_STATUS}
+                                value={record.careStatus}
+                            />
+                        ),
+                    },
+                    {
+                        label: "Granted/Withdrawn by",
+                        value: event.relationship
+                            ? `${by} (${event.relationship})`
+                            : by,
+                    },
+                    { label: "Method", value: consentMethod(event.method) },
+                    { label: "Version", value: record.version || NOT_RECORDED },
+                    { label: "Reason", value: record.reason || NOT_RECORDED },
+                    {
+                        label: "Processed by",
+                        value: record.processedBy || NOT_RECORDED,
+                    },
+                ]}
+            />
+
+            <InfoBlock label="NDPR statutory retention policy">
+                <p className="text-foreground text-sm font-medium">
+                    {`Kept for ${plural(retentionYearsAfterDischarge, "year", "years")} after discharge`}
+                </p>
+                <p className="text-muted-foreground mt-2 text-sm">
+                    Consent records are kept after discharge to meet medical
+                    record and NDPR rules.
+                </p>
+            </InfoBlock>
+        </>
+    );
 }
 
 function InfoBlock({
     label,
-    className,
     children,
 }: {
     label: string;
-    className?: string;
     children: React.ReactNode;
 }) {
     return (
-        <div className={className}>
+        <div className="pt-4">
             <h3 className="text-muted-foreground mb-2 text-xs font-medium">
                 {label}
             </h3>

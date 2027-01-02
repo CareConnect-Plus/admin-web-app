@@ -64,7 +64,22 @@ export type Figure<Summary> = {
     hint?: string | ((summary: Summary) => string);
     /** Where the whole card links to. */
     href?: string;
+    /** What the whole card does in place of a link. Needs a hint. */
+    onClick?: () => void;
 };
+
+/**
+ * A list's table status. A failed refresh keeps the rows, and RefreshNotice
+ * says so. The busy bar marks a new page or search, not the silent refresh.
+ */
+export const listStatus = (query: UseQueryResult<unknown>) =>
+    toTableStatus({
+        ...query,
+        isError: query.isError && query.data === undefined,
+        isFetching:
+            query.isFetching &&
+            (query.isPlaceholderData || query.data === undefined),
+    });
 
 /**
  * The three or four figures. A failed refresh keeps the ones already shown, unless
@@ -110,6 +125,7 @@ export function ClinicalFigures<Summary>({
                             : data && figure.hint(data)
                     }
                     hintHref={figure.href}
+                    onHintClick={figure.onClick}
                     loading={query.isPending}
                     value={data ? (figure.value(data) ?? null) : null}
                 />
@@ -181,15 +197,7 @@ export function ClinicalList<Row extends object>({
         if (totalPages !== undefined) clamp(totalPages);
     }, [totalPages]);
 
-    // A failed refresh keeps the rows, and RefreshNotice says so. The busy bar
-    // marks a new page or search, not the silent refresh.
-    const status = toTableStatus({
-        ...query,
-        isError: query.isError && query.data === undefined,
-        isFetching:
-            query.isFetching &&
-            (query.isPlaceholderData || query.data === undefined),
-    });
+    const status = listStatus(query);
     const name = label.toLowerCase();
     const shared = {
         status,

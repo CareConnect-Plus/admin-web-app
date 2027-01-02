@@ -61,6 +61,33 @@ successful refresh.
 - Code in `features/metrics/`, `features/monitoring/`, `app/(admin)/metrics/`
   and `app/(admin)/monitoring/`.
 
+### 44. Compliance module · in-progress · from spec 0013
+
+An organisation's own compliance pages: a log of every consent granted or
+withdrawn, and NDPR reports to generate and download. The other report types
+stay in 30. **Done when:** the consent log shows real figures and events,
+filters by event, type, method and dates, searches, and exports what is
+filtered; a record opens with the consent's status now and how long it is kept;
+a report for up to 2 years downloads at once and again from the log; a lost
+answer never sends a report twice by itself; a reader can see and download but
+not generate; the consent type codes are confirmed by the backend; and it has
+been tried on the live API.
+
+- [x] Design it (spec): `/architect compliance module`
+- Spec: [0013](../specs/0013-compliance-ui/index.md)
+- [ ] Build it: `/develop compliance module`
+    - [x] Consent log on the API: figures, list, filters, search and export
+          (AC-1 to AC-4, AC-8, AC-15)
+    - [x] The consent record drawer (AC-5 to AC-7)
+    - [x] Report log with downloads (AC-9, AC-12)
+    - [x] Generate a report, with the 2 year check and lost answers (AC-10,
+          AC-11, AC-13, AC-14)
+    - [ ] Consent codes confirmed, and a live API pass with a tenant login,
+          needed before release (every AC)
+- [ ] Verify it: `/check verify compliance module`
+- [x] Test it: `/test compliance module`
+- Code in `features/compliance/` and `app/(admin)/compliance/`.
+
 ## Slice 9: Support & configuration
 
 ### 32. Support tickets · in-progress

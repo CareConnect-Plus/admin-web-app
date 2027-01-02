@@ -9,15 +9,13 @@ import { Form } from "@/components/form/form";
 import { RadioCardField } from "@/components/form/radio-card-field";
 import { SubmitButton } from "@/components/form/submit-button";
 import { SectionCard } from "@/components/patterns/page";
-import {
-    useGenerateReportController,
-    type GenerateReportInput,
-} from "@/features/compliance/hooks/useGenerateReportController";
+import { Alert } from "@/components/ui/alert";
 import {
     REPORT_FORMATS,
-    REPORT_SCOPE_KEYS,
     REPORT_SCOPES,
-} from "@/features/compliance/stubs/reports";
+} from "@/features/compliance/complianceLabels";
+import { useGenerateReportController } from "@/features/compliance/hooks/useGenerateReportController";
+import { REPORT_SCOPE_KEYS } from "@/features/compliance/types";
 
 const SCOPE_OPTIONS = REPORT_SCOPE_KEYS.map(key => ({
     value: key,
@@ -36,12 +34,13 @@ const FORMAT_OPTIONS = REPORT_FORMATS.map(format => ({
  * errors say what is missing.
  */
 export function GenerateReportCard({
-    onGenerate,
+    showLog,
 }: {
-    onGenerate: (input: GenerateReportInput) => Promise<void>;
+    /** Reads the report log again, from its first page. */
+    showLog: () => void;
 }) {
-    const { formik, isLoading, today } = useGenerateReportController({
-        onGenerate,
+    const { formik, isLoading, today, problem } = useGenerateReportController({
+        showLog,
     });
     const legendId = React.useId();
 
@@ -101,6 +100,17 @@ export function GenerateReportCard({
                         </div>
                     </fieldset>
                 </div>
+
+                {problem === "unanswered" ? (
+                    <Alert
+                        tone="warning"
+                        title="We could not confirm the report was generated."
+                    >
+                        Check the log below before trying again.
+                    </Alert>
+                ) : (
+                    problem && <Alert>{problem.refused}</Alert>
+                )}
 
                 <div className="flex justify-end">
                     <SubmitButton formik={formik} loading={isLoading} size="lg">
