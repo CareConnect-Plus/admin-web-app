@@ -48,7 +48,7 @@ under Billings.
     - [ ] Billing rates: ratify spec 0025, and a live API pass with a Super
           Admin login, needed before release
 - [ ] Verify it: `/check verify subscription plan configuration`
-- [x] Test it: `/test subscription plan configuration`
+- [ ] Test it: `/test subscription plan configuration`
 - Code in `features/plans/`, `app/(admin)/plans/`, `features/billing/` and
   `app/(admin)/billing/`.
 
