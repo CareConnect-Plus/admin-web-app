@@ -1,24 +1,32 @@
 "use client";
 
 import * as React from "react";
-import { notFound } from "next/navigation";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DownloadIcon, SendIcon } from "lucide-react";
 
 import { CheckboxCardGroupField } from "@/components/form/checkbox-card-group-field";
 import { Form } from "@/components/form/form";
 import { SubmitButton } from "@/components/form/submit-button";
 import { TextareaField } from "@/components/form/textarea-field";
+import { ConfirmDialog } from "@/components/patterns/dialogs";
 import { PageHeader } from "@/components/patterns/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { selectUser } from "@/features/auth/reducer/authSlice";
+import { NOT_RECORDED } from "@/features/clinical/components/ClinicalBits";
+import { RecordPage } from "@/features/clinical/components/RecordPage";
 import { Can } from "@/features/permissions/components/Can";
+import {
+    askAgain,
+    trainingMutations,
+    trainingQueries,
+} from "@/features/training/api/trainingQueries";
 import {
     AuditTrail,
     CARDS_CLASS,
     DETAIL_HEADER,
     DetailCard,
     Details,
+    NAME_MISSING,
     PlainBadge,
     TEXTAREA_CLASS,
     trainingBreadcrumb,
@@ -27,34 +35,47 @@ import {
     REMINDER_MAX,
     useReminderController,
 } from "@/features/training/hooks/useReminderController";
-import { MATRIX_STUB } from "@/features/training/stubs/matrix";
+import {
+    canRenew,
+    useRenewCourse,
+} from "@/features/training/hooks/useRenewCourse";
 import {
     complianceBadges,
-    complianceOf,
-    STAFF_TYPES,
+    percentText,
     TRANSCRIPT_STATUS,
 } from "@/features/training/trainingLabels";
 import type {
-    AuditEntry,
-    MatrixCarer,
+    MatrixDetail,
+    MatrixRow,
     ReminderChannel,
     Transcript,
 } from "@/features/training/types";
 import { downloadCsv, type CsvColumn } from "@/lib/csv";
-import { formatDate, formatPercent, toIsoDate } from "@/lib/format";
+import { formatDate, humanizeEnum, toIsoDate } from "@/lib/format";
 import { notify } from "@/lib/notify";
-import { useAppSelector } from "@/redux/hook";
+import { sendOnce } from "@/lib/saving";
 
 const CHANNELS: { value: ReminderChannel; label: string }[] = [
     { value: "EMAIL", label: "Email" },
-    { value: "PUSH", label: "In-App push" },
+    { value: "IN_APP", label: "In app" },
 ];
 
+/** A status this app does not know yet still reads well. */
+const styleOf = (status: Transcript["status"]) =>
+    TRANSCRIPT_STATUS[status] ?? {
+        label: humanizeEnum(status),
+        tone: "neutral" as const,
+    };
+
 const CSV: CsvColumn<Transcript>[] = [
-    { header: "Course", value: row => row.course },
-    { header: "Status", value: row => TRANSCRIPT_STATUS[row.status].label },
-    { header: "Completed", value: row => row.completedOn },
-    { header: "Expiry or due date", value: row => row.dueOn },
+    { header: "Course", value: row => row.courseName || NOT_RECORDED },
+    { header: "Status", value: row => styleOf(row.status).label },
+    {
+        header: "Completed",
+        value: row => row.completedAt && toIsoDate(row.completedAt),
+    },
+    { header: "Expires", value: row => row.expiresOn },
+    { header: "Due", value: row => row.dueOn },
 ];
 
 /** "30 days overdue", counted in whole Lagos days. */
@@ -64,26 +85,42 @@ function overdueBy(dueOn: string) {
     return `${days} ${days === 1 ? "day" : "days"} overdue`;
 }
 
+/** The one date that matters for where the carer is with the course. */
+function dateLine({ status, completedAt, expiresOn, dueOn }: Transcript) {
+    const day = (value: string | null) =>
+        value ? formatDate(value) : NOT_RECORDED;
+    if (status === "COMPLETED") return `Completed: ${day(completedAt)}`;
+    if (status === "EXPIRING") return `Expires: ${day(expiresOn)}`;
+    if (status === "EXPIRED") return `Expired: ${day(expiresOn)}`;
+    if (status === "OVERDUE" && dueOn)
+        return `Due: ${day(dueOn)} • ${overdueBy(dueOn)}`;
+    return `Due: ${day(dueOn)}`;
+}
+
 /** A carer's training page. An unknown id shows the not found page. */
 export function CarerTrainingScreen({ carerId }: { carerId: string }) {
-    const carer = MATRIX_STUB.find(item => item.id === carerId); // STUB: becomes the carer training query
-    if (!carer) notFound();
-    return <CarerTraining carer={carer} />;
+    const query = useQuery(trainingQueries.carer(carerId));
+    return (
+        <RecordPage query={query} label="this training record">
+            {record => <CarerTraining carerId={carerId} record={record} />}
+        </RecordPage>
+    );
 }
 
 /**
  * One carer's training record (spec 0030, Figma nodes 4458:38249, 4458:38366
- * and 4458:38498): compliance, transcripts, audit log, and a reminder when
- * something is overdue or expiring. UI only.
+ * and 4458:38498): compliance, transcripts, audit log, and a reminder while
+ * any course is not complete.
  */
-function CarerTraining({ carer }: { carer: MatrixCarer }) {
-    const user = useAppSelector(selectUser);
-    // STUB: the server's audit log after a reminder, kept on this page.
-    const [audit, setAudit] = React.useState<AuditEntry[]>(carer.audit);
-    const { required, completed, overdue, expiring, rate } =
-        complianceOf(carer);
-    const compliant = overdue + expiring === 0;
-    const percent = formatPercent(rate, Number.isInteger(rate * 100) ? 0 : 1);
+function CarerTraining({
+    carerId,
+    record: { carer, courses, history },
+}: {
+    carerId: string;
+    record: MatrixDetail;
+}) {
+    const name = carer?.carerName || NAME_MISSING;
+    const unfinished = courses.some(({ status }) => status !== "COMPLETED");
 
     return (
         <div className="flex flex-col gap-8">
@@ -93,29 +130,32 @@ function CarerTraining({ carer }: { carer: MatrixCarer }) {
                     "matrix",
                     "Training matrix detail",
                 )}
-                title={carer.fullName}
-                titleAddon={complianceBadges(carer).map(badge => (
-                    <Badge key={badge.label} tone={badge.tone} dot>
-                        {badge.label}
-                    </Badge>
-                ))}
+                title={name}
+                titleAddon={
+                    carer &&
+                    complianceBadges(carer).map(badge => (
+                        <Badge key={badge.label} tone={badge.tone} dot>
+                            {badge.label}
+                        </Badge>
+                    ))
+                }
                 description={
-                    <span className="block text-base leading-[normal]">
-                        {compliant
-                            ? `${STAFF_TYPES[carer.staffType]} • Compliance Rate: ${percent} • Completed courses: ${completed}/${required}`
-                            : `${STAFF_TYPES[carer.staffType]} • Individual Compliance Rate: ${percent} (${completed} of ${required} required courses valid)`}
-                    </span>
+                    carer && (
+                        <span className="block text-base leading-[normal]">
+                            {`${carer.staffTypeName || NOT_RECORDED} • ${
+                                carer.compliancePercent == null
+                                    ? "No required courses"
+                                    : `Compliance rate: ${percentText(carer.compliancePercent)} • Completed courses: ${carer.completed}/${carer.required}`
+                            }`}
+                        </span>
+                    )
                 }
                 actions={
                     <Button
                         size="lg"
                         className="text-base font-semibold"
                         onClick={() =>
-                            downloadCsv(
-                                `training-${carer.id}.csv`,
-                                CSV,
-                                carer.transcripts,
-                            )
+                            downloadCsv("training-record.csv", CSV, courses)
                         }
                     >
                         <DownloadIcon aria-hidden="true" className="size-6" />
@@ -126,95 +166,24 @@ function CarerTraining({ carer }: { carer: MatrixCarer }) {
 
             <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_390px]">
                 <div className="flex min-w-0 flex-col gap-6">
-                    <DetailCard title="Compliance">
-                        <Details
-                            columns={3}
-                            items={[
-                                { label: "Required", value: required },
-                                { label: "Completed", value: completed },
-                                { label: "Overdue", value: overdue },
-                            ]}
-                        />
-                        <div className="flex flex-col gap-2">
-                            <div className="text-foreground flex items-center justify-between gap-4 text-sm font-medium">
-                                <span>Individual Compliance Breakdown</span>
-                                <span className="tabular-nums">
-                                    {`${percent} (${completed} of ${required} valid)`}
-                                </span>
-                            </div>
-                            <div
-                                aria-hidden="true"
-                                className="bg-pressed h-3 overflow-hidden rounded-full"
-                            >
-                                <div
-                                    className="bg-info h-full rounded-full"
-                                    style={{ width: `${rate * 100}%` }}
-                                />
-                            </div>
-                        </div>
-                    </DetailCard>
-
+                    {carer && <ComplianceCard carer={carer} />}
                     <DetailCard title="Training transcripts">
-                        <ul className="flex flex-col gap-5">
-                            {carer.transcripts.map(row => (
-                                <li
-                                    key={row.course}
-                                    className="flex items-start gap-6"
-                                >
-                                    <span className="flex min-w-0 flex-1 flex-col gap-1">
-                                        <span className="text-foreground text-base leading-[normal] font-medium">
-                                            {row.course}
-                                        </span>
-                                        <span className="text-muted-foreground flex flex-wrap gap-x-2 text-sm leading-[normal]">
-                                            {row.status === "OVERDUE" ? (
-                                                `Due: ${formatDate(row.dueOn)} • ${overdueBy(row.dueOn)}`
-                                            ) : (
-                                                <>
-                                                    <span>
-                                                        {`Completed: ${row.completedOn ? formatDate(row.completedOn) : "–"}`}
-                                                    </span>
-                                                    <span>
-                                                        {`Expiry: ${formatDate(row.dueOn)}`}
-                                                    </span>
-                                                </>
-                                            )}
-                                        </span>
-                                    </span>
-                                    <PlainBadge
-                                        tone={
-                                            TRANSCRIPT_STATUS[row.status].tone
-                                        }
-                                    >
-                                        {TRANSCRIPT_STATUS[row.status].label}
-                                    </PlainBadge>
-                                </li>
-                            ))}
-                        </ul>
+                        <Transcripts
+                            carerId={carerId}
+                            carerName={name}
+                            courses={courses}
+                        />
                     </DetailCard>
                 </div>
 
                 <div className="flex min-w-0 flex-col gap-6">
-                    {!compliant && (
+                    {unfinished && (
                         <Can permission="TRAINING_LMS.write">
-                            <ReminderCard
-                                carer={carer}
-                                onSent={() =>
-                                    setAudit(current => [
-                                        {
-                                            title: "Compliance reminder sent",
-                                            by:
-                                                user?.fullName ??
-                                                "Tenant admin",
-                                            at: new Date().toISOString(),
-                                        },
-                                        ...current,
-                                    ])
-                                }
-                            />
+                            <ReminderCard carerId={carerId} name={name} />
                         </Can>
                     )}
                     <DetailCard title="Audit log" className="gap-4.25">
-                        <AuditTrail entries={audit} />
+                        <AuditTrail history={history} />
                     </DetailCard>
                 </div>
             </div>
@@ -222,24 +191,154 @@ function CarerTraining({ carer }: { carer: MatrixCarer }) {
     );
 }
 
-function ReminderCard({
-    carer,
-    onSent,
+/** The server's figures, never counted again here. */
+function ComplianceCard({ carer }: { carer: MatrixRow }) {
+    const { required, completed, overdue, compliancePercent } = carer;
+    return (
+        <DetailCard title="Compliance">
+            <Details
+                columns={3}
+                items={[
+                    { label: "Required", value: required },
+                    { label: "Completed", value: completed },
+                    { label: "Overdue", value: overdue },
+                ]}
+            />
+            {compliancePercent == null ? (
+                <p className="text-muted-foreground text-sm">
+                    No required courses
+                </p>
+            ) : (
+                <div className="flex flex-col gap-2">
+                    <div className="text-foreground flex items-center justify-between gap-4 text-sm font-medium">
+                        <span>Individual Compliance Breakdown</span>
+                        <span className="tabular-nums">
+                            {`${percentText(compliancePercent)} (${completed} of ${required} valid)`}
+                        </span>
+                    </div>
+                    <div
+                        aria-hidden="true"
+                        className="bg-pressed h-3 overflow-hidden rounded-full"
+                    >
+                        <div
+                            className="bg-info h-full rounded-full"
+                            style={{ width: `${compliancePercent}%` }}
+                        />
+                    </div>
+                </div>
+            )}
+        </DetailCard>
+    );
+}
+
+function Transcripts({
+    carerId,
+    carerName,
+    courses,
 }: {
-    carer: MatrixCarer;
-    onSent: () => void;
+    carerId: string;
+    carerName: string;
+    courses: readonly Transcript[];
 }) {
+    const renew = useRenewCourse(carerId);
+    // The course the question names. It keeps its words while it closes.
+    const [asked, setAsked] = React.useState<{
+        courseId: string;
+        name: string;
+    } | null>(null);
+    const [open, setOpen] = React.useState(false);
+    const listRef = React.useRef<HTMLUListElement>(null);
+
+    if (courses.length === 0)
+        return (
+            <p className="text-muted-foreground text-sm">No required courses</p>
+        );
+    return (
+        <>
+            <ul
+                ref={listRef}
+                tabIndex={-1}
+                aria-label="Training transcripts"
+                className="flex flex-col gap-5 outline-none"
+            >
+                {courses.map((row, index) => {
+                    const { label, tone } = styleOf(row.status);
+                    const name = row.courseName || NOT_RECORDED;
+                    return (
+                        <li
+                            key={row.courseId ?? index}
+                            className="flex flex-wrap items-start gap-x-6 gap-y-3"
+                        >
+                            <span className="flex min-w-36 flex-1 flex-col gap-1">
+                                <span className="text-foreground text-base leading-[normal] font-medium wrap-break-word">
+                                    {name}
+                                </span>
+                                <span className="text-muted-foreground text-sm leading-[normal]">
+                                    {dateLine(row)}
+                                </span>
+                            </span>
+                            <PlainBadge tone={tone}>{label}</PlainBadge>
+                            {canRenew(row) && (
+                                <Can permission="TRAINING_LMS.write">
+                                    <Button
+                                        variant="secondary"
+                                        size="sm"
+                                        aria-label={`Start renewal, ${name}`}
+                                        onClick={() => {
+                                            setAsked({
+                                                courseId: row.courseId,
+                                                name,
+                                            });
+                                            setOpen(true);
+                                        }}
+                                    >
+                                        Start renewal
+                                    </Button>
+                                </Can>
+                            )}
+                        </li>
+                    );
+                })}
+            </ul>
+            <ConfirmDialog
+                open={open}
+                onOpenChange={setOpen}
+                tone="warning"
+                title="Start renewal?"
+                description={`${carerName}'s last attempt at ${asked?.name ?? ""} will be cleared so they can take it again.`}
+                confirmLabel="Start renewal"
+                returnFocusTo={listRef}
+                // Closes whatever happens: the page then shows the newest record.
+                onConfirm={async () => {
+                    if (asked)
+                        await renew(asked.courseId, carerName, asked.name);
+                }}
+            />
+        </>
+    );
+}
+
+function ReminderCard({ carerId, name }: { carerId: string; name: string }) {
+    const queryClient = useQueryClient();
+    const reminding = useMutation(
+        trainingMutations.remind(queryClient, carerId),
+    );
     const { formik, isLoading } = useReminderController({
-        onSend: async channels => {
-            await new Promise(resolve => setTimeout(resolve, 500)); // STUB: becomes the send reminder mutation
-            onSent();
-            const ways = CHANNELS.filter(c => channels.includes(c.value)).map(
-                c => (c.value === "EMAIL" ? "email" : "in app push"),
+        onSend: async input => {
+            const result = await sendOnce(
+                () => reminding.mutateAsync(input),
+                () => askAgain(queryClient, "matrix"),
             );
-            notify.success(
-                "Reminder sent",
-                `${carer.fullName} will get it by ${ways.join(" and ")}.`,
-            );
+            if (result === "saved") {
+                const ways = input.channels.map(channel =>
+                    channel === "EMAIL" ? "by email" : "in the app",
+                );
+                notify.success(
+                    "Reminder sent",
+                    `${name} will get it ${ways.join(" and ")}.`,
+                );
+            }
+            return result;
         },
     });
 
@@ -248,7 +347,7 @@ function ReminderCard({
             title="Send compliance reminder"
             description={
                 <span className="block leading-[normal] wrap-break-word">
-                    {`Send message to ${carer.email}`}
+                    {`Send a message to ${name}`}
                 </span>
             }
             className="rounded-xl [&_h2+*]:mt-1"

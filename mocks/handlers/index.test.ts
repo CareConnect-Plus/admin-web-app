@@ -26,6 +26,7 @@ import { sessionsHandlers } from "@/mocks/handlers/sessions";
 import { staffHandlers } from "@/mocks/handlers/staff";
 import { supportHandlers } from "@/mocks/handlers/support";
 import { tenantsHandlers } from "@/mocks/handlers/tenants";
+import { trainingHandlers } from "@/mocks/handlers/training";
 import { visitsHandlers } from "@/mocks/handlers/visits";
 
 // covers: spec 0006 AC-15 (only the mocked groups get handlers)
@@ -69,6 +70,7 @@ describe("mockedHandlers", () => {
             ...reportsHandlers,
             ...organizationHandlers,
             ...announcementsHandlers,
+            ...trainingHandlers,
             ...platformSettingsHandlers,
         ]);
     });
@@ -97,6 +99,7 @@ describe("mockedHandlers", () => {
             ...reportsHandlers,
             ...organizationHandlers,
             ...announcementsHandlers,
+            ...trainingHandlers,
             ...platformSettingsHandlers,
         ]);
     });

@@ -25,6 +25,7 @@ import { sessionsHandlers } from "@/mocks/handlers/sessions";
 import { supportHandlers } from "@/mocks/handlers/support";
 import { staffHandlers } from "@/mocks/handlers/staff";
 import { tenantsHandlers } from "@/mocks/handlers/tenants";
+import { trainingHandlers } from "@/mocks/handlers/training";
 import { visitsHandlers } from "@/mocks/handlers/visits";
 
 /** Every group's handlers. A new group adds its entry here. */
@@ -52,6 +53,7 @@ export const handlersByGroup: Record<ApiGroup, RequestHandler[]> = {
     reports: reportsHandlers,
     organization: organizationHandlers,
     announcements: announcementsHandlers,
+    training: trainingHandlers,
     platformSettings: platformSettingsHandlers,
 };
 

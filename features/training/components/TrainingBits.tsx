@@ -2,15 +2,19 @@ import * as React from "react";
 
 import { SectionCard, type BreadcrumbItem } from "@/components/patterns/page";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
+import { eventTitle } from "@/features/clinical/components/ClinicalBits";
 import { BookOpenIcon } from "@/features/shell/icons";
 import { FilePageIcon, FilmIcon } from "@/features/training/icons";
-import { CONTENT_TYPES } from "@/features/training/trainingLabels";
-import type { AuditEntry, ContentType } from "@/features/training/types";
+import { contentLabel } from "@/features/training/trainingLabels";
+import type { Activity, MaterialType } from "@/features/training/types";
 import { formatDate } from "@/lib/format";
+import { newestFirst } from "@/lib/saving";
 import { cn } from "@/lib/utils";
 
 export const COURSES_PATH = "/training/courses";
 export const MATRIX_PATH = "/training/matrix";
+/** For a carer the API sends without a name. */
+export const NAME_MISSING = "Name not recorded";
 
 /** "Training & LMS > <section> > <page>", as on every training page. */
 export function trainingBreadcrumb(
@@ -117,21 +121,27 @@ export function PlainBadge({
 }
 
 // The tag tokens name a category, never a status (docs/design.md).
-const CONTENT_TONE: Record<ContentType, string> = {
+const CONTENT_TONE: Record<string, string> = {
     VIDEO: "bg-tag-orange-tint text-tag-orange",
-    DOCUMENT: "bg-info-tint text-info",
-    ASSESSMENT: "bg-tag-blue-tint text-tag-blue",
+    TEXT: "bg-info-tint text-info",
 };
 
 const CHIP =
     "inline-flex h-5 items-center rounded-full px-2 text-xs font-semibold whitespace-nowrap";
 
-export function ContentTypeChips({ types }: { types: readonly ContentType[] }) {
+/** Any kind the API sends, known here or not. */
+export function ContentTypeChips({ types }: { types: readonly string[] }) {
     return (
         <span className="flex gap-1">
             {types.map(type => (
-                <span key={type} className={cn(CHIP, CONTENT_TONE[type])}>
-                    {CONTENT_TYPES[type]}
+                <span
+                    key={type}
+                    className={cn(
+                        CHIP,
+                        CONTENT_TONE[type] ?? "bg-neutral-tint text-neutral",
+                    )}
+                >
+                    {contentLabel(type)}
                 </span>
             ))}
         </span>
@@ -165,24 +175,11 @@ export function StaffTypeChips({
     );
 }
 
-/** The Figma "File type icon": a page with a film strip or a type tag on it. */
-export function FileTypeIcon({
-    kind,
-    size = 36,
-}: {
-    /** "VIDEO", or the letters on the tag, such as "PDF" or "TXT". */
-    kind: string;
-    size?: 36 | 40;
-}) {
-    const video = kind === "VIDEO";
+/** The Figma "File type icon": a page with a film strip or a tag on it. */
+export function MaterialIcon({ type }: { type: MaterialType }) {
+    const video = type === "VIDEO";
     return (
-        <span
-            aria-hidden="true"
-            className={cn(
-                "relative block shrink-0",
-                size === 40 ? "size-10" : "size-9",
-            )}
-        >
+        <span aria-hidden="true" className="relative block size-9 shrink-0">
             <FilePageIcon
                 className={cn(
                     "text-neutral-border absolute inset-y-0 h-full w-4/5",
@@ -192,38 +189,41 @@ export function FileTypeIcon({
             {video ? (
                 <FilmIcon className="text-tag-blue absolute top-[37.5%] left-[27.5%] size-[45%]" />
             ) : (
-                <span
-                    className={cn(
-                        "text-primary-foreground absolute top-[45%] left-0 rounded-[2px] px-0.75 py-0.5 text-[10px] leading-3 font-bold",
-                        kind === "PDF" ? "bg-danger" : "bg-neutral",
-                    )}
-                >
-                    {kind}
+                <span className="text-primary-foreground bg-neutral absolute top-[45%] left-0 rounded-[2px] px-0.75 py-0.5 text-[10px] leading-3 font-bold">
+                    TXT
                 </span>
             )}
         </span>
     );
 }
 
-/** An audit card's entries: what happened, who did it, and when. */
-export function AuditTrail({ entries }: { entries: readonly AuditEntry[] }) {
+/** An audit card's entries, newest first: what happened, who did it, and when. */
+export function AuditTrail({ history }: { history: readonly Activity[] }) {
+    if (history.length === 0)
+        return (
+            <p className="text-muted-foreground text-sm">
+                Nothing recorded yet.
+            </p>
+        );
     return (
         <ol className="flex flex-col gap-5">
-            {entries.map(entry => (
-                <li
-                    key={`${entry.title}-${entry.at}`}
-                    className="flex flex-col gap-1 leading-[normal]"
-                >
-                    <span className="text-foreground text-base leading-[normal] font-medium">
-                        {entry.title}
+            {newestFirst(history).map(({ id, event, note, actorName, at }) => (
+                <li key={id} className="flex flex-col gap-1 leading-[normal]">
+                    <span className="text-foreground text-base leading-[normal] font-medium wrap-break-word">
+                        {eventTitle(event)}
                     </span>
-                    {entry.by && (
+                    {note && (
+                        <span className="text-foreground text-sm leading-[normal] wrap-break-word whitespace-pre-line">
+                            {note}
+                        </span>
+                    )}
+                    {actorName && (
                         <span className="text-foreground text-sm leading-[normal]">
-                            {`By ${entry.by}`}
+                            {`By ${actorName}`}
                         </span>
                     )}
                     <span className="text-muted-foreground text-sm leading-[normal]">
-                        {formatDate(entry.at)}
+                        {formatDate(at)}
                     </span>
                 </li>
             ))}

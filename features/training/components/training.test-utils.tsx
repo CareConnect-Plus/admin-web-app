@@ -1,29 +1,28 @@
-import { configureStore } from "@reduxjs/toolkit";
-import { render } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
-import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 
-import authReducer, { login } from "@/features/auth/reducer/authSlice";
-import { TestProviders } from "@/lib/test/TestProviders";
-import { stubAdminUser } from "@/mocks/fixtures/stubMe";
+import { moduleApi } from "@/lib/test/moduleApi";
+import { mockCourseId } from "@/mocks/fixtures/training";
+import { server } from "@/mocks/node";
+import { getMockStore } from "@/mocks/store";
 
-/** Renders a training screen for a signed in admin: Tenant Admin by default. */
-export function renderAs(
-    screen: React.ReactNode,
-    email = "anyone@careconnect.test",
-) {
-    const store = configureStore({ reducer: { auth: authReducer } });
-    store.dispatch(login(stubAdminUser(email)));
-    render(
-        <NuqsTestingAdapter hasMemory>
-            <TestProviders store={store}>{screen}</TestProviders>
-        </NuqsTestingAdapter>,
-    );
-    return userEvent.setup();
+/* Shared by the training screen tests (spec 0030). */
+
+export const { recordSaves, recordReads, failWith, loseAnswer } =
+    moduleApi("/training");
+
+export const training = () => getMockStore().training;
+export const courseNow = (n: number) =>
+    training().courses.find(({ id }) => id === mockCourseId(n))!;
+
+/** The JSON of every save sent, in order. */
+export function recordBodies<Body>() {
+    const bodies: Body[] = [];
+    server.events.on("request:start", async ({ request }) => {
+        if (request.method !== "GET" && request.url.includes("/training/"))
+            bodies.push((await request.clone().json()) as Body);
+    });
+    return bodies;
 }
-
-export const READ_ONLY = "readonly@careconnect.test";
 
 /**
  * The accessibility problems axe finds on the page, as "rule: element". Contrast

@@ -43,8 +43,7 @@ import { DECISION_NOTE_MIN } from "@/features/clinical/rules";
 import type { Attachment, IncidentDetail } from "@/features/clinical/types";
 import { Can } from "@/features/permissions/components/Can";
 import { useCan } from "@/features/permissions/hooks/useCan";
-import { formatFileSize } from "@/features/training/trainingLabels";
-import { humanizeEnum } from "@/lib/format";
+import { formatFileSize, humanizeEnum } from "@/lib/format";
 import { notify } from "@/lib/notify";
 
 const BREADCRUMB = clinicalBreadcrumb(

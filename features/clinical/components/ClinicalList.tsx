@@ -62,6 +62,10 @@ export type Figure<Summary> = {
     value: (summary: Summary) => number | null | undefined;
     format?: MetricCardProps["format"];
     hint?: string | ((summary: Summary) => string);
+    /** A word after the figure, as in "8 courses". */
+    unit?: (summary: Summary) => string;
+    /** Type and size overrides, for a Figma card that differs from the kit. */
+    card?: Pick<MetricCardProps, "digits" | "className" | "labelClassName">;
     /** Where the whole card links to. */
     href?: string;
     /** What the whole card does in place of a link. Needs a hint. */
@@ -116,9 +120,11 @@ export function ClinicalFigures<Summary>({
         >
             {figures.map(figure => (
                 <MetricCard
+                    {...figure.card}
                     key={figure.label}
                     label={figure.label}
                     format={figure.format}
+                    unit={data && figure.unit?.(data)}
                     hint={
                         typeof figure.hint !== "function"
                             ? figure.hint
@@ -222,7 +228,8 @@ export function ClinicalList<Row extends object>({
 
     return (
         <section
-            aria-label={label}
+            // The table inside is a region named by the label itself.
+            aria-label={renderCard ? label : `${label} list`}
             className="border-border bg-card flex flex-col rounded-xl border pt-6 pb-4 shadow-sm"
         >
             <SegmentTabs

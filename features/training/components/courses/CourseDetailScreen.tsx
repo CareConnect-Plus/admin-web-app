@@ -1,23 +1,19 @@
 "use client";
 
 import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import {
-    ArchiveRestoreIcon,
-    ArrowUpRightIcon,
-    EyeIcon,
-    PencilIcon,
-} from "lucide-react";
+import { ArrowUpRightIcon, EyeIcon, PencilIcon } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/patterns/dialogs";
 import { PageHeader } from "@/components/patterns/page";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { selectUser } from "@/features/auth/reducer/authSlice";
-import { StatusBadge } from "@/features/finance/components/FinanceBits";
+import { StateBadge } from "@/features/clinical/components/ClinicalBits";
+import { RecordPage } from "@/features/clinical/components/RecordPage";
 import { Can } from "@/features/permissions/components/Can";
+import { trainingQueries } from "@/features/training/api/trainingQueries";
+import { MaterialList } from "@/features/training/components/courses/MaterialList";
 import { QuestionsSheet } from "@/features/training/components/courses/QuestionsSheet";
 import {
     AuditTrail,
@@ -25,189 +21,77 @@ import {
     DETAIL_HEADER,
     DetailCard,
     Details,
-    FileTypeIcon,
-    PlainBadge,
     StaffTypeChips,
     trainingBreadcrumb,
 } from "@/features/training/components/TrainingBits";
+import {
+    useMoveCourse,
+    type CourseMove,
+} from "@/features/training/hooks/useMoveCourse";
 import { ArchiveCourseIcon } from "@/features/training/icons";
 import {
-    setCourseStatusStub,
-    useCoursesStub,
-} from "@/features/training/stubs/courses";
-import {
-    COURSE_STATUS,
-    formatFileSize,
+    listText,
     missingFrom,
-    STAFF_TYPES,
-    staffTypeLabels,
-} from "@/features/training/trainingLabels";
-import type { Course, CourseStatus } from "@/features/training/types";
-import { formatPercent } from "@/lib/format";
+    publishText,
+    toRows,
+    validityText,
+} from "@/features/training/lib/courses";
+import { COURSE_STATUS, percentText } from "@/features/training/trainingLabels";
+import type { CourseDetail } from "@/features/training/types";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
-import { useAppSelector } from "@/redux/hook";
-
-type Move = {
-    /** The button and the dialog's confirm button. */
-    label: string;
-    to: CourseStatus;
-    tone: "info" | "warning";
-    title: string;
-    text: (name: string) => string;
-    audit: string;
-    done: [title: string, text: (name: string) => string];
-};
-
-/** What the status button does next, by the status the course has now. */
-const MOVES: Record<CourseStatus, Move> = {
-    DRAFT: {
-        label: "Publish",
-        to: "ACTIVE",
-        tone: "info",
-        title: "Publish course?",
-        text: name => `${name} becomes required for its assigned staff types.`,
-        audit: "Course published",
-        done: ["Course published", name => `${name} is now active.`],
-    },
-    ACTIVE: {
-        label: "Archive",
-        to: "ARCHIVED",
-        tone: "warning",
-        title: "Archive course?",
-        text: name =>
-            `${name} stays on existing training records but is no longer assigned to carers.`,
-        audit: "Course archived",
-        done: [
-            "Course archived",
-            name => `${name} is no longer assigned to carers.`,
-        ],
-    },
-    ARCHIVED: {
-        label: "Restore",
-        to: "ACTIVE",
-        tone: "info",
-        title: "Restore course?",
-        text: name => `${name} becomes required for its staff types again.`,
-        audit: "Course restored",
-        done: ["Course restored", name => `${name} is active again.`],
-    },
-};
 
 /** A course's page. An unknown id shows the not found page. */
 export function CourseDetailScreen({ courseId }: { courseId: string }) {
-    const course = useCoursesStub().find(item => item.id === courseId); // STUB: becomes the course detail query
-    if (!course) notFound();
-    return <CourseDetail course={course} />;
-}
-
-/** Name, details, size and state for each thing the course holds. */
-function materialsOf(course: Course) {
-    const withoutExtension = (name: string) => name.replace(/\.[^.]+$/, "");
-    const extension = (name: string) =>
-        (name.split(".").pop() ?? "").toUpperCase();
-    const { video, document, assessment } = course;
-    const count = assessment?.questions.length ?? 0;
-    return [
-        ...(video
-            ? [
-                  {
-                      kind: "VIDEO",
-                      name: withoutExtension(video.name),
-                      meta: [
-                          "Video",
-                          video.minutes && `${video.minutes} minutes`,
-                          formatFileSize(video.sizeBytes),
-                      ],
-                      state: "Uploaded",
-                  },
-              ]
-            : []),
-        ...(document
-            ? [
-                  {
-                      kind: extension(document.name),
-                      name: withoutExtension(document.name),
-                      meta: [
-                          extension(document.name),
-                          formatFileSize(document.sizeBytes),
-                      ],
-                      state: "Uploaded",
-                  },
-              ]
-            : []),
-        ...(assessment
-            ? [
-                  {
-                      kind: "TXT",
-                      name: assessment.title || "Untitled assessment",
-                      meta: [
-                          "Assessment",
-                          `${count} ${count === 1 ? "question" : "questions"}`,
-                      ],
-                      state: course.status === "DRAFT" ? "Draft" : "Published",
-                  },
-              ]
-            : []),
-    ];
+    const query = useQuery(trainingQueries.course(courseId));
+    return (
+        <RecordPage query={query} label="this course">
+            {course => <CourseRecord course={course} />}
+        </RecordPage>
+    );
 }
 
 /**
  * One course (spec 0030, Figma nodes 4458:38630 and 4458:38767): its details,
- * materials, staff types, assessment and audit log. UI only.
+ * materials, staff types, assessment and audit log. An archived course is read
+ * only.
  */
-function CourseDetail({ course }: { course: Course }) {
-    const user = useAppSelector(selectUser);
+function CourseRecord({ course }: { course: CourseDetail }) {
+    const moveCourse = useMoveCourse(course.id);
+    // What the question describes. It keeps its words while it closes.
+    const [asked, setAsked] = React.useState<{
+        course: CourseDetail;
+        move: CourseMove;
+    } | null>(null);
     const [confirmOpen, setConfirmOpen] = React.useState(false);
     const [questionsOpen, setQuestionsOpen] = React.useState(false);
     const titleRef = React.useRef<HTMLHeadingElement>(null);
-    // The dialog keeps its words while it closes, after the status has moved.
-    const [move, setMove] = React.useState(MOVES[course.status]);
 
     const draft = course.status === "DRAFT";
-    const { assessment } = course;
-    const materials = materialsOf(course);
+    const staffTypes = course.staffTypes.map(({ name }) => name);
     const subtitle = [
-        course.staffTypes.length > 0 &&
-            staffTypeLabels(course.staffTypes).join(", "),
-        course.completionRate !== null &&
-            `Completion rate: ${formatPercent(course.completionRate)}`,
-        `${course.assignedCarers} assigned carers`,
+        staffTypes.join(", "),
+        course.completionRate != null &&
+            `Completion rate: ${percentText(course.completionRate)}`,
+        `${course.assignedCarers} assigned ${course.assignedCarers === 1 ? "carer" : "carers"}`,
     ].filter(Boolean);
 
-    const askToMove = () => {
-        const missing = draft ? missingFrom(course) : [];
+    const ask = (move: CourseMove) => {
+        const missing = move === "publish" ? missingFrom(course) : [];
         if (missing.length > 0) {
             notify.warning(
                 "Finish this course first",
-                `It still needs ${new Intl.ListFormat("en-GB").format(missing)}.`,
+                `It still needs ${listText(missing)}.`,
             );
             return;
         }
-        setMove(MOVES[course.status]);
+        setAsked({ course, move });
         setConfirmOpen(true);
     };
 
-    const statusButton = (
-        <Button
-            variant={draft ? "primary" : "secondary"}
-            size="lg"
-            className={cn("font-semibold", draft ? "text-base" : "px-3")}
-            onClick={askToMove}
-        >
-            {course.status === "DRAFT" ? (
-                <ArrowUpRightIcon aria-hidden="true" className="size-6" />
-            ) : course.status === "ACTIVE" ? (
-                <ArchiveCourseIcon className="size-5" />
-            ) : (
-                <ArchiveRestoreIcon aria-hidden="true" className="size-5" />
-            )}
-            {MOVES[course.status].label}
-        </Button>
-    );
     const editLink = (
         <Link
-            href={`${COURSES_PATH}/edit/${course.id}`}
+            href={`${COURSES_PATH}/edit/${encodeURIComponent(course.id)}`}
             className={cn(
                 buttonVariants({
                     variant: draft ? "secondary" : "primary",
@@ -233,10 +117,7 @@ function CourseDetail({ course }: { course: Course }) {
                 title={course.name}
                 titleRef={titleRef}
                 titleAddon={
-                    <StatusBadge
-                        status={course.status}
-                        styles={COURSE_STATUS}
-                    />
+                    <StateBadge styles={COURSE_STATUS} value={course.status} />
                 }
                 description={
                     <span className="block text-base leading-[normal]">
@@ -246,8 +127,36 @@ function CourseDetail({ course }: { course: Course }) {
                 actions={
                     <Can permission="TRAINING_LMS.write">
                         <div className="flex items-center gap-4">
-                            {draft ? editLink : statusButton}
-                            {draft ? statusButton : editLink}
+                            {draft && (
+                                <>
+                                    {editLink}
+                                    <Button
+                                        size="lg"
+                                        className="text-base font-semibold"
+                                        onClick={() => ask("publish")}
+                                    >
+                                        <ArrowUpRightIcon
+                                            aria-hidden="true"
+                                            className="size-6"
+                                        />
+                                        Publish
+                                    </Button>
+                                </>
+                            )}
+                            {course.status === "ACTIVE" && (
+                                <>
+                                    <Button
+                                        variant="secondary"
+                                        size="lg"
+                                        className="px-3 font-semibold"
+                                        onClick={() => ask("archive")}
+                                    >
+                                        <ArchiveCourseIcon className="size-5" />
+                                        Archive
+                                    </Button>
+                                    {editLink}
+                                </>
+                            )}
                         </div>
                     </Can>
                 }
@@ -262,13 +171,11 @@ function CourseDetail({ course }: { course: Course }) {
                                 { label: "Course name", value: course.name },
                                 {
                                     label: "Recertification validity",
-                                    value:
-                                        course.validityMonths &&
-                                        `${course.validityMonths} Months`,
+                                    value: validityText(course.validityMonths),
                                 },
                                 {
                                     label: "Content items",
-                                    value: materials.length,
+                                    value: course.materials.length,
                                 },
                                 {
                                     label: "Assigned staff types",
@@ -281,9 +188,9 @@ function CourseDetail({ course }: { course: Course }) {
                                 {
                                     label: "Completion rate",
                                     value:
-                                        course.completionRate === null
+                                        course.completionRate == null
                                             ? "No completions yet"
-                                            : formatPercent(
+                                            : percentText(
                                                   course.completionRate,
                                               ),
                                 },
@@ -297,41 +204,7 @@ function CourseDetail({ course }: { course: Course }) {
                     </DetailCard>
 
                     <DetailCard title="Course materials">
-                        {materials.length === 0 ? (
-                            <p className="text-muted-foreground text-sm">
-                                No materials yet. Edit the course to add them.
-                            </p>
-                        ) : (
-                            <ul className="flex flex-col gap-5">
-                                {materials.map(item => (
-                                    <li
-                                        key={item.kind + item.name}
-                                        className="flex items-start gap-3"
-                                    >
-                                        <FileTypeIcon kind={item.kind} />
-                                        <span className="flex min-w-0 flex-1 flex-col gap-1">
-                                            <span className="text-foreground text-base leading-[normal] font-medium wrap-break-word">
-                                                {item.name}
-                                            </span>
-                                            <span className="text-muted-foreground text-sm leading-[normal]">
-                                                {item.meta
-                                                    .filter(Boolean)
-                                                    .join(" • ")}
-                                            </span>
-                                        </span>
-                                        <PlainBadge
-                                            tone={
-                                                item.state === "Draft"
-                                                    ? "warning"
-                                                    : "success"
-                                            }
-                                        >
-                                            {item.state}
-                                        </PlainBadge>
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
+                        <MaterialList materials={course.materials} />
                     </DetailCard>
                 </div>
 
@@ -340,97 +213,89 @@ function CourseDetail({ course }: { course: Course }) {
                         title="Assigned staff types"
                         className="gap-4.25"
                     >
-                        {course.staffTypes.length === 0 ? (
+                        {staffTypes.length === 0 ? (
                             <p className="text-muted-foreground text-sm">
                                 No staff types yet.
                             </p>
                         ) : (
-                            <StaffTypeChips
-                                size="md"
-                                labels={course.staffTypes.map(
-                                    id => STAFF_TYPES[id],
-                                )}
-                            />
+                            <StaffTypeChips size="md" labels={staffTypes} />
                         )}
                     </DetailCard>
 
-                    {assessment && (
-                        <DetailCard
-                            title="Assessment settings"
-                            className="rounded-xl"
+                    <DetailCard
+                        title="Assessment settings"
+                        className="rounded-xl"
+                    >
+                        <dl className="flex flex-col gap-5">
+                            <div className="flex flex-col gap-1.5">
+                                <dt className="text-muted-foreground text-sm leading-[normal]">
+                                    Attempts allowed
+                                </dt>
+                                <dd className="text-foreground text-base leading-[normal] font-medium">
+                                    {course.maxAttempts}
+                                </dd>
+                            </div>
+                            <div className="flex flex-col gap-1.5">
+                                <dt className="text-muted-foreground text-sm leading-[normal]">
+                                    Questions
+                                </dt>
+                                <dd className="text-foreground text-base leading-[normal] font-medium">
+                                    {course.questions.length}
+                                </dd>
+                            </div>
+                        </dl>
+                        <PassMark value={course.passMark} />
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            className="self-end px-3 font-semibold"
+                            onClick={() => setQuestionsOpen(true)}
                         >
-                            <dl className="flex flex-col gap-5">
-                                <div className="flex flex-col gap-1.5">
-                                    <dt className="text-muted-foreground text-sm leading-[normal]">
-                                        Attempts allowed
-                                    </dt>
-                                    <dd className="text-foreground text-base leading-[normal] font-medium">
-                                        {assessment.attempts ?? "Not provided"}
-                                    </dd>
-                                </div>
-                                <div className="flex flex-col gap-1.5">
-                                    <dt className="text-muted-foreground text-sm leading-[normal]">
-                                        Assessment status
-                                    </dt>
-                                    <dd className="flex">
-                                        <Badge
-                                            tone={
-                                                COURSE_STATUS[course.status]
-                                                    .tone
-                                            }
-                                            className="h-5 font-semibold"
-                                        >
-                                            {COURSE_STATUS[course.status].label}
-                                        </Badge>
-                                    </dd>
-                                </div>
-                            </dl>
-                            <PassMark value={course.passMark} />
-                            <Button
-                                variant="secondary"
-                                size="sm"
-                                className="self-end px-3 font-semibold"
-                                onClick={() => setQuestionsOpen(true)}
-                            >
-                                <EyeIcon
-                                    aria-hidden="true"
-                                    className="size-5"
-                                />
-                                View assessment
-                            </Button>
-                        </DetailCard>
-                    )}
+                            <EyeIcon aria-hidden="true" className="size-5" />
+                            View assessment
+                        </Button>
+                    </DetailCard>
 
                     <DetailCard title="Audit log" className="gap-4.25">
-                        <AuditTrail entries={course.audit} />
+                        <AuditTrail history={course.history} />
                     </DetailCard>
                 </div>
             </div>
 
-            {assessment && (
-                <QuestionsSheet
-                    open={questionsOpen}
-                    onOpenChange={setQuestionsOpen}
-                    subject={assessment.title || course.name}
-                    questions={assessment.questions}
-                />
-            )}
+            <QuestionsSheet
+                open={questionsOpen}
+                onOpenChange={setQuestionsOpen}
+                subject={course.name}
+                questions={toRows(course.questions)}
+            />
             <ConfirmDialog
                 open={confirmOpen}
                 onOpenChange={setConfirmOpen}
-                tone={move.tone}
-                title={move.title}
-                description={move.text(course.name)}
-                confirmLabel={move.label}
+                {...(asked?.move === "archive"
+                    ? {
+                          tone: "warning",
+                          title: "Archive course?",
+                          description: `${asked.course.name} leaves the carer app and the matrix. You cannot undo this here.`,
+                          confirmLabel: "Archive",
+                      }
+                    : {
+                          tone: "info",
+                          title: "Publish course?",
+                          description:
+                              asked &&
+                              publishText(
+                                  asked.course.name,
+                                  asked.course.staffTypes.map(
+                                      ({ name }) => name,
+                                  ),
+                                  asked.course.validityMonths,
+                              ),
+                          confirmLabel: "Publish",
+                      })}
                 returnFocusTo={titleRef}
+                // Closes whatever happens: the page then shows the newest record.
                 onConfirm={async () => {
-                    await setCourseStatusStub(
-                        course.id,
-                        move.to,
-                        move.audit,
-                        user?.fullName ?? "Tenant admin",
-                    ); // STUB: becomes the publish, archive or restore mutation
-                    notify.success(move.done[0], move.done[1](course.name));
+                    if (asked) await moveCourse(asked.course, asked.move);
                 }}
             />
         </div>
@@ -438,7 +303,7 @@ function CourseDetail({ course }: { course: Course }) {
 }
 
 /** The pass mark in the Figma's greyed out box: shown here, changed in Edit. */
-function PassMark({ value }: { value: number | null }) {
+function PassMark({ value }: { value: number }) {
     const id = React.useId();
     return (
         <div className="flex flex-col gap-1">
@@ -451,7 +316,7 @@ function PassMark({ value }: { value: number | null }) {
             <div className="relative">
                 <Input
                     id={id}
-                    value={value ?? "Not set"}
+                    value={value}
                     readOnly
                     disabled
                     className="disabled:bg-pressed disabled:text-subtle-foreground h-12 rounded-sm px-3"

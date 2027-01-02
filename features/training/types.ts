@@ -1,80 +1,85 @@
-/*
- * Training & LMS shapes (spec 0030). No endpoint exists yet, so every shape is
- * ASSUMED: from the Figma, until the contract has one.
- */
+import type { Activity } from "@/features/clinical/types";
+import type { Domain, Input, Schema } from "@/lib/api/types";
 
-export type CourseStatus = "ACTIVE" | "DRAFT" | "ARCHIVED";
-export type ContentType = "VIDEO" | "DOCUMENT" | "ASSESSMENT";
-export type QuestionType = "SINGLE_CHOICE" | "MULTIPLE_CHOICE";
+/* The Training & LMS types (spec 0030), from the `/tenant/training` wire schemas. */
 
-export type StaffTypeId =
-    "junior-carer" | "senior-carer" | "registered-nurse" | "care-assistant";
+export type { Activity };
 
-export type CourseFile = {
-    name: string;
-    sizeBytes: number;
-    /** A video's length. Null until the server has read the file. */
-    minutes: number | null;
-};
+/** A staff type by id and name. */
+export type StaffTypeRef = Domain<Schema<"TrainingTypeRef">>;
 
-export type AnswerOption = { id: string; text: string };
+/** `contentTypes` holds the kinds of its materials, as open words. */
+export type CourseRow = Domain<
+    Schema<"CourseRow">,
+    "description" | "validityMonths",
+    { staffTypes: StaffTypeRef[] }
+>;
+export type CourseStatus = CourseRow["status"];
 
-export type Question = {
-    id: string;
-    type: QuestionType;
-    prompt: string;
-    options: AnswerOption[];
-    /** The ids of the right options: one, or several for multiple choice. */
-    correct: string[];
-};
+/** One thing to watch or read. A VIDEO has a link, a TEXT has its words. */
+export type Material = Domain<
+    Schema<"Material">,
+    "id" | "minutes" | "videoUrl" | "body"
+>;
+export type MaterialType = Material["type"];
+/** `correctIndex` counts from 0. */
+export type Question = Domain<Schema<"Question">, "id">;
 
-export type Assessment = {
-    title: string;
-    attempts: number | null;
-    questions: Question[];
-};
+export type CourseDetail = Domain<
+    Schema<"CourseDetail">,
+    "description" | "validityMonths" | "completionRate",
+    {
+        status: CourseStatus;
+        staffTypes: StaffTypeRef[];
+        materials: Material[];
+        questions: Question[];
+        history: Activity[];
+    }
+>;
+export type CourseSummary = Domain<Schema<"CourseSummary">>;
 
-export type AuditEntry = { title: string; by: string | null; at: string };
+/** The whole course, every time. No `validityMonths` means it does not expire. */
+export type CourseInput = Input<Schema<"CourseInput">>;
+export type MaterialInput = Input<Schema<"Material">>;
+export type QuestionInput = Input<Schema<"Question">>;
 
-/** What the course form saves. A draft may leave any of it out but the name. */
-export type CourseInput = {
-    name: string;
-    description: string;
-    validityMonths: number | null;
-    staffTypes: StaffTypeId[];
-    contentTypes: ContentType[];
-    video: CourseFile | null;
-    document: CourseFile | null;
-    assessment: Assessment | null;
-    passMark: number | null;
-};
+/** One carer's figures, all worked out by the server. */
+export type MatrixRow = Domain<
+    Schema<"MatrixRow">,
+    | "carerId"
+    | "carerName"
+    | "avatarUrl"
+    | "staffTypeName"
+    | "compliancePercent"
+>;
+export type MatrixStatus = MatrixRow["status"];
+export type MatrixSummary = Domain<
+    Schema<"MatrixSummary">,
+    "overallCompliance"
+>;
 
-export type Course = CourseInput & {
-    id: string;
-    status: CourseStatus;
-    assignedCarers: number;
-    /** A share of 1. Null until a carer has been assigned. */
-    completionRate: number | null;
-    audit: AuditEntry[];
-};
+/** One course a carer must take, and where they are with it. */
+export type Transcript = Domain<
+    Schema<"Transcript">,
+    "courseId" | "courseName" | "completedAt" | "expiresOn" | "dueOn"
+>;
+export type TranscriptStatus = Transcript["status"];
 
-export type TranscriptStatus = "COMPLETED" | "EXPIRING" | "OVERDUE";
+export type MatrixDetail = Domain<
+    Schema<"MatrixDetail">,
+    never,
+    {
+        /** The API may leave it out. */
+        carer?: MatrixRow | null;
+        courses: Transcript[];
+        history: Activity[];
+    }
+>;
 
-export type Transcript = {
-    course: string;
-    status: TranscriptStatus;
-    completedOn: string | null;
-    /** When it expires, or for an overdue course when it was due. */
-    dueOn: string;
-};
-
-export type MatrixCarer = {
-    id: string;
-    fullName: string;
-    email: string;
-    staffType: StaffTypeId;
-    transcripts: Transcript[];
-    audit: AuditEntry[];
-};
-
-export type ReminderChannel = "EMAIL" | "PUSH";
+export type ReminderChannel = "EMAIL" | "IN_APP";
+// The snapshot puts the channel words on the list as well as on its items, so
+// the generated type of `channels` is written out here.
+export type ReminderInput = Input<
+    Schema<"ReminderInput">,
+    { channels: ReminderChannel[] }
+>;

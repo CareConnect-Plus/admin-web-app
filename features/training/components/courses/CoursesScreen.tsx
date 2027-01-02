@@ -1,27 +1,33 @@
 "use client";
 
-import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { PlusIcon } from "lucide-react";
 
-import { CheckboxGroupField } from "@/components/form/checkbox-group-field";
 import {
-    DataTable,
-    FiltersPopover,
-    SegmentTabs,
-    tableFilter,
     useTableParams,
+    useTableSearch,
     type DataTableColumn,
 } from "@/components/patterns/data-table";
-import {
-    MetricCard,
-    MetricGroup,
-    PageHeader,
-} from "@/components/patterns/page";
+import { PageHeader } from "@/components/patterns/page";
 import { buttonVariants } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { NotYet, StatusBadge } from "@/features/finance/components/FinanceBits";
+import { StateBadge } from "@/features/clinical/components/ClinicalBits";
+import {
+    ClinicalFigures,
+    ClinicalList,
+    ListBoundary,
+    listParams,
+    tabValues,
+    type ClinicalTab,
+} from "@/features/clinical/components/ClinicalList";
+import { RefreshNotice } from "@/features/clinical/components/RefreshNotice";
+import { NotYet } from "@/features/finance/components/FinanceBits";
 import { Can } from "@/features/permissions/components/Can";
+import { trainingQueries } from "@/features/training/api/trainingQueries";
+import {
+    STAFF_FILTERS,
+    StaffTypeFilter,
+} from "@/features/training/components/StaffTypeFilter";
 import {
     ContentTypeChips,
     COURSES_PATH,
@@ -30,42 +36,21 @@ import {
     StaffTypeChips,
 } from "@/features/training/components/TrainingBits";
 import { BookOpenSolidIcon } from "@/features/training/icons";
-import { useCoursesStub } from "@/features/training/stubs/courses";
-import {
-    CONTENT_TYPE_KEYS,
-    CONTENT_TYPES,
-    COURSE_STATUS,
-    STAFF_TYPE_KEYS,
-    STAFF_TYPES,
-    staffTypeLabels,
-} from "@/features/training/trainingLabels";
-import type { Course } from "@/features/training/types";
+import { COURSE_STATUS } from "@/features/training/trainingLabels";
+import type { CourseRow, CourseStatus } from "@/features/training/types";
 import { cn } from "@/lib/utils";
 
-const TABS = [
+const TABS: readonly ClinicalTab<CourseStatus>[] = [
     { value: "all", label: "All" },
     { value: "active", label: "Active", status: "ACTIVE" },
     { value: "draft", label: "Draft", status: "DRAFT" },
     { value: "archived", label: "Archived", status: "ARCHIVED" },
-] as const;
-
-const FILTERS = {
-    content: tableFilter.manyOf(CONTENT_TYPE_KEYS),
-    staff: tableFilter.manyOf(STAFF_TYPE_KEYS),
-};
-
-const CONTENT_OPTIONS = CONTENT_TYPE_KEYS.map(value => ({
-    value,
-    label: CONTENT_TYPES[value],
-}));
-const STAFF_OPTIONS = STAFF_TYPE_KEYS.map(value => ({
-    value,
-    label: STAFF_TYPES[value],
-}));
+];
 
 const PAGE_SIZE = 5; // as the Figma table
+const CARD = { labelClassName: "text-base leading-[normal]" };
 
-const COLUMNS: DataTableColumn<Course>[] = [
+const COLUMNS: DataTableColumn<CourseRow>[] = [
     {
         id: "name",
         header: "Course Name & Description",
@@ -98,7 +83,9 @@ const COLUMNS: DataTableColumn<Course>[] = [
         header: "Required Staff Type",
         cell: course =>
             course.staffTypes.length > 0 ? (
-                <StaffTypeChips labels={staffTypeLabels(course.staffTypes)} />
+                <StaffTypeChips
+                    labels={course.staffTypes.map(({ name }) => name)}
+                />
             ) : (
                 <NotYet label="No staff types yet" />
             ),
@@ -109,11 +96,7 @@ const COLUMNS: DataTableColumn<Course>[] = [
         header: "Pass Mark",
         cell: course => (
             <span className="text-base tabular-nums">
-                {course.passMark === null ? (
-                    <NotYet label="No pass mark" />
-                ) : (
-                    `${course.passMark}%`
-                )}
+                {`${course.passMark}%`}
             </span>
         ),
     },
@@ -121,7 +104,7 @@ const COLUMNS: DataTableColumn<Course>[] = [
         id: "status",
         header: "Status",
         cell: course => (
-            <StatusBadge status={course.status} styles={COURSE_STATUS} />
+            <StateBadge styles={COURSE_STATUS} value={course.status} />
         ),
     },
 ];
@@ -158,13 +141,9 @@ function CreateCourseLink({
 
 /**
  * LMS Course & Content Management (spec 0030, Figma nodes 4458:38904 and
- * 4458:39009): three figures and the course table. UI only.
+ * 4458:39009): three figures and the course table.
  */
 export function CoursesScreen() {
-    const courses = useCoursesStub(); // STUB: becomes the course list query
-    const count = (status: Course["status"]) =>
-        courses.filter(course => course.status === status).length;
-
     return (
         <div className="flex flex-col gap-8">
             <PageHeader
@@ -172,7 +151,7 @@ export function CoursesScreen() {
                 title="LMS Course & Content Management"
                 description={
                     <HeaderText className="max-w-171">
-                        Create training courses, manage video, document, and
+                        Create training courses, manage video, reading, and
                         assessment content, and assign required training to
                         carer staff types.
                     </HeaderText>
@@ -183,131 +162,75 @@ export function CoursesScreen() {
                     </CreateCourseLink>
                 }
             />
-
-            <div className="flex flex-col gap-6">
-                <MetricGroup>
-                    <MetricCard
-                        label="Total courses"
-                        value={courses.length}
-                        unit={courses.length === 1 ? "course" : "courses"}
-                        hint="Across active & draft catalog"
-                        labelClassName="text-base leading-[normal]"
-                    />
-                    <MetricCard
-                        label="Active in matrix"
-                        value={count("ACTIVE")}
-                        hint="Mapped to carer staff types"
-                        labelClassName="text-base leading-[normal]"
-                    />
-                    <MetricCard
-                        label="Draft courses"
-                        value={count("DRAFT")}
-                        hint="Incomplete or pending publish"
-                        labelClassName="text-base leading-[normal]"
-                    />
-                </MetricGroup>
-
-                <section
-                    aria-label="Course catalog"
-                    className="border-border bg-card flex flex-col rounded-xl border pt-6 pb-4"
-                >
-                    <React.Suspense fallback={<TableFallback />}>
-                        <CoursesTable courses={courses} />
-                    </React.Suspense>
-                </section>
-            </div>
+            <ListBoundary label="courses">
+                <Courses />
+            </ListBoundary>
         </div>
     );
 }
 
-/** STUB: rows are filtered and paged here until the endpoint does it. */
-function CoursesTable({ courses }: { courses: readonly Course[] }) {
+function Courses() {
     const params = useTableParams({
         prefix: "courses",
-        tabs: TABS.map(tab => tab.value),
+        tabs: tabValues(TABS),
         sortableFields: [],
-        filters: FILTERS,
+        filters: STAFF_FILTERS,
     });
-
-    const tab = TABS.find(t => t.value === params.tab);
-    const { content, staff } = params.filters;
-    const visible = courses.filter(course => {
-        if (tab && "status" in tab && course.status !== tab.status)
-            return false;
-        if (
-            content.length > 0 &&
-            !course.contentTypes.some(type => content.includes(type))
-        )
-            return false;
-        return (
-            staff.length === 0 ||
-            course.staffTypes.some(type => staff.includes(type))
-        );
-    });
-
-    const totalPages = Math.ceil(visible.length / PAGE_SIZE);
-    const clamp = React.useEffectEvent((total: number) =>
-        params.clampPage(total),
+    const search = useTableSearch(params);
+    const { staff } = params.filters;
+    const summary = useQuery(trainingQueries.courseSummary());
+    const list = useQuery(
+        trainingQueries.courses({
+            ...listParams(TABS, params, search.search, PAGE_SIZE),
+            ...(staff ? { staffTypeId: staff } : {}),
+        }),
     );
-    React.useEffect(() => clamp(totalPages), [totalPages]);
-    const start = (params.page - 1) * PAGE_SIZE;
 
     return (
-        <SegmentTabs
-            label="Course status"
-            tabs={TABS}
-            value={params.tab}
-            onValueChange={params.setTab}
-            className="px-6"
-            actions={
-                <FiltersPopover
-                    values={params.filters}
-                    defaults={params.defaultFilters}
-                    activeCount={params.activeFilterCount}
-                    onApply={params.setFilters}
-                    title="Filter courses"
-                >
-                    {formik => (
-                        <div className="flex flex-col gap-5">
-                            <CheckboxGroupField
-                                label="Content type"
-                                columns={2}
-                                options={CONTENT_OPTIONS}
-                                field={formik.getFieldProps("content")}
-                                meta={formik.getFieldMeta("content")}
-                                helpers={formik.getFieldHelpers("content")}
-                            />
-                            <CheckboxGroupField
-                                label="Required staff type"
-                                columns={2}
-                                options={STAFF_OPTIONS}
-                                field={formik.getFieldProps("staff")}
-                                meta={formik.getFieldMeta("staff")}
-                                helpers={formik.getFieldHelpers("staff")}
-                            />
-                        </div>
-                    )}
-                </FiltersPopover>
-            }
-        >
-            <DataTable
-                embedded
-                className="-mx-6"
+        <>
+            <RefreshNotice queries={[summary, list]} />
+            <ClinicalFigures
+                label="course figures"
+                query={summary}
+                figures={[
+                    {
+                        label: "Total courses",
+                        value: s => s.total,
+                        unit: s => (s.total === 1 ? "course" : "courses"),
+                        hint: "Across the whole catalog",
+                        card: CARD,
+                    },
+                    {
+                        label: "Active in matrix",
+                        value: s => s.activeInMatrix,
+                        hint: "Mapped to carer staff types",
+                        card: CARD,
+                    },
+                    {
+                        label: "Draft courses",
+                        value: s => s.draft,
+                        hint: "Incomplete or pending publish",
+                        card: CARD,
+                    },
+                ]}
+            />
+            <ClinicalList
                 label="Courses"
-                columns={COLUMNS}
-                data={visible.slice(start, start + PAGE_SIZE)}
-                getRowId={course => course.id}
-                getRowHref={course => `${COURSES_PATH}/${course.id}`}
-                getRowLabel={course => course.name}
-                page={params.page}
-                totalPages={totalPages}
-                onPageChange={params.setPage}
+                query={list}
+                params={params}
+                search={search}
+                searchPlaceholder="Search courses"
+                tabs={TABS}
+                tabsLabel="Course status"
                 pageSize={PAGE_SIZE}
-                alwaysShowPagination
-                sort={null}
-                onSortChange={() => {}}
-                status="success" // STUB: becomes toTableStatus(query)
-                onRetry={() => {}} // STUB: becomes the query's refetch
+                filters={
+                    <StaffTypeFilter params={params} title="Filter courses" />
+                }
+                columns={COLUMNS}
+                getRowId={course => course.id}
+                getRowHref={course =>
+                    `${COURSES_PATH}/${encodeURIComponent(course.id)}`
+                }
                 empty={{
                     icon: BookOpenSolidIcon,
                     title: "No LMS course yet",
@@ -318,22 +241,7 @@ function CoursesTable({ courses }: { courses: readonly Course[] }) {
                         </CreateCourseLink>
                     ),
                 }}
-                hasActiveFilters={params.hasActiveFilters}
-                onClearFilters={params.clearAll}
-                viewKey={params.viewKey}
             />
-        </SegmentTabs>
-    );
-}
-
-function TableFallback() {
-    return (
-        <div aria-busy="true" className="flex flex-col gap-5 px-6">
-            <span role="status" className="sr-only">
-                Loading courses
-            </span>
-            <Skeleton className="h-9 w-80" />
-            <Skeleton className="h-80 w-full" />
-        </div>
+        </>
     );
 }

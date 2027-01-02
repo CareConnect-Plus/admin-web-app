@@ -1,303 +1,206 @@
 "use client";
 
-import * as React from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { DownloadIcon } from "lucide-react";
 
-import { CheckboxGroupField } from "@/components/form/checkbox-group-field";
 import {
-    FiltersPopover,
-    Pagination,
-    SegmentTabs,
-    tableFilter,
     useTableParams,
+    useTableSearch,
 } from "@/components/patterns/data-table";
-import {
-    MetricCard,
-    MetricGroup,
-    PageHeader,
-} from "@/components/patterns/page";
-import { EmptyState, NoResults } from "@/components/patterns/states";
+import { PageHeader } from "@/components/patterns/page";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { NOT_RECORDED } from "@/features/clinical/components/ClinicalBits";
+import {
+    ClinicalFigures,
+    ClinicalList,
+    ListBoundary,
+    listParams,
+    tabValues,
+    type ClinicalTab,
+} from "@/features/clinical/components/ClinicalList";
+import { RefreshNotice } from "@/features/clinical/components/RefreshNotice";
+import {
+    trainingMutations,
+    trainingQueries,
+} from "@/features/training/api/trainingQueries";
+import {
+    STAFF_FILTERS,
+    StaffTypeFilter,
+} from "@/features/training/components/StaffTypeFilter";
 import {
     HeaderText,
     LIST_HEADER,
     MATRIX_PATH,
+    NAME_MISSING,
     PlainBadge,
 } from "@/features/training/components/TrainingBits";
 import { BookOpenSolidIcon } from "@/features/training/icons";
-import { MATRIX_STUB } from "@/features/training/stubs/matrix";
 import {
     complianceBadges,
-    complianceOf,
-    STAFF_TYPE_KEYS,
-    STAFF_TYPES,
+    percentText,
 } from "@/features/training/trainingLabels";
-import type { MatrixCarer } from "@/features/training/types";
-import { downloadCsv, type CsvColumn } from "@/lib/csv";
-import { formatPercent } from "@/lib/format";
+import type { MatrixRow, MatrixStatus } from "@/features/training/types";
+import { downloadBlob } from "@/lib/csv";
+import { notify } from "@/lib/notify";
 
-type Counts = ReturnType<typeof complianceOf>;
-
-const TABS: {
-    value: string;
-    label: string;
-    match?: (counts: Counts) => boolean;
-}[] = [
+const TABS: readonly ClinicalTab<MatrixStatus>[] = [
     { value: "all", label: "All" },
-    {
-        value: "compliant",
-        label: "Fully compliant",
-        match: c => c.overdue + c.expiring === 0,
-    },
-    { value: "overdue", label: "Overdue", match: c => c.overdue > 0 },
-    { value: "expiring", label: "Expiring", match: c => c.expiring > 0 },
+    { value: "compliant", label: "Fully compliant", status: "COMPLIANT" },
+    { value: "overdue", label: "Overdue", status: "OVERDUE" },
+    { value: "expiring", label: "Expiring", status: "EXPIRING" },
+    { value: "in-progress", label: "In progress", status: "IN_PROGRESS" },
 ];
-
-const FILTERS = { staff: tableFilter.manyOf(STAFF_TYPE_KEYS) };
-const STAFF_OPTIONS = STAFF_TYPE_KEYS.map(value => ({
-    value,
-    label: STAFF_TYPES[value],
-}));
 
 const PAGE_SIZE = 6; // two full rows of cards
-
-const CSV: CsvColumn<MatrixCarer>[] = [
-    { header: "Carer", value: carer => carer.fullName },
-    { header: "Staff type", value: carer => STAFF_TYPES[carer.staffType] },
-    {
-        header: "Compliance rate",
-        value: carer => formatPercent(complianceOf(carer).rate),
-    },
-    { header: "Required", value: carer => complianceOf(carer).required },
-    { header: "Completed", value: carer => complianceOf(carer).completed },
-    { header: "Expiring", value: carer => complianceOf(carer).expiring },
-    { header: "Overdue", value: carer => complianceOf(carer).overdue },
-];
+const CARD = {
+    className: "rounded-lg shadow-none",
+    labelClassName: "text-base leading-[normal] font-normal",
+};
 
 /**
  * Training Matrix & Compliance Dashboard (spec 0030, Figma nodes 4458:37923
- * and 4458:38052): four figures and a card for each carer. UI only.
+ * and 4458:38052): four figures and a card for each carer.
  */
-export function MatrixScreen({
-    carers = MATRIX_STUB, // STUB: becomes the training matrix query
-}: {
-    carers?: readonly MatrixCarer[];
-}) {
-    const counts = carers.map(complianceOf);
-    const carersWith = (key: "overdue" | "expiring") =>
-        counts.filter(c => c[key] > 0).length;
-    const compliant = counts.filter(c => c.overdue + c.expiring === 0).length;
-    const courses = new Set(
-        carers.flatMap(carer => carer.transcripts.map(t => t.course)),
-    );
-    const staffTypes = new Set(carers.map(carer => carer.staffType));
-    const sum = (key: "overdue" | "expiring") =>
-        counts.reduce((total, c) => total + c[key], 0);
-
+export function MatrixScreen() {
     return (
-        <div className="flex flex-col gap-8">
-            {/* The export takes the table's tab and filters, so both read the URL. */}
-            <React.Suspense fallback={<MatrixHeader onExport={() => {}} />}>
-                <HeaderWithExport carers={carers} />
-            </React.Suspense>
-
-            <MetricGroup className="lg:grid-cols-2 xl:grid-cols-4">
-                <MatrixMetric
-                    label="Overall compliance rate"
-                    value={carers.length === 0 ? 0 : compliant / carers.length}
-                    percent
-                    hint={`${compliant} of ${carers.length} carers fully compliant`}
-                />
-                <MatrixMetric
-                    label="Overdue training"
-                    value={sum("overdue")}
-                    hint={`Across ${carersWith("overdue")} carers needing attention`}
-                />
-                <MatrixMetric
-                    label="Expiring within 30 days"
-                    value={sum("expiring")}
-                    hint={`Reminders sent to ${carersWith("expiring")} carers`}
-                />
-                <MatrixMetric
-                    label="Required courses mapped"
-                    value={courses.size}
-                    hint={`Across ${staffTypes.size} staff types (Matrix active)`}
-                />
-            </MetricGroup>
-
-            <section
-                aria-label="Training matrix"
-                className="border-border bg-card flex flex-col rounded-xl border py-6"
-            >
-                <React.Suspense fallback={<MatrixFallback />}>
-                    <MatrixCards carers={carers} />
-                </React.Suspense>
-            </section>
-        </div>
+        <ListBoundary label="the training matrix">
+            <Matrix />
+        </ListBoundary>
     );
 }
 
-function MatrixMetric({
-    percent,
-    ...props
-}: {
-    label: string;
-    value: number;
-    hint: string;
-    percent?: boolean;
-}) {
-    return (
-        <MetricCard
-            {...props}
-            format={percent ? "percent" : "number"}
-            // "50.0%", but a plain "0%" with nothing to count, as drawn.
-            digits={props.value === 0 ? 0 : 1}
-            className="rounded-lg shadow-none"
-            labelClassName="text-base leading-[normal] font-normal"
-            // One line at the Figma width, as drawn; narrower screens wrap.
-            hintClassName="leading-[normal] min-[1440px]:whitespace-nowrap"
-        />
-    );
-}
-
-/** The tab, filter and page in the URL, and the carers they leave. */
-function useMatrixView(carers: readonly MatrixCarer[]) {
+function Matrix() {
     const params = useTableParams({
         prefix: "matrix",
-        tabs: TABS.map(tab => tab.value),
+        tabs: tabValues(TABS),
         sortableFields: [],
-        filters: FILTERS,
+        filters: STAFF_FILTERS,
     });
-    const match = TABS.find(tab => tab.value === params.tab)?.match;
+    const search = useTableSearch(params);
     const { staff } = params.filters;
-    const visible = carers.filter(
-        carer =>
-            (!match || match(complianceOf(carer))) &&
-            (staff.length === 0 || staff.includes(carer.staffType)),
-    );
-    return { params, visible };
-}
+    const filtersFor = (words: string) => {
+        const { page, size, ...filters } = {
+            ...listParams(TABS, params, words, PAGE_SIZE),
+            ...(staff ? { staffTypeId: staff } : {}),
+        };
+        return { filters, paging: { page, size } };
+    };
+    const { filters, paging } = filtersFor(search.search);
 
-function MatrixHeader({ onExport }: { onExport: () => void }) {
-    return (
-        <PageHeader
-            className={LIST_HEADER}
-            title="Training Matrix & Compliance Dashboard"
-            description={
-                <HeaderText>
-                    Monitor required course completions, track overdue training
-                    across carer staff types, and export reports.
-                </HeaderText>
-            }
-            actions={
-                <Button
-                    size="lg"
-                    className="text-base font-semibold"
-                    onClick={onExport}
-                >
-                    <DownloadIcon aria-hidden="true" className="size-6" />
-                    Export CSV
-                </Button>
-            }
-        />
-    );
-}
+    const summary = useQuery(trainingQueries.matrixSummary());
+    const list = useQuery(trainingQueries.matrix({ ...filters, ...paging }));
+    const exporting = useMutation(trainingMutations.exportMatrix());
 
-function HeaderWithExport({ carers }: { carers: readonly MatrixCarer[] }) {
-    const { visible } = useMatrixView(carers);
-    return (
-        <MatrixHeader
-            onExport={() => downloadCsv("training-matrix.csv", CSV, visible)}
-        />
-    );
-}
-
-/** STUB: carers are filtered and paged here until the endpoint does it. */
-function MatrixCards({ carers }: { carers: readonly MatrixCarer[] }) {
-    const { params, visible } = useMatrixView(carers);
-    const totalPages = Math.ceil(visible.length / PAGE_SIZE);
-    const clamp = React.useEffectEvent((total: number) =>
-        params.clampPage(total),
-    );
-    React.useEffect(() => clamp(totalPages), [totalPages]);
-    const start = (params.page - 1) * PAGE_SIZE;
+    const exportAll = () =>
+        exporting.mutate(
+            // The words in the box now, even before the list has caught up.
+            filtersFor(search.draft.trim()).filters,
+            {
+                onSuccess: file => {
+                    downloadBlob("training-matrix.csv", file);
+                    notify.success(
+                        "Training matrix exported",
+                        "Check your downloads folder for the CSV file.",
+                    );
+                },
+            },
+        );
 
     return (
-        <SegmentTabs
-            label="Compliance status"
-            tabs={TABS}
-            value={params.tab}
-            onValueChange={params.setTab}
-            className="px-6"
-            actions={
-                <FiltersPopover
-                    values={params.filters}
-                    defaults={params.defaultFilters}
-                    activeCount={params.activeFilterCount}
-                    onApply={params.setFilters}
-                    title="Filter carers"
-                >
-                    {formik => (
-                        <CheckboxGroupField
-                            label="Staff type"
-                            columns={2}
-                            options={STAFF_OPTIONS}
-                            field={formik.getFieldProps("staff")}
-                            meta={formik.getFieldMeta("staff")}
-                            helpers={formik.getFieldHelpers("staff")}
+        <>
+            <PageHeader
+                className={LIST_HEADER}
+                title="Training Matrix & Compliance Dashboard"
+                description={
+                    <HeaderText>
+                        Monitor required course completions, track overdue
+                        training across carer staff types, and export reports.
+                    </HeaderText>
+                }
+                actions={
+                    <Button
+                        size="lg"
+                        className="text-base font-semibold"
+                        loading={exporting.isPending}
+                        onClick={exportAll}
+                    >
+                        <DownloadIcon
+                            data-icon="inline-start"
+                            aria-hidden="true"
+                            className="size-6"
                         />
-                    )}
-                </FiltersPopover>
-            }
-        >
-            <p role="status" className="sr-only">
-                {`${visible.length} ${visible.length === 1 ? "carer" : "carers"}`}
-            </p>
-            {visible.length > 0 ? (
-                <ul
-                    aria-label="Carers"
-                    className="grid gap-6 md:grid-cols-2 xl:grid-cols-3"
-                >
-                    {visible.slice(start, start + PAGE_SIZE).map(carer => (
-                        <li key={carer.id} className="flex min-w-0">
-                            <CarerCard carer={carer} />
-                        </li>
-                    ))}
-                </ul>
-            ) : params.hasActiveFilters ? (
-                <NoResults onClearFilters={params.clearAll} />
-            ) : (
-                <EmptyState
-                    className="min-h-101 [&_p:first-of-type]:text-lg"
-                    icon={BookOpenSolidIcon}
-                    title="No training matrix available yet"
-                    text="Create a course to define required courses and competency expectations for each staff type."
-                />
-            )}
-            <Pagination
-                page={params.page}
-                totalPages={totalPages}
-                onPageChange={params.setPage}
-                label="Training matrix pages"
-                alwaysShow
-                className="pt-3"
+                        Export CSV
+                    </Button>
+                }
             />
-        </SegmentTabs>
+            <RefreshNotice queries={[summary, list]} />
+            <ClinicalFigures
+                label="training figures"
+                query={summary}
+                figures={[
+                    {
+                        label: "Overall compliance rate",
+                        // ASSUMED: 0 to 100, as in Finance and Reports.
+                        value: s =>
+                            s.overallCompliance == null
+                                ? null
+                                : s.overallCompliance / 100,
+                        format: "percent",
+                        card: CARD,
+                    },
+                    {
+                        label: "Overdue training",
+                        value: s => s.overdue,
+                        card: CARD,
+                    },
+                    {
+                        label: "Expiring soon",
+                        value: s => s.expiringSoon,
+                        card: CARD,
+                    },
+                    {
+                        label: "Required courses mapped",
+                        value: s => s.requiredCourses,
+                        card: CARD,
+                    },
+                ]}
+            />
+            <ClinicalList
+                label="Carers"
+                query={list}
+                params={params}
+                search={search}
+                searchPlaceholder="Search carers"
+                tabs={TABS}
+                tabsLabel="Compliance status"
+                pageSize={PAGE_SIZE}
+                filters={
+                    <StaffTypeFilter params={params} title="Filter carers" />
+                }
+                getRowId={row =>
+                    row.carerId ?? `${row.carerName}-${row.staffTypeName}`
+                }
+                renderCard={row => <CarerCard row={row} />}
+                empty={{
+                    icon: BookOpenSolidIcon,
+                    title: "No training matrix available yet",
+                    text: "Create a course to define required courses and competency expectations for each staff type.",
+                }}
+            />
+        </>
     );
 }
 
-/** One carer, a link to their training record. */
-function CarerCard({ carer }: { carer: MatrixCarer }) {
-    const { rate, completed, required } = complianceOf(carer);
-    return (
-        <Link
-            href={`${MATRIX_PATH}/${carer.id}`}
-            className="border-border bg-card hover:border-input-hover focus-ring flex w-full min-w-0 flex-col gap-4 rounded-xl border p-4 transition-colors"
-        >
+const CARD_CLASS =
+    "border-border bg-card flex w-full min-w-0 flex-col gap-4 rounded-xl border p-4";
+
+/** One carer, a link to their training record when the API sends an id. */
+function CarerCard({ row }: { row: MatrixRow }) {
+    const content = (
+        <>
             <span className="flex flex-wrap gap-3">
-                {complianceBadges(carer).map(badge => (
+                {complianceBadges(row).map(badge => (
                     <PlainBadge key={badge.label} tone={badge.tone}>
                         {badge.label}
                     </PlainBadge>
@@ -305,10 +208,10 @@ function CarerCard({ carer }: { carer: MatrixCarer }) {
             </span>
             <span className="flex min-w-0 flex-col gap-2">
                 <span className="text-foreground truncate text-lg leading-[normal] font-bold">
-                    {carer.fullName}
+                    {row.carerName || NAME_MISSING}
                 </span>
                 <span className="text-muted-foreground text-sm leading-[normal]">
-                    {STAFF_TYPES[carer.staffType]}
+                    {row.staffTypeName || NOT_RECORDED}
                 </span>
             </span>
             <span className="flex items-center justify-between gap-4 text-sm leading-[normal]">
@@ -317,7 +220,9 @@ function CarerCard({ carer }: { carer: MatrixCarer }) {
                         Compliance rate
                     </span>
                     <span className="text-foreground font-medium">
-                        {formatPercent(rate)}
+                        {row.compliancePercent == null
+                            ? "No required courses"
+                            : percentText(row.compliancePercent)}
                     </span>
                 </span>
                 <span className="flex flex-col items-end gap-1">
@@ -325,22 +230,19 @@ function CarerCard({ carer }: { carer: MatrixCarer }) {
                         Completed courses
                     </span>
                     <span className="text-foreground font-medium">
-                        {`${completed}/${required}`}
+                        {`${row.completed}/${row.required}`}
                     </span>
                 </span>
             </span>
-        </Link>
+        </>
     );
-}
-
-function MatrixFallback() {
+    if (!row.carerId) return <div className={CARD_CLASS}>{content}</div>;
     return (
-        <div aria-busy="true" className="flex flex-col gap-5 px-6">
-            <span role="status" className="sr-only">
-                Loading the training matrix
-            </span>
-            <Skeleton className="h-9 w-80" />
-            <Skeleton className="h-80 w-full" />
-        </div>
+        <Link
+            href={`${MATRIX_PATH}/${encodeURIComponent(row.carerId)}`}
+            className={`${CARD_CLASS} hover:border-input-hover focus-ring transition-colors`}
+        >
+            {content}
+        </Link>
     );
 }

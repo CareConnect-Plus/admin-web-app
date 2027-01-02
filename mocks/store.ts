@@ -29,6 +29,7 @@ import { seedSupport, type MockSupport } from "@/mocks/fixtures/support";
 import { seedStaff, type MockStaff } from "@/mocks/fixtures/staff";
 import { seedSystemParameters } from "@/mocks/fixtures/systemParameters";
 import { seedTenants, type MockTenant } from "@/mocks/fixtures/tenants";
+import { seedTraining, type MockTraining } from "@/mocks/fixtures/training";
 import { seedVisits, type MockVisit } from "@/mocks/fixtures/visits";
 
 /*
@@ -66,6 +67,8 @@ export type MockStore = {
     finance: MockFinance;
     /** Staff, newest first, and staff types (spec 0012). */
     staff: MockStaff;
+    /** Courses and every carer's training record (spec 0030). */
+    training: MockTraining;
     /** Subscription plans, newest first (spec 0022). */
     plans: Plan[];
     /** Every version of every plan's rate (spec 0025). */
@@ -102,6 +105,7 @@ function seed(): MockStore {
         clinical: seedClinical(),
         finance: seedFinance(),
         staff: seedStaff(),
+        training: seedTraining(),
         plans: [...PLANS_STUB],
         billingRates: seedBillingRates(),
         support: seedSupport(),

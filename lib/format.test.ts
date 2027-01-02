@@ -9,6 +9,7 @@ import {
     formatElapsed,
     formatHour,
     formatMoney,
+    formatFileSize,
     formatNumber,
     formatPrice,
     formatTime,
@@ -185,5 +186,16 @@ describe("formatClock / formatElapsed", () => {
         expect(formatElapsed(1920)).toBe("32m 00s");
         expect(formatElapsed(3930)).toBe("1h 05m 30s");
         expect(formatElapsed(-5)).toBe("0m 00s");
+    });
+});
+
+describe("formatFileSize", () => {
+    it("reads as the Figma does", () => {
+        expect([145e6, 2.4e6, 820e3, 10].map(formatFileSize)).toEqual([
+            "145 MB",
+            "2.4 MB",
+            "820 KB",
+            "1 KB",
+        ]);
     });
 });

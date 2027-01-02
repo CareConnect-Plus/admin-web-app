@@ -85,7 +85,7 @@ describe("ApiProvider", () => {
         expect(await screen.findByText("The app")).toBeInTheDocument();
         expect(info).toHaveBeenCalledTimes(1);
         expect(info).toHaveBeenCalledWith(
-            "MSW is answering: auth, roles, sessions, patients, visits, pickers, tenants, plans, billingRates, renewals, clinical, finance, staff, platformDashboard, support, messages, admins, profile, compliance, monitoring, reports, organization, announcements, platformSettings. Real: none.",
+            "MSW is answering: auth, roles, sessions, patients, visits, pickers, tenants, plans, billingRates, renewals, clinical, finance, staff, platformDashboard, support, messages, admins, profile, compliance, monitoring, reports, organization, announcements, training, platformSettings. Real: none.",
         );
         info.mockRestore();
     });

@@ -147,3 +147,10 @@ export function humanizeEnum(value: string) {
     const words = value.toLowerCase().replace(/[_ ]+/g, " ").trim();
     return words.charAt(0).toUpperCase() + words.slice(1);
 }
+
+/** "145 MB", "2.4 MB", "820 KB". */
+export function formatFileSize(bytes: number) {
+    if (bytes < 1_000_000) return `${Math.max(1, Math.round(bytes / 1000))} KB`;
+    const megabytes = bytes / 1_000_000;
+    return `${Number(megabytes.toFixed(1))} MB`;
+}

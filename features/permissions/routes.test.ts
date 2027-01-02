@@ -98,6 +98,40 @@ describe("ROUTE_PERMISSIONS", () => {
         }
     });
 
+    // covers: spec 0030 AC-1 (training is tenant only, the forms need write)
+    it("opens training to the tenant only, and the forms to writers", () => {
+        const reader: typeof ALL = ["TRAINING_LMS.read"];
+        const writer: typeof ALL = [...reader, "TRAINING_LMS.write"];
+        for (const path of [
+            "/training/courses",
+            "/training/courses/c-1",
+            "/training/matrix",
+            "/training/matrix/c-1",
+        ]) {
+            expect(resolveRouteAccess(path, reader, "TENANT"), path).toBe(
+                "allow",
+            );
+            expect(resolveRouteAccess(path, KYC, "TENANT"), path).toBe("deny");
+            expect(resolveRouteAccess(path, ALL, "PLATFORM"), path).toBe(
+                "deny",
+            );
+        }
+        for (const path of [
+            "/training/courses/new",
+            "/training/courses/edit/c-1",
+        ]) {
+            expect(resolveRouteAccess(path, reader, "TENANT"), path).toBe(
+                "deny",
+            );
+            expect(resolveRouteAccess(path, writer, "TENANT"), path).toBe(
+                "allow",
+            );
+            expect(resolveRouteAccess(path, ALL, "PLATFORM"), path).toBe(
+                "deny",
+            );
+        }
+    });
+
     // covers: spec 0016 (every support page needs Support read, tenant only)
     it("opens every support page to Support read", () => {
         const reader: typeof ALL = ["SUPPORT.read"];

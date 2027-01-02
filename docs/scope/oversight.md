@@ -239,3 +239,31 @@ the live API.
 - [ ] Test it: `/test regulatory and compliance settings`
 - Code in `features/settings/` and
   `app/(admin)/settings/regulatory-compliance/`.
+
+### 49. Training & LMS · in-progress · from spec 0030
+
+Where an organisation builds training courses, publishes them to staff types,
+and sees which carers are up to date. File uploads and restoring a course are
+left out, because the API has neither. **Done when:** a course with ordered
+videos, reading and an assessment can be drafted, published, edited and
+archived; every publish asks first; an edit never drops anything or replaces a
+colleague's change without asking; a lost answer never makes a second course by
+itself; the matrix shows, filters, searches and exports the server's figures; a
+carer can be reminded and a renewal started; a reader sees no actions; and it
+has been tried on the live API.
+
+- [x] Design it (spec): `/architect training and LMS`
+- Spec: [0030](../specs/0030-training-lms-ui/index.md)
+- [ ] Build it: `/develop training and LMS`
+    - [x] Course list and course page on the API, with Publish and Archive
+          (AC-1, AC-2, AC-7, AC-9, AC-10, AC-17)
+    - [x] The course form: ordered materials, single answer questions, and safe
+          create and edit (AC-3 to AC-8, AC-10, AC-11)
+    - [x] The matrix on the API: figures, cards, filters, search and export
+          (AC-12, AC-13, AC-17)
+    - [x] The carer page, with reminders and renewals (AC-14 to AC-17)
+    - [ ] Backend answers and a live API pass with a tenant login, needed before
+          release (AC-18)
+- [ ] Verify it: `/check verify training and LMS`
+- [x] Test it: `/test training and LMS`
+- Code in `features/training/` and `app/(admin)/training/`.

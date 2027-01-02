@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import type { FieldHelperProps } from "formik";
 import { PlusIcon, XIcon } from "lucide-react";
 
 import { FieldShell } from "@/components/form/field-shell";
@@ -22,26 +21,18 @@ import {
     useQuestionController,
 } from "@/features/training/hooks/useQuestionController";
 import { CheckCircleSolidIcon } from "@/features/training/icons";
-import {
-    optionLetter,
-    QUESTION_TYPES,
-} from "@/features/training/trainingLabels";
-import type { Question } from "@/features/training/types";
+import type { QuestionRow } from "@/features/training/lib/courses";
+import { optionLetter } from "@/features/training/trainingLabels";
 
 type QuestionsSheetProps = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     /** What the questions are for, in the sheet's supporting line. */
     subject: string;
-    questions: readonly Question[];
+    questions: readonly QuestionRow[];
     /** Leave out to only show the questions. */
-    onChange?: (questions: Question[]) => void;
+    onChange?: (questions: QuestionRow[]) => void;
 };
-
-const TYPE_OPTIONS = Object.entries(QUESTION_TYPES).map(([value, label]) => ({
-    value,
-    label,
-}));
 
 /**
  * Assessment Questions (spec 0030, Figma nodes 4458:38116, 4458:38162 and
@@ -61,7 +52,7 @@ function OpenSheet({
     onChange,
 }: QuestionsSheetProps) {
     // The question being edited, "new" for a new one, or null for the list.
-    const [editing, setEditing] = React.useState<Question | "new" | null>(
+    const [editing, setEditing] = React.useState<QuestionRow | "new" | null>(
         onChange && questions.length === 0 ? "new" : null,
     );
     const formId = React.useId();
@@ -69,12 +60,12 @@ function OpenSheet({
     const readOnly = !onChange;
     const footerButton = "h-11 flex-1 font-semibold";
 
-    const save = (question: Question) => {
-        const exists = questions.some(item => item.id === question.id);
+    const save = (question: QuestionRow) => {
+        const exists = questions.some(item => item.key === question.key);
         onChange?.(
             exists
                 ? questions.map(item =>
-                      item.id === question.id ? question : item,
+                      item.key === question.key ? question : item,
                   )
                 : [...questions, question],
         );
@@ -154,18 +145,19 @@ function OpenSheet({
                 <QuestionList
                     questions={questions}
                     onEdit={readOnly ? undefined : setEditing}
-                    onDelete={id =>
-                        onChange?.(questions.filter(item => item.id !== id))
+                    onDelete={key =>
+                        onChange?.(questions.filter(item => item.key !== key))
                     }
                 />
             ) : (
                 <QuestionForm
-                    key={editing === "new" ? "new" : editing.id}
+                    key={editing === "new" ? "new" : editing.key}
                     formId={formId}
                     number={
                         editing === "new"
                             ? questions.length + 1
-                            : questions.findIndex(q => q.id === editing.id) + 1
+                            : questions.findIndex(q => q.key === editing.key) +
+                              1
                     }
                     question={editing === "new" ? null : editing}
                     onSave={save}
@@ -180,10 +172,10 @@ function QuestionList({
     onEdit,
     onDelete,
 }: {
-    questions: readonly Question[];
+    questions: readonly QuestionRow[];
     /** Leave out to hide Edit and Delete. */
-    onEdit?: (question: Question) => void;
-    onDelete: (id: string) => void;
+    onEdit?: (question: QuestionRow) => void;
+    onDelete: (key: string) => void;
 }) {
     const headingRef = React.useRef<HTMLHeadingElement>(null);
     return (
@@ -203,7 +195,7 @@ function QuestionList({
             <ol className="flex flex-col gap-4">
                 {questions.map((question, index) => (
                     <li
-                        key={question.id}
+                        key={question.key}
                         className="border-border flex flex-col gap-4 rounded-md border p-4"
                     >
                         <h4 className="text-foreground text-base leading-[normal] font-semibold">
@@ -215,13 +207,13 @@ function QuestionList({
                         <ul className="text-muted-foreground flex flex-col gap-4 text-sm font-medium">
                             {question.options.map((option, position) => (
                                 <li
-                                    key={option.id}
+                                    key={position}
                                     className="flex min-h-6 items-center gap-1"
                                 >
                                     <span className="min-w-0 flex-1 wrap-break-word">
-                                        {`${optionLetter(position)}. ${option.text}`}
+                                        {`${optionLetter(position)}. ${option}`}
                                     </span>
-                                    {question.correct.includes(option.id) && (
+                                    {question.correctIndex === position && (
                                         <>
                                             <CheckCircleSolidIcon className="text-success shrink-0" />
                                             <span className="sr-only">
@@ -232,34 +224,29 @@ function QuestionList({
                                 </li>
                             ))}
                         </ul>
-                        <div className="flex items-center justify-between gap-3">
-                            <span className="border-neutral-border bg-neutral-tint text-neutral inline-flex h-5 items-center rounded-md border px-2 text-xs font-semibold">
-                                {QUESTION_TYPES[question.type]}
+                        {onEdit && (
+                            <span className="flex items-center justify-end gap-3 text-sm font-semibold">
+                                <button
+                                    type="button"
+                                    aria-label={`Edit question ${index + 1}`}
+                                    onClick={() => onEdit(question)}
+                                    className="text-foreground focus-ring cursor-pointer rounded-sm hover:underline"
+                                >
+                                    Edit
+                                </button>
+                                <button
+                                    type="button"
+                                    aria-label={`Delete question ${index + 1}`}
+                                    onClick={() => {
+                                        onDelete(question.key);
+                                        headingRef.current?.focus();
+                                    }}
+                                    className="text-danger focus-ring cursor-pointer rounded-sm hover:underline"
+                                >
+                                    Delete
+                                </button>
                             </span>
-                            {onEdit && (
-                                <span className="flex items-center gap-3 text-sm font-semibold">
-                                    <button
-                                        type="button"
-                                        aria-label={`Edit question ${index + 1}`}
-                                        onClick={() => onEdit(question)}
-                                        className="text-foreground focus-ring cursor-pointer rounded-sm hover:underline"
-                                    >
-                                        Edit
-                                    </button>
-                                    <button
-                                        type="button"
-                                        aria-label={`Delete question ${index + 1}`}
-                                        onClick={() => {
-                                            onDelete(question.id);
-                                            headingRef.current?.focus();
-                                        }}
-                                        className="text-danger focus-ring cursor-pointer rounded-sm hover:underline"
-                                    >
-                                        Delete
-                                    </button>
-                                </span>
-                            )}
-                        </div>
+                        )}
                     </li>
                 ))}
             </ol>
@@ -275,12 +262,12 @@ function QuestionForm({
 }: {
     formId: string;
     number: number;
-    question: Question | null;
-    onSave: (question: Question) => void;
+    question: QuestionRow | null;
+    onSave: (question: QuestionRow) => void;
 }) {
     const { formik, setOption, removeOption, addOption } =
         useQuestionController({ question, onSave });
-    const { type, options, correct } = formik.values;
+    const { options } = formik.values;
 
     const answerOptions = options.map((option, index) => ({
         value: option.id,
@@ -290,46 +277,18 @@ function QuestionForm({
         formik.touched.options && typeof formik.errors.options === "string"
             ? formik.errors.options
             : undefined;
-    const correctError =
-        formik.touched.correct && formik.errors.correct
-            ? String(formik.errors.correct)
-            : undefined;
-    // Single choice shows one value, kept as a list of one.
-    const oneCorrect: FieldHelperProps<string | null> = {
-        setValue: async value => {
-            await formik.setFieldValue("correct", value ? [value] : []);
-        },
-        setTouched: async touched => {
-            await formik.setFieldTouched("correct", touched);
-        },
-        setError: error => formik.setFieldError("correct", error),
-    };
-    const answer = {
-        label: "Correct Answer",
-        options: answerOptions,
-        className: SELECT_CLASS,
-    };
-
     return (
         <Form formik={formik} id={formId} className="gap-6">
-            <div className="flex items-start justify-between gap-2.5">
-                <h3 className="text-foreground pt-1.5 text-lg leading-[normal] font-bold">
-                    {`Question ${number}`}
-                </h3>
-                <SelectField
-                    label="Question type"
-                    placeholder="Select question type"
-                    options={TYPE_OPTIONS}
-                    className="w-50.5 [&_[data-slot=select-trigger]]:h-9 [&_[data-slot=select-trigger]]:rounded-sm [&_[data-slot=select-trigger]]:px-3 [&_button_svg]:size-5 [&>label]:sr-only"
-                    field={formik.getFieldProps("type")}
-                    meta={formik.getFieldMeta("type")}
-                    helpers={formik.getFieldHelpers("type")}
-                />
-            </div>
+            <h3 className="text-foreground text-lg leading-[normal] font-bold">
+                {`Question ${number}`}
+            </h3>
             <TextareaField
                 label="Question Prompt"
                 placeholder="Enter your question here...."
-                maxLength={PROMPT_MAX}
+                maxLength={Math.max(
+                    PROMPT_MAX,
+                    formik.initialValues.prompt.length,
+                )}
                 className={`${TEXTAREA_CLASS} **:data-[slot=textarea]:min-h-27.75 **:data-[slot=textarea]:py-4`}
                 field={formik.getFieldProps("prompt")}
                 meta={formik.getFieldMeta("prompt")}
@@ -430,36 +389,15 @@ function QuestionForm({
                     </div>
                 )}
             </FieldShell>
-            {type === "MULTIPLE_CHOICE" ? (
-                <SelectField
-                    {...answer}
-                    multiple
-                    placeholder="Select every correct answer"
-                    field={formik.getFieldProps("correct")}
-                    meta={{
-                        ...formik.getFieldMeta("correct"),
-                        error: correctError,
-                    }}
-                    helpers={formik.getFieldHelpers("correct")}
-                />
-            ) : (
-                <SelectField
-                    {...answer}
-                    multiple={false}
-                    placeholder="Select correct answer"
-                    field={{
-                        ...formik.getFieldProps("correct"),
-                        value: correct[0] ?? null,
-                    }}
-                    meta={{
-                        value: correct[0] ?? null,
-                        touched: Boolean(formik.touched.correct),
-                        error: correctError,
-                        initialTouched: false,
-                    }}
-                    helpers={oneCorrect}
-                />
-            )}
+            <SelectField
+                label="Correct Answer"
+                placeholder="Select correct answer"
+                options={answerOptions}
+                className={SELECT_CLASS}
+                field={formik.getFieldProps("correct")}
+                meta={formik.getFieldMeta("correct")}
+                helpers={formik.getFieldHelpers("correct")}
+            />
         </Form>
     );
 }
