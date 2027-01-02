@@ -20,9 +20,18 @@ rules below.
   the platform portal only, which is where Super Admins sign in, and need
   `SUBSCRIPTION_BILLING.read`. Every write needs `SUBSCRIPTION_BILLING.write`. A
   custom platform role given those permissions would get in too, as on `/plans`.
-- UI only. Data comes from `features/billing/stubs/`, marked `// STUB:`, in the
-  shape of the `/sys/billing-rates` endpoints in the API snapshot. Changes last
-  until the page reloads.
+- Data comes from the `/sys/billing-rates` endpoints (connected 2027-01-02). In
+  mock mode the `billingRates` group answers.
+- The list endpoint gives one status at a time, so the page reads every Active
+  and every Scheduled rate and shows one row for each plan: the rate in effect,
+  else its first one, waiting. The dates and pages are worked out in the
+  browser.
+- Before a save the rate is read again. If someone else changed it, the admin is
+  asked. If a change is already waiting, only Reload is offered. Cancelling only
+  removes the change the admin was asked about.
+- Prices are money, so any 5xx counts as a lost answer and nothing is sent
+  again. A rate that already matches the form counts as saved.
+- Archived plans can be given a rate too, because organisations stay on them.
 - Configure sets a plan's first rate, and Update changes it later. The Figma
   draws Configure in orange on the empty page and grey on the filled one, so it
   is greyed out, with a reason, once every plan has a rate.
@@ -43,7 +52,8 @@ rules below.
 
 ## Code area
 
-- `app/(admin)/billing/`, `features/billing/**`
+- `app/(admin)/billing/`, `features/billing/**`,
+  `mocks/handlers/billingRates.ts`, `mocks/fixtures/billingRates.ts`
 - `components/ui/popover.tsx`, `components/ui/tooltip.tsx` and the layering
   table in `docs/design.md`: both now open above a dialog. Before this, a date
   picker inside a dialog opened behind it.

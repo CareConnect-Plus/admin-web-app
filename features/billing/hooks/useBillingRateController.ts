@@ -4,8 +4,10 @@ import type * as React from "react";
 import { useFormik } from "formik";
 import * as Yup from "yup";
 
+import type { RateSaveResult } from "@/features/billing/hooks/useRateActions";
 import type { PlanRate, RateInput } from "@/features/billing/types";
 import { formatPrice, toIsoDate } from "@/lib/format";
+import { notify } from "@/lib/notify";
 
 export const MONEY_FIELDS = [
     "monthlyFee",
@@ -55,9 +57,21 @@ const toText = (value: number | null | undefined) =>
     value == null ? "" : formatPrice(value);
 
 /**
+ * The box a refusal is about, from its words: the contract lists no codes for
+ * it. Null when it is about none of them.
+ */
+function refusedField(message: string): keyof BillingRateValues | null {
+    if (/patient/i.test(message)) return "overagePerPatient";
+    if (/carer/i.test(message)) return "overagePerCarer";
+    if (/annual/i.test(message)) return "annualFee";
+    if (/monthly/i.test(message)) return "monthlyFee";
+    return /date/i.test(message) ? "effectiveDate" : null;
+}
+
+/**
  * Configure Billing Rate, or Update Billing Rate when the plan has a
- * `current` rate to start from. The date always starts empty. `onSave` runs
- * the (stubbed) request; reject to keep the dialog open.
+ * `current` rate to start from. The date always starts empty. What was typed
+ * stays unless `onSave` answers "saved" or "reloaded".
  */
 export function useBillingRateController({
     planId,
@@ -67,7 +81,7 @@ export function useBillingRateController({
     /** The plan, when it is already known. */
     planId: string | null;
     current: PlanRate | null;
-    onSave: (planId: string, input: RateInput) => Promise<void>;
+    onSave: (planId: string, input: RateInput) => Promise<RateSaveResult>;
 }) {
     const formik = useFormik<BillingRateValues>({
         initialValues: {
@@ -82,14 +96,19 @@ export function useBillingRateController({
         validationSchema: schema,
         onSubmit: async (values, helpers) => {
             if (!values.planId || !values.effectiveDate) return;
-            await onSave(values.planId, {
+            const result = await onSave(values.planId, {
                 monthlyFee: toAmount(values.monthlyFee),
                 annualFee: toAmount(values.annualFee),
                 overagePerPatient: toAmount(values.overagePerPatient),
                 overagePerCarer: toAmount(values.overagePerCarer),
                 effectiveDate: values.effectiveDate,
             });
-            helpers.resetForm();
+            if (result === "saved" || result === "reloaded")
+                helpers.resetForm();
+            if (typeof result !== "object") return;
+            const field = refusedField(result.refused);
+            if (field) helpers.setFieldError(field, result.refused);
+            else notify.error(result.refused);
         },
     });
 

@@ -1,25 +1,32 @@
 "use client";
 
 import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
 import { PlusIcon } from "lucide-react";
 
 import {
     DataTable,
     Pagination,
     tableFilter,
+    toTableStatus,
     useTableParams,
     type DataTableColumn,
 } from "@/components/patterns/data-table";
+import { ClashDialog } from "@/components/patterns/dialogs";
 import { DisabledReason } from "@/components/patterns/disabled-reason";
 import {
     MetricCard,
     MetricGroup,
     PageHeader,
 } from "@/components/patterns/page";
-import { EmptyState } from "@/components/patterns/states";
+import {
+    AccessDeniedState,
+    EmptyState,
+    QueryErrorState,
+} from "@/components/patterns/states";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { selectUser } from "@/features/auth/reducer/authSlice";
+import { billingQueries } from "@/features/billing/api/billingQueries";
 import { BillingRateDialog } from "@/features/billing/components/BillingRateDialog";
 import { EffectiveDateFilter } from "@/features/billing/components/EffectiveDateFilter";
 import {
@@ -29,15 +36,12 @@ import {
     RATE_COLUMNS,
 } from "@/features/billing/components/rateColumns";
 import { BanknoteSolidIcon } from "@/features/billing/icons";
-import {
-    configureRateStub,
-    useRatesStub,
-} from "@/features/billing/stubs/billingRates";
+import { useRateActions } from "@/features/billing/hooks/useRateActions";
+import { onePerPlan } from "@/features/billing/rates";
 import type { PlanRate, RateInput } from "@/features/billing/types";
 import { Can } from "@/features/permissions/components/Can";
-import { formatDate, toIsoDate } from "@/lib/format";
-import { notify } from "@/lib/notify";
-import { useAppSelector } from "@/redux/hook";
+import { plansQueries } from "@/features/plans/api/plansQueries";
+import { isAccessDenied } from "@/lib/api/errors";
 
 const PAGE_SIZE = 10;
 
@@ -62,50 +66,106 @@ const COLUMNS: DataTableColumn<PlanRate>[] = [
     ...RATE_COLUMNS,
 ];
 
+/** A failed refresh keeps the figures already shown, unless access was taken away. */
+function RateFigures() {
+    const query = useQuery(billingQueries.summary());
+    if (query.isError && (!query.data || isAccessDenied(query.error)))
+        return (
+            <section
+                aria-label="Billing rate figures"
+                className="border-border bg-card rounded-xl border"
+            >
+                <QueryErrorState
+                    error={query.error}
+                    onRetry={() => void query.refetch()}
+                    title="Could not load the billing rate figures"
+                    className="py-8"
+                />
+            </section>
+        );
+    return (
+        <MetricGroup className="lg:grid-cols-3">
+            <MetricCard
+                label="Configured plans"
+                value={query.data?.configuredPlans ?? null}
+                loading={query.isPending}
+                hint="Plans with active billing rate"
+                {...CARD}
+            />
+            <MetricCard
+                label="Scheduled changes"
+                value={query.data?.scheduledChanges ?? null}
+                loading={query.isPending}
+                hint="Upcoming rate updates"
+                {...CARD}
+            />
+            <MetricCard
+                label="Affected tenants"
+                value={query.data?.affectedTenants ?? null}
+                loading={query.isPending}
+                hint="Tenants to be notified of rate changes"
+                {...CARD}
+            />
+        </MetricGroup>
+    );
+}
+
 /**
  * Billing Rate Configuration (spec 0025, Figma nodes 4604:120257 filled and
  * 4604:120357 empty): the figures, each plan's rate, and configuring a plan's
- * first rate. UI only. Reads the URL, so it sits inside Suspense.
+ * first rate. A plan has one row, so the dates and pages are worked out here
+ * from every rate. Reads the URL, so it sits inside Suspense.
  */
 export function BillingRatesScreen() {
-    const details = useRatesStub(); // STUB: becomes the billing rates and summary queries
-    const user = useAppSelector(selectUser);
+    const query = useQuery(billingQueries.rates());
+    // Plans change elsewhere, so each visit reads them again.
+    const plansQuery = useQuery({
+        ...plansQueries.list(),
+        refetchOnMount: "always",
+    });
+    const actions = useRateActions();
     const [open, setOpen] = React.useState(false);
     const titleRef = React.useRef<HTMLHeadingElement>(null);
 
-    // A plan whose first rate is still waiting shows that rate.
-    const rates = details.flatMap(d => d.current ?? d.scheduled ?? []);
-    const unconfigured = details
-        .filter(d => !d.current && !d.scheduled)
-        .map(d => d.plan);
-    const scheduled = details.filter(d => d.scheduled);
+    const denied = query.isError && isAccessDenied(query.error);
+    const rates = query.data && onePerPlan(query.data);
+    const plans = plansQuery.data;
+    const unconfigured =
+        rates &&
+        plans?.filter(({ id }) => !rates.some(rate => rate.planId === id));
+
+    /** Why no first rate can be configured now, or null. */
+    const blocked = unconfigured
+        ? unconfigured.length > 0
+            ? null
+            : plans?.length
+              ? "Every plan has a rate. Open a plan to update it."
+              : "Create a subscription plan first."
+        : query.isError || plansQuery.isError
+          ? "The plans could not be loaded. Reload the page to try again."
+          : "Loading the plans";
 
     const params = useTableParams({ sortableFields: [], filters: FILTERS });
     const range = params.filters.effective;
-    const visible = rates.filter(
+    const visible = rates?.filter(
         ({ effectiveDate }) =>
             !range ||
             (effectiveDate !== null &&
                 effectiveDate >= range.from &&
                 effectiveDate <= range.to),
-    ); // STUB: the endpoint takes `from` and `to`
-    const totalPages = Math.ceil(visible.length / PAGE_SIZE);
+    );
+    const totalPages = visible && Math.ceil(visible.length / PAGE_SIZE);
     const clamp = React.useEffectEvent((total: number) =>
         params.clampPage(total),
     );
-    React.useEffect(() => clamp(totalPages), [totalPages]);
+    React.useEffect(() => {
+        if (totalPages !== undefined) clamp(totalPages);
+    }, [totalPages]);
     const start = (params.page - 1) * PAGE_SIZE;
 
     const configure = async (planId: string, input: RateInput) => {
-        await configureRateStub(planId, input, user?.fullName ?? null); // STUB: becomes the configure rate mutation
-        const name = details.find(d => d.plan.id === planId)?.plan.name;
-        const later = input.effectiveDate > toIsoDate(new Date());
-        notify.success(
-            later ? "Billing rate scheduled" : "Billing rate configured",
-            later
-                ? `The ${name} plan's rate takes effect on ${formatDate(input.effectiveDate)}.`
-                : `The ${name} plan's rate is in effect.`,
-        );
+        const plan = plans?.find(({ id }) => id === planId);
+        return plan ? actions.configure(plan, null, input) : "kept";
     };
 
     const configureButton = (
@@ -137,71 +197,67 @@ export function BillingRatesScreen() {
                 }
                 actions={
                     <Can permission="SUBSCRIPTION_BILLING.write">
-                        {unconfigured.length > 0 ? (
-                            configureButton
-                        ) : (
-                            <DisabledReason reason="Every plan has a rate. Open a plan to update it.">
+                        {blocked ? (
+                            <DisabledReason reason={blocked}>
                                 {configureButton}
                             </DisabledReason>
+                        ) : (
+                            configureButton
                         )}
                     </Can>
                 }
             />
             <div className="flex flex-col gap-6">
-                <MetricGroup className="lg:grid-cols-3">
-                    <MetricCard
-                        label="Configured plans"
-                        value={details.filter(d => d.current).length}
-                        hint="Plans with active billing rate"
-                        {...CARD}
-                    />
-                    <MetricCard
-                        label="Scheduled changes"
-                        value={scheduled.length}
-                        hint="Upcoming rate updates"
-                        {...CARD}
-                    />
-                    <MetricCard
-                        label="Affected tenants"
-                        value={scheduled.reduce(
-                            (sum, d) => sum + d.plan.assignedTenants,
-                            0,
-                        )}
-                        hint="Tenants to be notified of rate changes"
-                        {...CARD}
-                    />
-                </MetricGroup>
+                <RateFigures />
                 {/* 23px and 15px, because the Figma's padding includes the border. */}
                 <section
                     aria-label="Plan billing rates"
                     className="border-border bg-card flex flex-col gap-5 rounded-xl border p-5.75 pb-3.75"
                 >
-                    <EffectiveDateFilter
-                        value={range}
-                        onChange={effective => params.setFilters({ effective })}
-                    />
-                    {rates.length === 0 ? (
-                        <NoRates onConfigure={() => setOpen(true)} />
+                    {denied ? (
+                        <AccessDeniedState />
                     ) : (
-                        <DataTable
-                            {...params.tableProps}
-                            embedded
-                            className="-mx-5.75"
-                            label="Plan billing rates"
-                            columns={COLUMNS}
-                            data={visible.slice(start, start + PAGE_SIZE)}
-                            getRowId={rate => rate.id}
-                            getRowHref={rate => `/billing/${rate.planId}`}
-                            totalPages={totalPages}
-                            pageSize={PAGE_SIZE}
-                            alwaysShowPagination
-                            status="success" // STUB: becomes toTableStatus(query)
-                            onRetry={() => {}} // STUB: becomes the query's refetch
-                            empty={{
-                                icon: BanknoteSolidIcon,
-                                title: "No billing records yet",
-                            }}
-                        />
+                        <>
+                            <EffectiveDateFilter
+                                value={range}
+                                onChange={effective =>
+                                    params.setFilters({ effective })
+                                }
+                            />
+                            {rates?.length === 0 ? (
+                                <NoRates
+                                    blocked={blocked}
+                                    onConfigure={() => setOpen(true)}
+                                />
+                            ) : (
+                                <DataTable
+                                    {...params.tableProps}
+                                    embedded
+                                    className="-mx-5.75"
+                                    label="Plan billing rates"
+                                    columns={COLUMNS}
+                                    data={
+                                        visible?.slice(
+                                            start,
+                                            start + PAGE_SIZE,
+                                        ) ?? []
+                                    }
+                                    getRowId={rate => rate.id}
+                                    getRowHref={rate =>
+                                        `/billing/${rate.planId}`
+                                    }
+                                    totalPages={totalPages ?? 0}
+                                    pageSize={PAGE_SIZE}
+                                    alwaysShowPagination
+                                    status={toTableStatus(query)}
+                                    onRetry={() => void query.refetch()}
+                                    empty={{
+                                        icon: BanknoteSolidIcon,
+                                        title: "No billing records yet",
+                                    }}
+                                />
+                            )}
+                        </>
                     )}
                 </section>
             </div>
@@ -209,16 +265,39 @@ export function BillingRatesScreen() {
             <BillingRateDialog
                 open={open}
                 onOpenChange={setOpen}
-                plans={unconfigured}
+                plans={unconfigured ?? []}
                 onSave={configure}
                 returnFocusTo={titleRef}
-            />
+            >
+                <ClashDialog {...actions.clashDialog} />
+            </BillingRateDialog>
         </div>
     );
 }
 
 /** No rate exists at all: the Figma draws it without the table's borders. */
-function NoRates({ onConfigure }: { onConfigure: () => void }) {
+function NoRates({
+    blocked,
+    onConfigure,
+}: {
+    blocked: string | null;
+    onConfigure: () => void;
+}) {
+    const configureButton = (
+        <Button
+            variant="secondary"
+            size="sm"
+            className="gap-2 font-semibold"
+            onClick={onConfigure}
+        >
+            <PlusIcon
+                data-icon="inline-start"
+                aria-hidden="true"
+                className="size-5"
+            />
+            Configure Billing Rate
+        </Button>
+    );
     return (
         <div>
             <EmptyState
@@ -229,19 +308,13 @@ function NoRates({ onConfigure }: { onConfigure: () => void }) {
                 className="min-h-101 gap-6"
                 action={
                     <Can permission="SUBSCRIPTION_BILLING.write">
-                        <Button
-                            variant="secondary"
-                            size="sm"
-                            className="gap-2 font-semibold"
-                            onClick={onConfigure}
-                        >
-                            <PlusIcon
-                                data-icon="inline-start"
-                                aria-hidden="true"
-                                className="size-5"
-                            />
-                            Configure Billing Rate
-                        </Button>
+                        {blocked ? (
+                            <DisabledReason reason={blocked}>
+                                {configureButton}
+                            </DisabledReason>
+                        ) : (
+                            configureButton
+                        )}
                     </Can>
                 }
             />

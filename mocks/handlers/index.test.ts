@@ -4,6 +4,7 @@ import type { ApiConfig } from "@/lib/api/config";
 import { API_GROUP_NAMES } from "@/lib/api/groups";
 import { authHandlers } from "@/mocks/handlers/auth";
 import { handlersByGroup, mockedHandlers } from "@/mocks/handlers";
+import { billingRatesHandlers } from "@/mocks/handlers/billingRates";
 import { clinicalHandlers } from "@/mocks/handlers/clinical";
 import { patientsHandlers } from "@/mocks/handlers/patients";
 import { pickersHandlers } from "@/mocks/handlers/pickers";
@@ -43,6 +44,7 @@ describe("mockedHandlers", () => {
             ...pickersHandlers,
             ...tenantsHandlers,
             ...plansHandlers,
+            ...billingRatesHandlers,
             ...renewalsHandlers,
             ...clinicalHandlers,
             ...financeHandlers,
@@ -60,6 +62,7 @@ describe("mockedHandlers", () => {
             ...pickersHandlers,
             ...tenantsHandlers,
             ...plansHandlers,
+            ...billingRatesHandlers,
             ...renewalsHandlers,
             ...clinicalHandlers,
             ...financeHandlers,

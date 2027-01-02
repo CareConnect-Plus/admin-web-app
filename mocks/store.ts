@@ -1,8 +1,10 @@
+import type { PlanRate } from "@/features/billing/types";
 import { PLANS_STUB } from "@/features/plans/stubs/plans";
 import type { Plan } from "@/features/plans/types";
 import type { AssignedUser, RoleDetail } from "@/features/roles/types";
 import type { SessionDetail } from "@/features/sessions/types";
 import type { Portal } from "@/lib/api/types";
+import { seedBillingRates } from "@/mocks/fixtures/billingRates";
 import { seedClinical, type MockClinical } from "@/mocks/fixtures/clinical";
 import { seedFinance, type MockFinance } from "@/mocks/fixtures/finance";
 import { seedPatients, type MockPatient } from "@/mocks/fixtures/patients";
@@ -45,6 +47,8 @@ export type MockStore = {
     finance: MockFinance;
     /** Subscription plans, newest first (spec 0022). */
     plans: Plan[];
+    /** Every version of every plan's rate (spec 0025). */
+    billingRates: PlanRate[];
     /** Every organisation on the platform, newest first (spec 0029). */
     tenants: MockTenant[];
     /** When the live map was first asked for; its clock runs from there. */
@@ -61,6 +65,7 @@ function seed(): MockStore {
         clinical: seedClinical(),
         finance: seedFinance(),
         plans: [...PLANS_STUB],
+        billingRates: seedBillingRates(),
         tenants: seedTenants(),
         liveMapOpenedAt: null,
     };

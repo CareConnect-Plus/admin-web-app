@@ -22,15 +22,18 @@ export type PlanRate = Domain<
 
 export type RateStatus = PlanRate["status"];
 
+/** The figures above the rates table. */
+export type RateCounts = Domain<Schema<"RateCards">>;
+
 /** A plan with its current rate, the change waiting (if any) and every version. */
 export type RateDetail = Domain<
     Schema<"RateDetail">,
     never,
     {
-        plan: Plan;
+        plan: Plan; // ASSUMED: always sent, though the contract marks it optional
         current: PlanRate | null;
         scheduled: PlanRate | null;
-        /** Newest first. */
+        /** In no promised order: sort with `newestFirst`. */
         history: PlanRate[];
     }
 >;

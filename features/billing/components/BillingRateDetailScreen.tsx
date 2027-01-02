@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
 import { notFound } from "next/navigation";
 import { PencilIcon, XIcon } from "lucide-react";
 
@@ -9,13 +10,13 @@ import {
     useTableParams,
     type DataTableColumn,
 } from "@/components/patterns/data-table";
-import { ConfirmDialog } from "@/components/patterns/dialogs";
+import { ClashDialog, ConfirmDialog } from "@/components/patterns/dialogs";
 import { PageHeader, type BreadcrumbItem } from "@/components/patterns/page";
-import { EmptyState } from "@/components/patterns/states";
+import { EmptyState, Loaded } from "@/components/patterns/states";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { selectUser } from "@/features/auth/reducer/authSlice";
+import { billingQueries } from "@/features/billing/api/billingQueries";
 import { BillingRateDialog } from "@/features/billing/components/BillingRateDialog";
 import {
     CELL,
@@ -26,18 +27,14 @@ import {
     RateBadge,
 } from "@/features/billing/components/rateColumns";
 import { CashSolidIcon } from "@/features/billing/icons";
-import {
-    cancelScheduledRateStub,
-    configureRateStub,
-    useRatesStub,
-} from "@/features/billing/stubs/billingRates";
-import type { PlanRate, RateDetail, RateInput } from "@/features/billing/types";
+import { useRateActions } from "@/features/billing/hooks/useRateActions";
+import { newestFirst, planHeading } from "@/features/billing/rates";
+import type { PlanRate, RateDetail } from "@/features/billing/types";
 import { Can } from "@/features/permissions/components/Can";
+import { planTitle } from "@/features/plans/planTitle";
 import { MoneyIcon } from "@/features/shell/icons";
-import { formatDate, formatNumber, toIsoDate } from "@/lib/format";
-import { notify } from "@/lib/notify";
+import { formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { useAppSelector } from "@/redux/hook";
 
 const PAGE_SIZE = 10;
 
@@ -60,31 +57,36 @@ const HISTORY_COLUMNS: DataTableColumn<PlanRate>[] = [
 /**
  * One plan's billing rate (spec 0025, Figma nodes 4604:120415 with no change
  * waiting and 4604:120549 with one): the current rate, the scheduled change
- * and every version. UI only. Reads the URL, so it sits inside Suspense.
+ * and every version. Reads the URL, so it sits inside Suspense.
  */
 export function BillingRateDetailScreen({ planId }: { planId: string }) {
-    const detail = useRatesStub().find(d => d.plan.id === planId); // STUB: becomes the rate detail query
-    if (!detail) notFound();
-    return <BillingRateDetail detail={detail} />;
+    const query = useQuery(billingQueries.detail(planId));
+    const status = query.error?.status;
+    // ASSUMED: an id that is not a UUID answers 400, an unknown one 404.
+    if (!query.data && (status === 404 || status === 400)) notFound();
+    return (
+        <Loaded query={query} label="this billing rate">
+            {detail => <BillingRateDetail detail={detail} />}
+        </Loaded>
+    );
 }
 
 function BillingRateDetail({ detail }: { detail: RateDetail }) {
     const { plan, current, scheduled, history } = detail;
-    const user = useAppSelector(selectUser);
-    const [updateOpen, setUpdateOpen] = React.useState(false);
-    const [cancelOpen, setCancelOpen] = React.useState(false);
+    const heading = planHeading(plan.name);
+    const actions = useRateActions();
+    // Each keeps the rate it opened with, so a refresh behind it cannot change
+    // what the admin is editing or was asked about.
+    const [update, setUpdate] = React.useState<{
+        open: boolean;
+        from: PlanRate | null;
+    }>({ open: false, from: null });
+    const [cancel, setCancel] = React.useState<{
+        open: boolean;
+        rate: PlanRate | null;
+        keepsRate: boolean;
+    }>({ open: false, rate: null, keepsRate: false });
     const titleRef = React.useRef<HTMLHeadingElement>(null);
-
-    const update = async (planId: string, input: RateInput) => {
-        await configureRateStub(planId, input, user?.fullName ?? null); // STUB: becomes the configure rate mutation
-        const later = input.effectiveDate > toIsoDate(new Date());
-        notify.success(
-            later ? "Rate change scheduled" : "Billing rate updated",
-            later
-                ? `The new ${plan.name} rate takes effect on ${formatDate(input.effectiveDate)}.`
-                : `The new ${plan.name} rate is in effect.`,
-        );
-    };
 
     const status = current?.status ?? scheduled?.status;
 
@@ -95,11 +97,11 @@ function BillingRateDetail({ detail }: { detail: RateDetail }) {
                 titleRef={titleRef}
                 className="[&_h1]:text-[1.75rem] [&_h1]:leading-[normal] [&_h1]:font-bold [&>div]:items-center [&>div>div:first-child]:gap-1.75 [&>div>div:first-child>div]:gap-2.5"
                 breadcrumb={BREADCRUMB}
-                title={`${plan.name} Plan — Billing Rate`}
+                title={`${heading} — Billing Rate`}
                 titleAddon={status && <RateBadge status={status} />}
                 description={
                     <span className="block text-base leading-[normal]">
-                        {`Manage active billing rates, scheduled changes, and full version history for the ${plan.name} plan.`}
+                        {`Manage active billing rates, scheduled changes, and full version history for the ${planTitle(plan.name)}.`}
                     </span>
                 }
                 actions={
@@ -109,7 +111,13 @@ function BillingRateDetail({ detail }: { detail: RateDetail }) {
                                 key="cancel"
                                 size="lg"
                                 className="gap-2 text-base font-semibold"
-                                onClick={() => setCancelOpen(true)}
+                                onClick={() =>
+                                    setCancel({
+                                        open: true,
+                                        rate: scheduled,
+                                        keepsRate: current !== null,
+                                    })
+                                }
                             >
                                 <XIcon
                                     data-icon="inline-start"
@@ -123,7 +131,9 @@ function BillingRateDetail({ detail }: { detail: RateDetail }) {
                                 key="update"
                                 size="lg"
                                 className="gap-2 text-base font-semibold"
-                                onClick={() => setUpdateOpen(true)}
+                                onClick={() =>
+                                    setUpdate({ open: true, from: current })
+                                }
                             >
                                 <PencilIcon
                                     data-icon="inline-start"
@@ -143,7 +153,7 @@ function BillingRateDetail({ detail }: { detail: RateDetail }) {
                         {current ? (
                             <RateFields
                                 items={[
-                                    ["Plan", `${plan.name} Plan`],
+                                    ["Plan", heading],
                                     [
                                         "Assigned tenants",
                                         formatNumber(plan.assignedTenants),
@@ -232,37 +242,36 @@ function BillingRateDetail({ detail }: { detail: RateDetail }) {
                         )}
                     </RateCard>
                 </div>
-                <RateHistory rates={history} />
+                <RateHistory rates={newestFirst(history)} />
             </div>
 
             <BillingRateDialog
-                open={updateOpen}
-                onOpenChange={setUpdateOpen}
+                open={update.open}
+                onOpenChange={open => setUpdate(u => ({ ...u, open }))}
                 plans={plan}
-                current={current}
-                onSave={update}
+                current={update.from}
+                onSave={(_planId, input) =>
+                    actions.configure(plan, update.from, input)
+                }
                 returnFocusTo={titleRef}
-            />
+            >
+                <ClashDialog {...actions.clashDialog} />
+            </BillingRateDialog>
             <ConfirmDialog
-                open={cancelOpen}
-                onOpenChange={setCancelOpen}
+                open={cancel.open}
+                onOpenChange={open => setCancel(c => ({ ...c, open }))}
                 tone="danger"
                 title="Cancel Scheduled Rate Change?"
                 description={
-                    current
+                    cancel.keepsRate
                         ? "Are you sure you want to cancel this scheduled billing rate change? The current active rates will remain unchanged."
                         : "Are you sure you want to cancel this scheduled billing rate? The plan will have no billing rate."
                 }
                 confirmLabel="Cancel Rate Change"
                 returnFocusTo={titleRef}
                 onConfirm={async () => {
-                    await cancelScheduledRateStub(plan.id); // STUB: becomes the cancel scheduled rate mutation
-                    notify.success(
-                        "Scheduled rate change cancelled",
-                        current
-                            ? `The ${plan.name} plan stays on its current rate.`
-                            : `The ${plan.name} plan has no billing rate.`,
-                    );
+                    if (cancel.rate)
+                        await actions.cancelScheduled(plan, cancel.rate);
                 }}
             />
         </div>
@@ -376,8 +385,8 @@ function RateHistory({ rates }: { rates: readonly PlanRate[] }) {
                 totalPages={totalPages}
                 pageSize={PAGE_SIZE}
                 alwaysShowPagination
-                status="success" // STUB: becomes toTableStatus(query)
-                onRetry={() => {}} // STUB: becomes the query's refetch
+                status="success" // The page loads before this shows.
+                onRetry={() => {}}
                 empty={{
                     icon: CashSolidIcon,
                     title: "No rate versions yet",

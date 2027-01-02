@@ -3,8 +3,8 @@ import type { Plan } from "@/features/plans/types";
 /*
  * STUB: the plans the mock `plans` group starts with (spec 0022). Figures and
  * cards follow the Figma (node 4604:117517). The Subscription Plans page reads
- * the API. Billing rates and announcements still read this module, until their
- * own endpoints are connected.
+ * the API. Announcements still read this module, until their own endpoints are
+ * connected.
  */
 
 export const PLANS_STUB: Plan[] = [

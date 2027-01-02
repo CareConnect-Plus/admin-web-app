@@ -1,7 +1,9 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { RATES_STUB } from "@/features/billing/stubs/billingRates";
+import type { RateSaveResult } from "@/features/billing/hooks/useRateActions";
+import { seedBillingRates } from "@/mocks/fixtures/billingRates";
+import { notify } from "@/lib/notify";
 
 import {
     useBillingRateController,
@@ -9,6 +11,8 @@ import {
 } from "./useBillingRateController";
 
 // covers: spec 0025 AC-4 and AC-6 (the rules behind both dialogs)
+
+const CURRENT = seedBillingRates()[0];
 
 const VALID: BillingRateValues = {
     planId: "plan-1",
@@ -21,7 +25,7 @@ const VALID: BillingRateValues = {
 
 function setup({
     current = null,
-    onSave = vi.fn(async () => {}),
+    onSave = vi.fn(async (): Promise<RateSaveResult> => "saved"),
 }: Partial<Parameters<typeof useBillingRateController>[0]> = {}) {
     const { result } = renderHook(() =>
         useBillingRateController({ planId: null, current, onSave }),
@@ -88,7 +92,7 @@ describe("useBillingRateController", () => {
     });
 
     it("starts an update from the current figures, with no date", () => {
-        const { result } = setup({ current: RATES_STUB[0].current });
+        const { result } = setup({ current: CURRENT });
         expect(result.current.formik.values).toMatchObject({
             monthlyFee: "₦450,000",
             annualFee: "₦4,860,000",
@@ -99,7 +103,7 @@ describe("useBillingRateController", () => {
     });
 
     it("leaves a figure the backend has no value for empty", () => {
-        const current = { ...RATES_STUB[0].current!, overagePerCarer: null };
+        const current = { ...CURRENT, overagePerCarer: null };
         const { result } = setup({ current });
         expect(result.current.formik.values.overagePerCarer).toBe("");
     });
@@ -110,14 +114,29 @@ describe("useBillingRateController", () => {
         await waitFor(() => expect(result.current.formik.dirty).toBe(false));
     });
 
-    it("keeps what was typed when the save fails", async () => {
-        const { result, submit } = setup({
-            onSave: async () => {
-                throw new Error("offline");
-            },
-        });
+    it("keeps what was typed when nothing was saved", async () => {
+        const { result, submit } = setup({ onSave: async () => "kept" });
         await submit();
         expect(result.current.formik.values).toEqual(VALID);
         expect(result.current.isLoading).toBe(false);
+    });
+
+    it.each([
+        ["The effective date must be today or later.", "effectiveDate"],
+        ["Annual fee is too high", "annualFee"],
+        ["Overage per carer is too high", "overagePerCarer"],
+    ] as const)("shows a refusal beside its box: %s", async (refused, box) => {
+        const { result, submit } = setup({ onSave: async () => ({ refused }) });
+        await submit();
+        expect(result.current.formik.errors[box]).toBe(refused);
+        expect(result.current.formik.values).toEqual(VALID);
+    });
+
+    it("toasts a refusal that names no box", async () => {
+        const error = vi.spyOn(notify, "error").mockImplementation(() => "");
+        const { submit } = setup({ onSave: async () => ({ refused: "No." }) });
+        await submit();
+        expect(error).toHaveBeenCalledWith("No.");
+        error.mockRestore();
     });
 });

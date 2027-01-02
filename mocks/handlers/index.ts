@@ -3,6 +3,7 @@ import type { RequestHandler } from "msw";
 import { isGroupMocked, type ApiConfig, apiConfig } from "@/lib/api/config";
 import type { ApiGroup } from "@/lib/api/groups";
 import { authHandlers } from "@/mocks/handlers/auth";
+import { billingRatesHandlers } from "@/mocks/handlers/billingRates";
 import { clinicalHandlers } from "@/mocks/handlers/clinical";
 import { financeHandlers } from "@/mocks/handlers/finance";
 import { patientsHandlers } from "@/mocks/handlers/patients";
@@ -26,6 +27,7 @@ export const handlersByGroup: Record<ApiGroup, RequestHandler[]> = {
     pickers: pickersHandlers,
     tenants: tenantsHandlers,
     plans: plansHandlers,
+    billingRates: billingRatesHandlers,
     renewals: renewalsHandlers,
     clinical: clinicalHandlers,
     finance: financeHandlers,

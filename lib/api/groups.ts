@@ -20,6 +20,7 @@ export const API_GROUPS = {
     pickers: ["/api/v1/admin/tenant/options"],
     tenants: ["/api/v1/admin/sys/tenants"],
     plans: ["/api/v1/admin/sys/plans"],
+    billingRates: ["/api/v1/admin/sys/billing-rates"],
     renewals: ["/api/v1/admin/sys/renewals"],
     clinical: ["/api/v1/admin/tenant/clinical"],
     finance: ["/api/v1/admin/tenant/finance"],

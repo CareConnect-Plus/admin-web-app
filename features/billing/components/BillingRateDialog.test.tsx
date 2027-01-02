@@ -5,15 +5,18 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import authReducer from "@/features/auth/reducer/authSlice";
-import { RATES_STUB } from "@/features/billing/stubs/billingRates";
+import type { RateSaveResult } from "@/features/billing/hooks/useRateActions";
+import { PLANS_STUB } from "@/features/plans/stubs/plans";
 import { TestProviders } from "@/lib/test/TestProviders";
+import { seedBillingRates } from "@/mocks/fixtures/billingRates";
 
 import { BillingRateDialog } from "./BillingRateDialog";
 
 // covers: spec 0025 AC-4 and AC-6 (saving, closing and layering)
 
 const makeStore = () => configureStore({ reducer: { auth: authReducer } });
-const { plan, current } = RATES_STUB[0];
+const plan = PLANS_STUB[0];
+const current = seedBillingRates()[0];
 
 function Host({
     onSave,
@@ -40,7 +43,7 @@ function Host({
     );
 }
 
-async function openFilled(onSave: () => Promise<void>) {
+async function openFilled(onSave: () => Promise<RateSaveResult>) {
     render(
         <TestProviders store={makeStore()}>
             <Host onSave={onSave} />
@@ -68,9 +71,9 @@ function layerOf(element: Element) {
 
 describe("BillingRateDialog", () => {
     it("cannot be closed or sent twice while it saves, then closes", async () => {
-        let finish = () => {};
+        let finish: (result: RateSaveResult) => void = () => {};
         const onSave = vi.fn(
-            () => new Promise<void>(resolve => (finish = resolve)),
+            () => new Promise<RateSaveResult>(resolve => (finish = resolve)),
         );
         const { user, dialog } = await openFilled(onSave);
         await user.click(
@@ -84,18 +87,14 @@ describe("BillingRateDialog", () => {
         expect(screen.getByRole("dialog")).toBeInTheDocument();
         expect(onSave).toHaveBeenCalledTimes(1);
 
-        finish();
+        finish("saved");
         await waitFor(() =>
             expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
         );
     });
 
-    it("stays open with the figures when the save fails", async () => {
-        // Formik warns about a rejected submit.
-        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-        const { user, dialog } = await openFilled(async () => {
-            throw new Error("offline");
-        });
+    it("stays open with the figures when nothing was saved", async () => {
+        const { user, dialog } = await openFilled(async () => "kept");
         await user.click(
             dialog.getByRole("button", { name: "Update Billing Rate" }),
         );
@@ -105,11 +104,10 @@ describe("BillingRateDialog", () => {
             ).toBeEnabled(),
         );
         expect(dialog.getByLabelText("Monthly Fee")).toHaveValue("₦500,000");
-        warn.mockRestore();
     });
 
     it("ties an error to its box for screen readers", async () => {
-        const { user, dialog } = await openFilled(async () => {});
+        const { user, dialog } = await openFilled(async () => "saved");
         const fee = dialog.getByLabelText("Annual Fee");
         await user.clear(fee);
         await user.tab();
@@ -118,7 +116,7 @@ describe("BillingRateDialog", () => {
     });
 
     it("returns focus to the button that opened it", async () => {
-        const { user } = await openFilled(async () => {});
+        const { user } = await openFilled(async () => "saved");
         await user.keyboard("{Escape}");
         await waitFor(() =>
             expect(screen.getByRole("button", { name: "Open" })).toHaveFocus(),
@@ -129,7 +127,7 @@ describe("BillingRateDialog", () => {
     it("opens the calendar and the tooltip above the dialog", async () => {
         render(
             <TestProviders store={makeStore()}>
-                <Host onSave={async () => {}} />
+                <Host onSave={async () => "saved"} />
             </TestProviders>,
         );
         const user = userEvent.setup();

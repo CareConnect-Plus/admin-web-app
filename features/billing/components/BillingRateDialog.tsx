@@ -22,6 +22,7 @@ import {
     useBillingRateController,
     type MoneyField,
 } from "@/features/billing/hooks/useBillingRateController";
+import type { RateSaveResult } from "@/features/billing/hooks/useRateActions";
 import type { PlanRate, RateInput } from "@/features/billing/types";
 import type { Plan } from "@/features/plans/types";
 import { toIsoDate } from "@/lib/format";
@@ -37,15 +38,17 @@ type BillingRateDialogProps = {
     plans: readonly Plan[] | Plan;
     /** The rate being changed. Without one, this configures the first rate. */
     current?: PlanRate | null;
-    onSave: (planId: string, input: RateInput) => Promise<void>;
+    onSave: (planId: string, input: RateInput) => Promise<RateSaveResult>;
     /** Takes focus on close when the button that opened this is gone. */
     returnFocusTo: React.RefObject<HTMLElement | null>;
+    /** A dialog that opens over this one. */
+    children?: React.ReactNode;
 };
 
 /**
  * Configure Billing Rate (Figma nodes 4604:120707 and 4604:120757), or Update
  * Billing Rate when `current` is given (4604:120732 and 4604:120782). Closes
- * itself once `onSave` resolves.
+ * itself once `onSave` answers "saved" or "reloaded".
  */
 export function BillingRateDialog({
     open,
@@ -54,6 +57,7 @@ export function BillingRateDialog({
     current = null,
     onSave,
     returnFocusTo,
+    children,
 }: BillingRateDialogProps) {
     const fixedPlan = "id" in plans ? plans : null;
     const options = "id" in plans ? [] : plans;
@@ -63,8 +67,10 @@ export function BillingRateDialog({
         planId: fixedPlan?.id ?? null,
         current,
         onSave: async (planId, input) => {
-            await onSave(planId, input);
-            onOpenChange(false);
+            const result = await onSave(planId, input);
+            if (result === "saved" || result === "reloaded")
+                onOpenChange(false);
+            return result;
         },
     });
     const { finalFocus } = useDialogAction({
@@ -201,6 +207,7 @@ export function BillingRateDialog({
                         )}
                     </DialogFooter>
                 </Form>
+                {children}
             </DialogContent>
         </Dialog>
     );
