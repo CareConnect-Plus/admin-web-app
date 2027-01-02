@@ -14,20 +14,25 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
+import { styleOf } from "@/features/patients/patientLabels";
 import { cn } from "@/lib/utils";
 
-/** A status's words and tone, keyed by the wire value in the stub. */
+/** A status's words and tone, keyed by the wire value. */
 export type StatusStyle = { label: string; tone: BadgeTone };
 
-/** A status badge with its dot, as in every report table. */
+/**
+ * A status badge with its dot, as in every report table. A status this app
+ * does not know shows its own words on a neutral badge.
+ */
 export function StatusBadge<S extends string>({
     status,
     styles,
 }: {
-    status: S;
+    status: string | null;
     styles: Record<S, StatusStyle>;
 }) {
-    const style = styles[status];
+    if (status === null) return <Dash />;
+    const style = styleOf(styles, status);
     return (
         <Badge tone={style.tone} dot>
             {style.label}

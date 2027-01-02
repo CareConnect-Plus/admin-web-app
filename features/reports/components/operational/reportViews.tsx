@@ -1,6 +1,7 @@
 "use client";
 
-import { type ReportColumn } from "@/components/patterns/report-table";
+import type { ReportColumn } from "@/components/patterns/report-table";
+import { eventTitle } from "@/features/clinical/components/ClinicalBits";
 import {
     Dash,
     FigureCard,
@@ -9,520 +10,479 @@ import {
     TwoLineCell,
     type StatusStyle,
 } from "@/features/reports/components/ReportBits";
-import type { CsvColumn } from "@/lib/csv";
-import {
-    GRACE_MINUTES,
-    type CarerActivityReport,
-    type CarerActivityRow,
-    type IncidentRow,
-    type IncidentSeverity,
-    type IncidentSummaryReport,
-    type InvestigationStatus,
-    type MissedRow,
-    type MissedVisitsReport,
-    type OutcomeStatus,
-    type PatientOutcomeRow,
-    type PatientOutcomesReport,
-    type VisitRow,
-    type VisitStatus,
-    type VisitSummaryReport,
-} from "@/features/reports/stubs/operational";
+import type { CareRow, CareSummary } from "@/features/reports/lib/careFields";
+import type { CareReport } from "@/features/reports/types";
+import { VISIT_STATUS } from "@/features/visits/visitLabels";
 import {
     formatDate,
     formatDuration,
     formatNumber,
     formatPercent,
+    formatTime,
 } from "@/lib/format";
 
 /*
- * Each Operational & care report (spec 0014): its four figures, its table
- * title, description, columns and CSV columns. Tones follow docs/design.md.
+ * Each Operational & care report (spec 0014): its table title, description and
+ * columns, and its four figures. Tones follow docs/design.md. Every field can
+ * be null, which shows a dash, never a 0.
  */
 
-export const VISIT_STATUS: Record<VisitStatus, StatusStyle> = {
-    COMPLETED: { label: "Completed", tone: "success" },
+/** What one report shows. */
+type CareView<R extends CareReport> = {
+    label: string;
+    title: string;
+    description: string;
+    emptyText: string;
+    /** The start of the exported file's name. */
+    file: string;
+    columns: readonly ReportColumn<CareRow<R>>[];
+    figures: (summary: CareSummary<R>) => readonly Figure[];
+};
+type Figure = { label: string; figure: React.ReactNode; hint: string };
+
+/* The status words are ASSUMED: the API docs list none for these reports. */
+const VISIT_STYLES = {
+    ...VISIT_STATUS,
     LATE: { label: "Late", tone: "warning" },
     MISSED: { label: "Missed", tone: "danger" },
-};
+} satisfies Record<string, StatusStyle>;
 
-export const OUTCOME_STATUS: Record<OutcomeStatus, StatusStyle> = {
+const OUTCOME_STYLES = {
     IMPROVING: { label: "Improving", tone: "info" },
     STABLE: { label: "Stable", tone: "success" },
     NEEDS_REVIEW: { label: "Needs review", tone: "warning" },
-};
+} satisfies Record<string, StatusStyle>;
 
-export const SEVERITY: Record<IncidentSeverity, StatusStyle> = {
+const SEVERITY_STYLES = {
     LOW: { label: "Low", tone: "info" },
     MEDIUM: { label: "Medium", tone: "warning" },
     HIGH: { label: "High", tone: "danger" },
     CRITICAL: { label: "Critical", tone: "danger" },
-};
+} satisfies Record<string, StatusStyle>;
 
-export const INVESTIGATION: Record<InvestigationStatus, StatusStyle> = {
+const INVESTIGATION_STYLES = {
     OPEN: { label: "Open", tone: "info" },
     UNDER_REVIEW: { label: "Under review", tone: "warning" },
+    RESOLVED: { label: "Resolved", tone: "success" },
     CLOSED: { label: "Closed", tone: "success" },
-};
+} satisfies Record<string, StatusStyle>;
 
+/** The value in its format, or a dash. */
+const or = (
+    value: number | null,
+    format: (value: number) => string = formatNumber,
+) => (value === null ? <Dash /> : format(value));
+const words = (value: string | null) => value || <Dash />;
+/** The API's 94.2 is "94.2%". ASSUMED: 0 to 100, as in Finance. */
+const percent =
+    (digits = 0) =>
+    (value: number) =>
+        formatPercent(value / 100, digits);
 const hours = (value: number) =>
     `${value.toFixed(1)} ${value === 1 ? "hr" : "hrs"}`;
-
-const percentOrDash = (value: number | null, digits = 0) =>
-    value === null ? <Dash /> : formatPercent(value, digits);
-
-const share = (part: number, whole: number) =>
-    whole > 0 ? formatPercent(part / whole, 1) : formatPercent(0, 1);
-
-const durationOrDash = (minutes: number | null) =>
-    minutes === null ? (
-        <Dash label="Did not happen" />
+/** A bad date from the server shows a dash and does not break the page. */
+const when = (value: string | null, format: (value: string) => string) =>
+    value === null || Number.isNaN(Date.parse(value)) ? (
+        <Dash />
     ) : (
-        formatDuration(minutes)
+        format(value)
     );
 
 /* Shared columns */
 
-function patientColumn<Row extends { patient: VisitRow["patient"] }>(
-    withPlan = false,
-): ReportColumn<Row> {
-    return {
-        id: "patient",
-        header: "Patient",
-        cell: row => (
-            <TwoLineCell
-                primary={row.patient.name}
-                secondary={
-                    withPlan
-                        ? `${row.patient.plan} • ${row.patient.code}`
-                        : row.patient.code
-                }
-            />
-        ),
-        className: "min-w-40",
-    };
-}
+const patient = {
+    id: "patient",
+    header: "Patient",
+    cell: (row: { patientName: string | null; patientCode: string | null }) => (
+        <TwoLineCell
+            primary={words(row.patientName)}
+            secondary={row.patientCode}
+        />
+    ),
+    className: "min-w-40",
+};
 
-function carerColumn<
-    Row extends { carer: VisitRow["carer"] },
->(): ReportColumn<Row> {
-    return {
-        id: "carer",
-        header: "Carer",
-        cell: row => (
-            <PersonCell name={row.carer.name} avatarUrl={row.carer.avatarUrl} />
-        ),
-    };
-}
+const person = (name: string | null, detail?: string) =>
+    name === null ? <Dash /> : <PersonCell name={name} detail={detail} />;
 
-/* Visit summary */
+const carer = {
+    id: "carer",
+    header: "Carer",
+    cell: (row: { carerName: string | null }) => person(row.carerName),
+};
+const supervisor = {
+    id: "supervisor",
+    header: "Supervisor",
+    cell: (row: { supervisorName: string | null }) =>
+        person(row.supervisorName),
+};
+const supervisorName = {
+    ...supervisor,
+    cell: (row: { supervisorName: string | null }) => words(row.supervisorName),
+    className: "whitespace-nowrap",
+};
+const visit = {
+    id: "visit",
+    header: "Visit ID",
+    cell: (row: { visitRef: string | null; scheduledStart: string | null }) => (
+        <TwoLineCell
+            primary={words(row.visitRef)}
+            secondary={when(row.scheduledStart, formatDate)}
+        />
+    ),
+};
 
-export const VISIT_COLUMNS: ReportColumn<VisitRow>[] = [
-    patientColumn<VisitRow>(),
-    {
-        id: "visit",
-        header: "Visit ID",
-        cell: row => (
-            <TwoLineCell
-                primary={row.visitId}
-                secondary={formatDate(row.date)}
-            />
-        ),
-    },
-    {
-        id: "duration",
-        header: "Duration",
-        cell: row => durationOrDash(row.durationMinutes),
-        className: "whitespace-nowrap",
-    },
-    {
-        id: "time",
-        header: "Scheduled Time",
-        cell: row => `${row.start}–${row.end}`,
-        className: "whitespace-nowrap",
-    },
-    carerColumn<VisitRow>(),
-    {
-        id: "tasks",
-        header: "Tasks",
-        cell: row => `${row.tasksDone} of ${row.tasksTotal}`,
-        className: "whitespace-nowrap",
-    },
-    {
-        id: "status",
-        header: "Status",
-        cell: row => <StatusBadge status={row.status} styles={VISIT_STATUS} />,
-    },
-];
-
-export const VISIT_CSV: CsvColumn<VisitRow>[] = [
-    { header: "Patient", value: r => r.patient.name },
-    { header: "Patient code", value: r => r.patient.code },
-    { header: "Visit ID", value: r => r.visitId },
-    { header: "Date", value: r => r.date },
-    { header: "Duration (min)", value: r => r.durationMinutes },
-    { header: "Scheduled start", value: r => r.start },
-    { header: "Scheduled end", value: r => r.end },
-    { header: "Carer", value: r => r.carer.name },
-    { header: "Tasks done", value: r => r.tasksDone },
-    { header: "Tasks total", value: r => r.tasksTotal },
-    { header: "Status", value: r => VISIT_STATUS[r.status].label },
-];
-
-export function VisitFigures({ report }: { report: VisitSummaryReport }) {
-    return (
-        <>
-            <FigureCard
-                label="Total scheduled visits"
-                figure={formatNumber(report.scheduled)}
-                hint="Across active supervisor teams"
-            />
-            <FigureCard
-                label="Completed visits"
-                figure={formatNumber(report.completed)}
-                hint={`${formatNumber(report.completed)} ${report.completed === 1 ? "visit" : "visits"} delivered`}
-            />
-            <FigureCard
-                label="On-time arrival rate"
-                figure={percentOrDash(report.onTimeRate, 1)}
-                hint={`Within ${GRACE_MINUTES}-min grace window`}
-            />
-            <FigureCard
-                label="Missed visits"
-                figure={formatNumber(report.missed)}
-                hint={`${share(report.missed, report.scheduled)} of scheduled visits`}
-            />
-        </>
-    );
-}
-
-/* Carer activity */
-
-export const CARER_COLUMNS: ReportColumn<CarerActivityRow>[] = [
-    {
-        id: "carer",
-        header: "Carer",
-        cell: row => (
-            <PersonCell
-                name={row.carer.name}
-                detail={`${row.carer.staffType} • ${row.carer.code}`}
-                avatarUrl={row.carer.avatarUrl}
-            />
-        ),
-        className: "min-w-56",
-    },
-    {
-        id: "supervisor",
-        header: "Supervisor",
-        cell: row => row.supervisor.name,
-        className: "whitespace-nowrap",
-    },
-    { id: "scheduled", header: "Scheduled", cell: row => row.scheduled },
-    { id: "completed", header: "Completed", cell: row => row.completed },
-    { id: "missed", header: "Missed", cell: row => row.missed },
-    {
-        id: "punctuality",
-        header: "Punctuality %",
-        cell: row => formatPercent(row.punctuality),
-    },
-    {
-        id: "hours",
-        header: "Total Care Hours",
-        cell: row => hours(row.careHours),
-        className: "whitespace-nowrap",
-    },
-];
-
-export const CARER_CSV: CsvColumn<CarerActivityRow>[] = [
-    { header: "Carer", value: r => r.carer.name },
-    { header: "Staff type", value: r => r.carer.staffType },
-    { header: "Carer code", value: r => r.carer.code },
-    { header: "Supervisor", value: r => r.supervisor.name },
-    { header: "Scheduled", value: r => r.scheduled },
-    { header: "Completed", value: r => r.completed },
-    { header: "Missed", value: r => r.missed },
-    { header: "Punctuality %", value: r => Math.round(r.punctuality * 100) },
-    { header: "Total care hours", value: r => r.careHours },
-];
-
-export function CarerFigures({ report }: { report: CarerActivityReport }) {
-    return (
-        <>
-            <FigureCard
-                label="Active carers deployed"
-                figure={formatNumber(report.activeCarers)}
-                hint="With scheduled visits in period"
-            />
-            <FigureCard
-                label="Total care hours delivered"
-                figure={hours(report.careHours)}
-                hint="Operational hours only"
-            />
-            <FigureCard
-                label="Visits completed by staff"
-                figure={formatNumber(report.completed)}
-                hint="Signed off at patient checkout"
-            />
-            <FigureCard
-                label="Average carer punctuality"
-                figure={percentOrDash(report.punctuality)}
-                hint="On-time arrival benchmark"
-            />
-        </>
-    );
-}
-
-/* Patient outcomes */
-
-export const OUTCOME_COLUMNS: ReportColumn<PatientOutcomeRow>[] = [
-    patientColumn<PatientOutcomeRow>(true),
-    {
-        id: "supervisor",
-        header: "Supervisor",
-        cell: row => row.supervisor.name,
-        className: "whitespace-nowrap",
-    },
-    { id: "visits", header: "Visits Received", cell: row => row.visits },
-    {
-        id: "goals",
-        header: "Care Plan Goals Met",
-        cell: row => formatPercent(row.goalsMet),
-    },
-    {
-        id: "adl",
-        header: "ADL Completion",
-        cell: row => formatPercent(row.adlCompletion),
-    },
-    { id: "escalations", header: "Escalations", cell: row => row.escalations },
-    {
-        id: "status",
-        header: "Outcome Status",
-        cell: row => (
-            <StatusBadge status={row.status} styles={OUTCOME_STATUS} />
-        ),
-    },
-];
-
-export const OUTCOME_CSV: CsvColumn<PatientOutcomeRow>[] = [
-    { header: "Patient", value: r => r.patient.name },
-    { header: "Care plan", value: r => r.patient.plan },
-    { header: "Patient code", value: r => r.patient.code },
-    { header: "Supervisor", value: r => r.supervisor.name },
-    { header: "Visits received", value: r => r.visits },
-    {
-        header: "Care plan goals met %",
-        value: r => Math.round(r.goalsMet * 100),
-    },
-    {
-        header: "ADL completion %",
-        value: r => Math.round(r.adlCompletion * 100),
-    },
-    { header: "Escalations", value: r => r.escalations },
-    { header: "Outcome status", value: r => OUTCOME_STATUS[r.status].label },
-];
-
-export function OutcomeFigures({ report }: { report: PatientOutcomesReport }) {
-    return (
-        <>
-            <FigureCard
-                label="Patients monitored"
-                figure={formatNumber(report.patients)}
-                hint="Active care plans in window"
-            />
-            <FigureCard
-                label="Avg care plan goals met"
-                figure={percentOrDash(report.goalsMet)}
-                hint="Clinical milestone attainment"
-            />
-            <FigureCard
-                label="Avg ADL completion rate"
-                figure={percentOrDash(report.adlCompletion)}
-                hint="Activities of daily living"
-            />
-            <FigureCard
-                label="Plans flagged for review"
-                figure={formatNumber(report.flagged)}
-                hint="Supervisor clinical check"
-            />
-        </>
-    );
-}
-
-/* Missed visits */
-
-export const MISSED_COLUMNS: ReportColumn<MissedRow>[] = [
-    patientColumn<MissedRow>(),
-    {
-        id: "visit",
-        header: "Visit ID",
-        cell: row => (
-            <TwoLineCell
-                primary={row.visitId}
-                secondary={formatDate(row.date)}
-            />
-        ),
-    },
-    {
-        id: "duration",
-        header: "Duration",
-        cell: row => durationOrDash(row.durationMinutes),
-        className: "whitespace-nowrap",
-    },
-    carerColumn<MissedRow>(),
-    {
-        id: "supervisor",
-        header: "Supervisor",
-        cell: row => (
-            <PersonCell
-                name={row.missed.supervisor.name}
-                avatarUrl={row.missed.supervisor.avatarUrl}
-            />
-        ),
-    },
-    {
-        id: "cause",
-        header: "Missed Root Cause",
-        cell: row => row.missed.cause,
-        className: "min-w-48",
-    },
-    {
-        id: "status",
-        header: "Status",
-        cell: row => <StatusBadge status={row.status} styles={VISIT_STATUS} />,
-    },
-];
-
-export const MISSED_CSV: CsvColumn<MissedRow>[] = [
-    { header: "Patient", value: r => r.patient.name },
-    { header: "Patient code", value: r => r.patient.code },
-    { header: "Visit ID", value: r => r.visitId },
-    { header: "Date", value: r => r.date },
-    { header: "Carer", value: r => r.carer.name },
-    { header: "Supervisor", value: r => r.missed.supervisor.name },
-    { header: "Missed root cause", value: r => r.missed.cause },
-    { header: "Covered", value: r => (r.missed.covered ? "Yes" : "No") },
-];
-
-export function MissedFigures({ report }: { report: MissedVisitsReport }) {
-    return (
-        <>
-            <FigureCard
-                label="Total missed visits"
-                figure={formatNumber(report.total)}
-                hint="In selected reporting window"
-            />
-            <FigureCard
-                label="Rescheduled / Relief covered"
-                figure={
+export const CARE_VIEWS: { [R in CareReport]: CareView<R> } = {
+    visits: {
+        label: "Visit summary",
+        title: "Visit Summary",
+        description:
+            "Scheduled vs. actual visit execution, task completion, and punctuality status.",
+        emptyText:
+            "Visit summary reports will appear here once visits have been recorded for the selected period.",
+        file: "visit-summary",
+        columns: [
+            patient,
+            visit,
+            {
+                id: "duration",
+                header: "Duration",
+                cell: row => or(row.actualMinutes, formatDuration),
+                className: "whitespace-nowrap",
+            },
+            {
+                id: "time",
+                header: "Scheduled Time",
+                cell: row => (
                     <>
-                        <span aria-hidden="true">
-                            {formatNumber(report.covered)} /{" "}
-                            {formatNumber(report.total)}
-                        </span>
-                        <span className="sr-only">
-                            {formatNumber(report.covered)} of{" "}
-                            {formatNumber(report.total)}
-                        </span>
+                        {when(row.scheduledStart, formatTime)}–
+                        {when(row.scheduledEnd, formatTime)}
                     </>
-                }
-                hint="Continuity of care restored"
-            />
-            <FigureCard
-                label="Carer-Related absence"
-                figure={formatNumber(report.carerRelated)}
-                hint="Illness or transit disruption"
-            />
-            <FigureCard
-                label="Patient / Hospitalization"
-                figure={formatNumber(report.patientRelated)}
-                hint="Outpatient or family notice"
-            />
-        </>
-    );
-}
+                ),
+                className: "whitespace-nowrap",
+            },
+            carer,
+            {
+                id: "tasks",
+                header: "Tasks",
+                cell: row => (
+                    <>
+                        {or(row.tasksCompleted)} of {or(row.tasksTotal)}
+                    </>
+                ),
+                className: "whitespace-nowrap",
+            },
+            {
+                id: "status",
+                header: "Status",
+                cell: row => (
+                    <StatusBadge status={row.status} styles={VISIT_STYLES} />
+                ),
+            },
+        ],
+        figures: summary => [
+            {
+                label: "Total scheduled visits",
+                figure: or(summary.scheduled),
+                hint: "Across active supervisor teams",
+            },
+            {
+                label: "Completed visits",
+                figure: or(summary.completed),
+                hint: "Delivered in the period",
+            },
+            {
+                label: "On-time arrival rate",
+                figure: or(summary.onTimePercent, percent(1)),
+                hint: "Arrived within the grace period",
+            },
+            {
+                label: "Missed visits",
+                figure: or(summary.missed),
+                hint:
+                    summary.scheduled && summary.missed !== null
+                        ? `${formatPercent(summary.missed / summary.scheduled, 1)} of scheduled visits`
+                        : "Of scheduled visits",
+            },
+        ],
+    },
+    carers: {
+        label: "Carer activity",
+        title: "Carer Activity Summary",
+        description:
+            "Workforce utilization, punctuality %, and total care hours delivered (financial pay rates excluded).",
+        emptyText:
+            "Carer activity will appear here once carers have scheduled visits in the selected period.",
+        file: "carer-activity",
+        columns: [
+            {
+                ...carer,
+                cell: row =>
+                    person(
+                        row.carerName,
+                        [row.staffTypeName, row.carerCode]
+                            .filter(Boolean)
+                            .join(" • "),
+                    ),
+                className: "min-w-56",
+            },
+            supervisorName,
+            {
+                id: "scheduled",
+                header: "Scheduled",
+                cell: row => or(row.scheduled),
+            },
+            {
+                id: "completed",
+                header: "Completed",
+                cell: row => or(row.completed),
+            },
+            { id: "missed", header: "Missed", cell: row => or(row.missed) },
+            {
+                id: "punctuality",
+                header: "Punctuality %",
+                cell: row => or(row.punctualityPercent, percent()),
+            },
+            {
+                id: "hours",
+                header: "Total Care Hours",
+                cell: row => or(row.careHours, hours),
+                className: "whitespace-nowrap",
+            },
+        ],
+        figures: summary => [
+            {
+                label: "Active carers deployed",
+                figure: or(summary.activeCarers),
+                hint: "With scheduled visits in period",
+            },
+            {
+                label: "Total care hours delivered",
+                figure: or(summary.careHours, hours),
+                hint: "Operational hours only",
+            },
+            {
+                label: "Visits completed by staff",
+                figure: or(summary.completedVisits),
+                hint: "Signed off at patient checkout",
+            },
+            {
+                label: "Average carer punctuality",
+                figure: or(summary.punctualityPercent, percent()),
+                hint: "On-time arrival benchmark",
+            },
+        ],
+    },
+    outcomes: {
+        label: "Patient outcomes",
+        title: "Patient Outcomes Summary",
+        description:
+            "Care plan milestone progress, ADL completion, and clinical escalation status.",
+        emptyText:
+            "Patient outcomes will appear here once care plans have activity in the selected period.",
+        file: "patient-outcomes",
+        columns: [
+            {
+                ...patient,
+                cell: row => (
+                    <TwoLineCell
+                        primary={words(row.patientName)}
+                        secondary={[row.planName, row.patientCode]
+                            .filter(Boolean)
+                            .join(" • ")}
+                    />
+                ),
+            },
+            supervisorName,
+            {
+                id: "visits",
+                header: "Visits Received",
+                cell: row => or(row.visits),
+            },
+            {
+                id: "goals",
+                header: "Care Plan Goals Met",
+                cell: row => or(row.goalsMetPercent, percent()),
+            },
+            {
+                id: "adl",
+                header: "ADL Completion",
+                cell: row => or(row.adlCompletionPercent, percent()),
+            },
+            {
+                id: "escalations",
+                header: "Escalations",
+                cell: row => or(row.escalations),
+            },
+            {
+                id: "status",
+                header: "Outcome Status",
+                cell: row => (
+                    <StatusBadge status={row.status} styles={OUTCOME_STYLES} />
+                ),
+            },
+        ],
+        figures: summary => [
+            {
+                label: "Patients monitored",
+                figure: or(summary.patients),
+                hint: "Active care plans in window",
+            },
+            {
+                label: "Avg care plan goals met",
+                figure: or(summary.goalsMetPercent, percent()),
+                hint: "Clinical milestone attainment",
+            },
+            {
+                label: "Avg ADL completion rate",
+                figure: or(summary.adlCompletionPercent, percent()),
+                hint: "Activities of daily living",
+            },
+            {
+                label: "Plans flagged for review",
+                figure: or(summary.flagged),
+                hint: "Supervisor clinical check",
+            },
+        ],
+    },
+    "missed-visits": {
+        label: "Missed visits",
+        title: "Missed Visits Log",
+        description:
+            "Unattended visits, documented root causes, and relief/rescheduling follow-up.",
+        emptyText: "No visits were missed in the selected period.",
+        file: "missed-visits",
+        columns: [
+            patient,
+            visit,
+            {
+                id: "duration",
+                header: "Planned Duration",
+                cell: row => or(row.scheduledMinutes, formatDuration),
+                className: "whitespace-nowrap",
+            },
+            carer,
+            supervisor,
+            {
+                id: "cause",
+                header: "Missed Root Cause",
+                cell: row => words(row.reason && eventTitle(row.reason)),
+                className: "min-w-48",
+            },
+            {
+                id: "status",
+                header: "Status",
+                cell: row => (
+                    <StatusBadge status={row.status} styles={VISIT_STYLES} />
+                ),
+            },
+        ],
+        figures: summary => [
+            {
+                label: "Total missed visits",
+                figure: or(summary.total),
+                hint: "In selected reporting window",
+            },
+            {
+                label: "Rescheduled / Relief covered",
+                figure: (
+                    <>
+                        {or(summary.covered)}
+                        <span aria-hidden="true"> / </span>
+                        <span className="sr-only"> of </span>
+                        {or(summary.total)}
+                    </>
+                ),
+                hint: "Continuity of care restored",
+            },
+            {
+                label: "Carer-Related absence",
+                figure: or(summary.carerRelated),
+                hint: "Illness or transit disruption",
+            },
+            {
+                label: "Patient / Hospitalization",
+                figure: or(summary.patientRelated),
+                hint: "Outpatient or family notice",
+            },
+        ],
+    },
+    incidents: {
+        label: "Incident summary",
+        title: "Incident Summary",
+        description:
+            "Safety events, clinical escalations, severity grading, and investigation status.",
+        emptyText: "No incidents were logged in the selected period.",
+        file: "incident-summary",
+        columns: [
+            patient,
+            {
+                id: "incident",
+                header: "Incident ID",
+                cell: row => (
+                    <TwoLineCell
+                        primary={words(row.reference)}
+                        secondary={when(row.occurredAt, formatDate)}
+                    />
+                ),
+            },
+            {
+                id: "category",
+                header: "Category",
+                cell: row => words(row.category && eventTitle(row.category)),
+                className: "min-w-40",
+            },
+            {
+                id: "severity",
+                header: "Severity",
+                cell: row => (
+                    <StatusBadge
+                        status={row.severity}
+                        styles={SEVERITY_STYLES}
+                    />
+                ),
+            },
+            carer,
+            supervisor,
+            {
+                id: "investigation",
+                header: "Investigation",
+                cell: row => (
+                    <StatusBadge
+                        status={row.status}
+                        styles={INVESTIGATION_STYLES}
+                    />
+                ),
+            },
+        ],
+        figures: summary => [
+            {
+                label: "Total logged incidents",
+                figure: or(summary.total),
+                hint: "Safety & clinical events",
+            },
+            {
+                label: "High / Critical severity",
+                figure: or(summary.highSeverity),
+                hint: "Immediate governance escalation",
+            },
+            {
+                label: "Open / Under review",
+                figure: or(summary.open),
+                hint: "Active supervisor investigation",
+            },
+            {
+                label: "Closed & Resolved",
+                figure: or(summary.closed),
+                hint: "Corrective action verified",
+            },
+        ],
+    },
+};
 
-/* Incident summary */
-
-export const INCIDENT_COLUMNS: ReportColumn<IncidentRow>[] = [
-    patientColumn<IncidentRow>(),
-    {
-        id: "incident",
-        header: "Incident ID",
-        cell: row => (
-            <TwoLineCell
-                primary={row.incidentId}
-                secondary={formatDate(row.date)}
-            />
-        ),
-    },
-    {
-        id: "category",
-        header: "Category",
-        cell: row => row.category,
-        className: "min-w-40",
-    },
-    {
-        id: "severity",
-        header: "Severity",
-        cell: row => <StatusBadge status={row.severity} styles={SEVERITY} />,
-    },
-    carerColumn<IncidentRow>(),
-    {
-        id: "supervisor",
-        header: "Supervisor",
-        cell: row => (
-            <PersonCell
-                name={row.supervisor.name}
-                avatarUrl={row.supervisor.avatarUrl}
-            />
-        ),
-    },
-    {
-        id: "investigation",
-        header: "Investigation",
-        cell: row => (
-            <StatusBadge status={row.investigation} styles={INVESTIGATION} />
-        ),
-    },
-];
-
-export const INCIDENT_CSV: CsvColumn<IncidentRow>[] = [
-    { header: "Patient", value: r => r.patient.name },
-    { header: "Patient code", value: r => r.patient.code },
-    { header: "Incident ID", value: r => r.incidentId },
-    { header: "Date", value: r => r.date },
-    { header: "Category", value: r => r.category },
-    { header: "Severity", value: r => SEVERITY[r.severity].label },
-    { header: "Carer", value: r => r.carer.name },
-    { header: "Supervisor", value: r => r.supervisor.name },
-    {
-        header: "Investigation",
-        value: r => INVESTIGATION[r.investigation].label,
-    },
-];
-
-export function IncidentFigures({ report }: { report: IncidentSummaryReport }) {
-    return (
-        <>
-            <FigureCard
-                label="Total logged incidents"
-                figure={formatNumber(report.total)}
-                hint="Safety & clinical events"
-            />
-            <FigureCard
-                label="High / Critical severity"
-                figure={formatNumber(report.severe)}
-                hint="Immediate governance escalation"
-            />
-            <FigureCard
-                label="Open / Under review"
-                figure={formatNumber(report.open)}
-                hint="Active supervisor investigation"
-            />
-            <FigureCard
-                label="Closed & Resolved"
-                figure={formatNumber(report.closed)}
-                hint="Corrective action verified"
-            />
-        </>
-    );
+/** A report's four figure cards. */
+export function CareFigures({ figures }: { figures: readonly Figure[] }) {
+    return figures.map(({ label, figure, hint }) => (
+        <FigureCard key={label} label={label} figure={figure} hint={hint} />
+    ));
 }

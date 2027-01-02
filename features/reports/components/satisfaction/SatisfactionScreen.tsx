@@ -1,43 +1,50 @@
 "use client";
 
-import * as React from "react";
-import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
 import { FileTextIcon, StarIcon } from "lucide-react";
 import { parseAsString, parseAsStringLiteral, useQueryStates } from "nuqs";
 
 import { PageHeader } from "@/components/patterns/page";
-import {
-    ReportTable,
-    type ReportColumn,
-} from "@/components/patterns/report-table";
+import type { ReportColumn } from "@/components/patterns/report-table";
 import { EmptyState } from "@/components/patterns/states";
+import { ListBoundary } from "@/features/clinical/components/ClinicalList";
+import { RefreshNotice } from "@/features/clinical/components/RefreshNotice";
 import { Can } from "@/features/permissions/components/Can";
+import { reportsQueries } from "@/features/reports/api/reportsQueries";
+import {
+    PAGE_SIZE,
+    PagedReport,
+    useReportPage,
+} from "@/features/reports/components/PagedReport";
 import {
     Dash,
     FigureCard,
     FigureGroup,
     FilterBar,
-    FilterSelect,
     PersonCell,
     SegmentedControl,
     Stars,
 } from "@/features/reports/components/ReportBits";
+import { ReportPart } from "@/features/reports/components/ReportPart";
 import { CustomRangePicker } from "@/features/reports/components/satisfaction/CustomRangePicker";
+import { LowRatedVisits } from "@/features/reports/components/satisfaction/LowRatedVisits";
 import { RatingTrendChart } from "@/features/reports/components/satisfaction/RatingTrendChart";
 import {
     RATING_RANGES,
     customWindow,
+    isTooLong,
     windowForRange,
+    type DateWindow,
     type RatingRange,
 } from "@/features/reports/lib/period";
 import {
-    LOW_RATING_BELOW,
-    RATING_FILTERS,
-    satisfactionReport,
-    type CarerRatingRow,
-    type RatingFilter,
-} from "@/features/reports/stubs/satisfaction";
+    formatRating,
+    ratingChange,
+    ratingSeries,
+} from "@/features/reports/lib/trend";
+import type { CarerRating, Satisfaction } from "@/features/reports/types";
 import { formatNumber } from "@/lib/format";
+import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 
 type RatingView = "all" | "low";
@@ -53,9 +60,6 @@ const PARAMS = {
     ),
     from: parseAsString,
     to: parseAsString,
-    filter: parseAsStringLiteral(RATING_FILTERS.map(f => f.value)).withDefault(
-        "carer",
-    ),
     view: parseAsStringLiteral(VIEWS.map(v => v.value)).withDefault("all"),
 };
 
@@ -63,8 +67,10 @@ const PARAMS = {
 function RatingFigure({ value }: { value: number }) {
     return (
         <>
-            <span aria-hidden="true">{value.toFixed(1)} ★</span>
-            <span className="sr-only">{value.toFixed(1)} out of 5 stars</span>
+            <span aria-hidden="true">{formatRating(value)} ★</span>
+            <span className="sr-only">
+                {formatRating(value)} out of 5 stars
+            </span>
         </>
     );
 }
@@ -95,15 +101,14 @@ function ChangeLine({ change }: { change: number | null }) {
     );
 }
 
-const COLUMNS: ReportColumn<CarerRatingRow>[] = [
+const columnsFor = (window: DateWindow): ReportColumn<CarerRating>[] => [
     {
         id: "carer",
         header: "Carer Name & Staff Type",
         cell: row => (
             <PersonCell
-                name={row.carer.name}
-                detail={row.carer.staffType}
-                avatarUrl={row.carer.avatarUrl}
+                name={row.carerName ?? "Name not recorded"}
+                detail={row.staffTypeName ?? undefined}
             />
         ),
         className: "w-full min-w-56",
@@ -112,71 +117,136 @@ const COLUMNS: ReportColumn<CarerRatingRow>[] = [
         id: "average",
         header: "Average Rating",
         cell: row =>
-            row.average === null ? (
+            row.averageRating === null ? (
                 <span className="whitespace-nowrap">
                     No ratings yet (<Dash label="no rating" />)
                 </span>
             ) : (
                 <span className="flex items-center gap-2 whitespace-nowrap">
                     <span className="tabular-nums">
-                        {row.average.toFixed(1)}
+                        {formatRating(row.averageRating)}
                         <span className="sr-only"> out of 5 stars</span>
                     </span>
-                    <Stars value={row.average} />
+                    <Stars value={row.averageRating} />
                 </span>
             ),
     },
     {
         id: "rated",
         header: "Rated Visits",
-        cell: row => formatNumber(row.rated),
+        cell: row => formatNumber(row.ratedVisits),
     },
     {
         id: "low",
         header: "Low Rated Visits",
-        cell: row => `${formatNumber(row.lowRated)} Low rated`,
+        cell: row => `${formatNumber(row.lowRatedVisits)} Low rated`,
         className: "whitespace-nowrap",
     },
     {
         id: "actions",
         header: "Actions",
         cell: row =>
-            row.latestLowVisitId ? (
+            row.carerId && row.lowRatedVisits > 0 ? (
                 <Can permission="VISITS_OPERATIONS.read">
-                    <Link
-                        // STUB: becomes the visit detail page once Visits is built.
-                        href={`/visits?visit=${encodeURIComponent(row.latestLowVisitId)}`}
-                        className="text-primary focus-ring rounded-sm font-semibold whitespace-nowrap hover:underline"
-                    >
-                        View visit
-                        <span className="sr-only">
-                            {" "}
-                            rated low for {row.carer.name}
-                        </span>
-                    </Link>
+                    <LowRatedVisits
+                        carerId={row.carerId}
+                        carerName={row.carerName ?? "this carer"}
+                        window={window}
+                    />
                 </Can>
             ) : null,
         className: "whitespace-nowrap",
     },
 ];
 
+const count = (value: number | undefined) =>
+    value === undefined ? <Dash /> : formatNumber(value);
+
+/** The three figures and the daily chart, all from one answer. */
+function Figures({
+    report: { summary, trend },
+    window,
+}: {
+    report: Satisfaction;
+    window: DateWindow;
+}) {
+    const average = summary?.averageRating ?? null;
+    return (
+        <>
+            <FigureGroup>
+                <FigureCard
+                    label="Organization average rating"
+                    figure={
+                        average === null ? (
+                            <Dash label="No ratings yet" />
+                        ) : (
+                            <RatingFigure value={average} />
+                        )
+                    }
+                    hint={
+                        <ChangeLine
+                            change={ratingChange(
+                                average,
+                                summary?.previousAverage ?? null,
+                            )}
+                        />
+                    }
+                />
+                <FigureCard
+                    label="Rated visits covered"
+                    figure={count(summary?.ratedVisits)}
+                    hint={
+                        <>
+                            {count(summary?.unratedVisits)} unrated/skipped
+                            excluded from averages
+                        </>
+                    }
+                />
+                <FigureCard
+                    label="Low-rated visits"
+                    figure={count(summary?.lowRatedVisits)}
+                    hint="Rated 1 or 2 stars"
+                />
+            </FigureGroup>
+            <RatingTrendChart points={ratingSeries(window, trend)} />
+        </>
+    );
+}
+
 /**
  * Satisfaction Rating Analytics (spec 0014): post visit ratings across carers
- * for a chosen range. The range, filter and table view live in the URL, so a
- * refresh or a shared link opens the same view. UI only.
+ * for a chosen range. The range and table view live in the URL, so a
+ * refresh or a shared link opens the same view.
  */
 export function SatisfactionScreen() {
+    return (
+        <ListBoundary label="satisfaction ratings">
+            <Ratings />
+        </ListBoundary>
+    );
+}
+
+function Ratings() {
     const [params, setParams] = useQueryStates(PARAMS);
+    const span = windowForRange(
+        params.range,
+        customWindow(params.from, params.to),
+    );
+    const lowOnly = params.view === "low";
+    const [page, setPage] = useReportPage(
+        `${params.range}/${span.from}/${span.to}/${params.view}`,
+    );
 
-    const custom = customWindow(params.from, params.to);
-    const span = windowForRange(params.range, custom);
-    const report = satisfactionReport(span); // STUB: becomes the ratings query
-
-    const hasRatings = report.rated > 0;
-    const rows =
-        params.view === "low"
-            ? report.carers.filter(row => row.lowRated > 0)
-            : report.carers;
+    const ratings = useQuery(reportsQueries.satisfaction(span));
+    const carers = useQuery(
+        reportsQueries.carerRatings({
+            ...span,
+            ...(lowOnly ? { lowOnly } : {}),
+            page: page - 1,
+            size: PAGE_SIZE,
+        }),
+    );
+    const hasRatings = (ratings.data?.summary?.ratedVisits ?? 0) > 0;
 
     const chooseRange = (range: RatingRange) => {
         if (range === "custom") {
@@ -187,8 +257,13 @@ export function SatisfactionScreen() {
         }
     };
 
+    const chooseDates = (next: DateWindow) => {
+        if (isTooLong(next)) notify.error("Choose 365 days or fewer.");
+        else void setParams({ from: next.from, to: next.to });
+    };
+
     return (
-        <div className="flex flex-col gap-8">
+        <>
             <PageHeader
                 title="Satisfaction Rating Analytics"
                 description="Monitor post-visit patient satisfaction across carers, patients, and time periods."
@@ -204,55 +279,26 @@ export function SatisfactionScreen() {
                         params.range === "custom" && (
                             <CustomRangePicker
                                 value={span}
-                                onChange={next =>
-                                    void setParams({
-                                        from: next.from,
-                                        to: next.to,
-                                    })
-                                }
+                                onChange={chooseDates}
                             />
                         )
                     }
                 />
-                <FilterSelect<RatingFilter>
-                    label="Filter by"
-                    value={params.filter}
-                    options={RATING_FILTERS}
-                    onChange={filter => void setParams({ filter })}
-                />
             </FilterBar>
 
-            <FigureGroup>
-                <FigureCard
-                    label="Organization average rating"
-                    figure={
-                        report.average === null ? (
-                            <Dash label="No ratings yet" />
-                        ) : (
-                            <RatingFigure value={report.average} />
-                        )
-                    }
-                    hint={<ChangeLine change={report.change} />}
-                />
-                <FigureCard
-                    label="Rated visits covered"
-                    figure={formatNumber(report.rated)}
-                    hint={`${formatNumber(report.unrated)} unrated/skipped excluded from averages`}
-                />
-                <FigureCard
-                    label="Low-rated visits"
-                    figure={formatNumber(report.lowRated)}
-                    hint={`Rated below ${LOW_RATING_BELOW} stars`}
-                />
-            </FigureGroup>
+            <RefreshNotice queries={[ratings, carers]} />
 
-            <RatingTrendChart points={report.series} />
+            <ReportPart query={ratings} label="the satisfaction figures">
+                {report => <Figures report={report} window={span} />}
+            </ReportPart>
 
-            <ReportTable
+            <PagedReport
                 title="Carer Rating Overview"
-                columns={COLUMNS}
-                rows={rows}
-                getRowId={row => row.carer.id}
+                label="the carer ratings"
+                query={carers}
+                page={page}
+                onPageChange={setPage}
+                columns={columnsFor(span)}
                 toolbar={
                     <SegmentedControl
                         label="Carers shown"
@@ -263,11 +309,11 @@ export function SatisfactionScreen() {
                     />
                 }
                 empty={
-                    hasRatings ? (
+                    lowOnly && hasRatings ? (
                         <EmptyState
                             icon={StarIcon}
                             title="No low rated visits"
-                            text={`No carer had a visit rated below ${LOW_RATING_BELOW} stars in this period.`}
+                            text="No carer had a visit rated 1 or 2 stars in this period."
                             className="min-h-96"
                         />
                     ) : (
@@ -280,6 +326,6 @@ export function SatisfactionScreen() {
                     )
                 }
             />
-        </div>
+        </>
     );
 }

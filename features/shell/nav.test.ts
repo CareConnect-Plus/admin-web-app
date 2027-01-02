@@ -357,3 +357,35 @@ describe("navLabelFor", () => {
         expect(navLabelFor("/tenants", "PLATFORM")).toBe("Tenant Management");
     });
 });
+
+// covers: spec 0014 AC-1
+describe("the Reports group", () => {
+    const reportsFor = (email: string, portal: Portal) =>
+        buildVisibleNav(portal, stubAdminUser(email).permissions).find(
+            ({ label }) => label === "Reports",
+        );
+
+    it("holds both pages for an admin with Reports read", () => {
+        expect(reportsFor("readonly@careconnect.test", "TENANT")).toMatchObject(
+            {
+                children: [
+                    {
+                        label: "Satisfaction rating",
+                        href: "/reports/satisfaction",
+                    },
+                    {
+                        label: "Operational & care",
+                        href: "/reports/operational",
+                    },
+                ],
+            },
+        );
+    });
+
+    it("is not there without Reports read, or for the platform team", () => {
+        expect(reportsFor("kyc@careconnect.test", "TENANT")).toBeUndefined();
+        expect(
+            reportsFor("platform@careconnect.test", "PLATFORM"),
+        ).toBeUndefined();
+    });
+});

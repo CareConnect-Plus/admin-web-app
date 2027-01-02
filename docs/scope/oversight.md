@@ -104,6 +104,34 @@ been tried on the live API.
 - [x] Test it: `/test compliance module`
 - Code in `features/compliance/` and `app/(admin)/compliance/`.
 
+### 45. Reports module · in-progress · from spec 0014
+
+An organisation's own reports: how patients rate their carers, and how visits,
+carers, patient outcomes, missed visits and incidents are going. The FRD report
+types stay in 30, and the other dashboards in 31. **Done when:** both pages show
+real figures for the last 7, 30 or 90 days, and ratings also for a custom range
+of up to 365 days; a carer's low rated visits open from the table; each of the
+five operational reports exports the server's file; a detail the server does not
+send is named and never shown as 0; patient details go away when access is
+removed; and all five operational reports match the records on the live API.
+
+- [x] Design it (spec): `/architect reports module`
+- Spec: [0014](../specs/0014-reports-module-ui/index.md)
+- [ ] Build it: `/develop reports module`
+    - [x] Satisfaction rating on the API: figures, chart, carers and low rated
+          visits (AC-1, AC-6, AC-7)
+    - [x] The five operational reports on the API, with the missing detail
+          notice (AC-9, AC-10)
+    - [x] Corrections from the cross check: paging, rounding, chart gaps and
+          removed access (AC-4, AC-5, AC-12, AC-13)
+    - [x] Clear period labels, no Filter by, the 365 day limit, and the export's
+          name and wait (AC-2, AC-3, AC-8, AC-11)
+    - [ ] Live API pass with a tenant login and real data in all five
+          operational reports, needed before release (AC-14)
+- [ ] Verify it: `/check verify reports module`
+- [x] Test it: `/test reports module`
+- Code in `features/reports/` and `app/(admin)/reports/`.
+
 ## Slice 9: Support & configuration
 
 ### 32. Support tickets · in-progress

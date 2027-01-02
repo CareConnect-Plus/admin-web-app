@@ -16,6 +16,7 @@ import { platformDashboardHandlers } from "@/mocks/handlers/platformDashboard";
 import { plansHandlers } from "@/mocks/handlers/plans";
 import { profileHandlers } from "@/mocks/handlers/profile";
 import { renewalsHandlers } from "@/mocks/handlers/renewals";
+import { reportsHandlers } from "@/mocks/handlers/reports";
 import { rolesHandlers } from "@/mocks/handlers/roles";
 import { sessionsHandlers } from "@/mocks/handlers/sessions";
 import { supportHandlers } from "@/mocks/handlers/support";
@@ -45,6 +46,7 @@ export const handlersByGroup: Record<ApiGroup, RequestHandler[]> = {
     profile: profileHandlers,
     compliance: complianceHandlers,
     monitoring: monitoringHandlers,
+    reports: reportsHandlers,
 };
 
 /** The handlers of the groups that are not real (spec 0006 AC-15). */

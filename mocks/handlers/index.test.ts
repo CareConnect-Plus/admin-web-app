@@ -17,6 +17,7 @@ import { platformDashboardHandlers } from "@/mocks/handlers/platformDashboard";
 import { plansHandlers } from "@/mocks/handlers/plans";
 import { profileHandlers } from "@/mocks/handlers/profile";
 import { renewalsHandlers } from "@/mocks/handlers/renewals";
+import { reportsHandlers } from "@/mocks/handlers/reports";
 import { rolesHandlers } from "@/mocks/handlers/roles";
 import { sessionsHandlers } from "@/mocks/handlers/sessions";
 import { staffHandlers } from "@/mocks/handlers/staff";
@@ -62,6 +63,7 @@ describe("mockedHandlers", () => {
             ...profileHandlers,
             ...complianceHandlers,
             ...monitoringHandlers,
+            ...reportsHandlers,
         ]);
     });
 
@@ -86,6 +88,7 @@ describe("mockedHandlers", () => {
             ...profileHandlers,
             ...complianceHandlers,
             ...monitoringHandlers,
+            ...reportsHandlers,
         ]);
     });
 

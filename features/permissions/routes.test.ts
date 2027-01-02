@@ -234,6 +234,24 @@ describe("ROUTE_PERMISSIONS", () => {
         }
     });
 
+    // covers: spec 0014 AC-1 (Reports read opens both pages, tenant only)
+    it("opens every report page to Reports & Analytics read", () => {
+        const reader: typeof ALL = ["REPORTS_ANALYTICS.read"];
+        for (const path of [
+            "/reports",
+            "/reports/satisfaction",
+            "/reports/operational",
+        ]) {
+            expect(resolveRouteAccess(path, reader, "TENANT"), path).toBe(
+                "allow",
+            );
+            expect(resolveRouteAccess(path, KYC, "TENANT"), path).toBe("deny");
+            expect(resolveRouteAccess(path, ALL, "PLATFORM"), path).toBe(
+                "deny",
+            );
+        }
+    });
+
     // covers: spec 0015 (Communication read opens every communication page)
     it("opens every communication page to Communication read", () => {
         const reader: typeof ALL = ["COMMUNICATION.read"];

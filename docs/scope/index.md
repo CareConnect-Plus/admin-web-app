@@ -73,6 +73,7 @@ anything that does not fit: if you already know how to build a feature, use
 | 42  | Admin profile                     | Slice 3    | in-progress |
 | 43  | Staff management                  | Slice 3    | in-progress |
 | 44  | Compliance module                 | Slice 8    | in-progress |
+| 45  | Reports module                    | Slice 8    | in-progress |
 
 ## Epics
 
@@ -84,8 +85,8 @@ anything that does not fit: if you already know how to build a feature, use
   F-AD-06 to 12). 5 in progress, 6 planned.
 - [Finance](finance.md): 25 to 28 and 41 (FRD F-AD-13 to 16). 1 in progress, 3
   planned, 1 dropped.
-- [Oversight](oversight.md): 29 to 33 and 44, audit, reports, analytics,
-  support, configuration, compliance (FRD F-AD-17 to 21). 5 in progress, 1
+- [Oversight](oversight.md): 29 to 33, 44 and 45, audit, reports, analytics,
+  support, configuration, compliance (FRD F-AD-17 to 21). 6 in progress, 1
   planned.
 
 ## Suggested pace (a rough guide against the deadline)

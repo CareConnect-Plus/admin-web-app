@@ -25,8 +25,17 @@ type ReportTableProps<Row> = {
     empty?: React.ReactNode;
     columns: readonly ReportColumn<Row>[];
     rows: readonly Row[];
-    getRowId: (row: Row) => string;
+    getRowId: (row: Row, index: number) => string;
     pageSize?: number;
+    /**
+     * For a server that sends one page at a time: `rows` is that page, and
+     * `page` counts from 1. Without it, the table pages `rows` itself.
+     */
+    paging?: {
+        page: number;
+        totalPages: number;
+        onPageChange: (page: number) => void;
+    };
 };
 
 /**
@@ -41,15 +50,23 @@ export function ReportTable<Row>({
     rows,
     getRowId,
     pageSize = 5,
+    paging,
     toolbar,
     empty,
 }: ReportTableProps<Row>) {
     const titleId = React.useId();
-    const [page, setPage] = React.useState(1);
-    const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
+    const [ownPage, setOwnPage] = React.useState(1);
+    const page = paging?.page ?? ownPage;
+    const setPage = paging?.onPageChange ?? setOwnPage;
+    const totalPages = Math.max(
+        1,
+        paging?.totalPages ?? Math.ceil(rows.length / pageSize),
+    );
     // A narrower filter can leave the page past the end: show the last one.
     const current = Math.min(page, totalPages);
-    const visible = rows.slice((current - 1) * pageSize, current * pageSize);
+    const visible = paging
+        ? rows
+        : rows.slice((current - 1) * pageSize, current * pageSize);
 
     return (
         <section
@@ -80,7 +97,8 @@ export function ReportTable<Row>({
                         // A region that scrolls sideways must be reachable by keyboard.
                         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
                         tabIndex={0}
-                        className="focus-ring-inset overflow-x-auto"
+                        // `relative` keeps hidden labels inside the scroll area.
+                        className="focus-ring-inset relative overflow-x-auto"
                     >
                         <table className="w-full border-collapse text-left text-sm">
                             <caption className="sr-only">{title}</caption>
@@ -101,9 +119,9 @@ export function ReportTable<Row>({
                                 </tr>
                             </thead>
                             <tbody>
-                                {visible.map(row => (
+                                {visible.map((row, index) => (
                                     <tr
-                                        key={getRowId(row)}
+                                        key={getRowId(row, index)}
                                         className="border-border border-t"
                                     >
                                         {columns.map(column => (

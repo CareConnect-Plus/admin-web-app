@@ -12,7 +12,7 @@ import {
 } from "recharts";
 
 import { EmptyState } from "@/components/patterns/states";
-import type { RatingPoint } from "@/features/reports/stubs/satisfaction";
+import { formatRating, type RatingPoint } from "@/features/reports/lib/trend";
 import { formatDate, formatNumber } from "@/lib/format";
 
 /*
@@ -38,8 +38,10 @@ function plotted(points: readonly RatingPoint[]): {
             ? formatDate(point.date).replace(/ \d{4}$/, "")
             : point.tick,
     }));
-    // Every other day across a month, about every two weeks across a quarter.
-    const step = long ? 14 : points.length > 10 ? 2 : 1;
+    // Every other day across a month, every two weeks across a quarter, and
+    // every four across a year, so the labels stay evenly spaced.
+    const step =
+        points.length > 180 ? 28 : long ? 14 : points.length > 10 ? 2 : 1;
     const ticks = data
         .filter((_, index) => (index + 1) % step === 0)
         .map(point => point.label);
@@ -59,7 +61,7 @@ function RatingTooltip({
             <p>
                 {point.average === null
                     ? "No ratings"
-                    : `${point.average.toFixed(1)} average from ${formatNumber(point.count)} ${point.count === 1 ? "rating" : "ratings"}`}
+                    : `${formatRating(point.average)} average from ${formatNumber(point.count)} ${point.count === 1 ? "rating" : "ratings"}`}
             </p>
         </div>
     );
@@ -120,7 +122,7 @@ export function RatingTrendChart({
                             <XAxis
                                 dataKey="label"
                                 ticks={ticks}
-                                interval={0}
+                                interval="preserveStartEnd"
                                 tickLine={false}
                                 axisLine={false}
                                 tick={axisTick}
@@ -138,8 +140,14 @@ export function RatingTrendChart({
                                 stroke={LINE}
                                 strokeWidth={2}
                                 fill={`url(#${gradientId})`}
-                                connectNulls
-                                dot={false}
+                                // A day without ratings is a gap, so a day
+                                // between two gaps shows only as its dot.
+                                connectNulls={false}
+                                dot={{
+                                    r: data.length > 31 ? 2 : 3,
+                                    fill: LINE,
+                                    stroke: "none",
+                                }}
                                 activeDot={{
                                     r: 5,
                                     fill: "var(--card)",
@@ -150,31 +158,36 @@ export function RatingTrendChart({
                             />
                         </AreaChart>
                     </div>
-                    <table className="sr-only">
-                        <caption>Average satisfaction rating, by day</caption>
-                        <thead>
-                            <tr>
-                                <th scope="col">Date</th>
-                                <th scope="col">Average rating</th>
-                                <th scope="col">Ratings</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {points.map(point => (
-                                <tr key={point.date}>
-                                    <th scope="row">
-                                        {formatDate(point.date)}
-                                    </th>
-                                    <td>
-                                        {point.average === null
-                                            ? "No ratings"
-                                            : point.average.toFixed(1)}
-                                    </td>
-                                    <td>{point.count}</td>
+                    {/* On the table itself, sr-only would not limit its height. */}
+                    <div className="sr-only">
+                        <table>
+                            <caption>
+                                Average satisfaction rating, by day
+                            </caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Date</th>
+                                    <th scope="col">Average rating</th>
+                                    <th scope="col">Ratings</th>
                                 </tr>
-                            ))}
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                {points.map(point => (
+                                    <tr key={point.date}>
+                                        <th scope="row">
+                                            {formatDate(point.date)}
+                                        </th>
+                                        <td>
+                                            {point.average === null
+                                                ? "No ratings"
+                                                : formatRating(point.average)}
+                                        </td>
+                                        <td>{point.count}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
                 </>
             ) : (
                 <EmptyState

@@ -17,7 +17,7 @@ export type RatingRange = "7d" | "30d" | "quarter" | "custom";
 export const RATING_RANGES: { value: RatingRange; label: string }[] = [
     { value: "7d", label: "Last 7 days" },
     { value: "30d", label: "Last 30 days" },
-    { value: "quarter", label: "Last quarter" },
+    { value: "quarter", label: "Last 90 days" },
     { value: "custom", label: "Custom" },
 ];
 
@@ -25,15 +25,14 @@ export const RATING_RANGES: { value: RatingRange; label: string }[] = [
 export type ReportPeriod = "weekly" | "monthly" | "quarterly";
 
 export const REPORT_PERIODS: { value: ReportPeriod; label: string }[] = [
-    { value: "weekly", label: "Weekly" },
-    { value: "monthly", label: "Monthly" },
-    { value: "quarterly", label: "Quarterly" },
+    { value: "weekly", label: "Last 7 days" },
+    { value: "monthly", label: "Last 30 days" },
+    { value: "quarterly", label: "Last 90 days" },
 ];
 
 /*
- * How many days each choice covers, ending today. ASSUMED: rolling windows,
- * so "Last quarter" and "Quarterly" are the last 90 days, not the previous
- * calendar quarter, until the reporting endpoints define their periods.
+ * How many days each choice covers, ending today (spec 0014 AC-2). The values
+ * keep their first names, such as `quarter`, so saved links still work.
  */
 const RANGE_DAYS: Record<Exclude<RatingRange, "custom">, number> = {
     "7d": 7,
@@ -59,13 +58,24 @@ export function lastDays(days: number, end: string = today()): DateWindow {
     return { from: toIso(addDays(parseISO(end), 1 - days)), to: end };
 }
 
-/** The window a Satisfaction rating preset covers. Custom uses `custom`. */
+/** The longest custom range Satisfaction rating asks for (spec 0014 AC-3). */
+const MAX_RATING_DAYS = 365;
+
+/** True when a range is longer than Satisfaction rating allows. */
+export const isTooLong = (window: DateWindow) =>
+    lengthOf(window) > MAX_RATING_DAYS;
+
+/**
+ * The window a Satisfaction rating preset covers. Custom uses `custom`, or the
+ * last 14 days when a link has none or one that is too long.
+ */
 export function windowForRange(
     range: RatingRange,
     custom: DateWindow | null,
     end: string = today(),
 ): DateWindow {
-    if (range === "custom") return custom ?? lastDays(14, end);
+    if (range === "custom")
+        return custom && !isTooLong(custom) ? custom : lastDays(14, end);
     return lastDays(RANGE_DAYS[range], end);
 }
 
