@@ -9,18 +9,26 @@ F-AD-17 to F-AD-21). Back to [index](index.md).
 
 Super Admin's read only window into every recorded action. Reuses the table,
 export (20), and change history (16) patterns. **Done when:** only Super Admin
-can open it; a date range is required; action type, user, and entity filters
-combine; entries show newest first and expand to who, role, what, and old and
-new values; no edit or delete control exists; PDF and CSV export work, with
-progress for large ranges; the empty state uses the FRD wording.
+can open it; it opens on all time, and event type, actor, entity, date range and
+search combine; entries show newest first and open to who, role, what, and old
+and new values; no edit or delete control exists; export downloads the server's
+file for what is filtered, with progress; the empty state uses the Figma
+wording; and it has been tried on the live API. PDF export waits for the backend
+(spec 0020).
 
-- [ ] Design it (spec): `/architect audit log viewer`
-- Spec: [0020](../specs/0020-audit-log-ui/index.md), assumed decision (spec
-  0020), built to the Figma model, owes ratification.
+- [x] Design it (spec): `/architect audit log viewer`
+- Spec: [0020](../specs/0020-audit-log-ui/index.md)
 - [ ] Build it: `/develop audit log viewer`
     - [x] Audit log, record and empty state screens (UI only, stubbed rows)
-    - [ ] Required date range, PDF export and export progress
-    - [ ] The real endpoints
+    - [ ] The log and the record on the API (AC-1, AC-2, AC-4, AC-5, AC-7, AC-10
+          to AC-12)
+    - [ ] Filters, actors from the admin directory, and search (AC-3, AC-8,
+          AC-9)
+    - [ ] Export the server's file (AC-6)
+    - [ ] Live API pass with a Super Admin login, needed before release (every
+          AC)
+- [ ] Verify it: `/check verify audit log viewer`
+- [ ] Test it: `/test audit log viewer`
 - Code in `features/audit/` and `app/(admin)/audit/`.
 
 ### 30. Compliance reports
@@ -44,20 +52,28 @@ allowed one; date range (default last 30 days) and region filters update every
 metric; data refreshes every 5 minutes and shows the last refresh time; charts
 show details on hover and drill down to records on click; an Executive Summary
 PDF exports from any dashboard; the data unavailable state shows the last
-successful refresh.
+successful refresh. Platform Health differs on purpose: it refreshes every
+minute and never shows old figures (spec 0024).
 
-- [ ] Design it (spec): `/architect analytics dashboards`
-- Spec: [0023](../specs/0023-operational-metrics-ui/index.md), assumed decision
-  (spec 0023), covers the cross tenant Operational Metrics page only, built to
-  the Figma model, owes ratification.
-- Spec: [0024](../specs/0024-platform-monitoring-ui/index.md), assumed decision
-  (spec 0024), covers the Platform Health page only, built to the Figma model,
-  owes ratification.
+- [x] Design it (spec): Platform Health and Operational Metrics
+- [ ] Design it (spec): the other dashboards, region filter, drill down and PDF,
+      `/architect analytics dashboards`
+- Spec: [0024](../specs/0024-platform-monitoring-ui/index.md), Platform Health.
+- Spec: [0023](../specs/0023-operational-metrics-ui/index.md), Operational
+  Metrics.
 - [ ] Build it: `/develop analytics dashboards`
-    - [x] Cross tenant Operational Metrics screen (UI only, stubbed figures)
-    - [x] Platform Health screen and thresholds (UI only, stubbed figures)
-    - [ ] The other dashboards, region filter, drill down and PDF export
-    - [ ] The real endpoints, 5 minute refresh and last refresh time
+    - [x] Both screens and the thresholds form (UI only, stubbed figures)
+    - [x] Platform Health on the API, with its page states and 1 minute refresh
+          (0024 AC-1 to AC-6, AC-9, AC-11, AC-12, AC-15)
+    - [x] Saving the thresholds safely (0024 AC-8, AC-10, AC-13, AC-14)
+    - [ ] Operational Metrics on the API, with its 5 minute refresh and the
+          server's export (0023 AC-1 to AC-13)
+    - [ ] Live API pass with a Super Admin login, needed before release (every
+          AC)
+    - [ ] The other dashboards, region filter, drill down and PDF export, once
+          designed
+- [ ] Verify it: `/check verify analytics dashboards`
+- [ ] Test it: `/test analytics dashboards`
 - Code in `features/metrics/`, `features/monitoring/`, `app/(admin)/metrics/`
   and `app/(admin)/monitoring/`.
 
